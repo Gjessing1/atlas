@@ -410,6 +410,44 @@ export function DestinationCard({
     </View>
   );
 
+  const renderHeader = (compact: boolean) => (
+    <View style={[styles.header, compact && styles.compactHeader]}>
+      <View style={styles.titles}>
+        <Text style={styles.name} numberOfLines={1}>
+          {target.name}
+        </Text>
+        {!compact && target.detail ? (
+          <Text style={styles.detail} numberOfLines={1}>
+            {target.detail}
+          </Text>
+        ) : null}
+        {!compact && opening ? (
+          <Text style={[styles.status, opening.isOpen ? styles.statusOpen : styles.statusClosed]}>
+            ● {opening.statusText}
+            {opening.nextOpenOrClose ? ` · ${opening.nextOpenOrClose}` : ''}
+          </Text>
+        ) : null}
+        {!compact && (address || distance) ? (
+          <View style={styles.addressRow}>
+            <Text style={styles.address} numberOfLines={2}>
+              {address}
+            </Text>
+            {distance ? <Text style={styles.distance}>{distance}</Text> : null}
+          </View>
+        ) : null}
+      </View>
+      <Pressable
+        onPress={onCancel}
+        accessibilityRole="button"
+        accessibilityLabel="Close place"
+        testID="destination-cancel"
+        hitSlop={10}
+      >
+        <Text style={styles.close}>✕</Text>
+      </Pressable>
+    </View>
+  );
+
   return (
     // The action row can wrap on narrower phones. Reserve three rows so
     // Weather, Save/Edit and Share stay inside the sheet and above Android's
@@ -420,6 +458,7 @@ export function DestinationCard({
       mode="map"
       onClose={onCancel}
       initialSnap="peek"
+      compact={{ height: 84, content: renderHeader(true) }}
       // Overlay/article answers need room of their own. Photos no longer affect
       // the initial card height: their peer action expands the sheet on demand.
       // Every term below is a row this card will actually draw, so the peeked
@@ -448,35 +487,7 @@ export function DestinationCard({
       bottomInset={bottomInset}
       testID="destination-sheet"
     >
-      <View style={styles.header}>
-        <View style={styles.titles}>
-          <Text style={styles.name} numberOfLines={1}>
-            {target.name}
-          </Text>
-          {target.detail ? (
-            <Text style={styles.detail} numberOfLines={1}>
-              {target.detail}
-            </Text>
-          ) : null}
-          {opening ? (
-            <Text style={[styles.status, opening.isOpen ? styles.statusOpen : styles.statusClosed]}>
-              ● {opening.statusText}
-              {opening.nextOpenOrClose ? ` · ${opening.nextOpenOrClose}` : ''}
-            </Text>
-          ) : null}
-          {address || distance ? (
-            <View style={styles.addressRow}>
-              <Text style={styles.address} numberOfLines={2}>
-                {address}
-              </Text>
-              {distance ? <Text style={styles.distance}>{distance}</Text> : null}
-            </View>
-          ) : null}
-        </View>
-        <Pressable onPress={onCancel} testID="destination-cancel" hitSlop={10}>
-          <Text style={styles.close}>✕</Text>
-        </Pressable>
-      </View>
+      {renderHeader(false)}
       {actions}
       {/* Ordered by kind, not by category: one rule in `@atlas/core` decides
         which half of the card this place is here for, and the other half
@@ -753,6 +764,7 @@ export function DestinationCard({
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  compactHeader: { minHeight: 44 },
   titles: { flexShrink: 1, paddingRight: 12 },
   name: { fontSize: 17, fontWeight: '700', color: theme.text },
   detail: { fontSize: 13, color: theme.textMuted, marginTop: 1 },

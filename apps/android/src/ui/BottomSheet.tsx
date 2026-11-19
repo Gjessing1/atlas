@@ -24,13 +24,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { theme } from './theme';
 
-export type SheetSnap = 'peek' | 'half' | 'full';
+export type SheetSnap = 'compact' | 'peek' | 'half' | 'full';
 
-interface SnapHeights {
-  peek: number;
-  half: number;
-  full: number;
-}
+type SnapHeights = Record<SheetSnap, number>;
 
 export interface BottomSheetProps {
   visible: boolean;
@@ -39,8 +35,10 @@ export interface BottomSheetProps {
   /** Modal sheets dim and block the map; map sheets leave it interactive. */
   mode?: 'modal' | 'map';
   initialSnap?: SheetSnap;
-  /** Visible content height when the sheet is at its lowest snap. */
+  /** Visible sheet height at peek. */
   peekHeight?: number;
+  /** A smaller resting position with its own content, in place of swipe-to-close. */
+  compact?: { height: number; content: ReactNode };
   /** App-level fallback for Android builds that report a zero bottom inset. */
   bottomInset?: number;
   contentStyle?: StyleProp<ViewStyle>;
@@ -59,10 +57,11 @@ export interface BottomSheetHandle {
   snapTo: (snap: SheetSnap) => void;
 }
 
-const SNAP_ORDER: SheetSnap[] = ['peek', 'half', 'full'];
+const STANDARD_SNAPS: readonly SheetSnap[] = ['peek', 'half', 'full'];
+const COMPACT_SNAPS: readonly SheetSnap[] = ['compact', ...STANDARD_SNAPS];
 
-function closestSnap(height: number, snaps: SnapHeights): SheetSnap {
-  return SNAP_ORDER.reduce((best, candidate) =>
+function closestSnap(height: number, snaps: SnapHeights, order: readonly SheetSnap[]): SheetSnap {
+  return order.reduce((best, candidate) =>
     Math.abs(snaps[candidate] - height) < Math.abs(snaps[best] - height) ? candidate : best,
   );
 }
@@ -71,7 +70,8 @@ function closestSnap(height: number, snaps: SnapHeights): SheetSnap {
  * One interaction model for every bottom surface in the Android app.
  *
  * Drag the handle to move between peek, half and full; tap it to progressively
- * expand (or return from full to half). A downward swipe from peek dismisses.
+ * expand (or return from full to half). A downward swipe from peek dismisses
+ * unless the sheet has a compact position to rest at.
  * The sheet animates its actual height rather than translating a full-height
  * ScrollView below the viewport, so scrolling remains honest at every snap.
  */
@@ -83,6 +83,7 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
     mode = 'modal',
     initialSnap = 'half',
     peekHeight = 168,
+    compact,
     bottomInset = 0,
     contentStyle,
     sheetStyle,
@@ -95,6 +96,7 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [isCompact, setIsCompact] = useState(initialSnap === 'compact');
   const safeBottom = Math.max(insets.bottom, bottomInset);
   // Edge-to-edge Android activities do not consistently resize the React
   // root even with adjustResize. Track the IME explicitly so inputs and their
@@ -114,6 +116,7 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
   // clips the composited modal after React Native has laid its children out.
   const sheetBottom = keyboardHeight > 0 ? keyboardHeight : safeBottom;
   const availableHeight = Math.max(240, window.height - sheetBottom);
+  const compactHeight = compact?.height;
   const snaps = useMemo<SnapHeights>(() => {
     // Leave a narrow strip above a fully-expanded sheet so it still reads as a
     // sheet, not a replacement screen. The top inset keeps it below cut-outs.
@@ -122,19 +125,21 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
     // still leaves a 44+ dp control below the 28 dp drag affordance.
     const peek = Math.min(full, Math.max(72, peekHeight));
     const half = Math.min(full, Math.max(peek, Math.round(availableHeight * 0.56)));
-    return { peek, half, full };
-  }, [availableHeight, insets.top, peekHeight]);
+    return { compact: Math.min(peek, compactHeight ?? peek), peek, half, full };
+  }, [availableHeight, compactHeight, insets.top, peekHeight]);
 
   const animatedHeight = useRef(new Animated.Value(snaps[initialSnap])).current;
   const currentHeight = useRef(snaps[initialSnap]);
   const currentSnap = useRef<SheetSnap>(initialSnap);
   const dragStart = useRef(snaps[initialSnap]);
   const snapsRef = useRef(snaps);
+  const orderRef = useRef(STANDARD_SNAPS);
   const visibleRef = useRef(false);
   const onCloseRef = useRef(onClose);
   const onSnapChangeRef = useRef(onSnapChange);
   const onBackRef = useRef(onBack);
   snapsRef.current = snaps;
+  orderRef.current = compact ? COMPACT_SNAPS : STANDARD_SNAPS;
   onCloseRef.current = onClose;
   onSnapChangeRef.current = onSnapChange;
   onBackRef.current = onBack;
@@ -157,6 +162,7 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
   const animateTo = (snap: SheetSnap) => {
     const target = snapsRef.current[snap];
     currentSnap.current = snap;
+    setIsCompact(snap === 'compact');
     onSnapChangeRef.current?.(snap);
     Animated.spring(animatedHeight, {
       toValue: target,
@@ -175,6 +181,7 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
   useEffect(() => {
     if (visible && !visibleRef.current) {
       currentSnap.current = initialSnap;
+      setIsCompact(initialSnap === 'compact');
       currentHeight.current = snaps[initialSnap];
       animatedHeight.setValue(snaps[initialSnap]);
     } else if (visible) {
@@ -197,8 +204,9 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
         },
         onPanResponderMove: (_event, gesture) => {
           const available = snapsRef.current;
+          const lowest = orderRef.current[0];
           const next = Math.max(
-            Math.round(available.peek * 0.55),
+            lowest === 'compact' ? available.compact : Math.round(available.peek * 0.55),
             Math.min(available.full, dragStart.current - gesture.dy),
           );
           currentHeight.current = next;
@@ -206,29 +214,31 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
         },
         onPanResponderRelease: (_event, gesture) => {
           const available = snapsRef.current;
+          const order = orderRef.current;
           const projected = currentHeight.current - gesture.vy * 72;
           if (
             currentSnap.current === 'peek' &&
             (gesture.dy > 64 || projected < available.peek * 0.78)
           ) {
-            onCloseRef.current();
+            if (order[0] === 'compact') animateTo('compact');
+            else onCloseRef.current();
             return;
           }
 
-          const from = closestSnap(currentHeight.current, available);
-          const fromIndex = SNAP_ORDER.indexOf(from);
+          const from = closestSnap(currentHeight.current, available, order);
+          const fromIndex = order.indexOf(from);
           const velocityIndex =
             gesture.vy < -0.55
-              ? Math.min(SNAP_ORDER.length - 1, fromIndex + 1)
+              ? Math.min(order.length - 1, fromIndex + 1)
               : gesture.vy > 0.55
                 ? Math.max(0, fromIndex - 1)
                 : -1;
           animateTo(
-            velocityIndex >= 0 ? SNAP_ORDER[velocityIndex]! : closestSnap(projected, available),
+            velocityIndex >= 0 ? order[velocityIndex]! : closestSnap(projected, available, order),
           );
         },
         onPanResponderTerminate: () =>
-          animateTo(closestSnap(currentHeight.current, snapsRef.current)),
+          animateTo(closestSnap(currentHeight.current, snapsRef.current, orderRef.current)),
         onPanResponderTerminationRequest: () => false,
       }),
     // The responder is stable; callbacks and geometry are read through refs.
@@ -238,8 +248,9 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
   if (!visible) return null;
 
   const cycleSnap = () => {
-    const index = SNAP_ORDER.indexOf(currentSnap.current);
-    animateTo(currentSnap.current === 'full' ? 'half' : (SNAP_ORDER[index + 1] ?? 'full'));
+    const order = orderRef.current;
+    const index = order.indexOf(currentSnap.current);
+    animateTo(currentSnap.current === 'full' ? 'half' : (order[index + 1] ?? 'full'));
   };
 
   const surface = (
@@ -253,7 +264,11 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
           onPress={cycleSnap}
           accessibilityRole="button"
           accessibilityLabel="Resize sheet"
-          accessibilityHint="Tap to expand; swipe down from the lowest position to close"
+          accessibilityHint={
+            compact
+              ? 'Tap to expand or swipe down to collapse'
+              : 'Tap to expand; swipe down from the lowest position to close'
+          }
           testID={testID ? `${testID}-handle` : undefined}
         >
           <View style={styles.handle} />
@@ -269,7 +284,7 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
           contentStyle,
         ]}
       >
-        {children}
+        {isCompact && compact ? compact.content : children}
       </View>
     </Animated.View>
   );

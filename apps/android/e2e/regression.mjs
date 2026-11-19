@@ -738,6 +738,34 @@ async function searchAndSavePlace() {
       await waitForId('destination-sheet');
     }
   }
+
+  // Dragging the place card down should expose more map and retain the search result.
+  const before = await waitForSettled('destination-sheet');
+  const { bounds: sheet } = visibleNode(before, 'destination-sheet');
+  const { bounds: handle } = visibleNode(before, 'destination-sheet-handle');
+  const x = Math.round((handle.left + handle.right) / 2);
+  const y = Math.round((handle.top + handle.bottom) / 2);
+  shell(
+    'input',
+    'swipe',
+    String(x),
+    String(y),
+    String(x),
+    String(Math.round((y + sheet.bottom) / 2)),
+    '380',
+  );
+  await waitFor('the search result in the collapsed place card', hierarchy, (xml) => {
+    const card = visibleNode(xml, 'destination-sheet');
+    return (
+      card?.bounds.top > y &&
+      visibleNode(xml, 'destination-cancel') &&
+      xml.includes('text="E2E Saved Place"') &&
+      !visibleNode(xml, 'destination-save')
+    );
+  });
+  keepScreenshot('destination-compact.png');
+  await tap('destination-sheet-handle');
+  await waitForSettled('destination-save');
   await tap('destination-save');
   await waitForId('destination-edit');
   await tap('destination-cancel');
