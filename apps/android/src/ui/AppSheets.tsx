@@ -10,7 +10,7 @@ import type {
   TransitPreferencesController,
   PinLabelsController,
 } from '@atlas/app-hooks';
-import type { CollectionRevealTarget, SettingsSectionId } from '@atlas/core';
+import type { CollectionRevealTarget, LatLng, SettingsSectionId } from '@atlas/core';
 import type { TrackRecord } from '@atlas/storage';
 
 import type { OverlaysController } from '../layers/useOverlays';
@@ -33,6 +33,8 @@ interface AppSheetsProps {
   packs: LocalPack[];
   onPacksChanged: () => void;
   bottomInset: number;
+  /** The map view's centre, which Collections' Nearby place sort measures from. */
+  getMapCenter: () => Promise<LatLng | null>;
 
   favoritesOpen: boolean;
   revealCollectionItem: CollectionRevealTarget | null;
@@ -100,6 +102,7 @@ export function AppSheets({
   packs,
   onPacksChanged,
   bottomInset,
+  getMapCenter,
   favoritesOpen,
   revealCollectionItem,
   onRevealedCollectionItem,
@@ -192,6 +195,7 @@ export function AppSheets({
         onImport={onImportTracks}
         onImportInatur={onImportInatur}
         onDrop={(drag, target, zone) => void data.arrangeCollectionItem(drag, target, zone)}
+        getMapCenter={getMapCenter}
         bottomInset={bottomInset}
       />
       <PlaceEditSheet

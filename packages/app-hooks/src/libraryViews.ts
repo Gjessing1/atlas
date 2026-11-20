@@ -1,8 +1,11 @@
 import {
+  fmtDistanceM,
   fmtShortDate,
   GARMIN_ACTIVITY_TAG,
   GARMIN_COURSE_TAG,
   garminSportFolder,
+  haversineM,
+  type LatLng,
   trackListLine,
   trackSummary,
   userTags,
@@ -174,7 +177,7 @@ export function libraryTrackTags(track: TrackRecord): string[] {
 }
 
 export type LibraryTrackSort = 'newest' | 'oldest' | 'name' | 'distance';
-export type LibraryPlaceSort = 'manual' | 'name' | 'recent' | 'folder';
+export type LibraryPlaceSort = 'manual' | 'name' | 'recent' | 'folder' | 'nearby';
 
 /** A normal exported/synced tag keeps shortcuts usable offline without a second place copy. */
 export const QUICK_ACCESS_TAG = 'quick-access';
@@ -219,11 +222,26 @@ export function libraryOnMapCount(
   return listed.filter((track) => drawn.has(track.id)).length;
 }
 
+/**
+ * Places in a list's order. `nearby` measures from `from` — the map view's centre, so the list
+ * answers "what have I saved around here" for wherever the map is, with or without a GPS fix;
+ * with no centre yet it falls back to name order rather than an arbitrary one.
+ */
 export function libraryPlaces(
   places: readonly PlaceRecord[],
   folders: readonly CollectionRecord[],
   sort: LibraryPlaceSort,
+  from: LatLng | null = null,
 ): PlaceRecord[] {
+  if (sort === 'nearby' && from) {
+    const distance = new Map(places.map((place) => [place.id, haversineM(from, place)]));
+    return [...places].sort(
+      (a, b) =>
+        distance.get(a.id)! - distance.get(b.id)! ||
+        a.name.localeCompare(b.name) ||
+        a.id.localeCompare(b.id),
+    );
+  }
   const names = new Map(folders.map((folder) => [folder.id, folder.name]));
   return [...places].sort((a, b) => {
     if (sort === 'recent') return b.createdAt - a.createdAt || a.name.localeCompare(b.name);
@@ -238,13 +256,20 @@ export function libraryPlaces(
   });
 }
 
-/** Human context belongs in lists; coordinates remain in the place details. */
-export function libraryPlaceLine(place: PlaceRecord, folders: readonly CollectionRecord[]): string {
+/**
+ * Human context belongs in lists; coordinates remain in the place details. Given `from` (the
+ * map centre a nearby list is sorted by), the line leads with how far away the place is — the
+ * fact that list is ordered by, so the order reads as an answer rather than a shuffle.
+ */
+export function libraryPlaceLine(
+  place: PlaceRecord,
+  folders: readonly CollectionRecord[],
+  from: LatLng | null = null,
+): string {
   const folder = folders.find((item) => item.id === place.collectionId)?.name;
-  return (
-    [folder, place.address || place.notes.split('\n')[0]].filter(Boolean).join(' · ') ||
-    'Saved place'
-  );
+  const context = [folder, place.address || place.notes.split('\n')[0]].filter(Boolean);
+  if (from) return [fmtDistanceM(haversineM(from, place)), ...context].join(' · ');
+  return context.join(' · ') || 'Saved place';
 }
 
 /** Folder suppression is a map state, never a disabled or faded library item. */

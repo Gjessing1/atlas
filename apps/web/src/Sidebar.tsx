@@ -32,6 +32,7 @@ import {
   tagHasPinLabels,
   garminSportIcon,
   type CollectionRevealTarget,
+  type LatLng,
 } from '@atlas/core';
 import type { ImportSummary, PlaceRecord, TrackRecord } from '@atlas/storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -78,6 +79,8 @@ interface SidebarProps {
   onImported: (result: ImportResult) => void;
   /** Resolve and persist an iNatur permit as a filled area overlay. */
   onSavePermit: (input: string, options?: ImportOptions) => Promise<TrackRecord | null>;
+  /** The map view's centre, which the Nearby place sort measures from. */
+  getMapCenter: () => LatLng | null;
   onClose: () => void;
 }
 
@@ -220,6 +223,7 @@ export function Sidebar({
   onGoToPlace,
   onImported,
   onSavePermit,
+  getMapCenter,
   onClose,
 }: SidebarProps) {
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -254,6 +258,14 @@ export function Sidebar({
   const [filter, setFilter] = useState('');
   const [view, setView] = useState<LibraryView>('folders');
   const [placeSort, setPlaceSort] = useState<LibraryPlaceSort>('name');
+  // Where a Nearby list measures from: the map centre when the list was opened or the sort
+  // chosen, not live — showing a row moves the map, and a list that re-sorted under the
+  // pointer would lose the row just tapped.
+  const [nearFrom, setNearFrom] = useState<LatLng | null>(null);
+  useEffect(() => {
+    if (view === 'places' && placeSort === 'nearby') setNearFrom(getMapCenter());
+  }, [view, placeSort, getMapCenter]);
+  const placeDistanceFrom = view === 'places' && placeSort === 'nearby' ? nearFrom : null;
   const [trackSort, setTrackSort] = useState<LibraryTrackSort>('newest');
   const [reordering, setReordering] = useState(false);
   const [placeLimit, setPlaceLimit] = useState(40);
@@ -301,8 +313,8 @@ export function Sidebar({
     setTrackLimit(30);
   }, [view, filter, sport, year, placeSort, trackSort]);
   const sortedPlaces = useMemo(
-    () => libraryPlaces(filtered.places, data.collections, placeSort),
-    [filtered.places, data.collections, placeSort],
+    () => libraryPlaces(filtered.places, data.collections, placeSort, nearFrom),
+    [filtered.places, data.collections, placeSort, nearFrom],
   );
   const sports = useMemo(() => librarySports(viewSource), [viewSource]);
   const onMap = useMemo(
@@ -496,6 +508,7 @@ export function Sidebar({
     const key = `place:${place.id}`;
     const name = libraryPlaceName(place);
     const mapState = libraryVisibility(place, data.collections);
+    const line = libraryPlaceLine(place, data.collections, placeDistanceFrom);
     return (
       <li
         key={key}
@@ -527,12 +540,12 @@ export function Sidebar({
             type="button"
             className="item-name"
             aria-label={name}
-            aria-description={`${libraryPlaceLine(place, data.collections)}. ${mapState}`}
-            title={`${name}\n${libraryPlaceLine(place, data.collections)}`}
+            aria-description={`${line}. ${mapState}`}
+            title={`${name}\n${line}`}
             onClick={() => onShowPlace(place)}
           >
             <span className="item-title">{name}</span>
-            <span className="item-context">{libraryPlaceLine(place, data.collections)}</span>
+            <span className="item-context">{line}</span>
           </button>
           <span className="row-actions">
             <CollectionMenu title={place.name}>
@@ -1198,6 +1211,7 @@ export function Sidebar({
               <option value="name">Name</option>
               <option value="recent">Recently added</option>
               <option value="folder">Folder</option>
+              <option value="nearby">Nearest the map centre</option>
             </select>
           </div>
         )}

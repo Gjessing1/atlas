@@ -881,6 +881,10 @@ async function verifyCollectionBrowsing({ placeId, folderId }) {
   await tap('places-sort');
   await tap('places-sort-option-recent');
   await waitForId(`favorite-${placeId}`);
+  // Nearby measures from the map centre; the list must still render every place.
+  await tap('places-sort');
+  await tap('places-sort-option-nearby');
+  await waitForId(`favorite-${placeId}`);
   await tap('collections-places-back');
   await waitForId(`folder-row-${folderId}`);
 }

@@ -56,10 +56,12 @@ dissolved into Routes & courses, Activities and Places. What remains:
         with actions on long-press (web: ⋯ / right-click); Routes and Activities show one
         "On map · X of N" line with bulk Show/Hide/Show only these under Manage. Sport/year filters exist; iNatur
         permit areas (old saves included) are kept out of Routes & courses. New Atlas routes retain travel mode and estimated duration; places sort by name, recent
-        additions or folder, tracks by newest/oldest, name or distance. Still needed: proximity
-        to the map view.
-      - **Rows that answer the question:** name, sport, distance · ascent · date, and a tiny
-        line or pin thumbnail; places show category and distance from you.
+        additions, folder or nearness to the map centre (taken when the list opens, and shown
+        on each row), tracks by newest/oldest, name or distance.
+      - **Rows that answer the question:** track rows already read sport · date · distance ·
+        ascent. Still needed: a tiny line thumbnail, and a place's category. Tracks have no
+        stored location yet (their stats carry no start or bounds), so a Nearby sort for
+        Routes and Activities needs one derived from the GPX first.
       - **Map-synced list:** scrolling or filtering highlights the matching lines/pins on the
         map; panning offers "only what's in view". Tapping a row frames it and opens its card.
       - **Act from the row:** *Navigate to* (places, track start), *Follow* (track), *Edit in

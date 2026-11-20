@@ -2090,6 +2090,7 @@ function AppInner() {
             packs={packs}
             onPacksChanged={refreshPacks}
             bottomInset={bottomInset}
+            getMapCenter={getBias}
             favoritesOpen={favoritesOpen}
             revealCollectionItem={revealCollectionItem}
             onRevealedCollectionItem={() => setRevealCollectionItem(null)}

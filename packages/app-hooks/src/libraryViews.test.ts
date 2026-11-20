@@ -155,14 +155,34 @@ it('places use readable context, independent shortcuts and deterministic sort or
     visible: true,
     address: '',
     notes: 'By the lake',
+    lat: 59.95,
+    lng: 10.7,
     createdAt: 1,
     sortIndex: 1,
   } as PlaceRecord;
-  const work = { ...home, id: 'w', name: 'Work', collectionId: null, createdAt: 2, sortIndex: 0 };
+  const work = {
+    ...home,
+    id: 'w',
+    name: 'Work',
+    collectionId: null,
+    lat: 59.91,
+    lng: 10.75,
+    createdAt: 2,
+    sortIndex: 0,
+  };
   expect(libraryPlaces([work, home], [folder], 'name').map((p) => p.id)).toEqual(['h', 'w']);
   expect(libraryPlaces([home, work], [folder], 'recent').map((p) => p.id)).toEqual(['w', 'h']);
   expect(libraryPlaces([home, work], [folder], 'folder').map((p) => p.id)).toEqual(['w', 'h']);
   expect(libraryPlaceLine(home, [folder])).toBe('Cabins · By the lake');
+  // Nearby measures from the map centre and says so on the row; no centre yet → name order.
+  const near = { lat: work.lat, lng: work.lng };
+  expect(libraryPlaces([home, work], [folder], 'nearby', near).map((p) => p.id)).toEqual([
+    'w',
+    'h',
+  ]);
+  expect(libraryPlaces([work, home], [folder], 'nearby').map((p) => p.id)).toEqual(['h', 'w']);
+  expect(libraryPlaceLine(work, [folder], near)).toBe('0 m · By the lake');
+  expect(libraryPlaceLine(home, [folder], near)).toBe('5.2 km · Cabins · By the lake');
   expect(isQuickAccess(home)).toBe(false);
   const pinned = { ...home, tags: quickAccessTags(home) };
   expect(isQuickAccess(pinned)).toBe(true);

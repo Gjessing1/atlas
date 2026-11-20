@@ -470,6 +470,16 @@ test('Places offers Quick access, human context, sorting, and clear inherited vi
   await expect(library.locator('.sidebar-body')).not.toContainText('59.9149');
   await library.getByLabel('Sort places').selectOption('recent');
   await expect(rows.first()).toContainText('Work');
+  // Nearby measures from the map centre and leads each row with that distance.
+  await library.getByLabel('Sort places').selectOption('nearby');
+  const context = library.locator('.sidebar-body > .item-list .item-context');
+  await expect(context.first()).toHaveText(/^\d+(\.\d)? k?m · /);
+  const metres = (text: string) => {
+    const [, value, unit] = /^([\d.]+) (k?m)/.exec(text)!;
+    return Number(value) * (unit === 'km' ? 1000 : 1);
+  };
+  const [first, second] = (await context.allTextContents()).map(metres);
+  expect(first).toBeLessThanOrEqual(second!);
   await collectionAction(
     page,
     'Home with a long and recognizable place name',

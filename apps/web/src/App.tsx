@@ -1820,6 +1820,7 @@ export function App() {
             onGoToPlace={goToPlace}
             onImported={onImported}
             onSavePermit={savePermit}
+            getMapCenter={getBias}
             onClose={closePanels}
           />
         )}

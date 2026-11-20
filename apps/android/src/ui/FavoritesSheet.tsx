@@ -40,6 +40,7 @@ import {
   garminSportIcon,
   tagHasPinLabels,
   type CollectionRevealTarget,
+  type LatLng,
 } from '@atlas/core';
 import type {
   CollectionRecord,
@@ -518,6 +519,7 @@ export function FavoritesSheet({
   onImport,
   onImportInatur,
   onDrop,
+  getMapCenter,
   bottomInset = 0,
 }: {
   visible: boolean;
@@ -566,6 +568,8 @@ export function FavoritesSheet({
   onImportInatur: (input: string, options?: ImportOptions) => Promise<ImportResult | null>;
   /** Apply the shared place/folder drop spec after the native gesture is measured. */
   onDrop: (drag: CollectionDragItem, target: CollectionDragItem, zone: CollectionDropZone) => void;
+  /** The map view's centre, which the Nearby place sort measures from. */
+  getMapCenter: () => Promise<LatLng | null>;
   /** System nav-bar inset — keeps the Close button clear of it (edge-to-edge). */
   bottomInset?: number;
 }) {
@@ -581,6 +585,20 @@ export function FavoritesSheet({
   const [filter, setFilter] = useState('');
   const [view, setView] = useState<CollectionsView>('folders');
   const [placeSort, setPlaceSort] = useState<LibraryPlaceSort>('name');
+  // Where a Nearby list measures from: the map centre as the sheet opened or the sort was
+  // chosen. Taken once, not followed — the list should not re-sort while it is being read.
+  const [nearFrom, setNearFrom] = useState<LatLng | null>(null);
+  useEffect(() => {
+    if (!visible || view !== 'places' || placeSort !== 'nearby') return;
+    let live = true;
+    void getMapCenter().then((center) => {
+      if (live) setNearFrom(center);
+    });
+    return () => {
+      live = false;
+    };
+  }, [visible, view, placeSort, getMapCenter]);
+  const placeDistanceFrom = view === 'places' && placeSort === 'nearby' ? nearFrom : null;
   const [trackSort, setTrackSort] = useState<LibraryTrackSort>('newest');
   const [reordering, setReordering] = useState(false);
   const [sport, setSport] = useState<string | null>(null);
@@ -901,7 +919,7 @@ export function FavoritesSheet({
                 {name}
               </Text>
               <Text style={styles.muted} numberOfLines={1}>
-                {libraryPlaceLine(place, collections)}
+                {libraryPlaceLine(place, collections, placeDistanceFrom)}
               </Text>
               <TagChips
                 tags={place.tags.filter((tag) => tag !== 'quick-access')}
@@ -1935,6 +1953,7 @@ export function FavoritesSheet({
             options={[
               { key: 'recent', label: 'Recently added' },
               { key: 'folder', label: 'Folder' },
+              { key: 'nearby', label: 'Nearest the map centre' },
             ]}
             onChange={(value) => {
               setPlaceSort(value ?? 'name');
@@ -1970,7 +1989,7 @@ export function FavoritesSheet({
             : view === 'folders'
               ? renderLevel()
               : places.length > 0
-                ? renderPlaces(libraryPlaces(places, collections, placeSort), true)
+                ? renderPlaces(libraryPlaces(places, collections, placeSort, nearFrom), true)
                 : libraryEmpty()
           : viewTracks.length > 0
             ? renderTracks(viewTracks, true)
