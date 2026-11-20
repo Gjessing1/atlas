@@ -8,7 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { TOUR } from './play-review-tour.mjs';
 import { runStep, SIZES, stableScreenshot, waitForMap } from './play-review-steps.mjs';
-import { writeReport } from './play-review-report.mjs';
+import { loadBaseline, writeReport } from './play-review-report.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -19,6 +19,7 @@ const { values } = parseArgs({
     out: { type: 'string' },
     url: { type: 'string', default: 'http://127.0.0.1:3100' },
     landscape: { type: 'boolean' },
+    compare: { type: 'string' },
     list: { type: 'boolean' },
     help: { type: 'boolean' },
   },
@@ -30,6 +31,7 @@ if (values.help) {
   --screen Map/home          capture one predefined screen (default)
   --size phone-small|phone|tablet|desktop|all (or comma-separated)
   --landscape                swap portrait viewport dimensions
+  --compare <review folder>  label each capture changed/new/unchanged against a previous web review
   --list                     list the tour without launching a browser
 Outputs PNGs, manifest.json, index.html and REVIEW.md in a NEW/EMPTY folder.
 Fresh isolated Chromium contexts; no personal browser profile is accessed.`);
@@ -64,6 +66,9 @@ if (health.app !== 'Atlas') throw new Error('The URL does not serve an Atlas bac
 const out = values.out ? resolve(values.out) : await mkdtemp(join(tmpdir(), 'atlas-web-review-'));
 await mkdir(out, { recursive: true });
 if ((await readdir(out)).length) throw new Error(`Output folder must be empty: ${out}`);
+const baseline = values.compare
+  ? await loadBaseline(values.compare, { out, platform: 'web' })
+  : undefined;
 const git = (...args) =>
   spawnSync('git', args, {
     cwd: resolve(import.meta.dirname, '../../..'),
@@ -115,7 +120,7 @@ process.on('SIGINT', interrupt);
 process.on('SIGTERM', interrupt);
 let browser;
 try {
-  await writeReport(out, manifest);
+  await writeReport(out, manifest, baseline);
   const { chromium } = await import('@playwright/test');
   browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false });
   manifest.browser = browser.version();
@@ -127,6 +132,12 @@ try {
       colorScheme: 'light',
       locale: 'en-GB',
       timezoneId: 'Europe/Oslo',
+      ...(screen.gps
+        ? {
+            geolocation: { latitude: 59.9138, longitude: 10.7522, accuracy: 8 },
+            permissions: ['geolocation'],
+          }
+        : {}),
     });
     // One page per context: OPFS owns exclusive file handles. Each screen gets an empty library.
     const page = await context.newPage();
@@ -137,14 +148,15 @@ try {
     });
     await mkdir(dirname(join(out, screen.file)), { recursive: true });
     try {
-      await page.goto(new URL('/#map=12/59.91/10.75', origin).href, {
+      await page.goto(new URL(`/#map=${screen.view ?? '12/59.91/10.75'}`, origin).href, {
         waitUntil: 'domcontentloaded',
         timeout: 30_000,
       });
-      const mapReady = await waitForMap(page);
+      let mapReady = await waitForMap(page);
       await page.getByRole('button', { name: 'Collections', exact: true }).waitFor();
       for (const step of screen.steps) await runStep(page, step);
       if (screen.expect) await page.locator(screen.expect).waitFor({ state: 'visible' });
+      if (screen.waitForMap) mapReady = await waitForMap(page);
       await page.evaluate(() => document.fonts.ready);
       const { png, settled } = await stableScreenshot(page, check);
       await writeFile(join(out, screen.file), png);
@@ -191,7 +203,7 @@ try {
     } finally {
       await context.close();
     }
-    await writeReport(out, manifest);
+    await writeReport(out, manifest, baseline);
   }
 } catch (error) {
   process.exitCode = 1;
@@ -209,7 +221,7 @@ try {
         .filter((s) => !attempted.has(s.file))
         .map((s) => ({ ...s, error: 'Not reached; run stopped early' })),
     );
-    await writeReport(out, manifest);
+    await writeReport(out, manifest, baseline);
     console.log(`${manifest.screens.length} captures, ${manifest.gaps.length} gaps → ${out}`);
   }
 }

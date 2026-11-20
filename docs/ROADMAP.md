@@ -403,10 +403,6 @@ preserved is in ARCHITECTURE.md → *What stays as it is*.
 
 ### 4.4 Test & release infrastructure
 
-- [ ] **Changed-screen comparison for Android and web reviews.** Add `--compare <previous review>`
-      to flag screens whose pixels changed, matching screens by stable identity, size and
-      orientation. Account explicitly for dynamic map, clock and live-service content.
-
 - [ ] **Make a failed CI build impossible to miss.** Add a loud post-deploy smoke step that checks
       the container's `/api/health` `gitSha` against the pushed commit and calls every route added by
       the release on the deployed origin. Keep route dependencies in the parity checklist so a

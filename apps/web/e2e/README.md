@@ -137,10 +137,11 @@ Use a new/empty output folder each time. `--only Collections,Settings` selects t
 `--screen Map/place` selects one recipe. `--size all` includes `phone-small` 360×640,
 `phone` 390×844, `tablet` 800×1280 and `desktop` 1440×1000, all CSS pixels at DPR 1.
 The default size is desktop. `--landscape` swaps portrait viewport dimensions. This is responsive
-Chromium, not a real mobile browser/keyboard. The tour opens panels and tabs without saving
-settings; every recipe gets a fresh browser context with one page, an empty OPFS library, no
-account, light theme, en-GB locale and Europe/Oslo timezone. It never reads a personal browser
-profile. Live backend data is used without mocks; review captures can therefore vary over time.
+Chromium, not a real mobile browser/keyboard. Every recipe gets a fresh browser context with
+one page, no account, light theme, en-GB locale and Europe/Oslo timezone. The populated
+Collections recipes import a synthetic Atlas backup into that context. Navigation uses a
+fixed browser location in Oslo and asks the live backend for routes. The tour never reads a
+personal browser profile. Live backend data can vary over time.
 
 Outputs: PNGs by area, offline `index.html` with search/size filters, `manifest.json` with recipes,
 viewports, dimensions, SHA-256, capture times, deployed commit, browser version, browser errors
@@ -148,13 +149,32 @@ and map readiness, plus `REVIEW.md` with context, limits and review prompts. Fon
 map readiness are awaited with bounded timeouts, then screenshots wait for three identical
 frames (caret hidden and finite CSS animations finished). A changing/unfinished screen is
 flagged as unsettled, not quietly treated as a complete render. No screenshot proves all APIs
-finished or an operation works. `--compare` remains planned.
+finished or an operation works.
+
+`--compare <previous web review>` labels each capture `changed`, `new`, `unchanged` or
+`unavailable` against the screen with the same id, size and orientation there, by the PNG SHA-256
+both manifests record (byte-identical PNGs; no image library). The gallery opens with unchanged
+screens hidden (a checkbox shows them), and `REVIEW.md` lists the changes. An Android baseline or
+the output folder itself is refused before the browser starts. Live tiles and services change
+pixels between runs, so expect map screens to read as changed more often than chrome.
+`node --test scripts/screenshot-review-report.test.mjs` covers it.
+
+`apps/web/scripts/review-tour.sh --out <new folder> [--compare <previous review>]` wraps the
+container command above (phone, tablet and desktop against `:3100`) and mounts both folders at
+their host paths. Exit 0 = clean, 1 = finished with failed screens, 2 = setup failed.
+<https://reviews.gjessing.io> (`~/projects/tooling/uiux-reviews`) runs it from the browser, with
+**Review changes** comparing against the last successful run there.
 
 Failures return nonzero and preserve a partial report, `<screen>.failed.png` where possible and
 `failure.txt`; inspect those before retrying. SIGINT/SIGTERM stop at the next boundary, close
-the browser and retain the report. The first tour covers map/pin, search, Collections' three
-views, Explore, destination-only planner, layer catalog and Settings. Populated library,
-signed-in, dark theme and running navigation variants remain outside this first tour.
+the browser and retain the report. The tour covers pin details and sharing, search, empty and
+populated Places, Routes and Activities, a folder and saved pin, Explore results and their
+place card, planner and navigation, the layer quick switcher and catalog, representative map
+overlays, the activity profile switcher and Settings.
 
 Review locator trap (2026-11-13): the search input is `type="search"`, whose implicit role is
 `searchbox`, not `textbox`. Use its accessible label (`Search places`) in review steps.
+
+The quick layer menu can extend above a short viewport. Its unfiltered capture shows the
+original layout. Filtered recipes activate **Search layers** with Enter so they can capture
+the search and active-layer states even when the button is clipped.

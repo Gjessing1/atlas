@@ -411,15 +411,35 @@ This is not a network-completion assertion or a pixel comparison.
 
 A failed recipe writes `<screen>.failed.png`, `<screen>.failed.xml` where possible and
 `failure.txt`, returns nonzero, and retains a partial report (including not-reached screens).
-Read these against the failure shapes above before changing code or rerunning. System dialogs
-are left visible as evidence rather than hidden automatically. Do not confuse a missing map
+Read these against the failure shapes above before changing code or rerunning. A read-only
+session can restart System UI once if it stalls during the first launch. Other system dialogs
+remain visible in the failure artifacts. Do not confuse a missing map
 symbol under SwiftShader with an absent React Native control.
 
-The first tour covers the idle map/menu, picked place, search with keyboard, Collections' three
-views, Explore categories, a destination-only planner, layer catalog and Settings sections.
-It does not seed populated variants or drive navigation, widgets, downloads, account changes or
-destructive actions. `--compare` remains planned. Web has the matching runner documented in
+The tour covers the idle map/menu, pin details and sharing, search with keyboard, Collections'
+three views and item details, Explore results and their place card, planner and navigation, the
+layer quick switcher and catalog, representative map overlays, the activity profile switcher
+and Settings. Live routing and an emulator location fix are needed for guidance. The runner
+restores the profile and layers it changes after each capture. `--compare <previous Android review>` labels captures changed/new/unchanged
+by PNG SHA-256, as the web runner does (`apps/web/e2e/README.md`). Web has the matching runner documented in
 `apps/web/e2e/README.md`.
+
+`apps/android/scripts/review-tour.sh --out <new folder> [--compare <previous review>]` is the
+unattended form: it cold-boots a read-only session of `atlas_test` (`--avd`) with SwANGLE,
+checks Atlas is installed, runs the tour at `--sizes` (default phone,tablet) and stops the
+emulator. The session discards its local writes on exit. It grants location and imports a
+synthetic backup through Collections when Atlas shows the signed-out account form. The manifest
+records whether the sample was loaded. Direct runs on an existing emulator use its library.
+The wrapper **refuses if any emulator is already running** and uses the installed app and
+saved server. Exit 0 = clean, 1 = finished with failed screens, 2 = setup failed.
+It freezes the status bar to the clock (10:00, SystemUI demo mode) and a full battery, and hides
+every other status icon with `settings put secure icon_blacklist …` (deleted again after the
+tour): `--compare` hashes the whole PNG, status bar included, and the Iris tour on the same AVD
+found 0 of 233 screens unchanged while the clock was live. Don't use demo mode's `network`
+command instead: on this Android 36 image it showed one, two or no Wi-Fi icons per boot, and
+`wifi hide` put up a satellite icon.
+<https://reviews.gjessing.io> (`~/projects/tooling/uiux-reviews`) runs it from the browser, one
+review at a time across Iris and Atlas, after any Forgejo CI job finishes.
 
 Review setup trap (2026-11-13): a regression-used AVD still pointed at `10.0.2.2:3199`
 when another app had taken that port. React Native controls and an old saved route drew over
@@ -465,4 +485,4 @@ while a correct restored Route sheet covered it. Launch preparation now closes `
 through the UI before waiting for the map controls. This dismisses a pre-existing unsaved draft
 on the dedicated review AVD too; use a disposable review state. Opening/closing panels and
 moving the map can persist normal UI state even though no library records or account/theme/
-server settings are edited. Library fixtures are not cleared or seeded.
+server settings are edited during a direct run.

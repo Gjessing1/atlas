@@ -8,7 +8,8 @@ import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { APP, createDevice, nodes, SIZES } from './play-review-steps.mjs';
 import { TOUR } from './play-review-tour.mjs';
-import { writeReport } from './play-review-report.mjs';
+import { loadBaseline, writeReport } from './play-review-report.mjs';
+import { REVIEW_LIBRARY } from '../../../scripts/review-library.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -19,6 +20,7 @@ const { values } = parseArgs({
     out: { type: 'string' },
     serial: { type: 'string', default: process.env.ANDROID_SERIAL ?? 'emulator-5554' },
     landscape: { type: 'boolean' },
+    compare: { type: 'string' },
     probe: { type: 'boolean' },
     list: { type: 'boolean' },
     help: { type: 'boolean' },
@@ -30,6 +32,7 @@ if (values.help) {
   --only Map,Settings     select areas for a tour
   --screen Map/home      capture one predefined screen (default)
   --landscape            capture in landscape instead of portrait
+  --compare <review>     label each capture changed/new/unchanged against a previous Android review
   --serial emulator-5554  choose a running atlas_test emulator
   --probe                print native controls after the selected screen's actions
   --list                 list the tour without a device
@@ -93,6 +96,7 @@ try {
 let original;
 let out;
 let manifest;
+let baseline;
 const interrupt = () => device.interrupt();
 process.on('SIGINT', interrupt);
 process.on('SIGTERM', interrupt);
@@ -104,6 +108,8 @@ try {
     throw new Error(
       `Output folder must be empty: ${out}; use a new folder to avoid stale screenshots`,
     );
+  // Before device.snapshot(): a wrong baseline must fail before any display setting changes.
+  if (values.compare) baseline = await loadBaseline(values.compare, { out, platform: 'android' });
   const git = (...args) =>
     spawnSync('git', args, {
       cwd: resolve(import.meta.dirname, '../../..'),
@@ -138,7 +144,34 @@ try {
     gaps: [],
     restoreErrors: [],
   };
-  await writeReport(out, manifest);
+  await writeReport(out, manifest, baseline);
+  if (
+    process.env.ATLAS_REVIEW_READ_ONLY === '1' &&
+    selected.some((screen) => screen.area === 'Collections')
+  ) {
+    const scratch = await mkdtemp(join(tmpdir(), 'atlas-review-library-'));
+    const filename = 'Atlas-review-sample.json';
+    const backup = join(scratch, filename);
+    try {
+      device.configure(SIZES[sizes[0]], false);
+      await writeFile(
+        backup,
+        JSON.stringify({
+          ...REVIEW_LIBRARY,
+          places: REVIEW_LIBRARY.places.map((place) => ({ ...place, visible: false })),
+        }),
+      );
+      manifest.library = await device.seedLibrary(backup, filename);
+      console.log(manifest.library);
+    } catch (error) {
+      device.check();
+      manifest.library = `Sample library could not be loaded (${error.message})`;
+      console.warn(manifest.library);
+    } finally {
+      await unlink(backup).catch(() => {});
+      await rmdir(scratch);
+    }
+  }
   let lastSize;
   for (const screen of planned) {
     device.check();
@@ -147,6 +180,7 @@ try {
       lastSize = screen.size;
     }
     await mkdir(dirname(join(out, screen.file)), { recursive: true });
+    let cleanupError;
     try {
       await device.launch();
       for (const step of screen.steps) await device.runStep(step);
@@ -207,8 +241,16 @@ try {
       device.check();
       if (device.adb('get-state').toString().trim() !== 'device')
         throw new Error('Emulator disconnected');
+    } finally {
+      try {
+        await device.finishScreen();
+      } catch (error) {
+        manifest.restoreErrors.push(`${screen.id}: ${error.message}`);
+        cleanupError = error;
+      }
     }
-    await writeReport(out, manifest);
+    if (cleanupError) throw cleanupError;
+    await writeReport(out, manifest, baseline);
   }
 } catch (error) {
   process.exitCode = 1;
@@ -217,7 +259,7 @@ try {
 } finally {
   if (original) {
     const errors = device.restore(original);
-    if (manifest) manifest.restoreErrors = errors;
+    if (manifest) manifest.restoreErrors.push(...errors);
     if (errors.length) {
       process.exitCode = 1;
       console.error(`Display restoration failed: ${errors.join('; ')}`);
@@ -231,7 +273,7 @@ try {
           .filter((s) => !attempted.has(s.file))
           .map((s) => ({ ...s, error: 'Not reached; run stopped early' })),
       );
-      await writeReport(out, manifest);
+      await writeReport(out, manifest, baseline);
       console.log(`${manifest.screens.length} captures, ${manifest.gaps.length} gaps → ${out}`);
     }
   } finally {
