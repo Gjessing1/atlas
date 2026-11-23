@@ -16,6 +16,9 @@ CANDIDATE="$NVDB_DIR/nvdb.sqlite.next"
 PREVIOUS="$NVDB_DIR/nvdb.sqlite.previous"
 STATE="$NVDB_DIR/refresh-state.json"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../lib/require-node.sh
+source "$SCRIPT_DIR/../lib/require-node.sh"
+atlas_require_node
 BACKEND_CONTAINER="${ATLAS_BACKEND_CONTAINER:-atlas-backend}"
 
 mkdir -p "$NVDB_DIR"

@@ -6,6 +6,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../lib/require-node.sh
+source "$SCRIPT_DIR/../lib/require-node.sh"
+atlas_require_node
 DATA_DIR="${ATLAS_DATA_DIR:-/mnt/data/atlas}"
 OSM_DIR="$DATA_DIR/osm"
 # The source and geometry work belong on the large data disk, but the live
