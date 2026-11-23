@@ -724,11 +724,12 @@ async function searchAndSavePlace() {
   await waitForId('search-result-0', true, 20_000);
   await tap('search-result-0');
   await waitForId('destination-sheet');
-  // The Android emulator sometimes leaves its IME on screen after SearchBar
-  // blurred and dismissed the input, while the destination card is already
-  // open. Recover this host-only failure with Back; still require that the card
-  // remains open. A search-specific run can require the automatic dismissal.
-  if (process.env.ATLAS_ANDROID_STRICT_SEARCH_IME === '1') {
+  // The keyboard left on screen after a pick was filed here as an emulator
+  // flake, but phones showed it too: SearchBar unmounted the input in the same
+  // frame as its blur. It now waits for the IME to go before closing, so the
+  // dismissal is required by default; ATLAS_ANDROID_STRICT_SEARCH_IME=0 brings
+  // back the Back-key recovery for a host that drops IME events.
+  if (process.env.ATLAS_ANDROID_STRICT_SEARCH_IME !== '0') {
     await waitFor('search result selection to hide the keyboard', keyboardShown, (shown) => !shown);
   } else if (keyboardShown()) {
     await delay(1500);

@@ -7,7 +7,7 @@ import {
   type SearchablePlace,
   type SearchableTrack,
 } from '@atlas/core';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { LocalPack } from '../regions/packs';
@@ -91,19 +91,52 @@ export function SearchBar({
     onClose();
   }, [search, onClose]);
 
+  /**
+   * A pick hides the keyboard *before* the sheet goes, not in the same frame.
+   *
+   * Unmounting straight after blur() raced the native blur command: when the
+   * input was removed first the command found no view, the IME stayed up with
+   * nothing to own it, and the place card opened underneath it — sometimes
+   * with its pin missing, the destination having been set while the window
+   * was still resizing for the keyboard. So the sheet turns invisible, the
+   * input keeps its native view until Android reports the keyboard gone (or a
+   * short timeout passes), and only then does the card open and the map fly.
+   */
+  const [leaving, setLeaving] = useState(false);
+  const leave = useRef<() => void>(undefined);
   const pick = useCallback(
     (result: MainSearchResult) => {
+      if (leave.current) return;
       if (!isCollectionSearchResult(result)) remember(result);
-      close();
-      onPick(result);
+      setLeaving(true);
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        leave.current?.();
+        close();
+        onPick(result);
+      };
+      const hidden = Keyboard.addListener('keyboardDidHide', finish);
+      const timer = setTimeout(finish, 400);
+      leave.current = () => {
+        hidden.remove();
+        clearTimeout(timer);
+      };
+      input.current?.blur();
+      if (!Keyboard.isVisible()) finish();
     },
     [remember, close, onPick],
   );
 
   // The overlay can also be unmounted from outside (navigation starting, route
-  // planning opening) — the soft keyboard must never outlive the input.
+  // planning opening) — the soft keyboard must never outlive the input, and a
+  // pick still waiting on the keyboard must not fire into a closed search.
   useEffect(() => {
-    return () => Keyboard.dismiss();
+    return () => {
+      leave.current?.();
+      Keyboard.dismiss();
+    };
   }, []);
 
   // An empty input shows the recent picks so frequent trips are two taps.
@@ -118,6 +151,7 @@ export function SearchBar({
       initialSnap="half"
       peekHeight={116}
       bottomInset={bottomInset}
+      sheetStyle={leaving ? styles.leaving : undefined}
       testID="search-sheet"
     >
       <View style={styles.inputRow}>
@@ -177,6 +211,7 @@ export function SearchBar({
 }
 
 const styles = StyleSheet.create({
+  leaving: { opacity: 0, pointerEvents: 'none' },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',

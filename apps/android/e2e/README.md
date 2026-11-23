@@ -142,6 +142,11 @@ before on the same code.
   timeout. The same step had passed about two hours earlier for v0.237.0, and the only app change
   between them was one line in `useStandBoard`. Three reruns do not clear this; free the swap
   first (a root `swapoff -a && swapon -a` once enough RAM is free), or wait for a quieter host.
+  **Correction (2026-11-23, v0.268.0):** this was an app race that load only made likelier. A
+  real phone showed the same stuck IME, sometimes with the picked pin missing: `SearchBar`
+  unmounted its input in the same frame as `blur()`, and the native blur then found no view.
+  The pick now waits for `keyboardDidHide` (400 ms cap) before the sheet closes, and the
+  regression requires the dismissal by default. If this step fails again, suspect the app first.
 - **The guest has 4 GB since 2026-09-29** (`start-emulator.sh`, `ATLAS_EMULATOR_MEMORY_MB`), up from
   3 GB after that failure. qemu's RSS runs about 1.2 GB above the guest size, so a run wants ~5 GB
   of host RAM available _after_ the swap has been freed — `swapoff` pulls every swapped page back
@@ -162,9 +167,9 @@ Since 2026-09-29 it deletes only the characters actually in a field before typin
 Delete events into every empty field was needless load on `system_server`. The release baseline
 reaches the POI categories by scrolling. Set `ATLAS_ANDROID_CHECK_LAYER_SEARCH=1` when changing
 the Layers search interaction to also exercise its keyboard open/close. A destination card that
-opened correctly but whose IME stayed visible is logged and recovered with Back, then the card
-must still be present. Set `ATLAS_ANDROID_STRICT_SEARCH_IME=1` when changing search or keyboard
-behavior to require automatic dismissal.
+opened correctly must also have lost its IME — a stuck keyboard after a search pick fails the
+run (since v0.268.0; see the correction above). `ATLAS_ANDROID_STRICT_SEARCH_IME=0` restores the
+old log-and-recover-with-Back behaviour, for diagnosing a host only.
 
 If a text step fails, look at `artifacts/logcat.txt` (`ReactNativeJS`, `FATAL`, `ANR in`) and
 `artifacts/failure.png` before touching the app. A placeholder in the field plus a clean logcat

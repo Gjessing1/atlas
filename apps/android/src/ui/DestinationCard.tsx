@@ -219,6 +219,8 @@ export function DestinationCard({
     return () => controller.abort();
   }, [origin, target.address, target.lat, target.lng, target.osmUrl]);
   const address = target.address ?? reverseAddress;
+  /** A reverse lookup will run for this point (the effect above). */
+  const reverseLookup = !target.address && Boolean(target.osmUrl);
   const websiteUrl = target.website
     ? /^https?:\/\//i.test(target.website)
       ? target.website
@@ -459,17 +461,20 @@ export function DestinationCard({
       onClose={onCancel}
       initialSnap="peek"
       compact={{ height: 84, content: renderHeader(true) }}
-      // Overlay/article answers need room of their own. Photos no longer affect
-      // the initial card height: their peer action expands the sheet on demand.
+      // Overlay answers need room of their own. Nothing fetched after the card
+      // opens may change this height (the article sits below the fold for
+      // that reason); photos expand the sheet on demand.
       // Every term below is a row this card will actually draw, so the peeked
       // sheet ends just under the card's own content instead of at a number
       // that was true of an older layout.
       peekHeight={
-        (identify.length > 0 || content.content.length > 0 ? 380 : 218) +
+        (identify.length > 0 ? 380 : 218) +
         52 +
-        // The header's own two optional lines.
+        // The header's own two optional lines. The address line is reserved
+        // while its reverse lookup is still out: adding it when the answer
+        // landed grew the sheet a moment after it opened.
         (opening ? 18 : 0) +
-        (address || distance ? 18 : 0) +
+        (address || distance || reverseLookup ? 18 : 0) +
         // Opening hours, folded: its heading and today's row.
         (opening || hoursComment ? 50 : 0) +
         // Website and phone are one tappable row each.
@@ -586,31 +591,6 @@ export function DestinationCard({
         </>
       ) : null}
 
-      {content.status === 'loading' ? (
-        <Text style={styles.contentLoading}>Looking up local guide…</Text>
-      ) : null}
-      {content.content.length > 0 ? (
-        <ScrollView style={styles.content} bounces={false} testID="destination-content">
-          {content.content.map((article) => (
-            <View key={`${article.source}/${article.url}`} style={styles.article}>
-              <View style={styles.articleHead}>
-                <View style={styles.articleSourceRow}>
-                  <WikiBadge />
-                  <Text style={styles.articleSource}>
-                    {article.source === 'wikipedia' ? 'Wikipedia' : 'Wikivoyage'}
-                    {article.offline ? ' · offline' : ''}
-                  </Text>
-                </View>
-                <Pressable onPress={() => void Linking.openURL(article.url)}>
-                  <Text style={styles.articleLink}>Read article</Text>
-                </Pressable>
-              </View>
-              <Text style={styles.articleText}>{article.extract}</Text>
-            </View>
-          ))}
-        </ScrollView>
-      ) : null}
-
       {/* Photos and described places are peer actions. Images no longer load
           into every marker card or displace its primary actions. */}
       <Text style={styles.exploreHeading}>Explore nearby</Text>
@@ -654,6 +634,36 @@ export function DestinationCard({
           <WeatherIcon />
         </Pressable>
       </View>
+      {/* The article arrives after the card has opened — from a pack or the
+        network — so it goes below everything the peeked sheet shows. Above
+        the Explore row its arrival (and its "Looking up…" line leaving)
+        moved the buttons under the user's thumb, and growing the peek to fit
+        it made the whole sheet jump up a moment after it opened. */}
+      {content.status === 'loading' ? (
+        <Text style={styles.contentLoading}>Looking up local guide…</Text>
+      ) : null}
+      {content.content.length > 0 ? (
+        <ScrollView style={styles.content} bounces={false} testID="destination-content">
+          {content.content.map((article) => (
+            <View key={`${article.source}/${article.url}`} style={styles.article}>
+              <View style={styles.articleHead}>
+                <View style={styles.articleSourceRow}>
+                  <WikiBadge />
+                  <Text style={styles.articleSource}>
+                    {article.source === 'wikipedia' ? 'Wikipedia' : 'Wikivoyage'}
+                    {article.offline ? ' · offline' : ''}
+                  </Text>
+                </View>
+                <Pressable onPress={() => void Linking.openURL(article.url)}>
+                  <Text style={styles.articleLink}>Read article</Text>
+                </Pressable>
+              </View>
+              <Text style={styles.articleText}>{article.extract}</Text>
+            </View>
+          ))}
+        </ScrollView>
+      ) : null}
+
       {photosOpen ? (
         photos.status === 'loading' && !content.content.some((article) => article.image) ? (
           <Text style={styles.contentLoading}>Looking for photos…</Text>
@@ -765,7 +775,11 @@ export function DestinationCard({
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   compactHeader: { minHeight: 44 },
-  titles: { flexShrink: 1, paddingRight: 12 },
+  // flex: 1, not just flexShrink: the address below is itself flex: 1 inside a
+  // row, so it adds nothing to this column's natural width — which then came
+  // out as the name's. A short name ("Skolt") wrapped the address at that
+  // width and cut it off after two lines ("3370 / Modu…").
+  titles: { flex: 1, paddingRight: 12 },
   name: { fontSize: 17, fontWeight: '700', color: theme.text },
   detail: { fontSize: 13, color: theme.textMuted, marginTop: 1 },
   status: { marginTop: 3, fontSize: 12, fontWeight: '700' },

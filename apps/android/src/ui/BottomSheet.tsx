@@ -95,7 +95,12 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
 ) {
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  // Seeded from the IME's current state: a sheet that opens while the keyboard
+  // is still up (or closing) would otherwise sit underneath it until the next
+  // show/hide event, which may never come.
+  const [keyboardHeight, setKeyboardHeight] = useState(() =>
+    Keyboard.isVisible() ? Math.max(0, Keyboard.metrics()?.height ?? 0) : 0,
+  );
   const [isCompact, setIsCompact] = useState(initialSnap === 'compact');
   const safeBottom = Math.max(insets.bottom, bottomInset);
   // Edge-to-edge Android activities do not consistently resize the React
