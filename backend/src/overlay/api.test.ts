@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { PNG } from 'pngjs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASEMAP_STATE_ID, layerInProfile, MAP_PROFILES, POI_STATE_ID } from '@atlas/core';
+import { avalancheDangerLayerMeta } from '../avalanche-api.js';
 import { iceObservationLayerMeta } from '../ice-observations-api.js';
 import { StatusRegistry } from '../status.js';
 import { rasterBandAtZoom } from './catalog.js';
@@ -12,6 +13,7 @@ import {
   norwegianLayers,
   registerOverlayApi,
   topoFootpathsSld,
+  type OverlayApiOptions,
   type OverlayLayer,
 } from './index.js';
 
@@ -291,7 +293,12 @@ type StubReply = {
 /** Builds the API on a temp cache dir with a recording fetch stub. */
 async function build(
   replies: (url: URL) => StubReply,
-  opts?: { env?: Record<string, string>; layers?: OverlayLayer[]; status?: StatusRegistry },
+  opts?: {
+    env?: Record<string, string>;
+    layers?: OverlayLayer[];
+    status?: StatusRegistry;
+    identifyExtras?: OverlayApiOptions['identifyExtras'];
+  },
 ) {
   const cacheDir = await mkdtemp(path.join(tmpdir(), 'atlas-tilecache-'));
   const requests: URL[] = [];
@@ -318,6 +325,7 @@ async function build(
     fetchImpl,
     env: opts?.env ?? {},
     ...(opts?.status ? { status: opts.status } : {}),
+    ...(opts?.identifyExtras ? { identifyExtras: opts.identifyExtras } : {}),
   });
   return { app, cacheDir, requests, requestHeaders };
 }
@@ -694,15 +702,16 @@ describe('layer catalog', () => {
     // surface is a silent no-op: `layerInProfile` filters the tagged layer
     // out of the panel, so it can never turn on. This checks the two
     // vocabularies against the *real* catalog (a synthetic meta in the core
-    // test cannot — it doesn't know a layer's actual tags). Rolling Regobs is
-    // catalog-injected by its own route rather than in `norwegianLayers`; add
-    // that always-present row here. Speed cameras and live DATEX traffic are
+    // test cannot — it doesn't know a layer's actual tags). Rolling Regobs and
+    // Varsom are catalog-injected by their own routes rather than in
+    // `norwegianLayers`; add those always-present rows here. Speed cameras and live DATEX traffic are
     // data/config-gated, so allow them.
     const byId = new Map(
-      [...norwegianLayers().map((l) => l.meta), iceObservationLayerMeta()].map((meta) => [
-        meta.id,
-        meta,
-      ]),
+      [
+        ...norwegianLayers().map((l) => l.meta),
+        iceObservationLayerMeta(),
+        avalancheDangerLayerMeta(),
+      ].map((meta) => [meta.id, meta]),
     );
     for (const profile of MAP_PROFILES) {
       for (const id of profile.defaultLayers ?? []) {
@@ -1270,6 +1279,34 @@ describe('identify proxy', () => {
       Lake: 'Evangervatnet',
       'Ice conditions': 'Often dangerous ice conditions',
     });
+  });
+
+  it('appends another source’s rows to the nearest answer, and survives its failure', async () => {
+    const reply = () => ({
+      contentType: 'application/json',
+      body: JSON.stringify({ features: [{ properties: { vurdert: 1, navn: 'Femunden' } }] }),
+    });
+    const extra = vi.fn(async (at: { lat: number; lng: number }) => ({
+      'Last reported': `near ${at.lat},${at.lng}`,
+    }));
+    const ok = await build(reply, { identifyExtras: { coded: extra } });
+    track(ok.app, ok.cacheDir);
+    const res = await ok.app.inject({ url: '/api/overlay/coded/identify?lat=62&lng=11.9&zoom=13' });
+    expect(res.json().results[0]).toEqual({
+      Lake: 'Femunden',
+      'Ice conditions': 'Substantially weakened ice',
+      'Last reported': 'near 62,11.9',
+    });
+
+    const failing = await build(reply, {
+      identifyExtras: { coded: async () => Promise.reject(new Error('Regobs down')) },
+    });
+    track(failing.app, failing.cacheDir);
+    const down = await failing.app.inject({
+      url: '/api/overlay/coded/identify?lat=62&lng=11.9&zoom=13',
+    });
+    expect(down.statusCode).toBe(200);
+    expect(down.json().results[0]).not.toHaveProperty('Last reported');
   });
 
   it('drops a feature whose every attribute was filtered out', async () => {

@@ -1,5 +1,6 @@
 import {
   applyMapAppearance,
+  locateTapZoom,
   markerScaleForZoom,
   outdoorTilesUrl,
   terrainTilesUrl,
@@ -185,6 +186,16 @@ export function MapView({
       trackUserLocation: true,
     });
     geolocateRef.current = geolocate;
+    // While locked on the user, MapLibre re-fits the camera to the accuracy
+    // circle on every fix — which would undo both the zoom the user chose and
+    // the close-in second tap. Follow the position, keep the zoom. The event tag
+    // is what keeps the control locked rather than "panned away".
+    geolocate._updateCamera = (position: GeolocationPosition) => {
+      map.easeTo(
+        { center: [position.coords.longitude, position.coords.latitude] },
+        { geolocateSource: true },
+      );
+    };
     // Reported to App so the place card can say how far away a spot is. Only a
     // fix the user asked for counts — Atlas never geolocates on its own.
     geolocate.on('geolocate', (e) => {
@@ -266,8 +277,27 @@ export function MapView({
     // The map is created exactly once; interaction callbacks read refs/props via closures.
   }, []);
 
+  // The my-position button (`locateTapZoom`): the first tap shows and centres
+  // the position at the current zoom, the next tap — still centred — zooms in.
+  // MapLibre's own cycle would instead switch tracking off and hide the dot.
   useEffect(() => {
-    if (locateRequest > 0) geolocateRef.current?.trigger();
+    const geolocate = geolocateRef.current;
+    if (locateRequest === 0 || !geolocate || !map) return;
+    const state = geolocate._watchState;
+    // A fix is on its way; a second trigger() here would cancel it.
+    if (state === 'WAITING_ACTIVE') return;
+    const fix = geolocate._lastKnownPosition as GeolocationPosition | undefined;
+    if (state === 'ACTIVE_LOCK' && fix) {
+      const zoom = locateTapZoom({ showing: true, centred: true, zoom: map.getZoom() });
+      map.easeTo(
+        { center: [fix.coords.longitude, fix.coords.latitude], zoom },
+        { geolocateSource: true },
+      );
+      return;
+    }
+    // OFF starts tracking; BACKGROUND (panned away) re-centres on the last fix.
+    geolocate.trigger();
+    // Only a new tap acts; the map instance is set once.
   }, [locateRequest]);
 
   // MapLibre's keyboard handler only hears keys while its canvas is focused.

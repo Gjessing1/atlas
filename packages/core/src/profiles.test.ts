@@ -146,8 +146,10 @@ describe('map profiles', () => {
 
   it('starts the trail and terrain overlays on for Run and Ski', () => {
     expect(mapProfile('run').defaultLayers).toEqual(['trails-hiking']);
-    expect(mapProfile('ski').defaultLayers).toEqual(['trails-ski']);
+    expect(mapProfile('ski').defaultLayers).toEqual(['trails-ski', 'avalanche-danger']);
     expect(layerDefaultsOn('trails-hiking', 'run')).toBe(true);
+    // The day's forecast is on in Ski; the steepness surface below is not.
+    expect(layerDefaultsOn('avalanche-danger', 'ski')).toBe(true);
     expect(layerDefaultsOn('trails-ski', 'ski')).toBe(true);
     // terrain-slope is noisy, so it is offered in Ski but not started on.
     expect(layerDefaultsOn('terrain-slope', 'ski')).toBe(false);

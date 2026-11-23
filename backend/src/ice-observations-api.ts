@@ -1,14 +1,18 @@
 import {
   ICE_OBSERVATIONS_ID,
+  iceObservationAgeText,
+  latestIceReportRows,
   snapLabelBbox,
   type IceObservationAge,
   type IceObservationFeature,
   type IceObservationKind,
   type IceObservationsResponse,
+  type LatLng,
   type LayerMeta,
 } from '@atlas/core';
 import type { FastifyInstance } from 'fastify';
 import type { StatusRegistry } from './status.js';
+import { LruMap, SingleFlight } from './upstream.js';
 
 /**
  * Live ice observations from NVE's public Regobs v6 search API.
@@ -196,6 +200,8 @@ export function iceObservationFeature(
       regId: regId!,
       ...type,
       observedAt: observedAt!,
+      ageText: iceObservationAgeText(Date.parse(observedAt!), now),
+      observedEpochS: Math.floor(Date.parse(observedAt!) / 1000),
       observer: text(registration.Observer?.NickName) ?? undefined,
       summary: summaryFor(registration),
       ...age,
@@ -215,14 +221,57 @@ function parseBbox(raw: string | undefined): [number, number, number, number] | 
   return [w, s, e, n];
 }
 
+/** What the rest of the backend may ask the ice-observation source. */
+export interface IceObservationsService {
+  /**
+   * Card rows naming the newest report on a tapped weakened-ice area (its
+   * extent when the identify answer gave one, else a small box at the tap).
+   * Rejects when Regobs is down and nothing is cached: "unknown" must never be
+   * worded as "no report".
+   */
+  reportRowsNear(at: LatLng, bounds?: ReportBounds): Promise<Record<string, string>>;
+}
+
+export interface ReportBounds {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+}
+
+/** Without an extent: about 1.5 km either way, a small lake or a bay of a large one. */
+const NEAR_LAT_DEG = 0.0135;
+/** With one: a big regulated lake is searched, but never beyond ~15 km of the tap. */
+const MAX_LAT_DEG = 0.135;
+
+/** Where to look for reports about a tapped area, clipped around the tap. */
+export function reportSearchBox(
+  at: LatLng,
+  bounds?: ReportBounds,
+): [number, number, number, number] {
+  const lngScale = 1 / Math.max(0.2, Math.cos((at.lat * Math.PI) / 180));
+  if (!bounds) {
+    const dLng = NEAR_LAT_DEG * lngScale;
+    return [at.lng - dLng, at.lat - NEAR_LAT_DEG, at.lng + dLng, at.lat + NEAR_LAT_DEG];
+  }
+  const dLng = MAX_LAT_DEG * lngScale;
+  return [
+    Math.max(bounds.west, at.lng - dLng),
+    Math.max(bounds.south, at.lat - MAX_LAT_DEG),
+    Math.min(bounds.east, at.lng + dLng),
+    Math.min(bounds.north, at.lat + MAX_LAT_DEG),
+  ];
+}
+
 export function registerIceObservationsApi(
   app: FastifyInstance,
   opts: IceObservationsApiOptions = {},
-): void {
+): IceObservationsService {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const now = opts.now ?? Date.now;
   const status = opts.status;
-  const cache = new Map<string, Cached>();
+  const cache = new LruMap<string, Cached>(100);
+  const flights = new SingleFlight<string, RegobsRegistration[]>();
   status?.register(PROBE, 'NVE Regobs (ice observations)', 'Hunting & fishing');
 
   const search = async (bbox: [number, number, number, number]): Promise<RegobsRegistration[]> => {
@@ -258,6 +307,40 @@ export function registerIceObservationsApi(
     return records;
   };
 
+  /**
+   * One snapped cell's reports, newest first. Shared by the marker layer and the
+   * weakened-ice card so a tap on a lake reuses the cell its markers loaded.
+   * A failed search with a cached copy answers with the copy (`stale`).
+   */
+  const cellFeatures = async (
+    queryBbox: [number, number, number, number],
+  ): Promise<{ data: IceObservationsResponse; stale: boolean }> => {
+    const key = queryBbox.join(',');
+    const cached = cache.get(key);
+    if (cached && now() - cached.at < CACHE_TTL_MS) return { data: cached.data, stale: false };
+    try {
+      const registrations = await flights.run(key, () => search(queryBbox));
+      const seen = new Set<number>();
+      const features = registrations
+        .map((registration) => iceObservationFeature(registration, now()))
+        .filter((feature): feature is IceObservationFeature => feature !== null)
+        .filter((feature) => {
+          if (seen.has(feature.properties.regId)) return false;
+          seen.add(feature.properties.regId);
+          return true;
+        })
+        .sort((a, b) => Date.parse(b.properties.observedAt) - Date.parse(a.properties.observedAt));
+      const data: IceObservationsResponse = { type: 'FeatureCollection', features };
+      cache.set(key, { at: now(), data });
+      status?.record(PROBE, true);
+      return { data, stale: false };
+    } catch (err) {
+      status?.record(PROBE, false, 'unreachable');
+      if (cached) return { data: cached.data, stale: true };
+      throw err;
+    }
+  };
+
   app.get<{ Querystring: { bbox?: string } }>(
     `/api/overlay/${ICE_OBSERVATIONS_ID}/features`,
     async (request, reply) => {
@@ -266,46 +349,39 @@ export function registerIceObservationsApi(
       // Snap outwards to a shared quarter-degree cell: nearby pans and clients
       // share one response, and an edge observation can never be omitted by a
       // rounded cache key because the upstream query covers the whole cell.
-      const queryBbox = snapLabelBbox(bbox);
-      const key = queryBbox.join(',');
-      const cached = cache.get(key);
-      if (cached && now() - cached.at < CACHE_TTL_MS) {
-        return reply.header('cache-control', 'public, max-age=300').send(cached.data);
-      }
       try {
-        const registrations = await search(queryBbox);
-        const seen = new Set<number>();
-        const features = registrations
-          .map((registration) => iceObservationFeature(registration, now()))
-          .filter((feature): feature is IceObservationFeature => feature !== null)
-          .filter((feature) => {
-            if (seen.has(feature.properties.regId)) return false;
-            seen.add(feature.properties.regId);
-            return true;
-          })
-          .sort(
-            (a, b) => Date.parse(b.properties.observedAt) - Date.parse(a.properties.observedAt),
-          );
-        const data: IceObservationsResponse = { type: 'FeatureCollection', features };
-        // Avoid an unbounded map when a server process survives a long season
-        // of pans. Oldest insertion is the least valuable cache cell.
-        if (cache.size >= 100) cache.delete(cache.keys().next().value as string);
-        cache.set(key, { at: now(), data });
-        status?.record(PROBE, true);
+        const { data, stale } = await cellFeatures(snapLabelBbox(bbox));
+        if (stale) {
+          return reply
+            .header('warning', '110 - "stale Regobs response"')
+            .header('cache-control', 'public, max-age=60')
+            .send(data);
+        }
         return reply
           .header('cache-control', 'public, max-age=300, stale-if-error=86400')
           .send(data);
       } catch (err) {
         request.log.warn({ err, bbox }, 'Regobs ice-observation search failed');
-        status?.record(PROBE, false, 'unreachable');
-        if (cached) {
-          return reply
-            .header('warning', '110 - "stale Regobs response"')
-            .header('cache-control', 'public, max-age=60')
-            .send(cached.data);
-        }
         return reply.code(502).send({ error: 'ice observations are unavailable right now' });
       }
     },
   );
+
+  return {
+    async reportRowsNear(at, bounds) {
+      const box = reportSearchBox(at, bounds);
+      const { data } = await cellFeatures(snapLabelBbox(box));
+      const [w, s, e, n] = box;
+      const newest = data.features.find(
+        ({
+          geometry: {
+            coordinates: [lng, lat],
+          },
+        }) => {
+          return lng >= w && lng <= e && lat >= s && lat <= n;
+        },
+      );
+      return latestIceReportRows(newest ? { ...newest.properties } : null);
+    },
+  };
 }

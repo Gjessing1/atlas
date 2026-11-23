@@ -617,6 +617,25 @@ export function sortByDistance(features: IdentifyFeature[], at: LatLng): Identif
     .map((entry) => entry.feature);
 }
 
+/** How long a card waits for another source's rows before answering without them. */
+export const IDENTIFY_EXTRA_TIMEOUT_MS = 4_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 export function registerIdentifyRoute(ctx: OverlayContext): void {
   const { app, byId, fetchImpl } = ctx;
 
@@ -793,6 +812,16 @@ export function registerIdentifyRoute(ctx: OverlayContext): void {
     // with more symbols on it than the card has rows, and "3 more within 60 m"
     // is the difference between a card that is wrong and one that is brief.
     const omitted = Math.max(0, widest.length - sorted.length);
+    const extra = ctx.identifyExtras[layer.meta.id];
+    if (extra && results[0]) {
+      const rows = await withTimeout(extra(at, sorted[0]!.bounds), IDENTIFY_EXTRA_TIMEOUT_MS).catch(
+        (err: unknown) => {
+          request.log.warn({ err, layer: layer.meta.id }, 'identify extra rows failed');
+          return null;
+        },
+      );
+      if (rows) results[0] = { ...results[0], ...rows };
+    }
     return {
       results,
       ...(distances.some((d) => d !== null) ? { distancesM: distances } : {}),

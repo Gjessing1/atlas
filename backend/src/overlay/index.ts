@@ -52,6 +52,7 @@ export function registerOverlayApi(app: FastifyInstance, opts: OverlayApiOptions
     env,
     cacheDir: opts.cacheDir,
     record: (layerId, ok, detail) => status?.record(probeId(layerId), ok, detail),
+    identifyExtras: opts.identifyExtras ?? {},
   };
 
   // Public catalog: LayerMeta only — never the upstream config. `labels` is

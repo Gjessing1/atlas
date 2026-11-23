@@ -78,8 +78,10 @@ export const MAP_PROFILES: readonly MapProfile[] = [
     // Groomed ski tracks are what the Ski preset is for, so start them on.
     // `terrain-slope` (the avalanche-steepness surface) stays *offered* but off
     // by default — it is visually noisy and only wanted when investigating a
-    // slope for avalanche risk, not as a permanent basemap.
-    defaultLayers: ['trails-ski'],
+    // slope for avalanche risk, not as a permanent basemap. The day's
+    // avalanche *forecast* is the opposite: a few coarse regions, and the one
+    // answer a tour depends on, so it starts on.
+    defaultLayers: ['trails-ski', 'avalanche-danger'],
   },
   {
     // Fish & Hunt expresses no travel mode (`routing: null`, like Ski/Explore) —

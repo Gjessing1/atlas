@@ -846,6 +846,187 @@ test('Curiosities draws public toilets and says whether one is shut for winter',
   await expect(identify).toContainText('Fv5724 (Oldedalsvegen)');
 });
 
+test('Ski draws Varsom avalanche danger and a tap reads the forecast', async ({ page }) => {
+  const region = (name: string, level: number) => ({
+    regionId: level ? 3011 : 3045,
+    name,
+    regionType: level ? 'A' : 'B',
+    level,
+    color: level ? '#ff9900' : '#8a8f98',
+    levelText: level ? String(level) : '',
+    mainText: level ? 'Avoid steep wind-loaded slopes.' : '',
+    problems: level ? 'Wind drifted snow (slab avalanches)' : '',
+    day: '2026-02-15',
+    publishedAt: '',
+    url: `https://www.varsom.no/snoskred/varsling/varsel/${encodeURIComponent(name)}/2026-02-15`,
+  });
+  const square = (west: number): GeoJSON.Polygon => ({
+    type: 'Polygon',
+    coordinates: [
+      [
+        [west, 59.8],
+        [west + 0.4, 59.8],
+        [west + 0.4, 60.2],
+        [west, 60.2],
+        [west, 59.8],
+      ],
+    ],
+  });
+  await page.route('**/api/layers**', (route) =>
+    route.fulfill({
+      json: {
+        layers: [
+          {
+            id: 'avalanche-danger',
+            rev: 1,
+            title: 'Avalanche danger',
+            description: 'Varsom',
+            group: 'Terrain',
+            attribution: '© NVE / Varsom.no',
+            maxzoom: 18,
+            defaultOpacity: 1,
+            identify: false,
+            profiles: ['ski', 'hiking'],
+            vector: true,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/overlay/avalanche-danger/features**', (route) =>
+    route.fulfill({
+      json: {
+        type: 'FeatureCollection',
+        features: [
+          { type: 'Feature', geometry: square(9.4), properties: region('Oslo', 0) },
+          { type: 'Feature', geometry: square(10), properties: region('Tromsø', 3) },
+        ],
+      },
+    }),
+  );
+
+  await page.goto('/#map=8/60/10');
+  await waitForMap(page);
+  // Default-on in Ski: no layer switch needed.
+  await pickProfile(page, 'Ski');
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window.__atlasMap!.getStyle().sources['atlas-avalanche-danger'] as {
+              data?: { features?: unknown[] };
+            }
+          )?.data?.features?.length ?? 0,
+      ),
+    )
+    .toBe(2);
+
+  const canvas = (await page.locator('canvas').first().boundingBox())!;
+  const rated = await project(page, 60.1, 10.3);
+  const drawnAt = ([x, y]: [number, number]) =>
+    page.evaluate(
+      ([px, py]) =>
+        window
+          .__atlasMap!.queryRenderedFeatures([px!, py!], {
+            layers: ['atlas-avalanche-danger-fill'],
+          })
+          .map((feature) => feature.properties['name'] as string),
+      [x, y],
+    );
+  await expect.poll(() => drawnAt(rated)).toEqual(['Tromsø']);
+  await page.mouse.click(canvas.x + rated[0], canvas.y + rated[1]);
+  const identify = page.getByTestId('place-card-identify');
+  await expect(identify).toContainText('Avalanche danger');
+  await expect(identify).toContainText('3 – Considerable');
+  await expect(identify).toContainText('Wind drifted snow');
+  await page.locator('.place-card').getByRole('button', { name: 'Close' }).click();
+
+  // An unrated region still answers, and never as "safe".
+  const unrated = await project(page, 60.1, 9.6);
+  await expect.poll(() => drawnAt(unrated)).toEqual(['Oslo']);
+  await page.mouse.click(canvas.x + unrated[0], canvas.y + unrated[1]);
+  await expect(identify).toContainText('Not rated');
+});
+
+test('stacked ice reports at one spot are all listed, newest first', async ({ page }) => {
+  const report = (regId: number, observedAt: string, label: string) => ({
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [10, 60] },
+    properties: {
+      regId,
+      kind: 'ice',
+      label,
+      observedAt,
+      age: 'recent',
+      ageText: '3 d',
+      observedEpochS: Math.floor(Date.parse(observedAt) / 1000),
+      markerColor: '#0f9f9a',
+      symbol: '◆',
+      sourceUrl: `https://www.regobs.no/registration/${regId}`,
+    },
+  });
+  await page.route('**/api/layers**', (route) =>
+    route.fulfill({
+      json: {
+        layers: [
+          {
+            id: 'ice-observations',
+            rev: 1,
+            title: 'Ice observations',
+            description: 'Latest Regobs observations',
+            group: 'Water & depth',
+            attribution: 'NVE Regobs',
+            minzoom: 7,
+            maxzoom: 18,
+            defaultOpacity: 1,
+            identify: false,
+            profiles: ['fishing', 'hunting', 'ski'],
+            vector: true,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/overlay/ice-observations/features**', (route) =>
+    route.fulfill({
+      json: {
+        type: 'FeatureCollection',
+        features: [
+          report(1, '2026-01-02T10:00:00+01:00', 'Ice hazard'),
+          report(2, '2026-01-19T10:00:00+01:00', 'Ice conditions'),
+        ],
+      },
+    }),
+  );
+  await page.goto('/#map=12/60/10');
+  await waitForMap(page);
+  await pickProfile(page, 'Fish & Hunt');
+  const marker = await project(page, 60, 10);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        ([x, y]) =>
+          window.__atlasMap!.queryRenderedFeatures(
+            [
+              [x! - 10, y! - 10],
+              [x! + 10, y! + 10],
+            ],
+            { layers: ['atlas-ice-observations-dot'] },
+          ).length,
+        marker,
+      ),
+    )
+    .toBe(2);
+  const canvas = (await page.locator('canvas').first().boundingBox())!;
+  await page.mouse.click(canvas.x + marker[0], canvas.y + marker[1]);
+  const identify = page.getByTestId('place-card-identify');
+  await expect(identify).toContainText('2026-01-19 10:00');
+  await expect(identify).toContainText('2026-01-02 10:00');
+  const text = (await identify.textContent()) ?? '';
+  expect(text.indexOf('2026-01-19')).toBeLessThan(text.indexOf('2026-01-02'));
+});
+
 test('Fish & Hunt shows live ice times and saves a permit as a filled area', async ({ page }) => {
   await page.route('**/api/layers**', (route) =>
     route.fulfill({

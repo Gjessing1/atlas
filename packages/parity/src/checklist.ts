@@ -300,6 +300,32 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     },
   },
   {
+    id: 'map-locate-two-step',
+    surface: 'map',
+    capability: 'Show my position with one tap, then zoom in close with a second',
+    web: { file: 'apps/web/src/MapView.tsx', contains: 'locateTapZoom' },
+    android: { file: 'apps/android/App.tsx', contains: 'locateTapZoom' },
+    note: 'One rule in @atlas/core (`locateTapZoom`, `centredOn`): the first tap reveals and centres the position at the current zoom, a second tap while centred zooms to street level, and the button never hides the dot. The web knows "centred" from the MapLibre control’s lock; Android from the settled camera within a thumb’s width of the fix.',
+  },
+  {
+    id: 'map-avalanche-danger',
+    surface: 'map',
+    capability: 'See and identify NVE Varsom’s daily avalanche danger level per region',
+    web: {
+      file: 'apps/web/src/map/useAvalancheDangerLayer.ts',
+      contains: 'useAvalancheDangerLayer',
+    },
+    android: {
+      file: 'apps/android/src/layers/useAvalancheDanger.ts',
+      contains: 'useAvalancheDanger',
+    },
+    route: {
+      file: 'backend/src/avalanche-api.ts',
+      contains: '/api/overlay/${AVALANCHE_DANGER_ID}/features',
+    },
+    note: 'Both clients draw the same server-normalized regions (EAWS colours, level badge) and word a tap with the shared avalancheDangerIdentify. An unrated region is an outline whose tap says why, never a blank that reads as safe.',
+  },
+  {
     id: 'map-lightning-observations',
     surface: 'map',
     capability: 'See and identify Frost lightning over selectable 1 h, 12 h or 24 h windows',

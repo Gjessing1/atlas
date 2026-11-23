@@ -126,6 +126,7 @@ import {
 } from './map/useWeatherGridLayers.js';
 import { useWeatherMapLayer } from './map/useWeatherMapLayer.js';
 import { useWeatherWarningsLayer } from './map/useWeatherWarningsLayer.js';
+import { useAvalancheDangerLayer } from './map/useAvalancheDangerLayer.js';
 import { useLightningLayer } from './map/useLightningLayer.js';
 import { useTransitVehicleLayer } from './map/useTransitVehicleLayer.js';
 import { usePinLabelLayer } from './map/usePinLabelLayer.js';
@@ -505,6 +506,7 @@ export function App() {
   );
   useWeatherValueLabels(map, useWeatherGrid('', weatherMaps, valueViewport, valuesOn));
   useWeatherWarningsLayer(map, overlays);
+  useAvalancheDangerLayer(map, overlays);
   const lightningOn = overlays.some((overlay) => overlay.meta.id === LIGHTNING_OBSERVATIONS_ID);
   const auroraOn = overlays.some((overlay) => overlay.meta.id === AURORA_FORECAST_ID);
   const skyLayers = useSkyLayers('', auroraOn);

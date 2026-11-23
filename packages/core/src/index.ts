@@ -63,3 +63,4 @@ export {
   type LngLatBbox,
   type Ring,
 } from './geoproject.js';
+export { centredOn, LOCATE_CLOSE_ZOOM, locateTapZoom, metresPerPixel } from './locate.js';

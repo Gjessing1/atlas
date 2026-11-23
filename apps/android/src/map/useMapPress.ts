@@ -2,7 +2,7 @@ import type { NavController } from '@atlas/app-hooks';
 import {
   haversineM,
   huntingFieldIdentify,
-  iceObservationIdentify,
+  iceObservationsIdentify,
   identifyOverlays,
   POI_LAYER_IDS,
   PUBLIC_TOILETS_ID,
@@ -16,6 +16,8 @@ import {
   type SearchResult,
 } from '@atlas/core';
 import {
+  AVALANCHE_DANGER_ID,
+  avalancheDangerIdentify,
   LIGHTNING_OBSERVATIONS_ID,
   lightningIdentify,
   WEATHER_WARNINGS_ID,
@@ -37,6 +39,7 @@ import { TRANSIT_VEHICLES_ID } from '../layers/useTransitVehicles';
 import type { RoutePlanner } from '../routing/useRoute';
 import type { DestinationTarget } from '../ui/DestinationCard';
 import {
+  AVALANCHE_DANGER_LAYER_IDS,
   HUNT_FIELDS_FILL_LAYER_ID,
   ICE_OBSERVATION_LAYER_IDS,
   PUBLIC_TOILET_LAYER_IDS,
@@ -326,6 +329,7 @@ export function useMapPress({
               transitVehicleHits,
               warningHits,
               lightningHits,
+              avalancheHits,
               leading,
             ] = await Promise.all([
               identifyOverlays(
@@ -346,13 +350,14 @@ export function useMapPress({
               query(vectorOn(TRANSIT_VEHICLES_ID), TRANSIT_VEHICLE_LAYER_IDS),
               query(vectorOn(WEATHER_WARNINGS_ID), WEATHER_WARNING_LAYER_IDS),
               query(vectorOn(LIGHTNING_OBSERVATIONS_ID), LIGHTNING_LAYER_IDS),
+              query(vectorOn(AVALANCHE_DANGER_ID), AVALANCHE_DANGER_LAYER_IDS),
               leadingRef.current?.({ lat, lng }).catch(() => []) ?? Promise.resolve([]),
             ]);
             // Local groups lead: they are what the user aimed at, and the
             // server rows are ambient context for the same point.
             const groups = [
               ...leading,
-              iceObservationIdentify(hitProps(iceHits)),
+              ...iceObservationsIdentify((iceHits ?? []).map((hit) => hit.properties)),
               speedCameraIdentify(hitProps(cameraHits)),
               trafficIdentify(hitProps(trafficHits)),
               transitVehicleIdentify(hitProps(transitVehicleHits)),
@@ -361,6 +366,7 @@ export function useMapPress({
               publicToiletIdentify(hitProps(toiletHits)),
               weatherWarningIdentify(hitProps(warningHits)),
               lightningIdentify(hitProps(lightningHits)),
+              avalancheDangerIdentify(hitProps(avalancheHits)),
               ...serverGroups,
             ].filter((group): group is OverlayIdentifyGroup => group !== null);
             if (tap === tapSeq.current) showIdentify({ lat, lng }, groups, tapToleranceM(zoom));

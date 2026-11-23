@@ -4,7 +4,10 @@ import {
   basemapVisible,
   IDENTIFY_CARD_ROWS,
   formatIceObservationTime,
+  iceObservationAgeText,
   iceObservationIdentify,
+  iceObservationsIdentify,
+  latestIceReportRows,
   iceObservationsUrl,
   identifyCardGroups,
   identifyCardLines,
@@ -506,5 +509,51 @@ describe('local overlay identify groups', () => {
       },
     });
     expect(iceObservationIdentify({ label: 'Ice', observedAt: '' })).toBeNull();
+  });
+
+  it('says how old a report is in the unit that matters', () => {
+    const now = Date.parse('2026-01-20T12:00:00Z');
+    const ago = (h: number) => iceObservationAgeText(now - h * 3_600_000, now);
+    expect([ago(0.2), ago(5), ago(30), ago(13 * 24), ago(20 * 24)]).toEqual([
+      'now',
+      '5 h',
+      '1 d',
+      '13 d',
+      '2 w',
+    ]);
+  });
+
+  it('lists every report stacked under a tap, newest first, once each', () => {
+    const report = (regId: number, observedAt: string) => ({
+      regId,
+      label: 'Ice conditions',
+      observedAt,
+      sourceUrl: `https://www.regobs.no/registration/${regId}`,
+    });
+    const groups = iceObservationsIdentify([
+      report(1, '2026-01-01T10:00:00Z'),
+      report(3, '2026-01-15T10:00:00Z'),
+      report(1, '2026-01-01T10:00:00Z'),
+      null,
+      report(2, '2026-01-10T10:00:00Z'),
+    ]);
+    expect(groups.map((g) => g.properties['Regobs'])).toEqual([
+      'https://www.regobs.no/registration/3',
+      'https://www.regobs.no/registration/2',
+      'https://www.regobs.no/registration/1',
+    ]);
+    const many = Array.from({ length: 9 }, (_, i) => report(i, `2026-01-0${i + 1}T10:00:00Z`));
+    expect(iceObservationsIdentify(many)).toHaveLength(5);
+  });
+
+  it('never words a missing report as safe ice', () => {
+    expect(latestIceReportRows(null)['Last reported']).toMatch(/not safe ice/);
+    expect(
+      latestIceReportRows({
+        observedAt: '2026-01-18T09:30:00+01:00',
+        ageText: 'now',
+        label: 'Open water',
+      }),
+    ).toEqual({ 'Last reported': '2026-01-18 09:30 +01:00 · just now · Open water' });
   });
 });

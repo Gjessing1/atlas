@@ -11,7 +11,10 @@ import type { ActiveOverlay } from './useOverlayLayers.js';
 const SOURCE_ID = 'atlas-ice-observations';
 const DOT = 'atlas-ice-observations-dot';
 const SYMBOL = 'atlas-ice-observations-symbol';
-const ALL_LAYERS = [DOT, SYMBOL];
+const AGE = 'atlas-ice-observations-age';
+const ALL_LAYERS = [DOT, SYMBOL, AGE];
+/** Close enough that a lake's reports are apart; further out the labels are clutter. */
+const AGE_MINZOOM = 11;
 
 /** Hit-test layers shared with the single map identify pass. */
 export const ICE_OBSERVATION_IDENTIFY_LAYERS = [SYMBOL, DOT];
@@ -29,9 +32,9 @@ const viewport = (map: maplibregl.Map): LngLatBbox => {
 
 /**
  * Rolling Regobs ice markers for the settled viewport. Report kind is the
- * centre symbol; marker colour follows Iskart's observation-age bands. The
- * exact submitted timestamp and report details are handled by the shared
- * `iceObservationIdentify` builder on tap.
+ * centre symbol; marker colour follows Iskart's observation-age bands, and
+ * from z11 the age itself is written beside it. A tap lists every report
+ * stacked there (`iceObservationsIdentify`), newest first.
  */
 export function useIceObservationsLayer(
   map: maplibregl.Map | null,
@@ -81,6 +84,8 @@ export function useIceObservationsLayer(
           type: 'circle',
           source: SOURCE_ID,
           minzoom,
+          // Newest on top: a stack of reports at one spot shows its latest colour.
+          layout: { 'circle-sort-key': ['get', 'observedEpochS'] },
           paint: {
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 7, 12, 10, 16, 12],
             'circle-color': ['get', 'markerColor'],
@@ -101,6 +106,7 @@ export function useIceObservationsLayer(
             'text-size': ['interpolate', ['linear'], ['zoom'], 7, 10, 12, 13, 16, 15],
             'text-allow-overlap': true,
             'text-ignore-placement': true,
+            'symbol-sort-key': ['get', 'observedEpochS'],
           },
           paint: {
             'text-color': '#ffffff',
@@ -109,10 +115,34 @@ export function useIceObservationsLayer(
             'text-opacity': opacity,
           },
         });
+        map.addLayer({
+          id: AGE,
+          type: 'symbol',
+          source: SOURCE_ID,
+          minzoom: Math.max(minzoom, AGE_MINZOOM),
+          layout: {
+            'text-field': ['get', 'ageText'],
+            'text-font': ['Noto Sans Bold'],
+            'text-size': 11,
+            'text-anchor': 'left',
+            'text-offset': [1.1, 0],
+            'text-optional': true,
+            // Lower keys are placed first, so the newest report's age wins
+            // where a stack's labels collide.
+            'symbol-sort-key': ['-', 0, ['get', 'observedEpochS']],
+          },
+          paint: {
+            'text-color': '#1f2328',
+            'text-halo-color': '#ffffff',
+            'text-halo-width': 1.4,
+            'text-opacity': opacity,
+          },
+        });
       } else {
         map.setPaintProperty(DOT, 'circle-opacity', opacity);
         map.setPaintProperty(DOT, 'circle-stroke-opacity', opacity);
         map.setPaintProperty(SYMBOL, 'text-opacity', opacity);
+        if (map.getLayer(AGE)) map.setPaintProperty(AGE, 'text-opacity', opacity);
       }
     };
 

@@ -40,9 +40,30 @@ export interface IceObservationProperties {
   observer?: string;
   summary?: string;
   age: IceObservationAge;
+  /** Short age drawn beside the marker ("5 h", "3 d", "2 w"), as of the response. */
+  ageText: string;
+  /**
+   * Observation time in epoch seconds: the draw-order key, so the newest of a
+   * stack of reports at one spot is the marker on top and the label placed.
+   */
+  observedEpochS: number;
   markerColor: string;
   symbol: string;
   sourceUrl: string;
+}
+
+/**
+ * How old a report is, short enough to sit beside a marker. Hours under a day,
+ * days under two weeks, then weeks — the resolution that matters when deciding
+ * whether a report still describes today's ice.
+ */
+export function iceObservationAgeText(observedAtMs: number, nowMs: number): string {
+  const hours = Math.max(0, (nowMs - observedAtMs) / 3_600_000);
+  if (hours < 1) return 'now';
+  if (hours < 24) return `${Math.floor(hours)} h`;
+  const days = hours / 24;
+  if (days < 14) return `${Math.floor(days)} d`;
+  return `${Math.floor(days / 7)} w`;
 }
 
 export interface IceObservationFeature {
@@ -540,6 +561,60 @@ export function iceObservationIdentify(
   if (summary) rows['Details'] = summary;
   if (source) rows['Regobs'] = source;
   return { title: str(properties['label']) ?? 'Ice observation', properties: rows };
+}
+
+/** Most reports one tap lists; a lake with a season of reports would otherwise fill the card. */
+export const ICE_OBSERVATIONS_PER_TAP = 5;
+
+/**
+ * Every Regobs report under a tap, newest first, as one group each. Reports
+ * filed at the same spot draw as one stacked marker, so the first one hit is an
+ * arbitrary pick — and the older report it hides may be the one that matters.
+ */
+export function iceObservationsIdentify(
+  hits: readonly (Record<string, unknown> | null | undefined)[],
+): OverlayIdentifyGroup[] {
+  const seen = new Set<unknown>();
+  const unique = hits.filter((props): props is Record<string, unknown> => {
+    if (!props) return false;
+    const id = props['regId'] ?? props['sourceUrl'];
+    if (id === undefined || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  const time = (props: Record<string, unknown>) => Date.parse(String(props['observedAt'] ?? ''));
+  return unique
+    .sort((a, b) => (time(b) || 0) - (time(a) || 0))
+    .slice(0, ICE_OBSERVATIONS_PER_TAP)
+    .map((props) => iceObservationIdentify(props))
+    .filter((group): group is OverlayIdentifyGroup => group !== null);
+}
+
+/**
+ * What the newest Regobs report near a weakened-ice tap adds to that card.
+ * NVE's polygon is a static hazard map; this is the field evidence beside it.
+ * `null` when the search found nothing — said in words, because no report is
+ * the common case and must not read as "safe".
+ */
+export function latestIceReportRows(
+  properties: Record<string, unknown> | null,
+): Record<string, string> {
+  if (!properties) {
+    return { 'Last reported': 'No Regobs ice report here in 90 days — that is not safe ice' };
+  }
+  const observed = formatIceObservationTime(properties['observedAt']);
+  const age = str(properties['ageText']);
+  const parts = [
+    observed,
+    age && (age === 'now' ? 'just now' : `${age} ago`),
+    str(properties['label']),
+  ];
+  const rows: Record<string, string> = { 'Last reported': parts.filter(Boolean).join(' · ') };
+  const summary = str(properties['summary']);
+  if (summary) rows['Report says'] = summary;
+  const source = str(properties['sourceUrl']);
+  if (source) rows['Report'] = source;
+  return rows;
 }
 
 /**

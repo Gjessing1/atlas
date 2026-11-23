@@ -3,7 +3,11 @@ import {
   type OverlayEntry,
   type OverlayPreferences,
 } from '@atlas/app-hooks';
-import { LIGHTNING_OBSERVATIONS_ID, WEATHER_WARNINGS_ID } from '@atlas/conditions';
+import {
+  AVALANCHE_DANGER_ID,
+  LIGHTNING_OBSERVATIONS_ID,
+  WEATHER_WARNINGS_ID,
+} from '@atlas/conditions';
 import {
   jsonSetting,
   layerOptionSignature,
@@ -38,6 +42,7 @@ const RENDERABLE_VECTOR_IDS = new Set([
   STARLINK_ID,
   WEATHER_WARNINGS_ID,
   LIGHTNING_OBSERVATIONS_ID,
+  AVALANCHE_DANGER_ID,
 ]);
 
 /**

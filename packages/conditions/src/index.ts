@@ -154,3 +154,17 @@ export {
   type StandSitWindow,
   type StandWatchOptions,
 } from './standwatch.js';
+export {
+  AVALANCHE_DANGER_COLORS,
+  AVALANCHE_DANGER_ID,
+  AVALANCHE_DANGER_NAMES,
+  avalancheDangerIdentify,
+  avalancheLevel,
+  nextDay,
+  normalizeVarsom,
+  norwegianDay,
+  varsomRegionUrl,
+  varsomRing,
+  type AvalancheDangerLevel,
+  type AvalancheRegionProperties,
+} from './avalanche.js';

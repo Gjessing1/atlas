@@ -1,6 +1,6 @@
 import {
   huntingFieldIdentify,
-  iceObservationIdentify,
+  iceObservationsIdentify,
   identifyOverlays,
   layerOptionSignature,
   overlayTileUrl,
@@ -11,7 +11,11 @@ import {
   roadWeatherIdentify,
 } from '@atlas/core';
 import type { OverlayEntry } from '@atlas/app-hooks';
-import { lightningIdentify, weatherWarningIdentify } from '@atlas/conditions';
+import {
+  avalancheDangerIdentify,
+  lightningIdentify,
+  weatherWarningIdentify,
+} from '@atlas/conditions';
 import { transitVehicleIdentify } from '@atlas/transit';
 import type { OverlayIdentifyGroup, OverlayLabelsResponse } from '@atlas/core';
 import type maplibregl from 'maplibre-gl';
@@ -25,6 +29,7 @@ import { TRAFFIC_IDENTIFY_LAYERS } from './useTrafficLayer.js';
 import { ROAD_WEATHER_IDENTIFY_LAYERS } from './useRoadWeatherLayer.js';
 import { TRANSIT_VEHICLE_IDENTIFY_LAYERS } from './useTransitVehicleLayer.js';
 import { WEATHER_WARNING_IDENTIFY_LAYERS } from './useWeatherWarningsLayer.js';
+import { AVALANCHE_DANGER_IDENTIFY_LAYERS } from './useAvalancheDangerLayer.js';
 import { LIGHTNING_IDENTIFY_LAYERS } from './useLightningLayer.js';
 
 /** Shared empty payload for a label source before its first fetch lands. */
@@ -395,7 +400,9 @@ export function useOverlayIdentify(
         return;
       }
       const local = [
-        iceObservationIdentify(drawn(ICE_OBSERVATION_IDENTIFY_LAYERS)),
+        ...iceObservationsIdentify(
+          hits(ICE_OBSERVATION_IDENTIFY_LAYERS).map((feature) => feature.properties),
+        ),
         speedCameraIdentify(drawn(SPEED_CAMERA_IDENTIFY_LAYERS)),
         trafficIdentify(drawn(TRAFFIC_IDENTIFY_LAYERS)),
         roadWeatherIdentify(drawn(ROAD_WEATHER_IDENTIFY_LAYERS)),
@@ -403,6 +410,7 @@ export function useOverlayIdentify(
         huntingFieldIdentify(drawn([HUNTING_FIELDS_FILL_LAYER])),
         publicToiletIdentify(drawn(PUBLIC_TOILET_IDENTIFY_LAYERS)),
         weatherWarningIdentify(drawn(WEATHER_WARNING_IDENTIFY_LAYERS)),
+        avalancheDangerIdentify(drawn(AVALANCHE_DANGER_IDENTIFY_LAYERS)),
         lightningIdentify(drawn(LIGHTNING_IDENTIFY_LAYERS)),
       ].filter((group): group is OverlayIdentifyGroup => group !== null);
       // Served same-origin, so the shared helper needs no origin prefix. The

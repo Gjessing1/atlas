@@ -33,8 +33,10 @@ import {
 import {
   atlasRouteUrl,
   bboxContains,
+  centredOn,
   clampExploreRadiusM,
   haversineM,
+  locateTapZoom,
   mapProfile,
   mapProfileForRouting,
   poiTilesUrl,
@@ -110,6 +112,7 @@ import { useSpeedCameras } from './src/layers/useSpeedCameras';
 import { useTraffic } from './src/layers/useTraffic';
 import { useRoadWeather } from './src/layers/useRoadWeather';
 import { useWeatherLayers, useWeatherWarnings } from './src/layers/useWeatherLayers';
+import { useAvalancheDanger } from './src/layers/useAvalancheDanger';
 import { useTransitVehicles } from './src/layers/useTransitVehicles';
 import { useOverlayLabels } from './src/layers/useOverlayLabels';
 import { PotentialPill, potentialPillVisible } from './src/layers/PotentialPill';
@@ -667,6 +670,7 @@ function AppInner() {
   // while one is on, plus MET's warnings — the same catalog rows as the web.
   const weatherLayers = useWeatherLayers(overlays, serverOrigin, camera.mapViewport);
   const weatherWarnings = useWeatherWarnings(overlays, serverOrigin);
+  const avalancheDanger = useAvalancheDanger(overlays, serverOrigin);
   const weatherTitle = overlays.find((overlay) => overlay.meta.weather)?.meta.title ?? '';
   const timeDockOn = Boolean(weatherLayers.maps.layerId) || lightningOn || auroraOn;
   const mapDockOn = timeDockOn || overlaysCtl.poiOn;
@@ -1412,9 +1416,11 @@ function AppInner() {
     [savePermit],
   );
 
-  // Recentre on the user's position. While navigating this re-engages the
-  // follow camera after a manual pan; when idle it's a one-shot fly-to that
-  // also reveals the location puck.
+  // The my-position button. While navigating it re-engages the follow camera
+  // after a manual pan. Idle, it follows `locateTapZoom`: the first tap reveals
+  // the puck and centres it at the current zoom; a second tap, with the map
+  // still centred on you, flies in close. Both are one-shot fly-tos, so the
+  // camera never locks and fights a pan.
   const locate = useCallback(async () => {
     if (following) {
       resumeFollow();
@@ -1425,14 +1431,21 @@ function AppInner() {
       if (!fg.granted) return;
       setShowPuck(true);
       const cur = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const here = { lat: cur.coords.latitude, lng: cur.coords.longitude };
+      const view = viewRef.current;
+      const zoom = view
+        ? locateTapZoom({ showing: showPuck, centred: centredOn(view, here), zoom: view.zoom })
+        : undefined;
       cameraRef.current?.flyTo({
-        center: [cur.coords.longitude, cur.coords.latitude],
+        center: [here.lng, here.lat],
         duration: 700,
+        // Omitted (not `undefined`) unless it changes, so the native stop keeps the zoom.
+        ...(zoom !== undefined && view && zoom !== view.zoom ? { zoom } : {}),
       });
     } catch {
       // Location unavailable — nothing to recentre on.
     }
-  }, [following, resumeFollow]);
+  }, [following, resumeFollow, showPuck, viewRef]);
 
   const useMapCenterForSatellite = useCallback(() => {
     const center = viewRef.current?.center ?? DEFAULT_VIEW.center;
@@ -1536,6 +1549,7 @@ function AppInner() {
         transitVehicles={transitVehicles}
         weather={weatherLayers}
         weatherWarnings={weatherWarnings}
+        avalancheDanger={avalancheDanger}
         chromeLift={weatherDockLift}
         spots={spotsOpen ? bestSpots.spots : EMPTY_SPOTS}
         exploreResults={exploreResults}

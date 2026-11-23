@@ -151,6 +151,11 @@ const WEATHER_ANCHOR_ID = 'atlas-weather-anchor';
 const WEATHER_ANCHOR_LAYER_ID = 'atlas-weather-anchor-layer';
 const EMPTY_WEATHER_ANCHOR: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 const EMPTY_TRACKS: TrackGeometry = { type: 'FeatureCollection', features: [] };
+/** A region's level badge or area answers a tap. */
+export const AVALANCHE_DANGER_LAYER_IDS = [
+  'atlas-avalanche-danger-badge',
+  'atlas-avalanche-danger-fill',
+];
 /** A warning's badge or area answers a tap. */
 export const WEATHER_WARNING_LAYER_IDS = [
   'atlas-weather-warnings-badge',
@@ -328,6 +333,8 @@ interface MapSceneProps {
   weather: WeatherLayers;
   /** MET's warning areas while that layer is on. */
   weatherWarnings: VectorOverlayData | null;
+  /** NVE Varsom's avalanche danger regions while that layer is on. */
+  avalancheDanger: VectorOverlayData | null;
   /** How far the weather dock lifts the scale bar and compass off the bottom edge. */
   chromeLift: number;
   /** Numbered "best spots in view" markers; empty while the shortlist is closed. */
@@ -421,6 +428,7 @@ export function MapScene({
   transitVehicles,
   weather,
   weatherWarnings,
+  avalancheDanger,
   chromeLift,
   spots,
   exploreResults,
@@ -753,6 +761,88 @@ export function MapScene({
               </RasterSource>
             ))
           : null}
+        {!inPip && avalancheDanger ? (
+          <GeoJSONSource id="atlas-avalanche-danger" data={avalancheDanger.data}>
+            {/* Unrated regions keep a zero-opacity fill so a tap can still say
+              "not rated" — an empty outline must never read as "safe". */}
+            <Layer
+              type="fill"
+              id="atlas-avalanche-danger-fill"
+              filter={['!=', ['get', 'badge'], true]}
+              paint={{
+                'fill-color': ['get', 'color'],
+                // `zoom` must be the top-level interpolation; a `case` around it
+                // is rejected and the whole layer silently fails to add.
+                'fill-opacity': [
+                  'interpolate',
+                  ['linear'],
+                  ['zoom'],
+                  4,
+                  ['case', ['>', ['get', 'level'], 0], 0.4 * avalancheDanger.opacity, 0],
+                  12,
+                  ['case', ['>', ['get', 'level'], 0], 0.15 * avalancheDanger.opacity, 0],
+                ],
+              }}
+            />
+            <Layer
+              type="line"
+              id="atlas-avalanche-danger-line"
+              filter={['!=', ['get', 'badge'], true]}
+              paint={{
+                'line-color': ['case', ['>', ['get', 'level'], 0], '#3b3f45', ['get', 'color']],
+                'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.8, 10, 1.6],
+                'line-dasharray': [3, 2],
+                'line-opacity': 0.8 * avalancheDanger.opacity,
+              }}
+            />
+            <Layer
+              type="circle"
+              id="atlas-avalanche-danger-badge"
+              filter={['==', ['get', 'badge'], true]}
+              paint={{
+                'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 9, 8, 13],
+                'circle-color': ['get', 'color'],
+                'circle-stroke-color': '#1f2328',
+                'circle-stroke-width': 1.5,
+                'circle-opacity': avalancheDanger.opacity,
+              }}
+            />
+            <Layer
+              type="symbol"
+              id="atlas-avalanche-danger-badge-text"
+              filter={['==', ['get', 'badge'], true]}
+              layout={{
+                'text-field': ['get', 'levelText'],
+                'text-font': ['Noto Sans Bold'],
+                'text-size': ['interpolate', ['linear'], ['zoom'], 3, 12, 8, 16],
+                'text-allow-overlap': true,
+                'text-ignore-placement': true,
+              }}
+              paint={{
+                'text-color': ['case', ['>=', ['get', 'level'], 4], '#ffffff', '#1f2328'],
+              }}
+            />
+            <Layer
+              type="symbol"
+              id="atlas-avalanche-danger-badge-label"
+              filter={['==', ['get', 'badge'], true]}
+              minzoom={6}
+              layout={{
+                'text-field': ['get', 'name'],
+                'text-font': ['Noto Sans Bold'],
+                'text-size': 12,
+                'text-anchor': 'top',
+                'text-offset': [0, 1.2],
+                'text-optional': true,
+              }}
+              paint={{
+                'text-color': '#1f2328',
+                'text-halo-color': '#ffffff',
+                'text-halo-width': 1.5,
+              }}
+            />
+          </GeoJSONSource>
+        ) : null}
         {!inPip && weatherWarnings ? (
           <GeoJSONSource id="atlas-weather-warnings" data={weatherWarnings.data}>
             <Layer
@@ -1024,6 +1114,8 @@ export function MapScene({
               type="circle"
               id="atlas-ice-observations-dot"
               minzoom={7}
+              // Newest on top: a stack of reports at one spot shows its latest colour.
+              layout={{ 'circle-sort-key': ['get', 'observedEpochS'] }}
               paint={{
                 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 7, 12, 10, 16, 12],
                 'circle-color': ['get', 'markerColor'],
@@ -1043,11 +1135,33 @@ export function MapScene({
                 'text-size': ['interpolate', ['linear'], ['zoom'], 7, 10, 12, 13, 16, 15],
                 'text-allow-overlap': true,
                 'text-ignore-placement': true,
+                'symbol-sort-key': ['get', 'observedEpochS'],
               }}
               paint={{
                 'text-color': '#ffffff',
                 'text-halo-color': 'rgba(0,0,0,0.18)',
                 'text-halo-width': 0.7,
+                'text-opacity': iceObservations.opacity,
+              }}
+            />
+            {/* The age beside each marker from z11; the newest wins a collision. */}
+            <Layer
+              type="symbol"
+              id="atlas-ice-observations-age"
+              minzoom={11}
+              layout={{
+                'text-field': ['get', 'ageText'],
+                'text-font': ['Noto Sans Bold'],
+                'text-size': 11,
+                'text-anchor': 'left',
+                'text-offset': [1.1, 0],
+                'text-optional': true,
+                'symbol-sort-key': ['-', 0, ['get', 'observedEpochS']],
+              }}
+              paint={{
+                'text-color': '#1f2328',
+                'text-halo-color': '#ffffff',
+                'text-halo-width': 1.4,
                 'text-opacity': iceObservations.opacity,
               }}
             />

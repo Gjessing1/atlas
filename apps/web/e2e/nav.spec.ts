@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { encodeShape, mockRouting, project, startNavigationFromCard, waitForMap } from './helpers';
+import {
+  cameraState,
+  encodeShape,
+  mockRouting,
+  project,
+  startNavigationFromCard,
+  waitForMap,
+} from './helpers';
 
 /**
  * Turn-by-turn web navigation: geolocation is mocked at the browser level and
@@ -9,6 +16,33 @@ import { encodeShape, mockRouting, project, startNavigationFromCard, waitForMap 
 test.use({
   geolocation: { latitude: 59.91, longitude: 10.75 },
   permissions: ['geolocation'],
+});
+
+test('my-position: first tap centres at the same zoom, second zooms in, dot stays', async ({
+  page,
+}) => {
+  await page.goto('/#map=10/59.6/10.2');
+  await waitForMap(page);
+  const locate = page.getByRole('button', { name: 'Find my location' });
+
+  await locate.click();
+  await expect(page.locator('.maplibregl-user-location-dot')).toBeVisible();
+  await expect
+    .poll(async () => {
+      const { lat, lng } = await cameraState(page);
+      return Math.abs(lat - 59.91) < 0.001 && Math.abs(lng - 10.75) < 0.001;
+    })
+    .toBe(true);
+  expect((await cameraState(page)).zoom).toBeCloseTo(10, 1);
+
+  await locate.click();
+  await expect.poll(async () => (await cameraState(page)).zoom).toBeCloseTo(16, 1);
+
+  // A third tap must not toggle tracking off (MapLibre's stock cycle did).
+  await locate.click();
+  await page.waitForTimeout(800);
+  await expect(page.locator('.maplibregl-user-location-dot')).toBeVisible();
+  expect((await cameraState(page)).zoom).toBeCloseTo(16, 1);
 });
 
 test('Explorer mode follows live GPS without creating a route', async ({ page, context }) => {

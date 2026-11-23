@@ -35,30 +35,12 @@ the map you read before going out; batch two makes Drive correct in winter. Plan
 
 ### 1.1 Batch one — winter safety on the map
 
-- [ ] **Avalanche danger from NVE Varsom, distinct from steepness.** The Ski profile shows
-      slope steepness (`terrain-slope`), which says where an avalanche *can* run, never whether
-      today is dangerous. Show the day's forecast danger level (1–5) per warning region as a
-      layer offered in Ski, with tap answering region, level, the main avalanche problem and
-      the forecast's validity, plus a link to varsom.no. Norway-only; a region with no forecast
-      says so instead of drawing nothing.
+Avalanche danger (Varsom), ice-report ages and the two-step location button shipped in v0.269.0.
 
-- [ ] **Ice reports that say how old they are without a tap, and a weakened-ice tap that says
-      what was last reported there.** The Ice observations layer is the same Regobs feed Iskart
-      (iskart.no) draws: shape is report type, colour is age, the exact time is on the card.
-      Remaining: a short age label on each marker at close zoom ("2 d", "3 w"); several
-      reports stacked on one spot all listed on tap, newest first; and a tap on NVE's
-      weakened-ice polygon naming the newest Regobs report nearby (date, type, link) — or
-      saying none in 90 days, which is not the same as safe ice.
-
-- [ ] **The location button: first tap shows where I am, second tap brings me close.** Today
-      web's first click zooms in and a second click *turns tracking off and hides the dot*;
-      Android always flies to the position at the current zoom. On both: the first tap shows
-      the dot and centres it without changing zoom; a second tap while centred zooms in
-      (≈z16) on the position. While navigating the button keeps re-engaging follow.
-
-- [ ] **Live grooming status** (probe first, ship only if there is a usable API). Colour
-      `piste:type=nordic` tracks by time since grooming (for example under 2 h, under 24 h),
-      if Skisporet.no offers an accessible API — not yet checked.
+- [ ] **Live grooming status — blocked on data access.** Colour `piste:type=nordic` tracks by
+      time since grooming (for example under 2 h, under 24 h). Checked 2026-11-23: Skisporet is
+      now Sporet, whose grooming reports sit behind a private, undocumented API with no open
+      licence (DATA-SOURCES.md). Needs a data agreement with Sporet (Skiforeningen) first.
 
 ### 1.2 Batch two — Drive right in winter
 

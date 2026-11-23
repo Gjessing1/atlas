@@ -21,7 +21,18 @@ export interface OverlayApiOptions {
   env?: Record<string, string | undefined>;
   /** Health registry: each configured layer is a probed source. */
   status?: StatusRegistry;
+  /**
+   * Extra card rows for a layer's nearest identify answer, by layer id —
+   * evidence another source holds about the same spot (the newest Regobs ice
+   * report on a weakened-ice polygon). A rejection or timeout adds nothing.
+   */
+  identifyExtras?: Record<string, IdentifyExtra>;
 }
+
+export type IdentifyExtra = (
+  at: { lat: number; lng: number },
+  bounds?: { west: number; south: number; east: number; north: number },
+) => Promise<Record<string, string>>;
 
 /**
  * Per-registration state the tile, identify and label routes share. Built once
@@ -38,4 +49,5 @@ export interface OverlayContext {
   cacheDir: string;
   /** Records upstream reachability for a layer on the status page. */
   record(layerId: string, ok: boolean, detail?: string): void;
+  identifyExtras: Record<string, IdentifyExtra>;
 }

@@ -4,6 +4,7 @@ import {
   iceObservationFeature,
   iceObservationLayerMeta,
   registerIceObservationsApi,
+  reportSearchBox,
 } from './ice-observations-api.js';
 import { registerOverlayApi } from './overlay/index.js';
 
@@ -178,5 +179,78 @@ describe('ice observation catalog row', () => {
     expect(meta.profiles).toEqual(['fishing', 'hunting', 'ski']);
     expect(meta.coverageNote).toContain('green 0–2 days');
     expect(meta.coverageNote).toContain('never safe ice');
+  });
+});
+
+describe('the newest report on a tapped weakened-ice area', () => {
+  const regobs = (records: unknown[]) =>
+    vi.fn(
+      async () => new Response(JSON.stringify(records), { status: 200 }),
+    ) as unknown as typeof fetch;
+
+  it('labels every marker with its age', () => {
+    expect(
+      iceObservationFeature(
+        {
+          RegId: 1,
+          DtObsTime: '2026-01-17T12:00:00Z',
+          ObsLocation: { Latitude: 60, Longitude: 10 },
+        },
+        NOW,
+      )?.properties.ageText,
+    ).toBe('3 d');
+  });
+
+  it('clips a large area to the tap and uses a small box without one', () => {
+    const [w, s, e, n] = reportSearchBox({ lat: 62, lng: 12 });
+    expect(n - s).toBeCloseTo(0.027);
+    expect(e - w).toBeGreaterThan(n - s); // longitude degrees are short up here
+    const big = reportSearchBox({ lat: 62, lng: 12 }, { west: 0, south: 50, east: 30, north: 70 });
+    expect(big[3] - big[1]).toBeCloseTo(0.27);
+    const lake = reportSearchBox(
+      { lat: 62, lng: 12 },
+      { west: 11.95, south: 61.98, east: 12.1, north: 62.05 },
+    );
+    expect(lake).toEqual([11.95, 61.98, 12.1, 62.05]);
+  });
+
+  it('names the newest report inside the area, or says there is none', async () => {
+    const app = Fastify();
+    const service = registerIceObservationsApi(app, {
+      now: () => NOW,
+      fetchImpl: regobs([
+        // Newest, but outside the tapped lake.
+        {
+          RegId: 3,
+          DtObsTime: '2026-01-20T08:00:00Z',
+          ObsLocation: { Latitude: 62.2, Longitude: 12 },
+        },
+        {
+          RegId: 2,
+          DtObsTime: '2026-01-18T09:30:00+01:00',
+          ObsLocation: { Latitude: 62.001, Longitude: 12.001 },
+          IceThickness: { IceThicknessSum: 0.12 },
+        },
+      ]),
+    });
+    const rows = await service.reportRowsNear({ lat: 62, lng: 12 });
+    expect(rows).toEqual({
+      'Last reported': '2026-01-18 09:30 +01:00 · 2 d ago · Ice conditions',
+      'Report says': '12 cm total ice',
+      Report: 'https://www.regobs.no/registration/2',
+    });
+
+    const empty = registerIceObservationsApi(Fastify(), { now: () => NOW, fetchImpl: regobs([]) });
+    expect((await empty.reportRowsNear({ lat: 62, lng: 12 }))['Last reported']).toMatch(
+      /not safe ice/,
+    );
+  });
+
+  it('rejects rather than claiming "no report" when Regobs is down', async () => {
+    const service = registerIceObservationsApi(Fastify(), {
+      now: () => NOW,
+      fetchImpl: vi.fn(async () => new Response('', { status: 503 })) as unknown as typeof fetch,
+    });
+    await expect(service.reportRowsNear({ lat: 62, lng: 12 })).rejects.toThrow();
   });
 });

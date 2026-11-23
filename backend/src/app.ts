@@ -43,6 +43,11 @@ import { registerTerrainApi, type TerrainApiOptions } from './terrain-api.js';
 import { registerUpdatesApi } from './updates-api.js';
 import { registerInaturApi, type InaturApiOptions } from './inatur-api.js';
 import {
+  avalancheDangerLayerMeta,
+  registerAvalancheApi,
+  type AvalancheApiOptions,
+} from './avalanche-api.js';
+import {
   iceObservationLayerMeta,
   registerIceObservationsApi,
   type IceObservationsApiOptions,
@@ -131,6 +136,7 @@ export interface AppOptions {
   inaturApi?: InaturApiOptions;
   /** Test seams for the public NVE Regobs ice-observation feed. */
   iceObservationsApi?: IceObservationsApiOptions;
+  avalancheApi?: AvalancheApiOptions;
   satellitesApi?: SatellitesApiOptions;
   /** Test seams for the Høydedata elevation proxy. */
   elevationApi?: Pick<ElevationApiOptions, 'fetchImpl' | 'userAgent'>;
@@ -688,6 +694,12 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     });
   }
 
+  // Rolling Regobs markers: a viewport-scoped vector feed, kept separate from
+  // the static weakened-ice WMS so a mapped hazard can never masquerade as a
+  // current field observation. Registered before the overlay API because a
+  // weakened-ice tap borrows it: the card names the newest report on that spot.
+  const iceObservations = registerIceObservationsApi(app, { status, ...opts.iceObservationsApi });
+
   // Overlay layer catalog + WMS tile/identify proxy. The tile cache lives on
   // its own disposable path — wiping it only costs re-fetches.
   const overlayLayers = registerOverlayApi(app, {
@@ -702,18 +714,18 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       ...traffic.metas,
       transitVehicleLayerMeta(),
       iceObservationLayerMeta(),
+      avalancheDangerLayerMeta(),
       satellitesLayerMeta(),
       starlinkLayerMeta(),
       ...weatherLayerMetas(opts.weatherMapsApi?.frostClientId),
       ...derivedLayerMetas(),
     ],
+    identifyExtras: { 'ice-weak': (at, bounds) => iceObservations.reportRowsNear(at, bounds) },
     ...opts.overlayApi,
   });
 
-  // Rolling Regobs markers: a viewport-scoped vector feed, kept separate from
-  // the static weakened-ice WMS so a mapped hazard can never masquerade as a
-  // current field observation.
-  registerIceObservationsApi(app, { status, ...opts.iceObservationsApi });
+  // NVE Varsom's daily avalanche danger per region: one country-sized feed.
+  registerAvalancheApi(app, { status, ...opts.avalancheApi });
 
   // Orbital elements, cached on this instance's behalf. The only layer whose
   // positions the *client* computes: the backend is a compliant proxy in front
