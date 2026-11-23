@@ -21,16 +21,85 @@ code must keep obeying moves to a design doc first — [ARCHITECTURE.md](./ARCHI
 
 ## Inbox — untriaged
 
-- [ ] weakened ice, surface date of last observation and date.
-- [ ] weakened ice, markers of different reports? Looks to be same source as iskart.no?
-- [ ] Panning the map sometimes make icons move in relation the map until we stop, can we make it seem more "attached" ?
-- [ ] Clicking my position button once should reveal the location dot, pressing my position button once more should take the user zoomed in closer with your position centered.
 - [ ] new layer, current sun illumination, ideally with a similar timeline like the animated weather showing its movement around the world for the next 24h
 - [ ] If any api has a tile request limitation for a month or a week, maybe we could implement a counter to track how close we are to the quota?
 
 ---
 
-## 1. Plan & library — hikes, runs, rides and the places between
+## 1. Winter 2026–27 — next up
+
+Season-bound work goes first while it matters: from now until April, avalanche danger, ice and
+winter speed limits are what a trip outdoors or on the road actually depends on. Batch one is
+the map you read before going out; batch two makes Drive correct in winter. Plan & library
+(section 2) follows straight after.
+
+### 1.1 Batch one — winter safety on the map
+
+- [ ] **Avalanche danger from NVE Varsom, distinct from steepness.** The Ski profile shows
+      slope steepness (`terrain-slope`), which says where an avalanche *can* run, never whether
+      today is dangerous. Show the day's forecast danger level (1–5) per warning region as a
+      layer offered in Ski, with tap answering region, level, the main avalanche problem and
+      the forecast's validity, plus a link to varsom.no. Norway-only; a region with no forecast
+      says so instead of drawing nothing.
+
+- [ ] **Ice reports that say how old they are without a tap, and a weakened-ice tap that says
+      what was last reported there.** The Ice observations layer is the same Regobs feed Iskart
+      (iskart.no) draws: shape is report type, colour is age, the exact time is on the card.
+      Remaining: a short age label on each marker at close zoom ("2 d", "3 w"); several
+      reports stacked on one spot all listed on tap, newest first; and a tap on NVE's
+      weakened-ice polygon naming the newest Regobs report nearby (date, type, link) — or
+      saying none in 90 days, which is not the same as safe ice.
+
+- [ ] **The location button: first tap shows where I am, second tap brings me close.** Today
+      web's first click zooms in and a second click *turns tracking off and hides the dot*;
+      Android always flies to the position at the current zoom. On both: the first tap shows
+      the dot and centres it without changing zoom; a second tap while centred zooms in
+      (≈z16) on the position. While navigating the button keeps re-engaging follow.
+
+- [ ] **Live grooming status** (probe first, ship only if there is a usable API). Colour
+      `piste:type=nordic` tracks by time since grooming (for example under 2 h, under 24 h),
+      if Skisporet.no offers an accessible API — not yet checked.
+
+### 1.2 Batch two — Drive right in winter
+
+- [ ] **Verify that Norwegian drives show the official posted limit, where and when it applies.**
+      NVDB `Fartsgrense` (105) shipped in v0.164.0 as authoritative over OSM, but nothing has
+      checked the displayed roundel against the road register since. A quick look on 2026-09-16
+      found these problems:
+
+      - **The Android packs are still stale.** Until 2026-09-16 the backend served a July file
+        with no lane tables, so lane guidance was inert in production. The server file now has a
+        daily change-feed check and bounded automatic rebuild (DATA-SOURCES.md), but the six pack
+        clips (2026-08-06) still have old limits and no lanes, so offline Android has neither.
+      - **Time-dependent limits are not imported.** Type 721 `Fartsgrense, variabel` holds 57
+        stretches over 92 km: winter limits such as 100 km/h from November to April, Oslo's
+        `Miljøfartsgrense`, 30 km/h near schools during school hours, and summer limits. Atlas
+        shows the base limit on those stretches all year.
+      - **A limit change shows up late.** The matcher checks only the route's own vertices
+        (15 m tolerance, 4 m hysteresis) and never densifies the line, so the change appears at
+        the first route vertex after the sign. How far that is on a sparsely noded straight road
+        hasn't been measured. The import also drops NVDB's positioning direction and property
+        13170 `Merknad` (privately signed roads), and whether either affects the result is
+        unchecked.
+
+      Remaining: re-clip the packs. Then compare the shown limit with NVDB along a fixed set of routes (motorway, urban grid,
+      ramps, divided carriageways, a change on a long straight, a 721 stretch) and against
+      uploaded drive logs. Decide how a variable limit presents: apply it inside its date and
+      time window, or show both values. Record NVDB vs OSM-fallback coverage per test route in
+      DATA-SOURCES.md.
+
+- [ ] **Return to the previous profile after navigating a drive.** When the drive ends — arrived
+      or ended early — switch back to the profile that was active before it started (Explore
+      etc.) instead of staying in Drive. A navigation resumed after a crash should still know
+      which profile to return to.
+
+- [ ] **Map icons that stay attached to the map while panning.** Pins and icons sometimes
+      slide against the map during a pan and settle when it stops. Find which layers do it (DOM
+      markers vs. MapLibre symbols, per client) and draw them in the map's own render pass.
+
+---
+
+## 2. Plan & library — hikes, runs, rides and the places between
 
 Atlas should be the place a trip is planned, kept and sent from: draw a route quickly, find it
 again months later, and put it on the watch without opening Garmin Connect. UI and UX carry this
@@ -41,7 +110,7 @@ editing (add/insert/drag/remove, point menu, direct legs, undo/redo) and editing
 line with create-then-confirm-delete replacement shipped in v0.254.0, when the Garmin tab was
 dissolved into Routes & courses, Activities and Places. What remains:
 
-### 1.2 One library for places, tracks, courses and activities
+### 2.1 One library for places, tracks, courses and activities
 
 - [~] **Browse everything saved as one library, by kind, sport and place — not only by folder.**
       Saved places, saved tracks, Garmin courses saved into Atlas and imported activities all
@@ -75,7 +144,7 @@ dissolved into Routes & courses, Activities and Places. What remains:
       library, not Settings, is where a Garmin course or activity is found and acted on, and a
       user test of "find X and start navigating to it" takes ≤ 3 taps from the map.
 
-### 1.3 Garmin — finish the round trip
+### 2.2 Garmin — finish the round trip
 
 Live replacement and EPIX sync checks shipped in v0.255.0: a replacement retained ice skating
 (type 168), queued to the EPIX and appeared there while the original-name copy remained. A
@@ -92,7 +161,7 @@ users to remove the watch copy there. Details and limits: [ARCHITECTURE.md](./AR
 
 ---
 
-## 2. Map profiles — per-activity cartography and layers
+## 3. Map profiles — per-activity cartography and layers
 
 The map profiles (Explore, Drive, Cycle, Hike, Run, Ski, Fish & Hunt) are the one-tap "what am I
 doing now" switch: each sets the default travel mode, appearance, offered overlays and defaults.
@@ -100,7 +169,7 @@ Implementation patterns and upstream constraints live in [ARCHITECTURE.md](./ARC
 [DATA-SOURCES.md](./DATA-SOURCES.md); Norway-only layers follow ARCHITECTURE.md's *Norway-only
 data* rule. The Fish & Hunt surfaces are tracked under N5 below.
 
-### 2.1 Explore — urban signature
+### 3.1 Explore — urban signature
 
 - [ ] **Proper 3D buildings, not the generic extrusion already in Liberty.** The fetched Liberty
       extrusion path exists, but a central-Oslo sample mostly used the stock 4 m fallback. Measure
@@ -109,7 +178,7 @@ data* rule. The Fish & Hunt surfaces are tracked under N5 below.
       performance and navigation-label occlusion on both clients. Consider a Norwegian height
       source only if OSM coverage proves insufficient.
 
-### 2.2 Curiosities — the register profile
+### 3.2 Curiosities — the register profile
 
 The register profile answers "what is out here that I would never have known to look for?"
 
@@ -135,20 +204,13 @@ The register profile answers "what is out here that I would never have known to 
       is the correct and common outcome: show the orbital facts alone rather than a near-miss
       article, and keep the pass/altitude/illumination detail readable with no network.
 
-### 2.3 Ski — winter cartography
-
-- [ ] Add the NVE **Varsom** avalanche danger-level forecast, distinct from steepness.
-
-- [ ] **Live grooming status.** Colour `piste:type=nordic` tracks by time since grooming (for
-      example under 2 h, under 24 h), if Skisporet.no offers an accessible API — not yet checked.
-
-### 2.4 Hike — trail cartography
+### 3.3 Hike — trail cartography
 
 - [ ] **A tuft pattern for marshes (myr), in Hike and Fish & Hunt**, so wet ground reads at a
       glance: a small repeating SVG `fill-pattern`. Wetland is only a colour today — the appearance
       code strips the base style's fill patterns.
 
-### 2.5 Fish & Hunt — field cartography
+### 3.4 Fish & Hunt — field cartography
 
 - [ ] **Clear-cuts and forest edges.** Distinguish clear-cuts (`natural=clearcut` /
       `landuse=logging` in the original sketch — OSM coverage unmeasured) from dense conifer and open
@@ -161,36 +223,10 @@ The register profile answers "what is out here that I would never have known to 
       them (a `GraphicStroke` silently renders a plain line — DATA-SOURCES.md), so this needs OSM
       waterway geometry, drawn in way direction.
 
-### 2.6 Drive — road data and costs
+### 3.5 Drive — road data and costs
 
 Statens vegvesen sources, Norway-only under ARCHITECTURE.md's *Norway-only data* rule. Record what
 each API actually returns in [DATA-SOURCES.md](./DATA-SOURCES.md) once probed.
-
-- [ ] **Verify that Norwegian drives show the official posted limit, where and when it applies.**
-      NVDB `Fartsgrense` (105) shipped in v0.164.0 as authoritative over OSM, but nothing has
-      checked the displayed roundel against the road register since. A quick look on 2026-09-16
-      found these problems:
-
-      - **The Android packs are still stale.** Until 2026-09-16 the backend served a July file
-        with no lane tables, so lane guidance was inert in production. The server file now has a
-        daily change-feed check and bounded automatic rebuild (DATA-SOURCES.md), but the six pack
-        clips (2026-08-06) still have old limits and no lanes, so offline Android has neither.
-      - **Time-dependent limits are not imported.** Type 721 `Fartsgrense, variabel` holds 57
-        stretches over 92 km: winter limits such as 100 km/h from November to April, Oslo's
-        `Miljøfartsgrense`, 30 km/h near schools during school hours, and summer limits. Atlas
-        shows the base limit on those stretches all year.
-      - **A limit change shows up late.** The matcher checks only the route's own vertices
-        (15 m tolerance, 4 m hysteresis) and never densifies the line, so the change appears at
-        the first route vertex after the sign. How far that is on a sparsely noded straight road
-        hasn't been measured. The import also drops NVDB's positioning direction and property
-        13170 `Merknad` (privately signed roads), and whether either affects the result is
-        unchecked.
-
-      Remaining: re-clip the packs. Then compare the shown limit with NVDB along a fixed set of routes (motorway, urban grid,
-      ramps, divided carriageways, a change on a long straight, a 721 stretch) and against
-      uploaded drive logs. Decide how a variable limit presents: apply it inside its date and
-      time window, or show both values. Record NVDB vs OSM-fallback coverage per test route in
-      DATA-SOURCES.md.
 
 - [ ] **Show what the toll roads on a driving route will cost.** Use the toll API to price a
       planned route and show the total with the route summary. `avoidTolls` is only a preference
@@ -224,14 +260,9 @@ each API actually returns in [DATA-SOURCES.md](./DATA-SOURCES.md) once probed.
 - [ ] **Parking from Vegvesen's *parkeringsregisteret*** (open API, documented with Swagger).
       Probe what it publishes and show parking facilities as a Drive layer.
 
-- [ ] **Return to the previous profile after navigating a drive.** When the drive ends — arrived
-      or ended early — switch back to the profile that was active before it started (Explore
-      etc.) instead of staying in Drive. A navigation resumed after a crash should still know
-      which profile to return to.
-
 ---
 
-## 3. Data layers, weather and activities (nodemap-inspired)
+## 4. Data layers, weather and activities (nodemap-inspired)
 
 Atlas borrows nodemap's useful sources and domain calibration, not its infrastructure or UI
 architecture. Endpoint details, exact layer names and gotchas live in
@@ -334,13 +365,13 @@ The Norway-only ranked surfaces and their visible reasoning are specified in
 
 ---
 
-## 4. Engineering health
+## 5. Engineering health
 
 Runs alongside the product tracks, not after them. `DR` labels come from the
 [2026-08-31 architectural review](./reviews/2026-08-31-dan-abramov.md); what it found must be
 preserved is in ARCHITECTURE.md → *What stays as it is*.
 
-### 4.1 Data safety & offline reliability
+### 5.1 Data safety & offline reliability
 
 - [ ] **Stream tiles through uncovered parts of an installed offline area's rectangle.** Region
       packs use square bounds while country data follows the real border; currently the pack's
@@ -348,7 +379,7 @@ preserved is in ARCHITECTURE.md → *What stays as it is*.
       offline tile as a cache miss and fall back to the online basemap when connected, rather
       than letting rectangular pack coverage suppress streaming.
 
-### 4.2 Performance
+### 5.2 Performance
 
 - [~] **Audit every upstream proxy for request storms, and give them one well-behaved client.**
       The POI layer's Overpass proxy (2026-09-19) sent a fresh upstream query for every settled
@@ -392,7 +423,7 @@ preserved is in ARCHITECTURE.md → *What stays as it is*.
       - [ ] Remove synchronous zip primitives and file-format parsing from `useUserData`.
       - [ ] Change coarse full-list refreshes only where profiling proves they are material.
 
-### 4.3 Accessibility & web UX
+### 5.3 Accessibility & web UX
 
 - [ ] **Set an interaction-accessibility baseline for both web and Android.** At 390×844, most web
       controls are below comfortable touch sizes. Standardise 44 CSS px / 48 dp hit areas,
@@ -403,7 +434,7 @@ preserved is in ARCHITECTURE.md → *What stays as it is*.
       is now the most-used place without a non-drag alternative — give `ReorderableList` rows
       TalkBack move-up/move-down `accessibilityActions` and the web rows a keyboard equivalent.
 
-### 4.4 Test & release infrastructure
+### 5.4 Test & release infrastructure
 
 - [ ] **Make a failed CI build impossible to miss.** Add a loud post-deploy smoke step that checks
       the container's `/api/health` `gitSha` against the pushed commit and calls every route added by
@@ -416,7 +447,7 @@ preserved is in ARCHITECTURE.md → *What stays as it is*.
       PostGIS service to CI and make those integration tests required; keep memory tests for the
       fast path.
 
-### 4.5 Code structure
+### 5.5 Code structure
 
 - [ ] **DR6 — Give Android one primary-surface state instead of independent sheet booleans.**
       Define a platform-specific `PrimarySurface` union with payload-bearing variants for menu,
@@ -430,14 +461,14 @@ preserved is in ARCHITECTURE.md → *What stays as it is*.
       - [ ] Android regression coverage proves switching between every primary surface leaves
             exactly one visible.
 
-### 4.6 System health / status (N7)
+### 5.6 System health / status (N7)
 
 - [ ] **Alert rather than wait to be asked.** The sweep now finds a dead upstream within 6 h, but
       only Settings exposes it. After two consecutive failures, send an Android notification or
       show a persistent Settings badge. Include the `potential-cells` census warning from
       `backend/src/potential/health.ts` in the same path.
 
-### 4.7 Host and release chores
+### 5.7 Host and release chores
 
 Work done on the host or in the release pipeline rather than in the code.
 
@@ -505,7 +536,7 @@ Work done on the host or in the release pipeline rather than in the code.
 
 ---
 
-## 5. Later
+## 6. Later
 
 - [ ] i18n (English + Norwegian). DATEX message texts may not be translated under NLOD, so some
       strings remain Norwegian; see [DATA-SOURCES.md](./DATA-SOURCES.md).
