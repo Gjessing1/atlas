@@ -12,6 +12,12 @@ export interface AppVersionResponse {
   /** Server-relative URL of the APK, e.g. "/app/atlas-0.2.0.apk". */
   apkUrl: string;
   bytes: number;
+  /**
+   * SHA-256 of the APK, lowercase hex. The app checks its download against it
+   * (and the size) before handing the file to Android's installer. Absent from
+   * servers that predate in-app installs.
+   */
+  sha256?: string;
 }
 
 // ---- System status (GET /api/status) ----

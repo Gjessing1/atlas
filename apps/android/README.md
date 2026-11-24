@@ -117,8 +117,13 @@ infrastructure/packs/publish-apk.sh <apk> <versionCode> <versionName>
 ```
 
 This copies the APK into `<dataDir>/app/` and writes `version.json`; the backend announces it at
-`/api/app/version`. The app shows its update button when the published `versionCode` is higher
-than the installed one.
+`/api/app/version` (with the APK's size and SHA-256). The app shows its update button when the
+published `versionCode` is higher than the installed one. Since v0.277.0 (runtime 27) the button
+installs in place, as Termnook does: the `appupdate` module downloads the APK, checks its size and
+SHA-256, and commits it to a `PackageInstaller` session pinned to `io.gjessing.atlas`, so Android
+shows its own "Update this app?" prompt. The first time, Android asks the user to allow "Install
+unknown apps" for Atlas; the update carries on by itself when they come back. Binaries before
+runtime 27 still open the APK URL in the browser.
 
 ## Picture-in-picture verification
 

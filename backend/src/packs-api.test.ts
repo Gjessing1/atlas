@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -78,6 +79,19 @@ describe('/api/app/version', () => {
     expect(body.versionName).toBe('0.2.0');
     expect(body.apkUrl).toBe('/app/atlas-0.2.0.apk');
     expect(body.bytes).toBe(9);
+    expect(body.sha256).toBe(createHash('sha256').update('apk-bytes').digest('hex'));
+  });
+
+  it('hashes a republished APK again', async () => {
+    const file = path.join(dataDir, 'app', 'atlas-0.2.0.apk');
+    await writeFile(file, 'apk-bytes-v2');
+    try {
+      const body = (await app.inject({ url: '/api/app/version' })).json<AppVersionResponse>();
+      expect(body.bytes).toBe(12);
+      expect(body.sha256).toBe(createHash('sha256').update('apk-bytes-v2').digest('hex'));
+    } finally {
+      await writeFile(file, 'apk-bytes');
+    }
   });
 
   it('serves only .apk files from the app dir', async () => {

@@ -799,8 +799,9 @@ function StatusSection({ visible }: { visible: boolean }) {
 }
 
 function UpdateSection() {
-  const { current, update, download } = useAppUpdate();
+  const { current, update, phase, progress, error, download } = useAppUpdate();
   const ota = useOtaUpdate();
+  const busy = phase === 'downloading' || phase === 'installing';
   return (
     <View>
       <Text style={styles.muted}>
@@ -808,13 +809,38 @@ function UpdateSection() {
       </Text>
       {update ? (
         // Full APK (native change on the server side — higher versionCode).
-        <View style={styles.buttonRow}>
-          <Pressable style={styles.button} onPress={download} testID="app-update-download">
-            <Text style={styles.buttonText}>
-              Update to {update.versionName} ({mb(update.bytes)})
+        <>
+          <View style={styles.buttonRow}>
+            <Pressable
+              style={styles.button}
+              disabled={busy}
+              onPress={download}
+              testID="app-update-download"
+            >
+              <Text style={styles.buttonText}>
+                {phase === 'downloading'
+                  ? `Downloading ${update.versionName}… ${Math.round(progress * 100)} %`
+                  : phase === 'installing'
+                    ? `Installing ${update.versionName}…`
+                    : `Update to ${update.versionName} (${mb(update.bytes)})`}
+              </Text>
+            </Pressable>
+          </View>
+          {phase === 'permission' ? (
+            <Text style={styles.muted}>
+              Allow Atlas to install apps, then come back — the update starts by itself.
             </Text>
-          </Pressable>
-        </View>
+          ) : null}
+          {phase === 'installing' ? (
+            <Text style={styles.muted}>
+              Confirm in Android&apos;s installer. Atlas closes while it updates; open it again
+              afterwards.
+            </Text>
+          ) : null}
+          {phase === 'error' ? (
+            <Text style={styles.muted}>Update failed: {error}. Tap Update to try again.</Text>
+          ) : null}
+        </>
       ) : null}
       {ota.enabled ? (
         ota.status === 'ready' ? (

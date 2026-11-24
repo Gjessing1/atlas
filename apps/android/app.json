@@ -3,8 +3,8 @@
     "name": "Atlas",
     "slug": "atlas",
     "scheme": "atlas",
-    "version": "0.276.0",
-    "runtimeVersion": "26",
+    "version": "0.277.0",
+    "runtimeVersion": "27",
     "updates": {
       "url": "https://atlas.gjessing.io/api/app/manifest",
       "enabled": true,
@@ -16,7 +16,7 @@
     "userInterfaceStyle": "light",
     "android": {
       "package": "io.gjessing.atlas",
-      "versionCode": 38,
+      "versionCode": 39,
       "permissions": ["android.permission.POST_NOTIFICATIONS"],
       "intentFilters": [
         {

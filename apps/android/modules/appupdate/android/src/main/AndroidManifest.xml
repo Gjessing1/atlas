@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!--
+    Lets Atlas hand its own downloaded update to Android's package installer.
+    The user grants it once ("Install unknown apps"); the installer session is
+    pinned to Atlas's package name and Android refuses an APK signed with any
+    other key, so it can only ever update Atlas itself.
+  -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+  <application>
+    <!-- Not exported: only the installer's PendingIntent from AppUpdateModule reaches it. -->
+    <receiver
+      android:name="io.gjessing.atlas.appupdate.InstallResultReceiver"
+      android:exported="false"
+    />
+  </application>
+</manifest>

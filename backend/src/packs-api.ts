@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import fastifyStatic from '@fastify/static';
@@ -10,6 +11,13 @@ import type {
 } from '@atlas/core';
 import type { FastifyInstance } from 'fastify';
 import { RegionJobError, RegionJobManager, type RegionJobOptions } from './region-jobs.js';
+
+/** SHA-256 of a file as lowercase hex, streamed so a 100 MB APK never sits in memory. */
+async function sha256File(file: string): Promise<string> {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(file)) hash.update(chunk as Buffer);
+  return hash.digest('hex');
+}
 
 /**
  * Offline content for the Android app (Phase 6):
@@ -32,6 +40,10 @@ export async function registerPacksApi(
   const packsDir = path.join(dataDir, 'packs');
   const appDir = path.join(dataDir, 'app');
   const jobs = new RegionJobManager(dataDir, app.log, regionJobOptions);
+  // The phone verifies the APK it downloads against this. Hashing ~100 MB costs
+  // a fraction of a second, once per published file: keyed by name, size and
+  // mtime, so a republished APK is hashed again.
+  let apkHash: { key: string; sha256: Promise<string> } | null = null;
   await jobs.init();
   app.addHook('onClose', () => jobs.close());
 
@@ -112,12 +124,23 @@ export async function registerPacksApi(
       ) {
         throw new Error('version.json missing versionCode/versionName/file');
       }
-      const apk = await stat(path.join(appDir, path.basename(meta.file)));
+      const apkPath = path.join(appDir, path.basename(meta.file));
+      const apk = await stat(apkPath);
+      const key = `${apkPath}:${apk.size}:${apk.mtimeMs}`;
+      if (apkHash?.key !== key) {
+        const sha256 = sha256File(apkPath);
+        // A failed read must not stay cached as the answer for this file.
+        sha256.catch(() => {
+          if (apkHash?.key === key) apkHash = null;
+        });
+        apkHash = { key, sha256 };
+      }
       const response: AppVersionResponse = {
         versionCode: meta.versionCode,
         versionName: meta.versionName,
         apkUrl: `/app/${path.basename(meta.file)}`,
         bytes: apk.size,
+        sha256: await apkHash.sha256,
       };
       return response;
     } catch (err) {
