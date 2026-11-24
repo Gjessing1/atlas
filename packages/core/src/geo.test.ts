@@ -6,6 +6,7 @@ import {
   decodePolyline,
   encodePolyline,
   haversineM,
+  MARKER_SCALE_ICON_SIZE,
   markerScaleForZoom,
   metersPerPixel,
   simplifyLine,
@@ -97,6 +98,14 @@ describe('markerScaleForZoom', () => {
     expect(markerScaleForZoom(16)).toBe(1);
     expect(markerScaleForZoom(7)).toBe(0.5);
     expect(markerScaleForZoom(3)).toBe(0.5);
+  });
+
+  it('matches the icon-size expression the Android pin layer uses', () => {
+    const [, , , z0, s0, z1, s1] = MARKER_SCALE_ICON_SIZE;
+    expect(markerScaleForZoom(z0)).toBe(s0);
+    expect(markerScaleForZoom(z1)).toBe(s1);
+    const mid = (z0 + z1) / 2;
+    expect(markerScaleForZoom(mid)).toBeCloseTo((s0 + s1) / 2);
   });
 
   it('shrinks monotonically between the clamp zooms', () => {

@@ -62,7 +62,12 @@ const API_BASE = 'https://nvdbapiles.atlas.vegvesen.no';
 const X_CLIENT = process.env.NVDB_CLIENT ?? 'atlas-offline-pipeline';
 const PAGE = 1000; // API max page size.
 // egenskap 2021 = the posted limit; 5127 = valid-from date (unused, but the
-// object always carries the limit under 2021).
+// object always carries the limit under 2021). 13170 `Merknad` is deliberately
+// ignored and its rows kept: it only says why the limit exists (privately
+// signed, private road inside a signed zone, private access) — 282 objects,
+// all on private/municipal roads, whose 2021 value is the sign the driver
+// passes. Checked 2026-11-24 against OSM: dropping them would blank 234
+// limits and restore a wrong OSM value (60/80 inside a 30 zone) on 12.
 const EGENSKAP_FARTSGRENSE = 2021;
 // Feltstrekning (616): the field overview aligned with veglenke geometry, not
 // metering direction. V/H suffixes are the standard's explicit left/right

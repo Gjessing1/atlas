@@ -9,9 +9,11 @@ import {
   lightningPulse,
   type LightningResponse,
 } from '@atlas/conditions';
-import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
+import { GeoJSONSource } from '@maplibre/maplibre-react-native';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
+
+import { Layer } from './topLayers';
 
 import type { VectorOverlayData } from '../layers/useVectorOverlay';
 

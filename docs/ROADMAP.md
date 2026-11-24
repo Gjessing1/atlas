@@ -30,8 +30,10 @@ code must keep obeying moves to a design doc first — [ARCHITECTURE.md](./ARCHI
 
 Season-bound work goes first while it matters: from now until April, avalanche danger, ice and
 winter speed limits are what a trip outdoors or on the road actually depends on. Batch one is
-the map you read before going out; batch two makes Drive correct in winter. Plan & library
-(section 2) follows straight after.
+the map you read before going out. Batch two (Drive right in winter) is complete: official
+limits and the profile return shipped in v0.270.0; v0.271.0 confirmed NVDB's `Merknad` note
+changes no shown limit and made Android's pins move with the map. Plan & library (section 2)
+is next.
 
 ### 1.1 Batch one — winter safety on the map
 
@@ -41,18 +43,6 @@ Avalanche danger (Varsom), ice-report ages and the two-step location button ship
       time since grooming (for example under 2 h, under 24 h). Checked 2026-11-23: Skisporet is
       now Sporet, whose grooming reports sit behind a private, undocumented API with no open
       licence (DATA-SOURCES.md). Needs a data agreement with Sporet (Skiforeningen) first.
-
-### 1.2 Batch two — Drive right in winter
-
-Official posted limits (direction, variable limits, sign placement, refreshed packs) and the
-return to the previous profile shipped in v0.270.0.
-
-- [ ] **Check NVDB property 13170 `Merknad` on speed limits (privately signed roads).** The import
-      still drops it, and whether it changes any shown limit is unchecked.
-
-- [ ] **Map icons that stay attached to the map while panning.** Pins and icons sometimes
-      slide against the map during a pan and settle when it stops. Find which layers do it (DOM
-      markers vs. MapLibre symbols, per client) and draw them in the map's own render pass.
 
 ---
 

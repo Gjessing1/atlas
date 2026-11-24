@@ -138,20 +138,40 @@ export function bboxOutlinesFeatureCollection(items: { name: string; bbox: BBox 
 
 // ---- Map marker scaling ----
 
+const MARKER_FULL_ZOOM = 12; // full size from this zoom in
+const MARKER_MIN_ZOOM = 7; // fully shrunk from this zoom out
+const MARKER_MIN_SCALE = 0.5;
+
 /**
  * Screen-size scale factor for place/pin markers at a given zoom. Markers keep
  * full size at city zooms and shrink linearly to half size when zoomed out to
  * region/country level, so a screenful of saved pins doesn't blanket the map.
- * Shared by web (CSS var) and Android (view transform) so both platforms agree.
+ * Web applies it as a CSS var on its DOM markers; Android draws pins as a
+ * symbol layer and uses {@link MARKER_SCALE_ICON_SIZE}, the same curve.
  */
 export function markerScaleForZoom(zoom: number): number {
-  const full = 12; // full size from this zoom in
-  const min = 7; // fully shrunk from this zoom out
-  const minScale = 0.5;
-  if (zoom >= full) return 1;
-  if (zoom <= min) return minScale;
-  return minScale + ((zoom - min) / (full - min)) * (1 - minScale);
+  if (zoom >= MARKER_FULL_ZOOM) return 1;
+  if (zoom <= MARKER_MIN_ZOOM) return MARKER_MIN_SCALE;
+  return (
+    MARKER_MIN_SCALE +
+    ((zoom - MARKER_MIN_ZOOM) / (MARKER_FULL_ZOOM - MARKER_MIN_ZOOM)) * (1 - MARKER_MIN_SCALE)
+  );
 }
+
+/**
+ * {@link markerScaleForZoom} as a MapLibre `icon-size` expression: the style
+ * evaluates it per frame, so a pin layer scales smoothly while zooming instead
+ * of re-rendering the scene at quantized steps.
+ */
+export const MARKER_SCALE_ICON_SIZE: [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  number,
+  number,
+  number,
+  number,
+] = ['interpolate', ['linear'], ['zoom'], MARKER_MIN_ZOOM, MARKER_MIN_SCALE, MARKER_FULL_ZOOM, 1];
 
 /**
  * Web Mercator ground resolution at a latitude and zoom, in metres per pixel.

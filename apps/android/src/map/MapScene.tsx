@@ -4,7 +4,7 @@ import {
   exploreResultsFeatureCollection,
   exploreSpiderLegsFeatureCollection,
   lineStringFeature,
-  markerScaleForZoom,
+  MARKER_SCALE_ICON_SIZE,
   PIN_LABEL_LAYOUT,
   PIN_LABEL_MINZOOM,
   PIN_LABEL_PAINT,
@@ -22,9 +22,8 @@ import {
 import {
   Camera,
   GeoJSONSource,
-  Layer,
+  Images,
   Map as MapLibreMap,
-  Marker,
   NativeUserLocation,
   RasterSource,
   UserLocation,
@@ -65,6 +64,8 @@ import type { RoutePlanner } from '../routing/useRoute';
 import type { TransitPlan } from '../routing/useTransit';
 import type { DestinationTarget } from '../ui/DestinationCard';
 import { PlacePin } from '../ui/icons';
+import { PIN_IMAGE_SCALE, pinImageId, pinImageUri, type PinLook } from './pinImages';
+import { Layer, TopLayer, useTopLayerGeneration } from './topLayers';
 import { useSideInsets } from '../ui/insets';
 import { MapCompass } from './MapCompass';
 import { ScaleBar } from './ScaleBar';
@@ -145,6 +146,46 @@ export const SPEED_CAMERA_LAYER_IDS = [
 
 /** Live DATEX markers hit-tested for their verbatim NPRA message. */
 export const TRAFFIC_LAYER_IDS = ['atlas-traffic-symbol', 'atlas-traffic-dot'];
+
+/** Feature properties of the place-pin source. */
+interface PinProps {
+  image: string;
+  /** 0 a saved place, 1 the selected one, 2 the navigation destination. */
+  rank: number;
+}
+const NAV_DESTINATION_PIN: PinLook = { color: '#16324f', icon: '🏁' };
+/** Tail tip on the coordinate; every pin drawn, as the marker views were. */
+const PIN_LAYOUT: {
+  'icon-image': ['get', string];
+  'icon-anchor': 'bottom';
+  'icon-size': typeof MARKER_SCALE_ICON_SIZE;
+  'icon-allow-overlap': boolean;
+  'icon-ignore-placement': boolean;
+  'icon-pitch-alignment': 'viewport';
+  'icon-rotation-alignment': 'viewport';
+} = {
+  'icon-image': ['get', 'image'],
+  'icon-anchor': 'bottom',
+  'icon-size': MARKER_SCALE_ICON_SIZE,
+  'icon-allow-overlap': true,
+  'icon-ignore-placement': true,
+  'icon-pitch-alignment': 'viewport',
+  'icon-rotation-alignment': 'viewport',
+};
+const PIN_TOP_LAYOUT = { ...PIN_LAYOUT, 'symbol-sort-key': ['get', 'rank'] as ['get', string] };
+
+function pointCollection<P extends GeoJSON.GeoJsonProperties>(
+  points: { at: LatLng; props: P }[],
+): GeoJSON.FeatureCollection<GeoJSON.Point, P> {
+  return {
+    type: 'FeatureCollection',
+    features: points.map(({ at, props }) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [at.lng, at.lat] },
+      properties: props,
+    })),
+  };
+}
 
 export const ROAD_WEATHER_LAYER_IDS = ['atlas-road-weather-symbol', 'atlas-road-weather-dot'];
 const WEATHER_ANCHOR_ID = 'atlas-weather-anchor';
@@ -552,10 +593,8 @@ export function MapScene({
       setSelectedWaypointId(null);
   }, [planning, selectedWaypointId, selectedWaypoint]);
 
-  // Zoom-proportional pin size (web parity, see markerScaleForZoom). Quantized
-  // to 0.05 steps so the continuous region events only re-render on real change.
-  const [markerScale, setMarkerScale] = useState(() => markerScaleForZoom(10));
-  // Scale-bar inputs, quantized for the same reason: zoom to 0.25 (the rounded
+  // Scale-bar inputs, quantized so the continuous region events only re-render
+  // on real change: zoom to 0.25 (the rounded
   // bar length only changes at whole steps anyway) and latitude to 1°, across
   // which cos(lat) moves well under a percent.
   const [scaleAt, setScaleAt] = useState({ lat: DEFAULT_VIEW.center.lat, zoom: 10 });
@@ -565,7 +604,6 @@ export function MapScene({
   // compass takes itself away.
   const [bearing, setBearing] = useState(0);
   const onRegionChange = useCallback((zoom: number, lat: number, mapBearing: number) => {
-    setMarkerScale(Math.round(markerScaleForZoom(zoom) * 20) / 20);
     setScaleAt((cur) => {
       const next = { lat: Math.round(lat), zoom: Math.round(zoom * 4) / 4 };
       return next.lat === cur.lat && next.zoom === cur.zoom ? cur : next;
@@ -586,10 +624,78 @@ export function MapScene({
       cameraRef.current?.easeTo({ center, bearing: 0, pitch: 0, duration: 400 });
     })();
   }, [cameraRef, mapRef]);
-  // Scaling about the bottom-centre keeps the tail tip on the anchored coordinate.
-  const pinScaleStyle = useMemo(
-    () => ({ transform: [{ scale: markerScale }], transformOrigin: '50% 100%' }),
-    [markerScale],
+  // The marker-like layers (see the top group at the end of the map). Pins
+  // scale with zoom in the style itself (MARKER_SCALE_ICON_SIZE), so zooming
+  // no longer re-renders the scene to resize them.
+  const topGeneration = useTopLayerGeneration();
+  const selectedPlaceId = destination?.placeId;
+  const pins = useMemo(() => {
+    const list: { lngLat: [number, number]; look: PinLook; rank: number }[] = [];
+    if (inPip) return list;
+    for (const place of visiblePlaces) {
+      const selected = selectedPlaceId === place.id;
+      list.push({
+        lngLat: [place.lng, place.lat],
+        look: { color: place.color, icon: place.icon, selected },
+        rank: selected ? 1 : 0,
+      });
+    }
+    if (nav.destination) {
+      list.push({
+        lngLat: [nav.destination.lng, nav.destination.lat],
+        look: NAV_DESTINATION_PIN,
+        rank: 2,
+      });
+    }
+    return list;
+  }, [inPip, visiblePlaces, selectedPlaceId, nav.destination]);
+  const placePins = useMemo(
+    (): GeoJSON.FeatureCollection<GeoJSON.Point, PinProps> => ({
+      type: 'FeatureCollection',
+      features: pins.map(({ lngLat, look, rank }) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: lngLat },
+        properties: { image: pinImageId(look), rank },
+      })),
+    }),
+    [pins],
+  );
+  // One style image per distinct look. Rebuilt only when the set of looks
+  // changes, and the native side only decodes ids it has not seen, so adding
+  // a place costs one image, not all of them again.
+  const pinLookKey = [...new Set(placePins.features.map((f) => f.properties.image))].join('\n');
+  const pinImages = useMemo(() => {
+    const images: Record<string, { source: { uri: string; scale: number } }> = {};
+    for (const { look } of pins) {
+      images[pinImageId(look)] ??= { source: { uri: pinImageUri(look), scale: PIN_IMAGE_SCALE } };
+    }
+    return images;
+    // Keyed on the look set alone: `pins` changes identity on every place
+    // edit, but only a new look needs a new image map.
+  }, [pinLookKey]);
+  const markerDots = useMemo((): GeoJSON.FeatureCollection<GeoJSON.Point> => {
+    const dots: { at: LatLng; radius: number; color: string }[] = [];
+    if (!inPip && offlineRegionCorner && !offlineRegionBbox) {
+      dots.push({ at: offlineRegionCorner, radius: 6, color: '#7c3aed' });
+    }
+    // Each via disappears once passed.
+    if (!inPip && nav.destination) {
+      for (const via of nav.viaPoints.slice(nav.state?.viasPassed ?? 0)) {
+        dots.push({ at: via, radius: 4, color: '#1557b0' });
+      }
+    }
+    return pointCollection(dots.map(({ at, ...props }) => ({ at, props })));
+  }, [
+    inPip,
+    offlineRegionCorner,
+    offlineRegionBbox,
+    nav.destination,
+    nav.viaPoints,
+    nav.state?.viasPassed,
+  ]);
+  const navDotData = useMemo(
+    () => pointCollection(navDot ? [{ at: navDot, props: {} }] : []),
+    [navDot],
   );
   // Memoised because it is a source's `data`: rebuilding the collection on every
   // render of the place list would re-upload the geometry on every render too.
@@ -2337,40 +2443,13 @@ export function MapScene({
             <UserLocation heading={following} animated />
           )
         ) : null}
-        {/* Map-anchored nav dot: the honest marker while the follow camera is
-            paused or in overview. Directionless on purpose — the map carries
-            whatever bearing the user left it at, so an arrow drawn here would
-            be rotated twice and point at a road we aren't on. */}
-        {navDot ? (
-          <Marker lngLat={[navDot.lng, navDot.lat]} anchor="center">
-            <View style={[styles.navDot, inPip && styles.navDotPip]} />
-          </Marker>
-        ) : null}
-        {!inPip && offlineRegionCorner && !offlineRegionBbox ? (
-          <Marker lngLat={[offlineRegionCorner.lng, offlineRegionCorner.lat]} anchor="center">
-            <View style={styles.regionCorner} />
-          </Marker>
-        ) : null}
-        {/* Via stops still ahead on a multi-stop trip: dots on the line,
-            quieter than the destination flag; each disappears once passed. */}
-        {!inPip && nav.destination
-          ? nav.viaPoints.slice(nav.state?.viasPassed ?? 0).map((via, i) => (
-              <Marker key={`nav-via-${i}`} lngLat={[via.lng, via.lat]} anchor="center">
-                <View style={styles.navVia} />
-              </Marker>
-            ))
-          : null}
-        {!inPip ? (
-          nav.destination ? (
-            <Marker lngLat={[nav.destination.lng, nav.destination.lat]} anchor="bottom">
-              <View style={pinScaleStyle}>
-                <PlacePin color="#16324f" icon="🏁" />
-              </View>
-            </Marker>
-          ) : destination && destination.showMapMarker !== false ? (
-            // Draggable (long-press + drag) so a picked point can be fine-tuned;
-            // full-size on purpose: the annotation renders to a bitmap, so the
-            // zoom-proportional transform the Markers use wouldn't refresh it.
+        {/* The picked point (no navigation running; the flag is a pin layer
+            below). Draggable (long-press + drag) so it can be fine-tuned. A
+            ViewAnnotation renders to a bitmap that MapLibre draws itself, so
+            it moves with the map; full-size on purpose, as a zoom-scaled view
+            would need a fresh bitmap at every step. */}
+        {!inPip && !nav.destination ? (
+          destination && destination.showMapMarker !== false ? (
             <ViewAnnotation
               id="destination-pin"
               lngLat={[destination.lng, destination.lat]}
@@ -2412,13 +2491,18 @@ export function MapScene({
             />
           </GeoJSONSource>
         ) : null}
-        {/* Names under labelled pins. A symbol layer rather than text inside
-          the marker views, because only a layer goes through MapLibre's
-          collision pass: a dense folder thins its names out zooming out
-          instead of stacking them. Same layout as web (@atlas/core). */}
+        {/* Marker-like layers, kept on top of every overlay (topLayers.tsx).
+          They are drawn by MapLibre itself rather than as Marker views, which
+          MapLibre Native positions after it draws a frame — so the views slid
+          against the map during a pan and settled when it stopped.
+
+          Names under labelled pins: a symbol layer, because only a layer goes
+          through MapLibre's collision pass, so a dense folder thins its names
+          out zooming out instead of stacking them. Same layout as web. */}
         {!inPip && pinLabels.features.length > 0 ? (
           <GeoJSONSource id="atlas-pin-labels" data={pinLabels}>
-            <Layer
+            <TopLayer
+              key={`atlas-pin-labels-${topGeneration}`}
               type="symbol"
               id="atlas-pin-labels"
               minzoom={PIN_LABEL_MINZOOM}
@@ -2427,23 +2511,75 @@ export function MapScene({
             />
           </GeoJSONSource>
         ) : null}
-        {/* Saved places as colour-badged teardrop pins (web-parity markers).
-          The marker view itself never handles touches (they aren't delivered
-          reliably) — taps fall through to the map, and App.onMapPress hit-tests
-          the pins to open the destination card (Navigate / Edit). */}
-        {!inPip
-          ? visiblePlaces.map((place) => (
-              <Marker key={place.id} lngLat={[place.lng, place.lat]} anchor="bottom">
-                <View pointerEvents="none" testID={`place-pin-${place.id}`} style={pinScaleStyle}>
-                  <PlacePin
-                    color={place.color}
-                    icon={place.icon}
-                    selected={destination?.placeId === place.id}
-                  />
-                </View>
-              </Marker>
-            ))
-          : null}
+        {/* Via stops still ahead on a multi-stop trip and the offline-region
+          corner being dragged out: plain dots, quieter than the pins. */}
+        <GeoJSONSource id="atlas-marker-dots" data={markerDots}>
+          <TopLayer
+            key={`atlas-marker-dots-${topGeneration}`}
+            type="circle"
+            id="atlas-marker-dots"
+            paint={{
+              'circle-radius': ['get', 'radius'],
+              'circle-color': ['get', 'color'],
+              'circle-stroke-color': '#ffffff',
+              'circle-stroke-width': 3,
+              'circle-pitch-alignment': 'viewport',
+            }}
+          />
+        </GeoJSONSource>
+        {/* Saved places as colour-badged teardrop pins (web-parity look; the
+          images come from pinImages.ts) and the navigation destination flag.
+          Taps fall through to the map: App.onMapPress hit-tests the pins to
+          open the destination card (Navigate / Edit). The selected pin and the
+          flag sit in a second layer so they are never under another pin. */}
+        <Images images={pinImages} />
+        <GeoJSONSource id="atlas-place-pins" data={placePins}>
+          <TopLayer
+            key={`atlas-place-pins-${topGeneration}`}
+            type="symbol"
+            id="atlas-place-pins"
+            filter={['==', ['get', 'rank'], 0]}
+            layout={PIN_LAYOUT}
+          />
+          <TopLayer
+            key={`atlas-place-pins-top-${topGeneration}`}
+            type="symbol"
+            id="atlas-place-pins-top"
+            filter={['>', ['get', 'rank'], 0]}
+            layout={PIN_TOP_LAYOUT}
+          />
+        </GeoJSONSource>
+        {/* Map-anchored nav dot: the honest marker while the follow camera is
+            paused or in overview. Directionless on purpose — the map carries
+            whatever bearing the user left it at, so an arrow drawn here would
+            be rotated twice and point at a road we aren't on. */}
+        <GeoJSONSource id="atlas-nav-dot" data={navDotData}>
+          <TopLayer
+            key={`atlas-nav-dot-shadow-${topGeneration}`}
+            type="circle"
+            id="atlas-nav-dot-shadow"
+            paint={{
+              'circle-radius': inPip ? 8 : 11,
+              'circle-color': '#000000',
+              'circle-opacity': 0.22,
+              'circle-blur': 0.6,
+              'circle-translate': [0, 1.5],
+              'circle-pitch-alignment': 'viewport',
+            }}
+          />
+          <TopLayer
+            key={`atlas-nav-dot-${topGeneration}`}
+            type="circle"
+            id="atlas-nav-dot"
+            paint={{
+              'circle-radius': inPip ? 5 : 7,
+              'circle-color': '#1a73e8',
+              'circle-stroke-color': '#ffffff',
+              'circle-stroke-width': inPip ? 2 : 3,
+              'circle-pitch-alignment': 'viewport',
+            }}
+          />
+        </GeoJSONSource>
       </MapLibreMap>
 
       {/* Sits where the native bar used to: middle of the bottom edge, between
@@ -2505,38 +2641,5 @@ const styles = StyleSheet.create({
     borderColor: '#9a8abf',
     color: '#20202a',
     padding: 3,
-  },
-  navDot: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: '#1a73e8',
-    borderWidth: 3,
-    borderColor: '#fff',
-    elevation: 4,
-  },
-  navDotPip: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 2,
-  },
-  navVia: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: '#1557b0',
-    borderWidth: 3,
-    borderColor: '#fff',
-    elevation: 3,
-  },
-  regionCorner: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: '#7c3aed',
-    borderWidth: 3,
-    borderColor: '#fff',
-    elevation: 4,
   },
 });
