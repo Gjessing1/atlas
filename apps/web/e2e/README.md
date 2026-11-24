@@ -81,6 +81,12 @@ Observed 2026-10-04: `nav.spec.ts` "navigate to a dropped pin" reached its route
 alternative ETA chip and speed limit, then timed out waiting for `.nav-camera-chip` twice,
 including a single-test rerun. The mocked camera response or its delivery to the session needs
 investigation; do not infer that a route-choice UI failure caused this later assertion.
+Still open on 2026-11-23: deployed v0.269.0 failed this step 5 times out of 5 (`E2E_PORT=3100`
+runs the spec against the deployed build, a quick baseline for "did my change do this?").
+
+The profile switcher is not rendered during guidance, so a test cannot read the trip's profile
+from it. To prove the switch happened, reload mid-trip: the resume card comes up with the switcher
+showing the trip's profile (`an interrupted drive still knows which profile to return to`).
 
 ## Performance measurement (`perf.spec.ts`)
 

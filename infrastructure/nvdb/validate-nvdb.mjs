@@ -17,15 +17,29 @@ const tables = [
   ['lane_segment', 'lane_rtree', 1_000],
   ['camera_point', 'camera_point_rtree', 100],
   ['camera_section', 'camera_section_rtree', 10],
+  ['variable_speed_segment', 'variable_speed_rtree', 40],
 ];
 
-const inspect = (file) => {
+const hasTable = (db, name) =>
+  Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
+
+// The last good file may predate a table; the candidate never may.
+const inspect = (file, { baseline = false } = {}) => {
   const db = new DatabaseSync(file, { readOnly: true });
   try {
     const quick = db.prepare('PRAGMA quick_check').get().quick_check;
     if (quick !== 'ok') throw new Error(`${file}: quick_check returned ${quick}`);
     const counts = {};
+    if (!baseline) {
+      // Losing direction would silently bring back the wrong carriageway's limit.
+      const directional = Number(
+        db.prepare('SELECT count(*) AS count FROM speed_segment WHERE direction <> 0').get().count,
+      );
+      if (directional === 0) throw new Error(`${file}: no one-directional speed limits`);
+      counts.speed_directional = directional;
+    }
     for (const [table, rtree, minimum] of tables) {
+      if (baseline && !hasTable(db, table)) continue;
       const rows = Number(db.prepare(`SELECT count(*) AS count FROM ${table}`).get().count);
       const indexRows = Number(db.prepare(`SELECT count(*) AS count FROM ${rtree}`).get().count);
       if (rows !== indexRows) throw new Error(`${file}: ${table}=${rows}, ${rtree}=${indexRows}`);
@@ -54,9 +68,9 @@ const inspect = (file) => {
 const candidate = inspect(candidatePath);
 let baseline = null;
 if (baselinePath && existsSync(baselinePath)) {
-  baseline = inspect(baselinePath);
+  baseline = inspect(baselinePath, { baseline: true });
   for (const [table] of tables) {
-    if (candidate[table] < baseline[table] * 0.9) {
+    if (baseline[table] !== undefined && candidate[table] < baseline[table] * 0.9) {
       throw new Error(
         `${candidatePath}: ${table} fell from ${baseline[table]} to ${candidate[table]} (>10%)`,
       );

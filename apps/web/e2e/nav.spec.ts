@@ -194,7 +194,7 @@ test('hike guidance shows only the elevation still ahead', async ({ page }) => {
   await expect(profile.locator('.nav-elevation-line')).toHaveCount(1);
 });
 
-test('driving guidance replaces a previously selected Hike map profile', async ({ page }) => {
+test('driving guidance borrows the map profile and returns it to Hike', async ({ page }) => {
   await mockRouting(page);
   await page.goto('/#map=13/59.91/10.75&pin=59.92/10.76');
   await waitForMap(page);
@@ -219,11 +219,43 @@ test('driving guidance replaces a previously selected Hike map profile', async (
 
   await expect(profileSwitch.locator('.profile-switch-trigger')).toHaveAttribute(
     'aria-label',
-    'Map profile: Drive',
+    'Map profile: Hike',
   );
 });
 
-test('plain walking guidance restores Explore instead of retaining Drive', async ({ page }) => {
+test('an interrupted drive still knows which profile to return to', async ({ page }) => {
+  await mockRouting(page);
+  await page.goto('/#map=13/59.91/10.75&pin=59.92/10.76');
+  await waitForMap(page);
+
+  const profileSwitch = page.locator('.profile-switch');
+  const trigger = profileSwitch.locator('.profile-switch-trigger');
+  await trigger.click();
+  await profileSwitch.getByRole('radio', { name: 'Hike' }).click();
+  await expect(trigger).toHaveAttribute('aria-label', 'Map profile: Hike');
+
+  await page.locator('.place-marker').click();
+  await page.getByRole('button', { name: 'Directions' }).click();
+  await page
+    .getByRole('group', { name: 'Routing profile' })
+    .getByRole('button', { name: 'Drive' })
+    .click();
+  await page.getByRole('button', { name: 'Start navigation' }).click();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByRole('button', { name: 'End' })).toBeVisible();
+  // The switcher is hidden during guidance, and the settings write is asynchronous.
+  await page.waitForTimeout(800);
+
+  await page.reload();
+  await waitForMap(page);
+  await expect(page.getByTestId('nav-resume-card')).toBeVisible();
+  await expect(trigger).toHaveAttribute('aria-label', 'Map profile: Drive');
+
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(trigger).toHaveAttribute('aria-label', 'Map profile: Hike');
+});
+
+test('plain walking guidance returns to the profile it started from', async ({ page }) => {
   await mockRouting(page);
   await page.goto('/#map=13/59.91/10.75&pin=59.92/10.76');
   await waitForMap(page);
@@ -244,7 +276,7 @@ test('plain walking guidance restores Explore instead of retaining Drive', async
 
   await expect(profileSwitch.locator('.profile-switch-trigger')).toHaveAttribute(
     'aria-label',
-    'Map profile: Explore',
+    'Map profile: Drive',
   );
 });
 

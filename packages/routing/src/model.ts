@@ -1,6 +1,8 @@
 import type { BBox, LatLng } from '@atlas/core';
 import type { TrackData, TrackPoint } from '@atlas/gpx';
 
+import type { VariableSpeedRule } from './nvdbVariable.js';
+
 /** Routing profiles, mapped to Valhalla costing models in the adapter. */
 export type RoutingProfile = 'car' | 'bike' | 'foot' | 'hike' | 'run';
 
@@ -393,6 +395,10 @@ export interface RouteEnrichmentSegment {
   startM: number;
   endM: number;
   speedLimitKph?: number;
+  /** Time-dependent limits here; which one applies depends on the clock when shown. */
+  variableLimits?: VariableSpeedRule[];
+  /** The register holds conflicting limits here, so none should be shown. */
+  speedLimitUnsure?: boolean;
   tunnel?: boolean;
   roadClass?: string;
   name?: string;

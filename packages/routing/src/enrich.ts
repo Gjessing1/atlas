@@ -6,6 +6,7 @@ import type {
   RoutePath,
   RoutingProfile,
 } from './model.js';
+import { resolveSpeedLimit } from './nvdbVariable.js';
 import type { ValhallaTransport } from './provider.js';
 
 export type { RouteEnrichment, RouteEnrichmentSegment } from './model.js';
@@ -251,15 +252,19 @@ export function enrichmentAt(
 }
 
 /**
- * Posted limit (km/h) at `alongM`, or null where the data has none. Null is a
- * real answer here — "we don't know" — and must be rendered as an absent
- * roundel, not as the previous limit.
+ * Posted limit (km/h) at `alongM` at a given moment, or null where the data has
+ * none or a time-dependent limit may be in force. Null is a real answer here —
+ * "we don't know" — and must be rendered as an absent roundel, not as the
+ * previous limit.
  */
 export function speedLimitKphAt(
   enrichment: RouteEnrichment | null | undefined,
   alongM: number,
+  atMs: number = Date.now(),
 ): number | null {
-  return enrichmentAt(enrichment, alongM)?.speedLimitKph ?? null;
+  const segment = enrichmentAt(enrichment, alongM);
+  if (segment?.speedLimitUnsure) return null;
+  return resolveSpeedLimit(segment?.speedLimitKph, segment?.variableLimits, atMs);
 }
 
 /**

@@ -76,8 +76,10 @@ function openOut(file) {
   if (existsSync(file)) rmSync(file);
   const db = new DatabaseSync(file);
   db.exec(`
-    CREATE TABLE speed_segment (id INTEGER PRIMARY KEY, limit_kph INTEGER NOT NULL, geom TEXT NOT NULL);
+    CREATE TABLE speed_segment (id INTEGER PRIMARY KEY, limit_kph INTEGER NOT NULL, direction INTEGER NOT NULL DEFAULT 0, geom TEXT NOT NULL);
     CREATE VIRTUAL TABLE speed_rtree USING rtree(id, min_lng, max_lng, min_lat, max_lat);
+    CREATE TABLE variable_speed_segment (id INTEGER PRIMARY KEY, limit_kph INTEGER NOT NULL, kind TEXT NOT NULL, direction INTEGER NOT NULL DEFAULT 0, date_from TEXT, date_to TEXT, time_from TEXT, time_to TEXT, weekdays TEXT, note TEXT, geom TEXT NOT NULL);
+    CREATE VIRTUAL TABLE variable_speed_rtree USING rtree(id, min_lng, max_lng, min_lat, max_lat);
     CREATE TABLE lane_segment (id INTEGER PRIMARY KEY, field_codes TEXT NOT NULL, geom TEXT NOT NULL);
     CREATE VIRTUAL TABLE lane_rtree USING rtree(id, min_lng, max_lng, min_lat, max_lat);
     CREATE TABLE camera_point (id INTEGER PRIMARY KEY, name TEXT, bearing_deg REAL, lat REAL NOT NULL, lng REAL NOT NULL);
@@ -104,25 +106,38 @@ const hasTable = (db, name) =>
     db.prepare("SELECT 1 FROM sqlite_master WHERE type IN ('table','view') AND name = ?").get(name),
   );
 
+const hasColumn = (db, table, column) =>
+  db
+    .prepare(`PRAGMA table_info(${table})`)
+    .all()
+    .some((row) => row.name === column);
+
 /** Copy the NVDB speed limits + lanes + cameras covering the region out of the master DB. */
 function importNvdbClip(db, masterFile) {
   const nvdbCameras = []; // NVDB camera positions, for OSM dedup
   if (!masterFile || !existsSync(masterFile)) {
     console.log('    no master nvdb.sqlite — OSM cameras only');
-    return { speed: 0, lanes: 0, points: 0, sections: 0, nvdbCameras };
+    return { speed: 0, variable: 0, lanes: 0, points: 0, sections: 0, nvdbCameras };
   }
   const master = new DatabaseSync(masterFile, { readOnly: true });
   let speed = 0;
+  let variable = 0;
   let lanes = 0;
   let points = 0;
   let sections = 0;
   try {
-    const insSeg = db.prepare('INSERT INTO speed_segment (id, limit_kph, geom) VALUES (?, ?, ?)');
+    const insSeg = db.prepare(
+      'INSERT INTO speed_segment (id, limit_kph, direction, geom) VALUES (?, ?, ?, ?)',
+    );
     const insSegBox = db.prepare(
       'INSERT INTO speed_rtree (id, min_lng, max_lng, min_lat, max_lat) VALUES (?, ?, ?, ?, ?)',
     );
     db.exec('BEGIN');
-    for (const row of clipTable(master, 'speed_segment', 'speed_rtree', ['limit_kph', 'geom'])) {
+    // A master built before direction existed clips as "both ways".
+    const speedCols = hasColumn(master, 'speed_segment', 'direction')
+      ? ['limit_kph', 'direction', 'geom']
+      : ['limit_kph', 'geom'];
+    for (const row of clipTable(master, 'speed_segment', 'speed_rtree', speedCols)) {
       let coords;
       try {
         coords = JSON.parse(row.geom);
@@ -131,9 +146,56 @@ function importNvdbClip(db, masterFile) {
       }
       if (!Array.isArray(coords) || coords.length < 2) continue;
       const b = boundsOf(coords);
-      insSeg.run(row.id, row.limit_kph, row.geom);
+      insSeg.run(row.id, row.limit_kph, row.direction ?? 0, row.geom);
       insSegBox.run(row.id, b.bMinLng, b.bMaxLng, b.bMinLat, b.bMaxLat);
       speed++;
+    }
+
+    if (hasTable(master, 'variable_speed_segment') && hasTable(master, 'variable_speed_rtree')) {
+      const insVariable = db.prepare(
+        `INSERT INTO variable_speed_segment
+           (id, limit_kph, kind, direction, date_from, date_to, time_from, time_to, weekdays, note, geom)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      const insVariableBox = db.prepare(
+        'INSERT INTO variable_speed_rtree (id, min_lng, max_lng, min_lat, max_lat) VALUES (?, ?, ?, ?, ?)',
+      );
+      for (const row of clipTable(master, 'variable_speed_segment', 'variable_speed_rtree', [
+        'limit_kph',
+        'kind',
+        'direction',
+        'date_from',
+        'date_to',
+        'time_from',
+        'time_to',
+        'weekdays',
+        'note',
+        'geom',
+      ])) {
+        let coords;
+        try {
+          coords = JSON.parse(row.geom);
+        } catch {
+          continue;
+        }
+        if (!Array.isArray(coords) || coords.length < 2) continue;
+        const b = boundsOf(coords);
+        insVariable.run(
+          row.id,
+          row.limit_kph,
+          row.kind,
+          row.direction,
+          row.date_from,
+          row.date_to,
+          row.time_from,
+          row.time_to,
+          row.weekdays,
+          row.note,
+          row.geom,
+        );
+        insVariableBox.run(row.id, b.bMinLng, b.bMaxLng, b.bMinLat, b.bMaxLat);
+        variable++;
+      }
     }
 
     if (hasTable(master, 'lane_segment') && hasTable(master, 'lane_rtree')) {
@@ -210,9 +272,9 @@ function importNvdbClip(db, masterFile) {
     master.close();
   }
   console.log(
-    `    NVDB clip: ${speed} speed, ${lanes} lanes, ${points} point cameras, ${sections} sections`,
+    `    NVDB clip: ${speed} speed, ${variable} variable, ${lanes} lanes, ${points} point cameras, ${sections} sections`,
   );
-  return { speed, lanes, points, sections, nvdbCameras };
+  return { speed, variable, lanes, points, sections, nvdbCameras };
 }
 
 /** The next free camera_point id, above every id the NVDB clip used. */

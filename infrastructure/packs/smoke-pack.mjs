@@ -26,7 +26,6 @@ if (!planPath || !packDir) {
 }
 const plan = JSON.parse(readFileSync(planPath, 'utf8'));
 const [minLng, minLat, maxLng, maxLat] = plan.bbox;
-const centre = { lat: (minLat + maxLat) / 2, lng: (minLng + maxLng) / 2 };
 const tool = (id) => plan.tools.find((entry) => entry.id === id).image;
 
 const failures = [];
@@ -72,16 +71,18 @@ function tileFor(zoom, { lat, lng }) {
   return { x, y };
 }
 
-// ---- the basemap: a tile at the region's centre must actually be in there ----
+// ---- the basemap: a tile at the spec's route start must actually be in there ----
 // An out-of-range cut produces a valid archive with no tiles at all, which is
-// the pack that installs and shows an empty map.
+// the pack that installs and shows an empty map. The probe is a point the spec
+// declares to be on a road, not the bbox centre: Nord-Norge's centre is in
+// Sweden, where a Norway-only basemap correctly has no tile.
 await check('basemap', () =>
   withPmtiles(path.join(packDir, 'basemap.pmtiles'), async (archive) => {
     const header = await archive.getHeader();
     const zoom = Math.min(12, header.maxZoom);
-    const { x, y } = tileFor(zoom, centre);
+    const { x, y } = tileFor(zoom, plan.region.smoke.route.from);
     const tile = await archive.getZxy(zoom, x, y);
-    if (!tile?.data?.byteLength) throw new Error(`no tile at ${zoom}/${x}/${y} (region centre)`);
+    if (!tile?.data?.byteLength) throw new Error(`no tile at ${zoom}/${x}/${y} (route start)`);
     return `z${header.minZoom}-${header.maxZoom}, ${tile.data.byteLength} B at ${zoom}/${x}/${y}`;
   }),
 );

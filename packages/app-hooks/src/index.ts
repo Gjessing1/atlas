@@ -104,6 +104,7 @@ export {
   type NavResumeTarget,
   type ResumableTrip,
 } from './useNavResume.js';
+export { useNavProfileReturn, type NavProfileReturnInput } from './useNavProfileReturn.js';
 export {
   useNavAddStop,
   NAV_STOP_CATEGORIES,

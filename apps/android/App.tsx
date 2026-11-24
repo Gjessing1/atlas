@@ -13,6 +13,7 @@ import {
   useVehicleProfile,
   usePinLabels,
   useTransitPreferences,
+  useNavProfileReturn,
   useNavResume,
   usePotential,
   useRoutePlanPersistence,
@@ -38,7 +39,6 @@ import {
   haversineM,
   locateTapZoom,
   mapProfile,
-  mapProfileForRouting,
   poiTilesUrl,
   PUBLIC_TOILETS_ID,
   resolveInaturOffer,
@@ -247,14 +247,6 @@ function AppInner() {
   // The active profile and quick overlay state are device-local; the preferred
   // switcher layout syncs and is shared by Settings and the one-tap controls.
   const profiles = useMapProfile(data);
-  // Navigation's route mode owns the matching map cartography. A Drive trip
-  // cannot retain Hike styling just because that was the previous activity;
-  // plain Walk uses the general-purpose Explore map.
-  useEffect(() => {
-    if (nav.activity !== 'guidance') return;
-    const next = mapProfileForRouting(nav.profile);
-    if (next && next.id !== profiles.profile.id) profiles.setProfile(next.id);
-  }, [nav.activity, nav.profile, profiles.profile.id, profiles.setProfile]);
   const profilePreferences = useMapProfilePreferences(data);
   const overlaysCtl = useOverlays(
     data,
@@ -759,6 +751,15 @@ function AppInner() {
     remainingM: nav.state?.distanceRemainingM ?? null,
     tripProgress: nav.tripProgress,
     resume: nav.resume,
+  });
+  // Guidance borrows the map profile for its route mode (a drive from Hike draws
+  // road-first, plain Walk uses Explore) and gives it back when the trip ends.
+  useNavProfileReturn(data, {
+    activity: nav.activity,
+    routingProfile: nav.profile,
+    profileId: profiles.profile.id,
+    resumeOffered: navResume.resumable !== null,
+    setProfile: profiles.setProfile,
   });
   // The follow camera uses the same responsive viewport as the visible puck:
   // centred in portrait, or in the unobstructed right pane in landscape.

@@ -3,8 +3,12 @@
 // lanes and ATK cameras.
 //
 //   node build-nvdb.mjs [out.sqlite] [minLng,minLat,maxLng,maxLat]
-//   node build-nvdb.mjs /mnt/data/atlas/nvdb/nvdb.sqlite            # all Norway
+//   node build-nvdb.mjs /mnt/data/atlas/nvdb/nvdb.sqlite.next       # all Norway
 //   node build-nvdb.mjs ./nvdb-oslo.sqlite 10.4,59.7,11.0,60.1     # one bbox
+//
+// The output path is required and a full build refuses an existing file: the
+// import starts by dropping its tables, and the live dataset is read in place.
+// Publish a finished candidate with refresh-nvdb.sh's atomic rename.
 //
 // Imports Vegvesen NVDB object types 105 (Fartsgrense — the authoritative
 // Norwegian posted speed limits), 616 (Feltstrekning — dedicated V/H turn
@@ -31,14 +35,25 @@
 // into travel order so the conflation only checks traversal order.
 //
 // Output schema (mirror of backend/src/nvdb-db.ts):
-//   speed_segment(id INTEGER PK, limit_kph INTEGER, geom TEXT)  geom="[[lat,lng],…]"
+//   speed_segment(id INTEGER PK, limit_kph INTEGER, direction INTEGER, geom TEXT)
+//                                                               geom="[[lat,lng],…]"
 //   speed_rtree(id, min_lng, max_lng, min_lat, max_lat)         bbox index
+//   variable_speed_segment(id, limit_kph, kind, direction, date_from, date_to,
+//                          time_from, time_to, weekdays, note, geom)
+//   variable_speed_rtree(id, min_lng, max_lng, min_lat, max_lat)
+//
+// `direction` is the travel a limit binds relative to its stored geometry: 1
+// along it, -1 against it, 0 both. Divided roads are recorded on one shared
+// axis with a limit per direction, so the two rows are otherwise identical.
+// Rule, validated 2026-11-23 against 161 physically one-way carriageways and 29
+// limit rows on them, all correct: odd lane numbers travel with the road link,
+// and the row's geometry follows the link when its `retning` is MED.
 //   lane_segment(id INTEGER PK, field_codes TEXT, geom TEXT)     field_codes="1#1V1#2"
 //   lane_rtree(id, min_lng, max_lng, min_lat, max_lat)          bbox index
 //   camera_point(id, name, bearing_deg, lat, lng)               + camera_point_rtree
 //   camera_section(id, name, geom)  geom in travel order        + camera_section_rtree
 
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
@@ -62,6 +77,23 @@ const EGENSKAP_ATK_RETNING = 9527;
 // Streknings-ATK (823): 9520 = name, 9519 = Kontrollretning.
 const EGENSKAP_SATK_NAVN = 9520;
 const EGENSKAP_SATK_RETNING = 9519;
+// Fartsgrense, variabel (721): the limit and the window it applies in.
+const EGENSKAP_VARIABEL = {
+  limit: 7023,
+  type: 7016,
+  dateFrom: 7019,
+  dateTo: 7022,
+  timeFrom: 7017,
+  timeTo: 7018,
+  weekdays: 9401,
+  note: 8829,
+};
+const VARIABEL_KIND = {
+  Skole: 'school',
+  Miljøfartsgrense: 'environment',
+  Sommerfartsgrense: 'summer',
+  Vinterfartsgrense: 'winter',
+};
 
 // Default extent: mainland Norway plus the coastal margin. Svalbard is out of
 // scope (no NVDB road network there worth shipping).
@@ -72,7 +104,7 @@ const NORWAY_BBOX = '4.0,57.9,31.6,71.3';
 // stage dies without re-fetching the whole national speed dataset.
 const camerasOnly = process.argv.includes('--cameras-only');
 const positional = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const outPath = positional[0] ?? '/mnt/data/atlas/nvdb/nvdb.sqlite';
+const outPath = positional[0];
 const bbox = positional[1] ?? NORWAY_BBOX;
 
 /**
@@ -117,6 +149,41 @@ export function parseMultiLineString(wkt) {
     out.push(...points);
   }
   return out.length >= 2 ? out : null;
+}
+
+/**
+ * Every line of a LINESTRING or MULTILINESTRING, kept apart. A speed limit may
+ * cover disconnected pieces of road, and joining them would invent a straight
+ * line across whatever lies between, so each piece becomes its own row.
+ */
+export function parseLineParts(wkt) {
+  const single = parseLineString(wkt);
+  if (single) return [single];
+  const m = /^MULTILINESTRING\s*(?:Z\s*)?\((.*)\)\s*$/i.exec(wkt ?? '');
+  if (!m) return [];
+  return m[1]
+    .split(/\)\s*,\s*\(/)
+    .map((part) => parseLineString(`LINESTRING(${part.replace(/[()]/g, '')})`))
+    .filter(Boolean);
+}
+
+/**
+ * The travel a located object binds relative to its geometry: 1 along, -1
+ * against, 0 both or unknown (see the header for the rule). Anything the rule
+ * cannot read stays 0, which keeps the old behaviour for that row rather than
+ * hiding its limit from one direction.
+ */
+export function travelDirection(stedfestinger) {
+  const directions = new Set();
+  for (const sted of stedfestinger ?? []) {
+    const lanes = (sted['kjørefelt'] ?? []).map((lane) => Number.parseInt(lane, 10));
+    if (lanes.length === 0 || lanes.some((lane) => !Number.isFinite(lane))) return 0;
+    const allOdd = lanes.every((lane) => lane % 2 === 1);
+    const allEven = lanes.every((lane) => lane % 2 === 0);
+    if ((!allOdd && !allEven) || (sted.retning !== 'MED' && sted.retning !== 'MOT')) return 0;
+    directions.add(allOdd === (sted.retning === 'MED') ? 1 : -1);
+  }
+  return directions.size === 1 ? [...directions][0] : 0;
 }
 
 /** Parse a WKT POINT (with or without Z) into `[lat, lng]`. */
@@ -244,6 +311,7 @@ function openDb(file, { camerasOnly = false } = {}) {
       camerasOnly
         ? ''
         : `DROP TABLE IF EXISTS speed_segment; DROP TABLE IF EXISTS speed_rtree;
+    DROP TABLE IF EXISTS variable_speed_segment; DROP TABLE IF EXISTS variable_speed_rtree;
     DROP TABLE IF EXISTS lane_segment; DROP TABLE IF EXISTS lane_rtree;`
     }
     DROP TABLE IF EXISTS camera_point;
@@ -253,8 +321,10 @@ function openDb(file, { camerasOnly = false } = {}) {
     ${
       camerasOnly
         ? ''
-        : `CREATE TABLE speed_segment (id INTEGER PRIMARY KEY, limit_kph INTEGER NOT NULL, geom TEXT NOT NULL);
+        : `CREATE TABLE speed_segment (id INTEGER PRIMARY KEY, limit_kph INTEGER NOT NULL, direction INTEGER NOT NULL DEFAULT 0, geom TEXT NOT NULL);
     CREATE VIRTUAL TABLE speed_rtree USING rtree(id, min_lng, max_lng, min_lat, max_lat);
+    CREATE TABLE variable_speed_segment (id INTEGER PRIMARY KEY, limit_kph INTEGER NOT NULL, kind TEXT NOT NULL, direction INTEGER NOT NULL DEFAULT 0, date_from TEXT, date_to TEXT, time_from TEXT, time_to TEXT, weekdays TEXT, note TEXT, geom TEXT NOT NULL);
+    CREATE VIRTUAL TABLE variable_speed_rtree USING rtree(id, min_lng, max_lng, min_lat, max_lat);
     CREATE TABLE lane_segment (id INTEGER PRIMARY KEY, field_codes TEXT NOT NULL, geom TEXT NOT NULL);
     CREATE VIRTUAL TABLE lane_rtree USING rtree(id, min_lng, max_lng, min_lat, max_lat);`
     }
@@ -282,7 +352,9 @@ const boundsOf = (points) => {
 
 async function importSpeedLimits(db) {
   console.log('==> Fartsgrense (105)');
-  const insSeg = db.prepare('INSERT INTO speed_segment (id, limit_kph, geom) VALUES (?, ?, ?)');
+  const insSeg = db.prepare(
+    'INSERT INTO speed_segment (id, limit_kph, direction, geom) VALUES (?, ?, ?, ?)',
+  );
   const insBox = db.prepare(
     'INSERT INTO speed_rtree (id, min_lng, max_lng, min_lat, max_lat) VALUES (?, ?, ?, ?, ?)',
   );
@@ -290,6 +362,7 @@ async function importSpeedLimits(db) {
   let id = 0;
   let seen = 0;
   let skipped = 0;
+  let directional = 0;
   let start = null;
   let page = 0;
   do {
@@ -298,17 +371,19 @@ async function importSpeedLimits(db) {
     for (const obj of objects) {
       seen++;
       const limit = egenskap(obj, EGENSKAP_FARTSGRENSE);
-      const points =
-        parseLineString(obj.lokasjon?.geometri?.wkt) ??
-        parseMultiLineString(obj.lokasjon?.geometri?.wkt);
-      if (typeof limit !== 'number' || limit <= 0 || !points) {
+      const parts = parseLineParts(obj.lokasjon?.geometri?.wkt);
+      if (typeof limit !== 'number' || limit <= 0 || parts.length === 0) {
         skipped++;
         continue;
       }
-      const b = boundsOf(points);
-      id++;
-      insSeg.run(id, limit, JSON.stringify(points));
-      insBox.run(id, b.minLng, b.maxLng, b.minLat, b.maxLat);
+      const direction = travelDirection(obj.lokasjon?.stedfestinger);
+      if (direction !== 0) directional++;
+      for (const points of parts) {
+        const b = boundsOf(points);
+        id++;
+        insSeg.run(id, limit, direction, JSON.stringify(points));
+        insBox.run(id, b.minLng, b.maxLng, b.minLat, b.maxLat);
+      }
     }
     db.exec('COMMIT');
     start = next;
@@ -316,7 +391,60 @@ async function importSpeedLimits(db) {
       console.log(`    page ${page}: ${seen} objects seen, ${id} stored, ${skipped} skipped`);
     }
   } while (start);
-  console.log(`    done: ${id} speed segments (${skipped} without limit/geometry skipped)`);
+  console.log(
+    `    done: ${id} speed segments from ${seen} objects ` +
+      `(${directional} one-directional, ${skipped} without limit/geometry skipped)`,
+  );
+}
+
+async function importVariableLimits(db) {
+  console.log('==> Fartsgrense, variabel (721)');
+  const objects = await fetchAll(721, { segmentering: 'true' });
+  const ins = db.prepare(
+    `INSERT INTO variable_speed_segment
+       (id, limit_kph, kind, direction, date_from, date_to, time_from, time_to, weekdays, note, geom)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const insBox = db.prepare(
+    'INSERT INTO variable_speed_rtree (id, min_lng, max_lng, min_lat, max_lat) VALUES (?, ?, ?, ?, ?)',
+  );
+  const text = (obj, field) => {
+    const value = egenskap(obj, EGENSKAP_VARIABEL[field]);
+    return typeof value === 'string' && value.length > 0 ? value : null;
+  };
+  let id = 0;
+  let skipped = 0;
+  db.exec('BEGIN');
+  for (const obj of objects) {
+    const limit = egenskap(obj, EGENSKAP_VARIABEL.limit);
+    const kind = VARIABEL_KIND[text(obj, 'type')];
+    const parts = parseLineParts(obj.lokasjon?.geometri?.wkt);
+    if (typeof limit !== 'number' || limit <= 0 || !kind || parts.length === 0) {
+      skipped++;
+      continue;
+    }
+    const direction = travelDirection(obj.lokasjon?.stedfestinger);
+    for (const points of parts) {
+      const b = boundsOf(points);
+      id++;
+      ins.run(
+        id,
+        limit,
+        kind,
+        direction,
+        text(obj, 'dateFrom'),
+        text(obj, 'dateTo'),
+        text(obj, 'timeFrom'),
+        text(obj, 'timeTo'),
+        text(obj, 'weekdays'),
+        text(obj, 'note')?.slice(0, 300) ?? null,
+        JSON.stringify(points),
+      );
+      insBox.run(id, b.minLng, b.maxLng, b.minLat, b.maxLat);
+    }
+  }
+  db.exec('COMMIT');
+  console.log(`    done: ${id} variable-limit stretches (${skipped} objects skipped)`);
 }
 
 async function importLaneSegments(db) {
@@ -453,6 +581,7 @@ async function main() {
   const db = openDb(outPath, { camerasOnly });
   if (!camerasOnly) {
     await importSpeedLimits(db);
+    await importVariableLimits(db);
     await importLaneSegments(db);
   }
   await importPointCameras(db);
@@ -463,6 +592,17 @@ async function main() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const unknownFlags = process.argv
+    .slice(2)
+    .filter((arg) => arg.startsWith('-') && arg !== '--cameras-only');
+  if (unknownFlags.length > 0 || !outPath) {
+    console.error('usage: build-nvdb.mjs <new-out.sqlite> [bbox] [--cameras-only]');
+    process.exit(2);
+  }
+  if (!camerasOnly && existsSync(outPath)) {
+    console.error(`refusing to rebuild over existing ${outPath}; write a new candidate file`);
+    process.exit(2);
+  }
   main().catch((err) => {
     console.error('NVDB build failed:', err.message);
     process.exit(1);

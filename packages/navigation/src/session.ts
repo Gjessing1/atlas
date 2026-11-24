@@ -375,7 +375,7 @@ export class NavigationSession {
       name: section.name,
       remainingM: Math.max(0, section.endM - alongM),
       avgKph,
-      limitKph: speedLimitKphAt(this.enrichment, alongM),
+      limitKph: speedLimitKphAt(this.enrichment, alongM, nowMs),
     };
   }
 
@@ -894,7 +894,7 @@ export class NavigationSession {
       sustain: this.arrived ? null : this.sustainAt(alongM, speedMps),
       laneGuidance: this.arrived ? null : this.laneGuidanceAt(upcoming, speedMps),
       currentRoad: this.roadAt(alongM),
-      speedLimitKph: speedLimitKphAt(this.enrichment, alongM),
+      speedLimitKph: speedLimitKphAt(this.enrichment, alongM, nowMs),
       tunnel: this.tunnelState(alongM),
       speedCamera: this.arrived ? null : this.speedCameraState(alongM),
       sectionControl: this.arrived ? null : this.sectionControlState(alongM, nowMs),
@@ -1116,7 +1116,7 @@ export class NavigationSession {
       sustain: this.sustainAt(alongM, speed),
       laneGuidance: this.laneGuidanceAt(upcoming, speed),
       currentRoad: this.roadAt(alongM),
-      speedLimitKph: speedLimitKphAt(this.enrichment, alongM),
+      speedLimitKph: speedLimitKphAt(this.enrichment, alongM, nowMs),
       tunnel: this.tunnelState(alongM),
       speedCamera: this.speedCameraState(alongM),
       sectionControl: this.sectionControlState(alongM, nowMs),
@@ -1196,7 +1196,7 @@ export class NavigationSession {
       sustain: this.sustainAt(0, null),
       laneGuidance: this.laneGuidanceAt(upcoming, null),
       currentRoad: this.roadAt(0),
-      speedLimitKph: speedLimitKphAt(this.enrichment, 0),
+      speedLimitKph: speedLimitKphAt(this.enrichment, 0, nowMs),
       tunnel: this.tunnelState(0),
       speedCamera: this.speedCameraState(0),
       sectionControl: this.sectionControlState(0, nowMs),

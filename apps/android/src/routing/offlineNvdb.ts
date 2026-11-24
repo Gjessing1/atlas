@@ -6,12 +6,15 @@ import {
   httpNvdbLimits,
   nvdbLaneOverrides,
   nvdbSpeedOverrides,
+  variableRuleFromRow,
   type NvdbCameraPoint,
   type NvdbCameraSection,
   type NvdbLimitTransport,
   type NvdbLaneTransport,
   type NvdbCameraTransport,
   type NvdbSpeedSegment,
+  type NvdbTravelDirection,
+  type NvdbVariableSegment,
   type NvdbLaneSegment,
 } from '@atlas/routing';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
@@ -98,13 +101,26 @@ function parseGeom(geom: string): LatLng[] | null {
   return points.length >= 2 ? points : null;
 }
 
+const travelDirectionOf = (value: unknown): NvdbTravelDirection =>
+  value === 1 || value === -1 ? value : 0;
+
+/**
+ * Whether this pack carries travel direction. A pack installed before direction
+ * existed stays usable: its rows simply apply both ways, as they always did.
+ */
+async function speedHasDirection(db: SQLiteDatabase): Promise<boolean> {
+  const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(speed_segment)');
+  return columns.some((column) => column.name === 'direction');
+}
+
 async function querySpeedSegments(
   db: SQLiteDatabase,
   sw: LatLng,
   ne: LatLng,
 ): Promise<NvdbSpeedSegment[]> {
-  const rows = await db.getAllAsync<{ limitKph: number; geom: string }>(
-    `SELECT s.limit_kph AS limitKph, s.geom AS geom
+  const direction = (await speedHasDirection(db)) ? 's.direction' : '0';
+  const rows = await db.getAllAsync<{ limitKph: number; direction: number; geom: string }>(
+    `SELECT s.limit_kph AS limitKph, ${direction} AS direction, s.geom AS geom
        FROM speed_rtree r JOIN speed_segment s ON s.id = r.id
       WHERE r.min_lng <= ? AND r.max_lng >= ? AND r.min_lat <= ? AND r.max_lat >= ?`,
     ne.lng + RTREE_PAD_DEG,
@@ -116,10 +132,40 @@ async function querySpeedSegments(
   for (const row of rows) {
     const points = parseGeom(row.geom);
     if (points && typeof row.limitKph === 'number' && row.limitKph > 0) {
-      out.push({ limitKph: row.limitKph, points });
+      out.push({ limitKph: row.limitKph, points, direction: travelDirectionOf(row.direction) });
     }
   }
   return out;
+}
+
+/** Time-dependent limits; a pack built before they existed simply has none. */
+async function queryVariableSegments(
+  db: SQLiteDatabase,
+  sw: LatLng,
+  ne: LatLng,
+): Promise<NvdbVariableSegment[]> {
+  const table = await db.getFirstAsync<{ name: string }>(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'variable_speed_segment'",
+  );
+  if (!table) return [];
+  const rows = await db.getAllAsync<
+    Parameters<typeof variableRuleFromRow>[0] & { direction: number; geom: string }
+  >(
+    `SELECT s.limit_kph AS limitKph, s.kind AS kind, s.direction AS direction,
+            s.date_from AS dateFrom, s.date_to AS dateTo, s.time_from AS timeFrom,
+            s.time_to AS timeTo, s.weekdays AS weekdays, s.note AS note, s.geom AS geom
+       FROM variable_speed_rtree r JOIN variable_speed_segment s ON s.id = r.id
+      WHERE r.min_lng <= ? AND r.max_lng >= ? AND r.min_lat <= ? AND r.max_lat >= ?`,
+    ne.lng + RTREE_PAD_DEG,
+    sw.lng - RTREE_PAD_DEG,
+    ne.lat + RTREE_PAD_DEG,
+    sw.lat - RTREE_PAD_DEG,
+  );
+  return rows.flatMap((row): NvdbVariableSegment[] => {
+    const rule = variableRuleFromRow(row);
+    const points = parseGeom(row.geom);
+    return rule && points ? [{ rule, points, direction: travelDirectionOf(row.direction) }] : [];
+  });
 }
 
 async function queryLaneSegments(
@@ -219,7 +265,11 @@ export function makeNvdbLimitTransport(serverOrigin: string): NvdbLimitTransport
       if (pack) {
         const db = await packNvdbDb(pack);
         const { sw, ne } = routeBounds(points);
-        return nvdbSpeedOverrides(points, await querySpeedSegments(db, sw, ne));
+        const [segments, variable] = await Promise.all([
+          querySpeedSegments(db, sw, ne),
+          queryVariableSegments(db, sw, ne),
+        ]);
+        return nvdbSpeedOverrides(points, segments, { variable });
       }
     } catch (error) {
       console.warn('offline NVDB limits failed, falling back to server:', error);

@@ -554,7 +554,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     if (!nvdb || points.length < 2) return reply.send({ overrides: [] });
     const { sw, ne } = shapeBounds(points);
     const segments = nvdb.querySpeedSegments(sw, ne);
-    return reply.send({ overrides: nvdbSpeedOverrides(points, segments) });
+    const variable = nvdb.queryVariableSegments(sw, ne);
+    return reply.send({ overrides: nvdbSpeedOverrides(points, segments, { variable }) });
   });
 
   // NVDB 616 dedicated turn lanes. Only maneuver geometry/sign fields cross

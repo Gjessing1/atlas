@@ -7,7 +7,6 @@ import {
   garminActivityLabel,
   haversineM,
   mapProfile,
-  mapProfileForRouting,
   visibleOnMap,
   poiResultTarget,
   poiTilesUrl,
@@ -44,6 +43,7 @@ import {
   useBestSpots,
   useStandBoard,
   type StandBoardRow,
+  useNavProfileReturn,
   useNavResume,
   planFromHash,
   useRoutePlanPersistence,
@@ -650,14 +650,6 @@ export function App() {
   // ---- turn-by-turn navigation ----
 
   const nav = useWebNavigation();
-  // The route mode owns cartography for the duration of guidance. In
-  // particular, starting a drive from a Hike map must restore road-first Drive
-  // styling and its contextual layers, while plain Walk restores Explore.
-  useEffect(() => {
-    if (nav.activity !== 'guidance') return;
-    const next = mapProfileForRouting(nav.profile);
-    if (next && next.id !== profiles.profile.id) profiles.setProfile(next.id);
-  }, [nav.activity, nav.profile, profiles.profile.id, profiles.setProfile]);
   const tunnelDim = useTunnelDim(nav.state?.fix, nav.state?.tunnel != null);
   // Category candidates from the explore endpoint, shared by the mid-drive
   // "add a stop" panel (what is still ahead) and the planner's "stops along
@@ -689,6 +681,15 @@ export function App() {
     remainingM: nav.state?.distanceRemainingM ?? null,
     tripProgress: nav.tripProgress,
     resume: nav.resume,
+  });
+  // Guidance borrows the map profile for its route mode (a drive from Hike draws
+  // road-first, plain Walk uses Explore) and gives it back when the trip ends.
+  useNavProfileReturn(userData, {
+    activity: nav.activity,
+    routingProfile: nav.profile,
+    profileId: profiles.profile.id,
+    resumeOffered: navResume.resumable !== null,
+    setProfile: profiles.setProfile,
   });
   const follow = useNavLayers(map, nav, navPrefs.followMode);
   const { start: startNav } = nav;

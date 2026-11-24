@@ -8,7 +8,10 @@ import type {
   NvdbCameraSection,
   NvdbLaneSegment,
   NvdbSpeedSegment,
+  NvdbTravelDirection,
+  NvdbVariableSegment,
 } from '@atlas/routing';
+import { variableRuleFromRow } from '@atlas/routing';
 
 /**
  * Read side of the NVDB dataset: the SQLite the import pipeline
@@ -22,21 +25,29 @@ import type {
  * region pack and reads it the same way; only the file's location differs.
  *
  * Schema (mirror of build-nvdb.mjs):
- *   speed_segment(id, limit_kph, geom)   -- geom = JSON "[[lat,lng],…]"
+ *   speed_segment(id, limit_kph, direction, geom)   -- geom = JSON "[[lat,lng],…]"
  *   speed_rtree(id, min_lng, max_lng, min_lat, max_lat)  -- bbox index
+ *   variable_speed_segment(id, limit_kph, kind, direction, date_from, date_to,
+ *                          time_from, time_to, weekdays, note, geom)
+ *                                                        + variable_speed_rtree
  *   lane_segment(id, field_codes, geom)  + lane_rtree
  *   camera_point(id, name, bearing_deg, lat, lng)        + camera_point_rtree
  *   camera_section(id, name, geom)                       + camera_section_rtree
  *
- * The camera tables arrived after the speed tables, so a dataset built by an
- * older pipeline may not have them — that is a valid file with no cameras,
- * not a corrupt one.
+ * The camera, direction and variable-limit data arrived after the speed tables,
+ * so a dataset built by an older pipeline may not have them — that is a valid
+ * file without those features, not a corrupt one.
  */
+const travelDirectionOf = (value: unknown): NvdbTravelDirection =>
+  value === 1 || value === -1 ? value : 0;
+
 export class NvdbStore {
   private constructor(
     private readonly db: DatabaseSync,
     private readonly hasCameras: boolean,
     private readonly hasLanes: boolean,
+    private readonly hasDirection: boolean,
+    private readonly hasVariable: boolean,
   ) {}
 
   /** Open the dataset under `dataDir`, or null when it isn't present. */
@@ -69,7 +80,23 @@ export class NvdbStore {
     } catch {
       hasLanes = false;
     }
-    return new NvdbStore(db, hasCameras, hasLanes);
+    let hasDirection = true;
+    try {
+      db.prepare('SELECT direction FROM speed_segment LIMIT 0').all();
+    } catch {
+      hasDirection = false;
+    }
+    let hasVariable = true;
+    try {
+      db.prepare(
+        `SELECT id, limit_kph, kind, direction, date_from, date_to, time_from, time_to,
+                weekdays, note, geom FROM variable_speed_segment LIMIT 0`,
+      ).all();
+      db.prepare('SELECT id FROM variable_speed_rtree LIMIT 0').all();
+    } catch {
+      hasVariable = false;
+    }
+    return new NvdbStore(db, hasCameras, hasLanes, hasDirection, hasVariable);
   }
 
   /** Whether this dataset build carries the ATK camera tables at all. */
@@ -95,11 +122,16 @@ export class NvdbStore {
     const maxLat = ne.lat + padDeg;
     const rows = this.db
       .prepare(
-        `SELECT s.limit_kph AS limitKph, s.geom AS geom
+        `SELECT s.limit_kph AS limitKph, ${this.hasDirection ? 's.direction' : '0'} AS direction,
+                s.geom AS geom
            FROM speed_rtree r JOIN speed_segment s ON s.id = r.id
           WHERE r.min_lng <= ? AND r.max_lng >= ? AND r.min_lat <= ? AND r.max_lat >= ?`,
       )
-      .all(maxLng, minLng, maxLat, minLat) as { limitKph: number; geom: string }[];
+      .all(maxLng, minLng, maxLat, minLat) as {
+      limitKph: number;
+      direction: number;
+      geom: string;
+    }[];
 
     const out: NvdbSpeedSegment[] = [];
     for (const row of rows) {
@@ -117,7 +149,48 @@ export class NvdbStore {
         }
       }
       if (points.length >= 2 && typeof row.limitKph === 'number' && row.limitKph > 0) {
-        out.push({ limitKph: row.limitKph, points });
+        out.push({
+          limitKph: row.limitKph,
+          points,
+          direction: travelDirectionOf(row.direction),
+        });
+      }
+    }
+    return out;
+  }
+
+  /** Time-dependent limits (NVDB 721) intersecting the route corridor. */
+  queryVariableSegments(sw: LatLng, ne: LatLng, padDeg = 0.001): NvdbVariableSegment[] {
+    if (!this.hasVariable) return [];
+    const rows = this.db
+      .prepare(
+        `SELECT s.limit_kph AS limitKph, s.kind AS kind, s.direction AS direction,
+                s.date_from AS dateFrom, s.date_to AS dateTo, s.time_from AS timeFrom,
+                s.time_to AS timeTo, s.weekdays AS weekdays, s.note AS note, s.geom AS geom
+           FROM variable_speed_rtree r JOIN variable_speed_segment s ON s.id = r.id
+          WHERE r.min_lng <= ? AND r.max_lng >= ? AND r.min_lat <= ? AND r.max_lat >= ?`,
+      )
+      .all(ne.lng + padDeg, sw.lng - padDeg, ne.lat + padDeg, sw.lat - padDeg) as (Parameters<
+      typeof variableRuleFromRow
+    >[0] & { direction: number; geom: string })[];
+    const out: NvdbVariableSegment[] = [];
+    for (const row of rows) {
+      const rule = variableRuleFromRow(row);
+      let coords: unknown;
+      try {
+        coords = JSON.parse(row.geom);
+      } catch {
+        continue;
+      }
+      if (!rule || !Array.isArray(coords)) continue;
+      const points: LatLng[] = [];
+      for (const c of coords) {
+        if (Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number') {
+          points.push({ lat: c[0], lng: c[1] });
+        }
+      }
+      if (points.length >= 2) {
+        out.push({ rule, points, direction: travelDirectionOf(row.direction) });
       }
     }
     return out;

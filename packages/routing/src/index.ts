@@ -90,8 +90,18 @@ export {
   nvdbSpeedOverrides,
   type NvdbSpeedSegment,
   type NvdbSpeedOptions,
+  type NvdbTravelDirection,
+  type NvdbVariableSegment,
   type SpeedLimitOverride,
 } from './nvdb.js';
+export {
+  resolveSpeedLimit,
+  variableLimitStatus,
+  variableRuleFromRow,
+  type VariableLimitStatus,
+  type VariableSpeedKind,
+  type VariableSpeedRule,
+} from './nvdbVariable.js';
 export {
   applyNvdbLanes,
   nvdbLaneOverrides,

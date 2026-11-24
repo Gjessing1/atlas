@@ -100,6 +100,8 @@ describe('nvdbSpeedOverrides', () => {
     const overrides = nvdbSpeedOverrides(points, [west, east]);
     expect(overrides).toHaveLength(1);
     expect(overrides[0]!.limitKph).toBe(60);
+    // Under a metre apart, position cannot say which limit is ours.
+    expect(overrides[0]!.unsure).toBe(true);
   });
 });
 

@@ -44,36 +44,11 @@ Avalanche danger (Varsom), ice-report ages and the two-step location button ship
 
 ### 1.2 Batch two — Drive right in winter
 
-- [ ] **Verify that Norwegian drives show the official posted limit, where and when it applies.**
-      NVDB `Fartsgrense` (105) shipped in v0.164.0 as authoritative over OSM, but nothing has
-      checked the displayed roundel against the road register since. A quick look on 2026-09-16
-      found these problems:
+Official posted limits (direction, variable limits, sign placement, refreshed packs) and the
+return to the previous profile shipped in v0.270.0.
 
-      - **The Android packs are still stale.** Until 2026-09-16 the backend served a July file
-        with no lane tables, so lane guidance was inert in production. The server file now has a
-        daily change-feed check and bounded automatic rebuild (DATA-SOURCES.md), but the six pack
-        clips (2026-08-06) still have old limits and no lanes, so offline Android has neither.
-      - **Time-dependent limits are not imported.** Type 721 `Fartsgrense, variabel` holds 57
-        stretches over 92 km: winter limits such as 100 km/h from November to April, Oslo's
-        `Miljøfartsgrense`, 30 km/h near schools during school hours, and summer limits. Atlas
-        shows the base limit on those stretches all year.
-      - **A limit change shows up late.** The matcher checks only the route's own vertices
-        (15 m tolerance, 4 m hysteresis) and never densifies the line, so the change appears at
-        the first route vertex after the sign. How far that is on a sparsely noded straight road
-        hasn't been measured. The import also drops NVDB's positioning direction and property
-        13170 `Merknad` (privately signed roads), and whether either affects the result is
-        unchecked.
-
-      Remaining: re-clip the packs. Then compare the shown limit with NVDB along a fixed set of routes (motorway, urban grid,
-      ramps, divided carriageways, a change on a long straight, a 721 stretch) and against
-      uploaded drive logs. Decide how a variable limit presents: apply it inside its date and
-      time window, or show both values. Record NVDB vs OSM-fallback coverage per test route in
-      DATA-SOURCES.md.
-
-- [ ] **Return to the previous profile after navigating a drive.** When the drive ends — arrived
-      or ended early — switch back to the profile that was active before it started (Explore
-      etc.) instead of staying in Drive. A navigation resumed after a crash should still know
-      which profile to return to.
+- [ ] **Check NVDB property 13170 `Merknad` on speed limits (privately signed roads).** The import
+      still drops it, and whether it changes any shown limit is unchecked.
 
 - [ ] **Map icons that stay attached to the map while panning.** Pins and icons sometimes
       slide against the map during a pan and settle when it stops. Find which layers do it (DOM

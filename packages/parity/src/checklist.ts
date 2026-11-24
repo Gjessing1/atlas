@@ -1022,10 +1022,10 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
   {
     id: 'nav-map-profile',
     surface: 'navigation',
-    capability: 'Switch the map cartography to the route mode when guidance starts',
-    web: { file: 'apps/web/src/App.tsx', contains: 'mapProfileForRouting(nav.profile)' },
-    android: { file: 'apps/android/App.tsx', contains: 'mapProfileForRouting(nav.profile)' },
-    note: 'Drive, Cycle, Hike and Run select their matching map profile for preview, resumed trips and active guidance. Plain Walk has no dedicated map profile, so it deliberately preserves the current cartography.',
+    capability: 'Switch the map to the route mode during guidance and back when the trip ends',
+    web: { file: 'apps/web/src/App.tsx', contains: 'useNavProfileReturn(' },
+    android: { file: 'apps/android/App.tsx', contains: 'useNavProfileReturn(' },
+    note: 'Drive, Cycle, Hike and Run select their matching map profile for preview, resumed trips and active guidance; plain Walk uses Explore. The previous profile is stored per device and restored when the trip ends, including after a crash and resume.',
   },
   {
     id: 'nav-speed-cameras',
