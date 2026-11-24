@@ -95,6 +95,7 @@ const PLACE_VERB_IDS: Record<LibraryPlaceVerb, string> = {
 
 /** The testID each track verb has always had, so the device regression keeps its taps. */
 const TRACK_VERB_IDS: Record<LibraryTrackVerb, string> = {
+  follow: 'track-follow',
   'navigate-start': 'track-start',
   plan: 'track-plan',
   garmin: 'track-garmin',
@@ -538,6 +539,7 @@ export function FavoritesSheet({
   onFlyTo,
   onNavigate,
   onNavigateTrackStart,
+  onFollowTrack,
   onSharePlace,
   onPatch,
   onDelete,
@@ -585,6 +587,8 @@ export function FavoritesSheet({
   onNavigate: (place: PlaceRecord) => void;
   /** Plan a route to where a track begins: a track row's Navigate to start. */
   onNavigateTrackStart: (track: TrackRecord) => void;
+  /** Guidance along the saved line itself, from its start. */
+  onFollowTrack: (track: TrackRecord) => void;
   /** Open the share sheet for a place (the same one its card's Share opens). */
   onSharePlace: (place: PlaceRecord) => void;
   /** Patch a place (the editor batches its fields behind an explicit Save). */
@@ -1131,6 +1135,10 @@ export function FavoritesSheet({
   /** A track's actions, behind a long-press like a place's; the list is `libraryTrackActions`. */
   const trackActions = (track: TrackRecord): MenuAction[] => {
     const run: Record<LibraryTrackVerb, () => void> = {
+      follow: () => {
+        onFollowTrack(track);
+        onClose();
+      },
       'navigate-start': () => {
         onNavigateTrackStart(track);
         onClose();

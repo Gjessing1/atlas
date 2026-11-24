@@ -117,6 +117,13 @@ beforeAll(async () => {
     }
     return { edges: [{ begin_shape_index: 0, end_shape_index: 1, speed_limit: 80 }] };
   });
+  valhallaStub.post<{ Body: { shape_match?: string } }>('/trace_route', (request) => ({
+    trip: {
+      units: 'kilometers',
+      matched: request.body.shape_match,
+      legs: [{ shape: 'gjs~aBw|d`\\entA_ibE', maneuvers: [] }],
+    },
+  }));
   const valhallaAddress = await valhallaStub.listen({ port: 0, host: '127.0.0.1' });
 
   app = await buildApp({ dataDir, photonUrl: photonAddress, valhallaUrl: valhallaAddress });
@@ -356,6 +363,25 @@ describe('route attributes proxy', () => {
     });
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({ message: 'Insufficient shape provided' });
+  });
+});
+
+describe('track matching proxy', () => {
+  it('forwards a followed line to valhalla trace_route', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/route/trace',
+      payload: {
+        costing: 'pedestrian',
+        shape_match: 'map_snap',
+        shape: [
+          { lat: 59.91, lon: 10.75 },
+          { lat: 59.92, lon: 10.76 },
+        ],
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as { trip: { matched: string } }).trip.matched).toBe('map_snap');
   });
 });
 

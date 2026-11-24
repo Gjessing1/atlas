@@ -1686,6 +1686,7 @@ test('a saved track acts from its row: verbs in order, move, navigate to start',
   await sidebar.getByRole('button', { name: 'More actions for Row ride', exact: true }).click();
   const menu = page.getByRole('group', { name: 'Row ride actions', exact: true });
   await expect(menu.getByRole('button')).toHaveText([
+    'Follow track',
     'Navigate to start',
     'Edit in planner',
     'Move to folder…',

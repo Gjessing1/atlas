@@ -660,3 +660,67 @@ test('a mapped tunnel names itself in the road chip and dims the map', async ({ 
   await expect(page.locator('.nav-road-chip')).toContainText('Brynstunnelen · ');
   await expect(page.locator('.tunnel-dim-on')).toHaveCount(1);
 });
+
+test('a saved track is followed along its own line, not re-planned through its points', async ({
+  page,
+}) => {
+  await mockRouting(page);
+  // No match from the engine: the line is still followed, with no turn cues.
+  await page.route('**/api/route/trace', (route) =>
+    route.fulfill({ status: 400, json: { message: 'No suitable edges near location' } }),
+  );
+  let routeRequests = 0;
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/route') && request.method() === 'POST') routeRequests++;
+  });
+  await page.goto('/#map=14/59.91/10.75');
+  await waitForMap(page);
+
+  // A zig-zag trail starting where the browser says the traveller is.
+  const trail = Array.from({ length: 30 }, (_, i) => [
+    59.91 + i * 0.0003,
+    10.75 + (i % 2) * 0.0004,
+  ]);
+  await page.getByRole('button', { name: 'Collections', exact: true }).click();
+  await page.getByRole('button', { name: 'More actions for Collections', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'Collections actions', exact: true })
+    .getByRole('button', { name: 'Import', exact: true })
+    .click();
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'Zigzag trail.gpx',
+    mimeType: 'application/gpx+xml',
+    buffer: Buffer.from(
+      `<?xml version="1.0"?><gpx version="1.1" creator="Atlas"><trk><name>Zigzag trail</name><trkseg>${trail
+        .map(([lat, lon]) => `<trkpt lat="${lat}" lon="${lon}"/>`)
+        .join('')}</trkseg></trk></gpx>`,
+    ),
+  });
+  await expect(page.getByRole('button', { name: 'Close profile' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close profile' }).click();
+
+  const sidebar = page.locator('.sidebar');
+  await sidebar.getByRole('button', { name: 'More actions for Zigzag trail', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'Zigzag trail actions', exact: true })
+    .getByRole('button', { name: 'Follow track' })
+    .click();
+  await expect(page.locator('.nav-preview')).toBeVisible();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.locator('.nav-banner')).toBeVisible();
+  // No turn cues matched, so the next maneuver is the end of the line itself.
+  await expect(page.locator('.nav-maneuver')).toContainText('Arrive at the end of the track');
+
+  // The drawn trip is the saved line, vertex for vertex — no router in between.
+  await page.waitForFunction(() => Boolean(window.__atlasMap!.getSource('atlas-nav')));
+  const drawn = await page.evaluate(() => {
+    type Line = { geometry: { coordinates: number[][] } };
+    const source = window.__atlasMap!.getSource('atlas-nav') as unknown as {
+      serialize: () => { data: Line & { features?: Line[] } };
+    };
+    const data = source.serialize().data;
+    return (data.features ?? [data]).map((f) => f.geometry.coordinates.length);
+  });
+  expect(Math.max(...drawn)).toBe(trail.length);
+  expect(routeRequests).toBe(0);
+});

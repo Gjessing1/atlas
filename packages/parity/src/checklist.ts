@@ -455,7 +455,7 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     id: 'collections-row-actions',
     surface: 'collections',
     capability:
-      'Act on a saved place or track from its row: navigate to it, edit in planner, send to Garmin, move, share or export',
+      'Act on a saved place or track from its row: navigate to it, follow it, edit in planner, send to Garmin, move, share or export',
     hook: 'libraryTrackActions',
     web: { file: 'apps/web/src/Sidebar.tsx', contains: 'libraryTrackActions(' },
     android: { file: 'apps/android/src/ui/FavoritesSheet.tsx', contains: 'libraryTrackActions(' },
@@ -939,6 +939,26 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     capability: 'Save the planned route as a named, foldered track',
     web: { file: 'apps/web/src/routing/RoutePanel.tsx', contains: 'onSaveTrack' },
     android: { file: 'apps/android/src/ui/RoutePanel.tsx', contains: 'onSaveTrack' },
+  },
+  {
+    id: 'planner-track-legs',
+    surface: 'planner',
+    capability:
+      'Edit a saved track in the planner without leaving its line: legs between untouched stops stay the saved line, and Start follows it',
+    hook: 'useRoute',
+    web: { file: 'apps/web/src/App.tsx', contains: 'trackToRouteLegs(' },
+    android: { file: 'apps/android/App.tsx', contains: 'trackToRouteLegs(' },
+    note: 'Each stop carries `trackAfter`, the saved vertices to the next stop. Moving, replacing or dragging a stop releases its two legs; removing one joins the lines through it; inserting within 30 m of the line splits it. "Route along paths to next" opts one leg back into routing. Start with saved-line legs hands the drawn line to `nav.follow`.',
+  },
+  {
+    id: 'nav-follow-track',
+    surface: 'navigation',
+    capability:
+      'Follow a saved track: guidance along its own line, joining it from wherever the traveller is and rejoining it ahead after a detour',
+    hook: 'useNavigationController',
+    web: { file: 'apps/web/src/nav/useWebNavigation.ts', contains: 'traceRoute:' },
+    android: { file: 'apps/android/src/nav/useNavigation.ts', contains: 'traceRoute:' },
+    note: 'Turn cues come from Valhalla `trace_route` map matching (`followPath`), pinned onto the saved line; Android asks its pack engine first (`Valhalla.traceRoute`, from runtime 26) and the server otherwise. Without any match the line is still followed with an arrival at its end. A resumed follow keeps the line (simplified to 1500 points) in its record.',
   },
   {
     id: 'planner-export-gpx',

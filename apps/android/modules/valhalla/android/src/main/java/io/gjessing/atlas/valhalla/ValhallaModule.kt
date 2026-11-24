@@ -24,6 +24,10 @@ class ValhallaModule : Module() {
       nativeTraceAttributes(requestJson)
     }
 
+    AsyncFunction("traceRoute") { requestJson: String ->
+      nativeTraceRoute(requestJson)
+    }
+
     AsyncFunction("close") {
       nativeClose()
     }
@@ -32,6 +36,7 @@ class ValhallaModule : Module() {
   private external fun nativeOpen(configJson: String)
   private external fun nativeRoute(requestJson: String): String
   private external fun nativeTraceAttributes(requestJson: String): String
+  private external fun nativeTraceRoute(requestJson: String): String
   private external fun nativeClose()
 
   companion object {

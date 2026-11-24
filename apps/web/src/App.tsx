@@ -79,7 +79,8 @@ import { trackBounds, type TrackData } from '@atlas/gpx';
 import {
   isRoutingProfile,
   routePathToTrackData,
-  trackToRoutePoints,
+  trackLine,
+  trackToRouteLegs,
   type RoutingProfile,
 } from '@atlas/routing';
 import { trainOf, type SatelliteOmm } from '@atlas/satellites';
@@ -707,6 +708,7 @@ export function App() {
     preferences: nav.preferences,
     remainingM: nav.state?.distanceRemainingM ?? null,
     tripProgress: nav.tripProgress,
+    followLine: nav.followLine,
     resume: nav.resume,
   });
   // Guidance borrows the map profile for its route mode (a drive from Hike draws
@@ -727,10 +729,28 @@ export function App() {
       setTarget(null);
       const profile = route.profile;
       const preferences = route.preferences;
+      // A plan with saved-line legs is followed along its drawn line: routing
+      // its stops again would leave the saved line wherever it is not the
+      // engine's own choice, which is the reason it was kept.
+      const followed =
+        !route.roundTrip && route.waypoints.some((w) => w.trackAfter)
+          ? route.paths?.[route.selectedPath]
+          : undefined;
       stopRoute(); // navigation owns the map now; a plan would fight it
-      void startNav(dest, profile, preferences, viaPoints);
+      if (followed) void nav.follow(followed.points, profile, preferences);
+      else void startNav(dest, profile, preferences, viaPoints);
     },
-    [route.profile, route.preferences, startNav, stopRoute],
+    [
+      route.profile,
+      route.preferences,
+      route.roundTrip,
+      route.waypoints,
+      route.paths,
+      route.selectedPath,
+      nav.follow,
+      startNav,
+      stopRoute,
+    ],
   );
   const onStartExplorer = useCallback(() => {
     setPin(null);
@@ -1171,17 +1191,19 @@ export function App() {
     async (trackId: string, name: string, profile: RoutingProfile) => {
       const data = await getTrackData(trackId);
       if (!data) return;
-      const points = trackToRoutePoints(data);
-      if (points.length < 2) return;
+      // The stops are editable handles; between them the saved line itself
+      // is the route, until an edit moves one of its ends.
+      const legs = trackToRouteLegs(data);
+      if (legs.length < 2) return;
       closePanels();
       setSelectedTrack(null);
       route.restore({
         profile,
-        waypoints: points.map((pos, index) => ({
-          pos,
+        waypoints: legs.map((leg, index) => ({
+          ...leg,
           ...(index === 0
             ? { name: `${name} start` }
-            : index === points.length - 1
+            : index === legs.length - 1
               ? { name: `${name} finish` }
               : {}),
         })),
@@ -1195,6 +1217,23 @@ export function App() {
     (track: TrackRecord) =>
       void planTrackId(track.id, track.name, libraryTrackProfile(track) ?? route.profile),
     [planTrackId, route.profile],
+  );
+  // A track row's Follow: guidance along the saved line itself, in the track's own mode.
+  const { follow: followLine } = nav;
+  const followTrack = useCallback(
+    async (track: TrackRecord) => {
+      const data = await getTrackData(track.id);
+      const line = data ? trackLine(data) : [];
+      if (line.length < 2) return;
+      closePanels();
+      setSelectedTrack(null);
+      setPin(null);
+      setTarget(null);
+      const profile = libraryTrackProfile(track) ?? route.profile;
+      stopRoute();
+      void followLine(line, profile);
+    },
+    [closePanels, getTrackData, followLine, route.profile, stopRoute],
   );
   // A track row's Navigate to start: a trip to where following the track begins.
   const goToTrackStart = useCallback(
@@ -1880,6 +1919,7 @@ export function App() {
             onPlanTrack={planTrack}
             onGoToPlace={goToPlace}
             onGoToTrackStart={(track) => void goToTrackStart(track)}
+            onFollowTrack={(track) => void followTrack(track)}
             onSharePlace={sharePlace}
             onImported={onImported}
             onSavePermit={savePermit}

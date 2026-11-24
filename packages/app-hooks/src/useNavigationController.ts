@@ -55,7 +55,14 @@ import {
 } from '@atlas/navigation';
 import {
   applyNvdbSpeedLimits,
+  cumulativeM,
+  directPath,
   enrichRoute,
+  followPath,
+  joinPaths,
+  nearestVertexAlong,
+  slicePath,
+  withoutArrival,
   routeAlternativeLabelPoint,
   sortRouteChoices,
   viaInsertIndex,
@@ -97,6 +104,12 @@ export interface NavPlatform {
    * platform with no way to ask simply shows no roundel.
    */
   trace?: ValhallaTransport;
+  /**
+   * Transport for `trace_route` (map matching), which places turn cues on a
+   * followed track. Optional: without it a track is still followed, with
+   * "follow the track" and off-track warnings instead of turn cues.
+   */
+  traceRoute?: ValhallaTransport;
   /**
    * Authoritative Norwegian speed limits (NVDB) for a route's distance ranges,
    * layered over `trace`'s tile limits inside Norway. Optional
@@ -291,7 +304,21 @@ export interface NavController {
     profile?: RoutingProfile,
     preferences?: Partial<RoutePreferences>,
     vias?: LatLng[],
+    follow?: LatLng[],
   ) => Promise<void>;
+  /**
+   * Guidance along a saved line itself — a track, or a plan whose legs are
+   * saved lines — rather than a route re-planned through its points. Starts
+   * at the line's beginning (via a routed approach when the traveller is not
+   * on it yet) and rejoins the line ahead after leaving it.
+   */
+  follow: (
+    line: LatLng[],
+    profile?: RoutingProfile,
+    preferences?: Partial<RoutePreferences>,
+  ) => Promise<void>;
+  /** The line the current trip follows exactly, or null for an ordinary trip. */
+  followLine: LatLng[] | null;
   /** Follow the live position without a destination, route, prompts or rerouting. */
   explore: (profile?: RoutingProfile) => Promise<void>;
   /** Pick one of the preview route choices (preview phase only). */
@@ -314,6 +341,9 @@ export interface NavController {
     preferences?: Partial<RoutePreferences>,
     vias?: LatLng[],
     progress?: NavTripProgress,
+    follow?: LatLng[],
+    /** Distance that was still to go, which places a resumed follow on its line. */
+    remainingM?: number | null,
   ) => Promise<void>;
   /** Freeze this trip in place: no fixes, prompts, reroutes, PiP or wake lock. */
   pause: () => void;
@@ -353,6 +383,22 @@ const ORIGIN_FRESH_MS = 30_000;
 const REROUTE_HEADING_MIN_SPEED_MPS = 5;
 /** How often, while driving on-route, to ask whether a faster route exists. */
 const FASTER_CHECK_INTERVAL_MS = 180_000;
+
+/**
+ * Following a saved line: within this distance the traveller is on it and the
+ * route is simply the line from there. Further off, a routed approach leads
+ * to it first. GPS error alone is ~10 m, a trail beside a road ~20 m.
+ */
+const FOLLOW_ON_LINE_M = 25;
+/** At the start, how far into the line the traveller may already be standing on it. */
+const FOLLOW_START_WINDOW_M = 1_000;
+/**
+ * How far ahead of the traveller's progress a rejoin may land — far enough to
+ * take the line back up past a detour, short enough not to cut a loop.
+ */
+const FOLLOW_REJOIN_AHEAD_M = 2_000;
+/** And how far behind: GPS and an approach's own length blur progress a little. */
+const FOLLOW_REJOIN_BEHIND_M = 100;
 /** Smallest saving worth interrupting a driver for. */
 const FASTER_MIN_SAVING_MS = 120_000;
 /** A non-slower route this much shorter is worth offering too. */
@@ -647,6 +693,109 @@ export function useNavigationController(platform: NavPlatform): NavController {
     [platformRef, diag],
   );
 
+  /**
+   * The followed line with its turn cues, matched once per line and profile:
+   * every rejoin of the same trip slices this instead of matching it again.
+   */
+  const followCacheRef = useRef<{
+    line: LatLng[];
+    profile: RoutingProfile;
+    path: Promise<RoutePath>;
+  } | null>(null);
+  const tracedFollow = useCallback(
+    (line: LatLng[], prof: RoutingProfile, preferences?: Partial<RoutePreferences>) => {
+      const cached = followCacheRef.current;
+      if (cached && cached.line === line && cached.profile === prof) return cached.path;
+      const path = followPath(line, prof, {
+        trace: platformRef.current.traceRoute,
+        preferences,
+      });
+      followCacheRef.current = { line, profile: prof, path };
+      // A failure must not poison the next attempt.
+      path.catch(() => {
+        if (followCacheRef.current?.path === path) followCacheRef.current = null;
+      });
+      return path;
+    },
+    [platformRef],
+  );
+
+  /**
+   * The one route of a followed line from where the traveller is: the line
+   * from the join point on, behind a routed approach when they are not on it.
+   *
+   * `remainingM` is the current route's distance still to go — absent when the
+   * trip is starting. Since every route of a followed trip ends with the line's
+   * own tail, `total − remainingM` says how far along the line the traveller
+   * has got, and the join is searched for only a little behind that and
+   * {@link FOLLOW_REJOIN_AHEAD_M} ahead: an out-and-back passes the same spot
+   * twice, and only the pass still to come is the one to rejoin. At the start
+   * the line is joined at its beginning unless the traveller is already
+   * standing on its first kilometre.
+   */
+  const fetchFollowChoices = useCallback(
+    async (
+      origin: LatLng,
+      line: LatLng[],
+      prof: RoutingProfile,
+      preferences: Partial<RoutePreferences> | undefined,
+      remainingM: number | undefined,
+      headingDeg: number | undefined,
+    ): Promise<RoutePath[]> => {
+      const full = await tracedFollow(line, prof, preferences);
+      const cum = cumulativeM(full.points);
+      const totalM = cum[cum.length - 1] ?? 0;
+      let index = 0;
+      let offM = Infinity;
+      if (remainingM === undefined) {
+        const hit = nearestVertexAlong(full.points, cum, origin, 0, FOLLOW_START_WINDOW_M);
+        if (hit && hit.distanceM <= FOLLOW_ON_LINE_M * 2) {
+          index = hit.index;
+          offM = hit.distanceM;
+        } else {
+          offM = hit && hit.index === 0 ? hit.distanceM : Infinity;
+        }
+      } else {
+        const alongM = Math.max(0, totalM - remainingM);
+        const hit = Number.isFinite(remainingM)
+          ? nearestVertexAlong(
+              full.points,
+              cum,
+              origin,
+              Math.max(0, alongM - FOLLOW_REJOIN_BEHIND_M),
+              alongM + FOLLOW_REJOIN_AHEAD_M,
+            )
+          : nearestVertexAlong(full.points, cum, origin, 0, totalM);
+        if (hit) {
+          index = hit.index;
+          offM = hit.distanceM;
+        }
+      }
+      // Never join on the final vertex: that would be an arrival, not a route.
+      index = Math.min(index, Math.max(0, full.points.length - 2));
+      const rest = slicePath(full, index);
+      if (offM <= FOLLOW_ON_LINE_M) return [rest];
+      const join = full.points[index]!;
+      let approach: RoutePath;
+      try {
+        const result = await platformRef.current.provider.route({
+          profile: prof,
+          points: [origin, { lat: join.lat, lng: join.lng }],
+          instructions: true,
+          ...(preferences ? { preferences } : {}),
+          ...(typeof headingDeg === 'number' ? { headingDeg } : {}),
+        });
+        approach = result.paths[0] ?? directPath(origin, join, prof);
+      } catch {
+        // A line across a lake or a glacier has no road to it either: head
+        // for it directly rather than refuse to follow it.
+        approach = directPath(origin, join, prof);
+      }
+      return [joinPaths([withoutArrival(approach), rest])];
+    },
+    [platformRef, tracedFollow],
+  );
+
   /** The fastest route plus up to two alternatives, for preview or live guidance. */
   const fetchChoices = useCallback(
     async (
@@ -657,9 +806,27 @@ export function useNavigationController(platform: NavPlatform): NavController {
       preferences?: Partial<RoutePreferences>,
       vias: LatLng[] = [],
       headingDeg?: number,
+      follow?: { line: LatLng[]; remainingM?: number },
     ): Promise<RoutePath[]> => {
       const startedAtMs = Date.now();
-      diag({ event: 'route-request', reason, profile: prof, vias: vias.length });
+      diag({ event: 'route-request', reason, profile: prof, vias: vias.length, follow: !!follow });
+      if (follow) {
+        try {
+          const paths = await fetchFollowChoices(
+            origin,
+            follow.line,
+            prof,
+            preferences,
+            follow.remainingM,
+            headingDeg,
+          );
+          logRouteResult(reason, paths, startedAtMs);
+          return paths;
+        } catch (err) {
+          diag({ event: 'route-failed', reason, error: message(err) });
+          throw err;
+        }
+      }
       try {
         // With via stops the engine offers no alternates (a Valhalla limit for
         // multi-point queries), so the preview simply shows the one path.
@@ -681,7 +848,7 @@ export function useNavigationController(platform: NavPlatform): NavController {
         throw err;
       }
     },
-    [platformRef, diag, logRouteResult],
+    [platformRef, diag, logRouteResult, fetchFollowChoices],
   );
 
   /**
@@ -924,6 +1091,12 @@ export function useNavigationController(platform: NavPlatform): NavController {
           plan.preferences,
           remainingVias,
           heading,
+          plan.follow
+            ? {
+                line: plan.follow,
+                remainingM: lastStateRef.current?.distanceRemainingM ?? undefined,
+              }
+            : undefined,
         );
         const path = choices[0];
         if (!path) throw new Error('no route found');
@@ -1025,6 +1198,8 @@ export function useNavigationController(platform: NavPlatform): NavController {
       const fix = lastFixRef.current;
       if (!fix || !sessionRef.current) return;
       const { plan, path } = current;
+      // A followed line has no stops to slot one between: the line is the plan.
+      if (plan.follow) return;
       const passed = lastStateRef.current?.viasPassed ?? 0;
       const remaining = passed > 0 ? plan.vias.slice(passed) : plan.vias;
       // Order along the followed line: the same leg-picking rule the planner
@@ -1089,6 +1264,8 @@ export function useNavigationController(platform: NavPlatform): NavController {
       if (state.status !== 'navigating' || state.fix !== 'live' || !state.departed) return;
       const { trip, profile: prof } = before;
       const { plan, path: currentPath } = before.stage;
+      // A followed line was chosen for where it goes, not how fast it gets there.
+      if (plan.follow) return;
       dispatch({ type: 'faster-probe-started' });
       try {
         // A closure may make a different route useful, but an on-route driver
@@ -1450,6 +1627,7 @@ export function useNavigationController(platform: NavPlatform): NavController {
       prof: RoutingProfile = 'car',
       preferences?: Partial<RoutePreferences>,
       vias: LatLng[] = [],
+      follow?: LatLng[],
     ) => {
       if (lifecycleRef.current.pending !== null) return;
       // A route preview supersedes destination-free Explorer (or any previous
@@ -1466,10 +1644,11 @@ export function useNavigationController(platform: NavPlatform): NavController {
         destination: [dest.lat, dest.lng],
         vias: vias.length,
         preferences: preferences ?? null,
+        ...(follow ? { followPoints: follow.length } : {}),
       });
       const { op } = dispatch({
         type: 'start',
-        plan: { destination: dest, vias, preferences },
+        plan: { destination: dest, vias, preferences, ...(follow ? { follow } : {}) },
         profile: prof,
       });
       // Nothing of the outgoing trip may show through the new one's setup.
@@ -1483,7 +1662,16 @@ export function useNavigationController(platform: NavPlatform): NavController {
         dispatch({ type: 'origin-fixed', origin });
         // Route choices: the fastest plus up to two alternatives, offered
         // before guidance starts. Selecting nothing keeps the fastest.
-        const paths = await fetchChoices('preview', origin.fix, dest, prof, preferences, vias);
+        const paths = await fetchChoices(
+          'preview',
+          origin.fix,
+          dest,
+          prof,
+          preferences,
+          vias,
+          undefined,
+          follow ? { line: follow } : undefined,
+        );
         if (lifecycleRef.current.op !== op) return;
         dispatch({ type: 'choices-loaded', choices: paths });
       } catch (err) {
@@ -1494,6 +1682,19 @@ export function useNavigationController(platform: NavPlatform): NavController {
       }
     },
     [lifecycleRef, dispatch, platformRef, stopWatch, fetchChoices, fail, beginTripDiagnostics],
+  );
+
+  const follow = useCallback(
+    async (
+      line: LatLng[],
+      prof: RoutingProfile = 'hike',
+      preferences?: Partial<RoutePreferences>,
+    ) => {
+      const end = line[line.length - 1];
+      if (!end || line.length < 2) return;
+      await start({ lat: end.lat, lng: end.lng }, prof, preferences, [], line);
+    },
+    [start],
   );
 
   /**
@@ -1563,6 +1764,8 @@ export function useNavigationController(platform: NavPlatform): NavController {
             prof,
             undefined,
             plan.vias,
+            undefined,
+            plan.follow ? { line: plan.follow } : undefined,
           );
           if (lifecycleRef.current.op !== op) return;
           dispatch({ type: 'profile-loaded', profile: prof, choices: paths });
@@ -1670,6 +1873,8 @@ export function useNavigationController(platform: NavPlatform): NavController {
           before.profile,
           plan.preferences,
           plan.vias,
+          undefined,
+          plan.follow ? { line: plan.follow } : undefined,
         );
         if (lifecycleRef.current.op !== op) return;
         path = refreshed[index] ?? refreshed[0] ?? previewPath;
@@ -1718,6 +1923,8 @@ export function useNavigationController(platform: NavPlatform): NavController {
       preferencesOverride?: Partial<RoutePreferences>,
       vias: LatLng[] = [],
       progress?: NavTripProgress,
+      follow?: LatLng[],
+      remainingM?: number | null,
     ) => {
       if (lifecycleRef.current.pending !== null) return;
       const facingReady =
@@ -1730,10 +1937,16 @@ export function useNavigationController(platform: NavPlatform): NavController {
         destination: [dest.lat, dest.lng],
         vias: vias.length,
         resumed: true,
+        ...(follow ? { followPoints: follow.length } : {}),
       });
       const { op } = dispatch({
         type: 'resume',
-        plan: { destination: dest, vias, preferences: preferencesOverride },
+        plan: {
+          destination: dest,
+          vias,
+          preferences: preferencesOverride,
+          ...(follow ? { follow } : {}),
+        },
         profile: prof,
       });
       setRouteAlternatives([]);
@@ -1743,6 +1956,9 @@ export function useNavigationController(platform: NavPlatform): NavController {
         const origin = await platformRef.current.currentFix(START_FIX_TIMEOUT_MS);
         if (lifecycleRef.current.op !== op) return;
         dispatch({ type: 'origin-fixed', origin });
+        // A resumed follow rejoins the line around where the traveller had
+        // got to — the remaining distance last recorded — or, without one,
+        // wherever along it they are nearest.
         const choices = await fetchChoices(
           'resume',
           origin.fix,
@@ -1750,6 +1966,8 @@ export function useNavigationController(platform: NavPlatform): NavController {
           prof,
           preferencesOverride,
           vias,
+          undefined,
+          follow ? { line: follow, remainingM: remainingM ?? Number.POSITIVE_INFINITY } : undefined,
         );
         const path = choices[0];
         if (!path) throw new Error('no route found');
@@ -2030,6 +2248,7 @@ export function useNavigationController(platform: NavPlatform): NavController {
     destination: navDestination(lifecycle),
     viaPoints,
     nextIntermediateStop: viaPoints[state?.viasPassed ?? 0] ?? null,
+    followLine: navPlan(lifecycle)?.follow ?? null,
     previewPaths: stage.kind === 'preview' ? stage.choices : null,
     previewIndex: stage.kind === 'preview' ? stage.index : 0,
     previewLoading: stage.kind === 'preview' ? stage.loading : false,
@@ -2060,6 +2279,7 @@ export function useNavigationController(platform: NavPlatform): NavController {
     rerouteFailed: guiding && stage.reroute.failed,
     error: stage.kind === 'failed' ? stage.message : stage.kind === 'paused' ? stage.error : null,
     start,
+    follow,
     explore,
     selectPreview,
     setProfile,

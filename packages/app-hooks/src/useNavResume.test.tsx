@@ -224,12 +224,46 @@ describe('useNavResume', () => {
     await waitFor(() => expect(result.current.resumable).not.toBeNull());
 
     act(() => result.current.resume());
-    expect(nav.resume).toHaveBeenCalledWith(BERGEN, 'car', { avoidTolls: true }, [OSLO], {
-      distanceM: 8_500,
-      elapsedMs: 1_800_000,
-      originalEstimateMs: 2_400_000,
-    });
+    expect(nav.resume).toHaveBeenCalledWith(
+      BERGEN,
+      'car',
+      { avoidTolls: true },
+      [OSLO],
+      {
+        distanceM: 8_500,
+        elapsedMs: 1_800_000,
+        originalEstimateMs: 2_400_000,
+      },
+      undefined,
+      12_300,
+    );
     expect(result.current.resumable).toBeNull();
+  });
+
+  it('records a followed line and hands it back on resume', async () => {
+    const line = Array.from({ length: 5000 }, (_, i) => ({
+      lat: 60 + i * 0.00005,
+      lng: 10 + Math.sin(i / 50) * 0.001,
+    }));
+    const store = settings();
+    const nav = target({ phase: 'navigating', destination: line.at(-1)!, followLine: line });
+    renderHook(() => useNavResume(store, nav));
+    await waitFor(() => expect(store.setSetting).toHaveBeenCalledTimes(1));
+    const written = JSON.parse(vi.mocked(store.setSetting).mock.calls[0]![1] as string) as {
+      follow: { lat: number; lng: number }[];
+    };
+    // Simplified for storage, but still the same line end to end.
+    expect(written.follow.length).toBeGreaterThan(10);
+    expect(written.follow.length).toBeLessThanOrEqual(1500);
+    expect(written.follow[0]).toEqual(line[0]);
+    expect(written.follow.at(-1)).toEqual(line.at(-1));
+
+    const again = settings({ [TRIP]: JSON.stringify(written) });
+    const next = target();
+    const { result } = renderHook(() => useNavResume(again, next));
+    await waitFor(() => expect(result.current.resumable).not.toBeNull());
+    act(() => result.current.resume());
+    expect(vi.mocked(next.resume).mock.calls[0]![5]).toEqual(written.follow);
   });
 
   it('drops the record when the offer is declined', async () => {

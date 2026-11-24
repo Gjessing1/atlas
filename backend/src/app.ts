@@ -457,7 +457,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
   /** Proxy one Valhalla action, mapping its errors onto ours and recording health. */
   const proxyValhalla = async (
-    path: '/route' | '/trace_attributes',
+    path: '/route' | '/trace_attributes' | '/trace_route',
     request: FastifyRequest,
     reply: FastifyReply,
   ) => {
@@ -507,6 +507,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   app.post('/api/route/attributes', (request, reply) =>
     proxyValhalla('/trace_attributes', request, reply),
   );
+
+  // Track following: map-match a saved line for the turn cues guidance
+  // announces along it (@atlas/routing's followPath). The saved line stays
+  // the route; this only says where its turns are.
+  app.post('/api/route/trace', (request, reply) => proxyValhalla('/trace_route', request, reply));
 
   // NVDB speed limits: the authoritative Norwegian source, layered over the
   // tile limits @atlas/routing already returns. Given a route

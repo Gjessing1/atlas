@@ -84,6 +84,12 @@ export interface NavPlan {
   vias: LatLng[];
   /** Planner choices (avoid tolls, ferries …), or undefined for profile defaults. */
   preferences?: Partial<RoutePreferences>;
+  /**
+   * A saved line this trip follows exactly (a track, or a plan with saved-line
+   * legs). Every route of the trip is that line from some point on: going off
+   * it rejoins it ahead rather than planning a new way to its end.
+   */
+  follow?: LatLng[];
 }
 
 /**

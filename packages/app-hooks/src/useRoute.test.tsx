@@ -411,3 +411,91 @@ describe('useRoute', () => {
     expect(result.current.waypoints).toEqual([]);
   });
 });
+
+describe('useRoute — saved-line legs', () => {
+  // A track's stops A, M, Z with the saved line between them.
+  const M: LatLng = { lat: 59.92, lng: 10.76 };
+  const Z: LatLng = { lat: 59.93, lng: 10.77 };
+  const lineAM = [
+    { lat: 59.913, lng: 10.752 },
+    { lat: 59.917, lng: 10.757 },
+  ];
+  const lineMZ = [
+    { lat: 59.923, lng: 10.764 },
+    { lat: 59.927, lng: 10.766 },
+  ];
+  const restored = () => ({
+    profile: 'hike' as const,
+    waypoints: [{ pos: A, trackAfter: lineAM }, { pos: M, trackAfter: lineMZ }, { pos: Z }],
+  });
+
+  it('draws the saved line between its stops without routing them', async () => {
+    const route = vi.fn<RouteFn>((q) => Promise.resolve(pathFor(q)));
+    const { result } = renderHook(() => useRoute(route));
+    act(() => result.current.restore(restored()));
+    await settle();
+    expect(route).not.toHaveBeenCalled();
+    expect(result.current.paths![0]!.points).toEqual([A, ...lineAM, M, ...lineMZ, Z]);
+    expect(result.current.paths![0]!.straightRanges).toEqual([]);
+    // Kept in the stored plan, so a reload draws the same line.
+    expect(result.current.plan!.waypoints[0]!.trackAfter).toEqual(lineAM);
+  });
+
+  it('routes only the legs whose ends an edit moved', async () => {
+    const route = vi.fn<RouteFn>((q) => Promise.resolve(pathFor(q)));
+    const { result } = renderHook(() => useRoute(route));
+    act(() => result.current.restore(restored()));
+    const moved = { lat: 59.95, lng: 10.8 };
+    act(() => result.current.moveWaypointTo(result.current.waypoints[2]!.id, moved));
+    await settle();
+    expect(result.current.waypoints[0]!.trackAfter).toEqual(lineAM);
+    expect(result.current.waypoints[1]!.trackAfter).toBeUndefined();
+    expect(route).toHaveBeenCalledTimes(1);
+    expect(route.mock.calls[0]![0].points).toEqual([M, moved]);
+    expect(result.current.paths![0]!.points).toEqual([A, ...lineAM, M, moved]);
+  });
+
+  it('joins the line through a removed stop and splits it at an inserted one', () => {
+    const route = vi.fn<RouteFn>((q) => Promise.resolve(pathFor(q)));
+    const { result } = renderHook(() => useRoute(route));
+    act(() => result.current.restore(restored()));
+    act(() => result.current.removeWaypoint(result.current.waypoints[1]!.id));
+    expect(result.current.waypoints).toHaveLength(2);
+    expect(result.current.waypoints[0]!.trackAfter).toEqual([...lineAM, M, ...lineMZ]);
+
+    // Dropped a few metres off the line: it lands on the line, both halves kept.
+    act(() => result.current.insertWaypoint(1, { lat: 59.917, lng: 10.7571 }));
+    const [first, inserted] = result.current.waypoints;
+    expect(inserted!.pos).toEqual(lineAM[1]);
+    expect(first!.trackAfter).toEqual([lineAM[0]]);
+    expect(inserted!.trackAfter).toEqual([M, ...lineMZ]);
+
+    // Far from it, the leg is planned through the new stop instead.
+    act(() => result.current.insertWaypoint(1, { lat: 60.5, lng: 11 }));
+    expect(result.current.waypoints[0]!.trackAfter).toBeUndefined();
+  });
+
+  it('reverses the saved line with the plan and drops it on reorder', () => {
+    const route = vi.fn<RouteFn>((q) => Promise.resolve(pathFor(q)));
+    const { result } = renderHook(() => useRoute(route));
+    act(() => result.current.restore(restored()));
+    act(() => result.current.reverse());
+    expect(result.current.waypoints.map((w) => w.pos)).toEqual([Z, M, A]);
+    expect(result.current.waypoints[0]!.trackAfter).toEqual([...lineMZ].reverse());
+    expect(result.current.waypoints[1]!.trackAfter).toEqual([...lineAM].reverse());
+    act(() => result.current.reorderWaypoint(0, 2));
+    expect(result.current.waypoints.some((w) => w.trackAfter)).toBe(false);
+  });
+
+  it('lets a saved leg become a routed or a direct one', () => {
+    const route = vi.fn<RouteFn>((q) => Promise.resolve(pathFor(q)));
+    const { result } = renderHook(() => useRoute(route));
+    act(() => result.current.restore(restored()));
+    act(() => result.current.setLegStraight(result.current.waypoints[0]!.id, false));
+    expect(result.current.waypoints[0]!.trackAfter).toBeUndefined();
+    expect(result.current.waypoints[0]!.straightAfter).toBeUndefined();
+    act(() => result.current.setLegStraight(result.current.waypoints[1]!.id, true));
+    expect(result.current.waypoints[1]!.trackAfter).toBeUndefined();
+    expect(result.current.waypoints[1]!.straightAfter).toBe(true);
+  });
+});

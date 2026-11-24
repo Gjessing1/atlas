@@ -119,6 +119,26 @@ export function httpTraceTransport(opts: FetchRouteOptions = {}): ValhallaTransp
   };
 }
 
+/**
+ * Transport that runs Valhalla `trace_route` requests through the Atlas backend
+ * (`/api/route/trace`) — map matching a saved line, for the turn cues
+ * `followPath` pins onto it. Android pairs the same function with its embedded
+ * engine when a downloaded pack covers the line.
+ */
+export function httpTraceRouteTransport(opts: FetchRouteOptions = {}): ValhallaTransport {
+  return async (request, signal) => {
+    const doFetch = opts.fetchImpl ?? fetch;
+    const res = await doFetch(`${opts.baseUrl ?? ''}/api/route/trace`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal: signal ?? opts.signal,
+    });
+    if (!res.ok) throw new RoutingError(`track matching failed (HTTP ${res.status})`);
+    return (await res.json()) as unknown;
+  };
+}
+
 /** Batch route elevations through the backend's Kartverket profile proxy. */
 export function httpElevationProfile(opts: FetchRouteOptions = {}): RouteElevationTransport {
   return async (points, signal) => {

@@ -19,7 +19,11 @@ import {
   makeNvdbLaneTransport,
   makeNvdbLimitTransport,
 } from '../routing/offlineNvdb';
-import { makeRouteProvider, makeTraceTransport } from '../routing/offlineRouting';
+import {
+  makeRouteProvider,
+  makeTraceRouteTransport,
+  makeTraceTransport,
+} from '../routing/offlineRouting';
 import { useServerOrigin } from '../serverOrigin';
 import { logNavigationDiagnostic, navigationDiagnosticsSink } from './diagnostics';
 import {
@@ -280,6 +284,9 @@ export function useNavigation(): NavController {
       trafficClosures: httpTrafficClosures(serverOrigin),
       roadWeather: httpRoadWeather(serverOrigin),
       trace,
+      // Turn cues for a followed track, from the same pack engine when one
+      // covers the line — a hike is exactly where there is no signal.
+      traceRoute: makeTraceRouteTransport(serverOrigin),
       // NVDB speed limits + ATK/OSM cameras, offline-first: a
       // downloaded pack that ships nvdb.sqlite answers from its own copy of the
       // dataset with the same conflation the server runs; otherwise these fall

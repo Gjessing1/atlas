@@ -20,6 +20,12 @@ export interface ValhallaNativeModule {
    * same enrichment an online one does.
    */
   traceAttributes(requestJson: string): Promise<string>;
+  /**
+   * Run a `/trace_route` request — map matching a saved line into maneuvers,
+   * the turn cues for following a track. Absent in binaries built before it
+   * was added; callers then ask the server.
+   */
+  traceRoute?(requestJson: string): Promise<string>;
   /** Tear the engine down and release the tile extract. */
   close(): Promise<void>;
 }

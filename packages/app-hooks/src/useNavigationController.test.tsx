@@ -1632,3 +1632,83 @@ describe('useNavigationController — the diagnostic log', () => {
     expect(hook.result.current.phase).toBe('idle');
   });
 });
+
+describe('useNavigationController — following a saved line', () => {
+  /** A route the engine would give from wherever it is asked to the requested end. */
+  const approachTo = (query: RouteQuery): Promise<RouteResult> =>
+    Promise.resolve({
+      paths: [
+        {
+          points: query.points.map((p) => ({ ...p })),
+          distanceM: 500,
+          timeMs: 300_000,
+          ascentM: 0,
+          descentM: 0,
+          instructions: [
+            {
+              text: 'Head for the trail',
+              distanceM: 500,
+              timeMs: 300_000,
+              sign: 0,
+              interval: [0, 1],
+            },
+            { text: 'Arrive', distanceM: 0, timeMs: 0, sign: 4, interval: [1, 1] },
+          ],
+        },
+      ],
+    });
+
+  it('guides along the saved line itself when the traveller is on it', async () => {
+    const h = harness(approachTo);
+    const { result } = renderHook(() => useNavigationController(h.platform));
+    await act(() => result.current.follow(points, 'car'));
+    expect(result.current.phase).toBe('preview');
+    expect(h.route).not.toHaveBeenCalled();
+    expect(result.current.previewPaths).toHaveLength(1);
+    expect(result.current.previewPaths![0]!.points).toEqual(points);
+    expect(result.current.followLine).toBe(points);
+    await act(() => result.current.go());
+    await waitFor(() => expect(result.current.phase).toBe('navigating'));
+    expect(result.current.activePath!.points).toEqual(points);
+  });
+
+  it('leads to the start first when the traveller is away from the line', async () => {
+    const away = { lat: 59.99, lng: 10, accuracyM: 5, speedMps: 0 };
+    const h = harness(approachTo, {
+      currentFix: vi.fn(() => Promise.resolve({ fix: away, atMs: Date.now() })),
+    });
+    const { result } = renderHook(() => useNavigationController(h.platform));
+    await act(() => result.current.follow(points, 'hike'));
+    expect(h.route).toHaveBeenCalledTimes(1);
+    const [from, to] = (h.route.mock.calls[0]![0] as RouteQuery).points;
+    expect(from).toMatchObject({ lat: away.lat, lng: away.lng });
+    expect(to).toEqual(points[0]);
+    const preview = result.current.previewPaths![0]!;
+    expect(preview.points[0]).toMatchObject({ lat: away.lat, lng: away.lng });
+    expect(preview.points.at(-1)).toEqual(points.at(-1));
+    // One arrival: at the end of the line, not where the approach meets it.
+    expect(preview.instructions!.filter((i) => i.sign === 4)).toHaveLength(1);
+  });
+
+  it('rejoins the line ahead after leaving it, instead of re-planning to its end', async () => {
+    const h = harness(approachTo);
+    const { result } = renderHook(() => useNavigationController(h.platform));
+    await act(() => result.current.follow(points, 'car'));
+    await act(() => result.current.go());
+    await waitFor(() => expect(result.current.phase).toBe('navigating'));
+    act(() => h.emit(onLine(8, { speedMps: 10 })));
+    // Off the line beside its middle.
+    for (let i = 0; i < 3; i++) {
+      act(() => h.emit({ lat: 60.003, lng: 10.011 + i * 0.0001, accuracyM: 5, speedMps: 10 }));
+    }
+    await waitFor(() => expect(h.route).toHaveBeenCalled());
+    const query = h.route.mock.calls[0]![0] as RouteQuery;
+    const join = query.points[1]!;
+    const joinIndex = points.findIndex((p) => p.lat === join.lat && p.lng === join.lng);
+    // Rejoined beside where the traveller is, not back at the start nor at the end.
+    expect(joinIndex).toBeGreaterThanOrEqual(10);
+    expect(joinIndex).toBeLessThan(20);
+    await waitFor(() => expect(result.current.activePath!.points.at(-1)).toEqual(points.at(-1)));
+    expect(result.current.activePath!.points).toContainEqual(points[joinIndex]);
+  });
+});

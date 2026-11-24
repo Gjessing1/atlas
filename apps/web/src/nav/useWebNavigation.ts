@@ -13,6 +13,7 @@ import {
   httpNvdbLimits,
   httpRouteProvider,
   httpTraceTransport,
+  httpTraceRouteTransport,
 } from '@atlas/routing';
 import { httpRoadWeather, httpTrafficClosures, trafficAwareRouteProvider } from '@atlas/traffic';
 import { useMemo } from 'react';
@@ -155,6 +156,7 @@ export function useWebNavigation(): NavController {
       trafficClosures,
       roadWeather,
       trace,
+      traceRoute: httpTraceRouteTransport(),
       nvdbLimits: httpNvdbLimits(),
       nvdbLanes: httpNvdbLanes(),
       nvdbCameras: httpNvdbCameras(),

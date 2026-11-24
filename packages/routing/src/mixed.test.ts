@@ -17,7 +17,7 @@ describe('mixed route planning', () => {
     const elevations = vi.fn(async (points: typeof query.points) => points.map((_, i) => i * 2));
     const result = await routeMixedPlan(
       query,
-      [false, true, false],
+      ['route', 'straight', 'route'],
       route,
       elevations,
       new AbortController().signal,

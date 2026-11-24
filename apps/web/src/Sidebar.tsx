@@ -89,6 +89,8 @@ interface SidebarProps {
   onGoToPlace: (place: PlaceRecord) => void;
   /** Plan a trip to where a track begins — a track row's Navigate to start. */
   onGoToTrackStart: (track: TrackRecord) => void;
+  /** Guidance along the saved line itself, from its start. */
+  onFollowTrack: (track: TrackRecord) => void;
   /** Share a place's link: the OS share sheet where there is one, else the clipboard. */
   onSharePlace: (place: PlaceRecord) => Promise<'shared' | 'copied'>;
   onImported: (result: ImportResult) => void;
@@ -243,6 +245,7 @@ export function Sidebar({
   onPlanTrack,
   onGoToPlace,
   onGoToTrackStart,
+  onFollowTrack,
   onSharePlace,
   onImported,
   onSavePermit,
@@ -647,6 +650,8 @@ export function Sidebar({
   /** Carry out a track row's verb; the list and its order are `libraryTrackActions`. */
   const trackVerb = (track: TrackRecord, verb: LibraryTrackVerb) => {
     switch (verb) {
+      case 'follow':
+        return onFollowTrack(track);
       case 'navigate-start':
         return onGoToTrackStart(track);
       case 'plan':

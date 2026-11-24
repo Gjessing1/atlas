@@ -15,7 +15,15 @@ import { isAreaTrack, isQuickAccess, libraryTrackKind } from './libraryViews.js'
  */
 export type LibraryPlaceVerb = 'navigate' | 'move' | 'share' | 'quick-access' | 'edit' | 'delete';
 export type LibraryTrackVerb =
-  'navigate-start' | 'plan' | 'garmin' | 'move' | 'export-gpx' | 'export-kml' | 'edit' | 'delete';
+  | 'follow'
+  | 'navigate-start'
+  | 'plan'
+  | 'garmin'
+  | 'move'
+  | 'export-gpx'
+  | 'export-kml'
+  | 'edit'
+  | 'delete';
 
 export interface LibraryAction<V extends string> {
   verb: V;
@@ -53,6 +61,9 @@ export function libraryTrackActions(
   const travel = !isAreaTrack(track);
   const actions: LibraryAction<LibraryTrackVerb>[] = [];
   if (travel) {
+    // Follow guides along the saved line itself; Navigate to start only gets
+    // the traveller to where it begins; the planner reshapes it.
+    actions.push({ verb: 'follow', label: 'Follow track' });
     actions.push({ verb: 'navigate-start', label: 'Navigate to start' });
     actions.push({ verb: 'plan', label: 'Edit in planner' });
     if (can.garmin && libraryTrackProfile(track) !== 'car')

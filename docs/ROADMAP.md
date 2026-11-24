@@ -82,9 +82,9 @@ dissolved into Routes & courses, Activities and Places. What remains:
       - **Act from the row** (v0.275.0): both clients list one shared verb set in one order —
         places: Navigate to, Move to folder, Share, Quick access, Edit, Delete; tracks:
         Navigate to start, Edit in planner (in the track's own mode), Send to Garmin, Move to
-        folder, Export GPX/KML, Edit details, Delete. Still needed: *Follow* a track — guidance
-        along the saved line itself rather than a route re-snapped through its points, which
-        is navigation work, not a row verb.
+        folder, Export GPX/KML, Edit details, Delete. v0.276.0 added *Follow track* first:
+        guidance along the saved line itself, and Edit in planner now keeps that line between
+        its stops (ARCHITECTURE.md → *Following a saved line*).
       - **Search** keeps finding records and folders (main search already does) and gains the
         sport/kind filters.
 

@@ -41,6 +41,7 @@ it('lists a place’s verbs going-somewhere first and delete last', () => {
 it('offers a track to Garmin only when an account is connected', () => {
   const run = track(['garmin:9', 'trail_running']);
   expect(verbs(libraryTrackActions(run, { garmin: true }))).toEqual([
+    'follow',
     'navigate-start',
     'plan',
     'garmin',

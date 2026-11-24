@@ -968,6 +968,18 @@ export function RoutePanel({
                             </Text>
                           </Pressable>
                         ) : null}
+                        {!route.roundTrip && point.trackAfter ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => {
+                              route.setLegStraight(point.id, false);
+                              close();
+                            }}
+                            testID="route-list-point-reroute"
+                          >
+                            <Text style={styles.buttonQuietText}>Route along paths to next</Text>
+                          </Pressable>
+                        ) : null}
                       </>
                     ) : null}
                     <TextInput

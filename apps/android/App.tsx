@@ -75,7 +75,8 @@ import {
   isRoutingProfile,
   ROUTING_PROFILES,
   routePathToTrackData,
-  trackToRoutePoints,
+  trackLine,
+  trackToRouteLegs,
   type RoutePath,
   type RoutingProfile,
 } from '@atlas/routing';
@@ -759,6 +760,7 @@ function AppInner() {
     preferences: nav.preferences,
     remainingM: nav.state?.distanceRemainingM ?? null,
     tripProgress: nav.tripProgress,
+    followLine: nav.followLine,
     resume: nav.resume,
   });
   // Guidance borrows the map profile for its route mode (a drive from Hike draws
@@ -1143,8 +1145,16 @@ function AppInner() {
       // Navigation obtains a current-position route exactly once.
       const profile = route.profile;
       const preferences = route.preferences;
+      // A plan with saved-line legs is followed along its drawn line: routing
+      // its stops again would leave the saved line wherever it is not the
+      // engine's own choice, which is the reason it was kept.
+      const followed =
+        !route.roundTrip && route.waypoints.some((w) => w.trackAfter)
+          ? route.paths?.[route.selectedPath]
+          : undefined;
       route.stop();
-      void nav.start(target, profile, preferences, viaPoints);
+      if (followed) void nav.follow(followed.points, profile, preferences);
+      else void nav.start(target, profile, preferences, viaPoints);
     },
     [nav, route],
   );
@@ -1395,15 +1405,17 @@ function AppInner() {
     async (trackId: string, name: string, profile: RoutingProfile) => {
       const trackData = await data.getTrackData(trackId);
       if (!trackData) return;
-      const points = trackToRoutePoints(trackData);
-      if (points.length < 2) return;
+      // The stops are editable handles; between them the saved line itself
+      // is the route, until an edit moves one of its ends.
+      const legs = trackToRouteLegs(trackData);
+      if (legs.length < 2) return;
       route.restore({
         profile,
-        waypoints: points.map((pos, index) => ({
-          pos,
+        waypoints: legs.map((leg, index) => ({
+          ...leg,
           ...(index === 0
             ? { name: `${name} start` }
-            : index === points.length - 1
+            : index === legs.length - 1
               ? { name: `${name} finish` }
               : {}),
         })),
@@ -1417,6 +1429,19 @@ function AppInner() {
     (track: TrackRecord) =>
       void planTrackId(track.id, track.name, libraryTrackProfile(track) ?? route.profile),
     [planTrackId, route.profile],
+  );
+
+  // A track row's Follow: guidance along the saved line itself, in the track's own mode.
+  const followTrack = useCallback(
+    async (track: TrackRecord) => {
+      const trackData = await data.getTrackData(track.id);
+      const line = trackData ? trackLine(trackData) : [];
+      if (line.length < 2) return;
+      const profile = libraryTrackProfile(track) ?? route.profile;
+      route.stop();
+      void nav.follow(line, profile);
+    },
+    [data, nav, route],
   );
 
   // A Garmin course reshaped in the planner is replaced on Garmin from the route panel.
@@ -2205,6 +2230,7 @@ function AppInner() {
             }}
             onShowTrack={showTrack}
             onPlanTrack={planTrack}
+            onFollowTrack={(track) => void followTrack(track)}
             onShare={setShareTarget}
             onEditGarminCourse={(id) => void editGarminCourse(id)}
             onImportTracks={importTracks}

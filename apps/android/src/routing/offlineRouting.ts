@@ -2,6 +2,7 @@ import { bboxContains, type LatLng } from '@atlas/core';
 import {
   httpRouteProvider,
   httpTraceTransport,
+  httpTraceRouteTransport,
   roundTripLocations,
   valhallaRouteProvider,
   type RouteProvider,
@@ -141,6 +142,31 @@ export function makeTraceTransport(serverOrigin: string): ValhallaTransport {
         }
       } catch (error) {
         console.warn('offline enrichment failed, falling back to server:', error);
+      }
+    }
+    return online(request, signal);
+  };
+}
+
+/**
+ * The map-matching transport for following a saved track (`trace_route`),
+ * offline-first like the two above: a line inside a downloaded pack gets its
+ * turn cues from the embedded engine with no network. A binary from before the
+ * bridge learned `traceRoute` simply asks the server, and with neither the
+ * track is still followed — without turn cues.
+ */
+export function makeTraceRouteTransport(serverOrigin: string): ValhallaTransport {
+  const online = httpTraceRouteTransport({ baseUrl: serverOrigin });
+  return async (request, signal) => {
+    if (Valhalla?.traceRoute) {
+      try {
+        const pack = packCovering(await listLocalPacks(), traceShape(request));
+        if (pack) {
+          await ensureEngine(tileExtractPath(pack));
+          return JSON.parse(await Valhalla.traceRoute(JSON.stringify(request))) as unknown;
+        }
+      } catch (error) {
+        console.warn('offline track matching failed, falling back to server:', error);
       }
     }
     return online(request, signal);

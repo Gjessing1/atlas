@@ -1,4 +1,5 @@
 import { jsonSetting, readSetting, type LatLng, type RoutePlanState } from '@atlas/core';
+import type { TrackPoint } from '@atlas/gpx';
 import { isRoutingProfile } from '@atlas/routing';
 import { useEffect, useRef } from 'react';
 
@@ -20,6 +21,15 @@ import type { SettingsAccess } from './usePersistedSetting.js';
  * carry coordinates, with the rest of the plan kept only when it is the right
  * shape.
  */
+/** One vertex of a saved-line leg, or nothing when the stored value is not one. */
+function trackPoint(value: unknown): TrackPoint[] {
+  if (typeof value !== 'object' || value === null) return [];
+  const { lat, lng, ele } = value as Record<string, unknown>;
+  if (typeof lat !== 'number' || !Number.isFinite(lat)) return [];
+  if (typeof lng !== 'number' || !Number.isFinite(lng)) return [];
+  return [typeof ele === 'number' && Number.isFinite(ele) ? { lat, lng, ele } : { lat, lng }];
+}
+
 export const ROUTE_PLAN_SETTING = jsonSetting<StoredRoutePlan | null>({
   key: 'local.route.plan',
   scope: 'local',
@@ -45,6 +55,9 @@ export const ROUTE_PLAN_SETTING = jsonSetting<StoredRoutePlan | null>({
             ? { transitStopId: wp['transitStopId'] }
             : {}),
           ...(wp['straightAfter'] === true ? { straightAfter: true } : {}),
+          ...(wp['straightAfter'] !== true && Array.isArray(wp['trackAfter'])
+            ? { trackAfter: wp['trackAfter'].flatMap(trackPoint) }
+            : {}),
         },
       ];
     });

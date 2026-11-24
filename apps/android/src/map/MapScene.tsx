@@ -2444,6 +2444,20 @@ export function MapScene({
                   </Text>
                 </Pressable>
               ) : null}
+              {!route.roundTrip &&
+              selectedWaypoint.trackAfter &&
+              selectedWaypointIndex < route.waypoints.length - 1 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  testID="route-point-reroute"
+                  onPress={() => {
+                    route.setLegStraight(selectedWaypoint.id, false);
+                    setSelectedWaypointId(null);
+                  }}
+                >
+                  <Text style={styles.wpActionText}>Route along paths to next</Text>
+                </Pressable>
+              ) : null}
               <View style={styles.wpActionsRow}>
                 <TextInput
                   style={styles.wpNameInput}

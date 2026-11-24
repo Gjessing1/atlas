@@ -796,6 +796,17 @@ export function RoutePanel({
                         {point.straightAfter ? 'Follow paths to next' : 'Straight line to next'}
                       </button>
                     )}
+                    {!route.roundTrip && point.trackAfter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          route.setLegStraight(point.id, false);
+                          close();
+                        }}
+                      >
+                        Route along paths to next
+                      </button>
+                    )}
                   </>
                 )}
                 <input

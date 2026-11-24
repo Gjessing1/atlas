@@ -90,6 +90,8 @@ interface AppSheetsProps {
   onShowTrack: (track: TrackRecord) => void;
   /** Convert a stored/imported track to an editable snapped route. */
   onPlanTrack: (track: TrackRecord) => void;
+  /** Guidance along a saved track's own line. */
+  onFollowTrack: (track: TrackRecord) => void;
   /** Open the share-format chooser for a point (a place row's Share…). */
   onShare: (target: ShareTarget) => void;
   /** Open a Garmin course in the planner to reshape and replace it. */
@@ -148,6 +150,7 @@ export function AppSheets({
   onDirectionsTo,
   onShowTrack,
   onPlanTrack,
+  onFollowTrack,
   onShare,
   onEditGarminCourse,
   onImportTracks,
@@ -204,6 +207,7 @@ export function AppSheets({
         onDelete={(id) => void data.deletePlace(id)}
         onShowTrack={onShowTrack}
         onPlanTrack={onPlanTrack}
+        onFollowTrack={onFollowTrack}
         onPatchTrack={(id, patch) => void data.updateTrack(id, patch)}
         onDeleteTrack={(id) => void data.deleteTrack(id)}
         onExportTrack={(id, format) => void data.exportTrack(id, format)}

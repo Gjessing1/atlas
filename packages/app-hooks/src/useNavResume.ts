@@ -17,8 +17,8 @@
  */
 
 import { jsonSetting, readSetting, type LatLng } from '@atlas/core';
-import type { RoutePreferences, RoutingProfile } from '@atlas/routing';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { simplifyLine, type RoutePreferences, type RoutingProfile } from '@atlas/routing';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { NavTripProgress } from './useNavigationController.js';
 import type { SettingsAccess } from './usePersistedSetting.js';
@@ -55,7 +55,16 @@ export interface ResumableTrip {
   progress: NavTripProgress | null;
   /** When guidance last confirmed it was alive (epoch ms). */
   atMs: number;
+  /**
+   * The saved line a followed trip was on, simplified to a few metres. It is
+   * the one part of a trip's identity that is a line: resuming a follow
+   * without it would plan an ordinary route to the end of the track.
+   */
+  follow?: LatLng[];
 }
+
+/** Vertices kept of a followed line — about 60 kB of JSON at most. */
+const FOLLOW_RECORD_POINTS = 1500;
 
 /**
  * The settings seam, which is the shared one — every persisted value in the app
@@ -77,6 +86,8 @@ export interface NavResumeTarget {
   remainingM: number | null;
   /** Original estimate plus active time/distance already accumulated. */
   tripProgress: NavTripProgress | null;
+  /** The saved line the trip follows exactly, or null for an ordinary trip. */
+  followLine?: LatLng[] | null;
   /** Pick the trip back up: route from here and start guiding, no preview. */
   resume: (
     destination: LatLng,
@@ -84,6 +95,8 @@ export interface NavResumeTarget {
     preferences: Partial<RoutePreferences> | undefined,
     vias: LatLng[],
     progress?: NavTripProgress,
+    follow?: LatLng[],
+    remainingM?: number | null,
   ) => Promise<void>;
 }
 
@@ -153,6 +166,7 @@ export const NAV_TRIP_SETTING = jsonSetting<ResumableTrip | null>({
       Number.isFinite((rawProgress as Record<string, unknown>)['originalEstimateMs'])
         ? (rawProgress as unknown as NavTripProgress)
         : null;
+    const follow = Array.isArray(raw['follow']) ? raw['follow'].filter(isLatLng) : [];
     return {
       destination,
       vias,
@@ -161,6 +175,7 @@ export const NAV_TRIP_SETTING = jsonSetting<ResumableTrip | null>({
       remainingM: typeof remainingM === 'number' && Number.isFinite(remainingM) ? remainingM : null,
       progress,
       atMs,
+      ...(follow.length >= 2 ? { follow } : {}),
     };
   },
 });
@@ -196,6 +211,19 @@ export function useNavResume(
   const loaded = useRef(false);
 
   const guiding = isGuiding(nav.phase);
+  // Simplified once per trip, not on every heartbeat.
+  const followRecord = useMemo(
+    () =>
+      nav.followLine
+        ? simplifyLine(nav.followLine, FOLLOW_RECORD_POINTS).map((p) => ({
+            lat: p.lat,
+            lng: p.lng,
+          }))
+        : null,
+    [nav.followLine],
+  );
+  const followRef = useRef(followRecord);
+  followRef.current = followRecord;
 
   useEffect(() => {
     if (status !== 'ready' || loaded.current) return;
@@ -237,6 +265,7 @@ export function useNavResume(
       remainingM: current.remainingM === null ? null : Math.round(current.remainingM / 100) * 100,
       progress: current.tripProgress,
       atMs: Date.now(),
+      ...(followRef.current ? { follow: followRef.current } : {}),
     };
     // Written through the definition, so the shape read back at launch and the
     // shape written here are one decision rather than two.
@@ -279,6 +308,8 @@ export function useNavResume(
         offer.preferences ?? undefined,
         offer.vias,
         offer.progress ?? undefined,
+        offer.follow,
+        offer.remainingM,
       )
       .catch(() => {
         // The controller's own error phase carries the reason; the offer is

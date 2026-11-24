@@ -288,10 +288,14 @@ export function useRouteLayers(
       if (index > 0) action('Make start', () => routeRef.current.makeStart(id));
       if (index < r.waypoints.length - 1) {
         action('Make finish', () => routeRef.current.makeFinish(id));
-        if (!r.roundTrip)
+        if (!r.roundTrip) {
           action(waypoint.straightAfter ? 'Follow paths to next' : 'Straight line to next', () =>
             routeRef.current.setLegStraight(id, !waypoint.straightAfter),
           );
+          // A saved-line leg is neither routed nor direct: offer routing it too.
+          if (waypoint.trackAfter)
+            action('Route along paths to next', () => routeRef.current.setLegStraight(id, false));
+        }
       }
       const nameButton = document.createElement('button');
       nameButton.type = 'button';

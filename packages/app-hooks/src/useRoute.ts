@@ -1,6 +1,9 @@
 import type { LatLng, RoutePlanState } from '@atlas/core';
+import type { TrackPoint } from '@atlas/gpx';
 import {
   closestPointOnRoute,
+  cumulativeM,
+  nearestVertexAlong,
   defaultRoutePreferences,
   optimizeWaypointOrder,
   routeMixedPlan,
@@ -14,6 +17,7 @@ import {
   type RoundTripDirection,
   type RoutingProfile,
   type RouteElevationTransport,
+  type PlanLeg,
 } from '@atlas/routing';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -34,6 +38,32 @@ export interface RouteWaypoint {
   transitStopId?: string;
   /** Draw the leg from this point to the next directly, without road routing. */
   straightAfter?: boolean;
+  /**
+   * The saved line from this stop to the next (the vertices between them), when
+   * the plan came from a saved track: that leg is drawn, measured and exported
+   * as the line that was saved instead of being routed. Any edit that moves
+   * either end of the leg lets it go — the saved line no longer connects them.
+   */
+  trackAfter?: TrackPoint[];
+}
+
+/** Within this distance of a saved leg, an inserted stop splits the line instead of releasing it. */
+const TRACK_SPLIT_M = 30;
+
+const dropTrack = ({ trackAfter: _trackAfter, ...w }: RouteWaypoint): RouteWaypoint => w;
+
+/** Release the saved line on both legs that touch stop `index`. */
+function releaseTrackAt(waypoints: RouteWaypoint[], index: number): RouteWaypoint[] {
+  return waypoints.map((w, i) =>
+    (i === index || i === index - 1) && w.trackAfter ? dropTrack(w) : w,
+  );
+}
+
+/** How each leg of the plan is drawn, for `routeMixedPlan`. */
+function planLegs(waypoints: readonly RouteWaypoint[]): PlanLeg[] {
+  return waypoints.map((w) =>
+    w.straightAfter ? 'straight' : w.trackAfter ? { track: w.trackAfter } : 'route',
+  );
 }
 
 /**
@@ -43,7 +73,13 @@ export interface RouteWaypoint {
  */
 export interface StoredRoutePlan {
   profile: RoutingProfile;
-  waypoints: { pos: LatLng; name?: string; transitStopId?: string; straightAfter?: boolean }[];
+  waypoints: {
+    pos: LatLng;
+    name?: string;
+    transitStopId?: string;
+    straightAfter?: boolean;
+    trackAfter?: TrackPoint[];
+  }[];
   /** The sole waypoint was supplied as the destination; the start is still empty. */
   missingStart?: boolean;
   roundTripKm?: number;
@@ -353,7 +389,7 @@ export function useRoute(
       try {
         const result = await routeMixedPlan(
           query,
-          waypoints.map((waypoint) => waypoint.straightAfter === true),
+          planLegs(waypoints),
           routeRef.current,
           elevationsRef.current,
           controller.signal,
@@ -375,7 +411,9 @@ export function useRoute(
             closest.distanceM > 0.5 &&
             closest.distanceM <= 75 &&
             !current.straightAfter &&
-            !waypoints[movedIndex - 1]?.straightAfter
+            !waypoints[movedIndex - 1]?.straightAfter &&
+            !current.trackAfter &&
+            !waypoints[movedIndex - 1]?.trackAfter
           ) {
             const before = snapshot();
             applySnapshot({
@@ -390,7 +428,11 @@ export function useRoute(
         const distances: Record<number, number> = {};
         if (primary) {
           waypoints.forEach((point, index) => {
-            if (point.straightAfter || waypoints[index - 1]?.straightAfter) return;
+            // A direct or saved-line leg reaches its stops exactly; only a
+            // routed leg can fall short of one.
+            const prior = waypoints[index - 1];
+            if (point.straightAfter || prior?.straightAfter) return;
+            if (point.trackAfter || prior?.trackAfter) return;
             const closest = closestPointOnRoute(primary.points, point.pos);
             if (closest && closest.distanceM > 75)
               distances[point.id] = Math.round(closest.distanceM);
@@ -435,7 +477,12 @@ export function useRoute(
   // Point-to-point only — a round trip's fixed-length loops aren't comparable
   // across modes, and transit is timed by its own board, not a costing.
   useEffect(() => {
-    if (!active || roundTrip || waypoints.length < 2 || waypoints.some((w) => w.straightAfter)) {
+    if (
+      !active ||
+      roundTrip ||
+      waypoints.length < 2 ||
+      waypoints.some((w) => w.straightAfter || w.trackAfter)
+    ) {
       setModeTimes({});
       return;
     }
@@ -509,6 +556,7 @@ export function useRoute(
         waypoints: plan.waypoints.map((w) => ({
           ...nextWaypoint(w.pos, w.name, w.transitStopId),
           ...(w.straightAfter ? { straightAfter: true } : {}),
+          ...(w.trackAfter && !w.straightAfter ? { trackAfter: w.trackAfter } : {}),
         })),
         missingStart: plan.missingStart === true && plan.waypoints.length === 1,
       });
@@ -524,6 +572,7 @@ export function useRoute(
       ...(w.name === undefined ? {} : { name: w.name }),
       ...(w.transitStopId === undefined ? {} : { transitStopId: w.transitStopId }),
       ...(w.straightAfter ? { straightAfter: true } : {}),
+      ...(w.trackAfter ? { trackAfter: w.trackAfter } : {}),
     }));
     const custom = preferencesByProfile[profile];
     const base =
@@ -598,12 +647,34 @@ export function useRoute(
 
   const insertWaypoint = useCallback(
     (index: number, pos: LatLng, name?: string, transitStopId?: string) => {
-      const wp = nextWaypoint(pos, name, transitStopId);
+      let wp = nextWaypoint(pos, name, transitStopId);
       const before = snapshot();
-      const prior = before.waypoints[index - 1];
+      let prior = before.waypoints[index - 1];
+      const next = before.waypoints[index];
       if (prior?.straightAfter) wp.straightAfter = true;
+      if (prior?.trackAfter && next) {
+        // A stop dropped on a saved leg splits the line there — it lands on
+        // the line, and both halves stay as saved. Anywhere else the leg is
+        // re-planned through the new stop.
+        const line: TrackPoint[] = [prior.pos, ...prior.trackAfter, next.pos];
+        const cum = cumulativeM(line);
+        const hit = nearestVertexAlong(line, cum, pos, 0, Infinity);
+        if (hit && hit.distanceM <= TRACK_SPLIT_M && hit.index > 0 && hit.index < line.length - 1) {
+          const at = line[hit.index]!;
+          wp = {
+            ...wp,
+            pos: { lat: at.lat, lng: at.lng },
+            trackAfter: line.slice(hit.index + 1, -1),
+          };
+          prior = { ...prior, trackAfter: line.slice(1, hit.index) };
+        } else {
+          prior = dropTrack(prior);
+        }
+      }
+      const head = before.waypoints.slice(0, index);
+      if (prior && index > 0) head[index - 1] = prior;
       edit({
-        waypoints: [...before.waypoints.slice(0, index), wp, ...before.waypoints.slice(index)],
+        waypoints: [...head, wp, ...before.waypoints.slice(index)],
         missingStart: index === 0 ? false : before.missingStart,
       });
       return wp.id;
@@ -614,11 +685,17 @@ export function useRoute(
   const moveWaypointTo = useCallback(
     (id: number, pos: LatLng) => {
       const before = snapshot();
-      if (!before.waypoints.some((w) => w.id === id)) return;
+      const index = before.waypoints.findIndex((w) => w.id === id);
+      if (index < 0) return;
       edit({
         ...before,
-        waypoints: before.waypoints.map((w) =>
-          w.id === id ? { id: w.id, pos, ...(w.straightAfter ? { straightAfter: true } : {}) } : w,
+        waypoints: releaseTrackAt(
+          before.waypoints.map((w) =>
+            w.id === id
+              ? { id: w.id, pos, ...(w.straightAfter ? { straightAfter: true } : {}) }
+              : w,
+          ),
+          index,
         ),
       });
     },
@@ -628,13 +705,19 @@ export function useRoute(
   const previewWaypointMove = useCallback(
     (id: number, pos: LatLng) => {
       const before = snapshot();
-      if (!before.waypoints.some((w) => w.id === id)) return;
+      const index = before.waypoints.findIndex((w) => w.id === id);
+      if (index < 0) return;
       if (!dragOrigins.current.has(id)) dragOrigins.current.set(id, before);
       setDragging(true);
       applySnapshot({
         ...before,
-        waypoints: before.waypoints.map((w) =>
-          w.id === id ? { id: w.id, pos, ...(w.straightAfter ? { straightAfter: true } : {}) } : w,
+        waypoints: releaseTrackAt(
+          before.waypoints.map((w) =>
+            w.id === id
+              ? { id: w.id, pos, ...(w.straightAfter ? { straightAfter: true } : {}) }
+              : w,
+          ),
+          index,
         ),
       });
     },
@@ -657,8 +740,13 @@ export function useRoute(
       pendingSnap.current = { id, pos };
       applySnapshot({
         ...current,
-        waypoints: current.waypoints.map((w) =>
-          w.id === id ? { id: w.id, pos, ...(w.straightAfter ? { straightAfter: true } : {}) } : w,
+        waypoints: releaseTrackAt(
+          current.waypoints.map((w) =>
+            w.id === id
+              ? { id: w.id, pos, ...(w.straightAfter ? { straightAfter: true } : {}) }
+              : w,
+          ),
+          current.waypoints.findIndex((w) => w.id === id),
         ),
       });
       setHistoryVersion((version) => version + 1);
@@ -669,18 +757,22 @@ export function useRoute(
   const replaceWaypoint = useCallback(
     (id: number, pos: LatLng, name?: string, transitStopId?: string) => {
       const before = snapshot();
+      const index = before.waypoints.findIndex((w) => w.id === id);
       edit({
         ...before,
-        waypoints: before.waypoints.map((w) =>
-          w.id === id
-            ? {
-                id: w.id,
-                pos,
-                ...(w.straightAfter ? { straightAfter: true } : {}),
-                ...(name === undefined ? {} : { name }),
-                ...(transitStopId === undefined ? {} : { transitStopId }),
-              }
-            : w,
+        waypoints: releaseTrackAt(
+          before.waypoints.map((w) =>
+            w.id === id
+              ? {
+                  id: w.id,
+                  pos,
+                  ...(w.straightAfter ? { straightAfter: true } : {}),
+                  ...(name === undefined ? {} : { name }),
+                  ...(transitStopId === undefined ? {} : { transitStopId }),
+                }
+              : w,
+          ),
+          index,
         ),
       });
     },
@@ -722,8 +814,21 @@ export function useRoute(
   const removeWaypoint = useCallback(
     (id: number) => {
       const before = snapshot();
-      if (!before.waypoints.some((w) => w.id === id)) return;
-      edit({ ...before, waypoints: before.waypoints.filter((w) => w.id !== id) });
+      const index = before.waypoints.findIndex((w) => w.id === id);
+      if (index < 0) return;
+      const removed = before.waypoints[index]!;
+      const waypoints = before.waypoints.filter((w) => w.id !== id);
+      const prior = waypoints[index - 1];
+      if (prior?.trackAfter) {
+        // Removing a stop between two saved legs joins them through the spot
+        // it marked: the line stays exactly as saved. Next to a routed or
+        // direct leg the joined leg is planned afresh.
+        waypoints[index - 1] =
+          removed.trackAfter && index < before.waypoints.length - 1
+            ? { ...prior, trackAfter: [...prior.trackAfter, removed.pos, ...removed.trackAfter] }
+            : dropTrack(prior);
+      }
+      edit({ ...before, waypoints });
     },
     [snapshot, edit],
   );
@@ -738,7 +843,12 @@ export function useRoute(
       next.splice(to, 0, moved!);
       // Reordering changes which pair a leg mode connects; do not silently
       // apply an old straight choice to a new pair of stops.
-      edit({ ...before, waypoints: next.map(({ straightAfter: _straightAfter, ...w }) => w) });
+      edit({
+        ...before,
+        waypoints: next.map(
+          ({ straightAfter: _straightAfter, trackAfter: _trackAfter, ...w }) => w,
+        ),
+      });
     },
     [snapshot, edit],
   );
@@ -749,11 +859,13 @@ export function useRoute(
       const before = snapshot();
       const index = before.waypoints.findIndex((w) => w.id === id);
       if (index < 0 || index >= before.waypoints.length - 1) return;
-      if (Boolean(before.waypoints[index]!.straightAfter) === straight) return;
+      const leg = before.waypoints[index]!;
+      // A saved-line leg is neither: either choice replaces the saved line.
+      if (Boolean(leg.straightAfter) === straight && !leg.trackAfter) return;
       edit({
         ...before,
         waypoints: before.waypoints.map((w) =>
-          w.id === id ? { ...w, straightAfter: straight || undefined } : w,
+          w.id === id ? { ...dropTrack(w), straightAfter: straight || undefined } : w,
         ),
       });
     },
@@ -778,13 +890,18 @@ export function useRoute(
 
   const reverse = useCallback(() => {
     const before = snapshot();
-    const reversed = [...before.waypoints].reverse().map((w, i, all) => ({
-      ...w,
-      straightAfter:
-        i < all.length - 1
-          ? before.waypoints[before.waypoints.length - 2 - i]?.straightAfter
-          : undefined,
-    }));
+    const reversed = [...before.waypoints].reverse().map((w, i, all) => {
+      const { trackAfter: _trackAfter, ...rest } = w;
+      // Leg i of the reversed plan is leg (n-2-i) of the original, driven the
+      // other way — a saved line included, which is simply walked backwards.
+      const source =
+        i < all.length - 1 ? before.waypoints[before.waypoints.length - 2 - i] : undefined;
+      return {
+        ...rest,
+        straightAfter: source?.straightAfter,
+        ...(source?.trackAfter ? { trackAfter: [...source.trackAfter].reverse() } : {}),
+      };
+    });
     edit({ ...before, waypoints: reversed });
   }, [snapshot, edit]);
 
@@ -799,7 +916,11 @@ export function useRoute(
     edit({
       ...before,
       waypoints: order.map((i) => {
-        const { straightAfter: _straightAfter, ...w } = before.waypoints[i]!;
+        const {
+          straightAfter: _straightAfter,
+          trackAfter: _trackAfter,
+          ...w
+        } = before.waypoints[i]!;
         return w;
       }),
     });
