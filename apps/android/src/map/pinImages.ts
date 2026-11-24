@@ -37,6 +37,14 @@ const SHADOW_SOFT = 3;
 const SHADOW_ALPHA = 0.25;
 const MARGIN = 2; // room for the shadow at the sides and top
 
+/**
+ * Empty CSS px below the tail tip, so the shadow under the tip and the
+ * selected halo (which reaches slightly past the tip) aren't cut off by the
+ * image edge. The layer shifts the image down by this much
+ * (`icon-offset`), which keeps the tip on the coordinate.
+ */
+export const PIN_TIP_PAD = 3;
+
 type Rgba = [number, number, number, number];
 
 export interface PinLook {
@@ -161,11 +169,11 @@ export function renderPinPixels(look: PinLook): {
   const S = PIN_IMAGE_SCALE;
   const k = look.selected ? SELECTED_SCALE : 1;
   const side = Math.max((R + MARGIN) * k, look.selected ? HALO_R : 0);
-  const below = TIP * k; // the tail tip sits exactly on the bottom edge
+  const below = TIP * k + PIN_TIP_PAD;
   const width = Math.ceil(2 * side * S);
   const height = Math.ceil((side + below) * S);
   const ox = width / 2;
-  const oy = height - below * S;
+  const oy = height - below * S; // the body's centre
   const fill = parseColor(look.color);
   const white: Rgba = [1, 1, 1, 1];
   const shadow: Rgba = [0, 0, 0, SHADOW_ALPHA];

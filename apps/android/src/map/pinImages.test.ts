@@ -7,6 +7,7 @@ import {
   encodePng,
   hasPinGlyph,
   PIN_IMAGE_SCALE,
+  PIN_TIP_PAD,
   pinImageId,
   pinImageUri,
   renderPinPixels,
@@ -46,11 +47,15 @@ describe('pinImageId', () => {
 });
 
 describe('renderPinPixels', () => {
-  it('puts the tail tip on the bottom-centre pixel, where the layer anchors', () => {
+  it('puts the tail tip PIN_TIP_PAD above the bottom edge, where the layer anchors', () => {
     const img = renderPinPixels({ color: '#2563eb', icon: '⭐' });
     const mid = Math.floor(img.width / 2);
-    expect(alphaAt(img, mid, img.height - 1)).toBeGreaterThan(100);
-    expect(alphaAt(img, mid, img.height - 3 * PIN_IMAGE_SCALE)).toBe(255);
+    const tipY = img.height - PIN_TIP_PAD * PIN_IMAGE_SCALE;
+    expect(alphaAt(img, mid, tipY - 1)).toBeGreaterThan(100); // the anti-aliased point
+    expect(alphaAt(img, mid, tipY - 3 * PIN_IMAGE_SCALE)).toBe(255);
+    // Below the tip only the soft shadow remains, fading out before the edge.
+    expect(alphaAt(img, mid, tipY + 2)).toBeLessThan(100);
+    expect(alphaAt(img, mid, img.height - 1)).toBeLessThan(alphaAt(img, mid, tipY + 2));
     // The corners stay clear (only a faint shadow may reach them).
     expect(alphaAt(img, 0, img.height - 1)).toBeLessThan(10);
     expect(alphaAt(img, img.width - 1, 0)).toBeLessThan(10);
@@ -59,7 +64,7 @@ describe('renderPinPixels', () => {
   it('fills the body with the place colour inside a white border', () => {
     const img = renderPinPixels({ color: '#16a34a' });
     const mid = Math.floor(img.width / 2);
-    const centreY = img.height - Math.round(14 * Math.SQRT2 * PIN_IMAGE_SCALE);
+    const centreY = img.height - Math.round((14 * Math.SQRT2 + PIN_TIP_PAD) * PIN_IMAGE_SCALE);
     // Between the 4 px dot and the border: pure fill colour.
     expect(rgbAt(img, mid + 8 * PIN_IMAGE_SCALE, centreY)).toEqual([0x16, 0xa3, 0x4a]);
     // The dot.
@@ -80,9 +85,13 @@ describe('renderPinPixels', () => {
     expect(selected.width).toBeGreaterThan(plain.width);
     expect(selected.height).toBeGreaterThan(plain.height);
     // A halo pixel: translucent blue, beside the body.
-    const y = selected.height - Math.round(14 * Math.SQRT2 * 1.18 * PIN_IMAGE_SCALE);
+    const y =
+      selected.height - Math.round((14 * Math.SQRT2 * 1.18 + PIN_TIP_PAD) * PIN_IMAGE_SCALE);
     expect(alphaAt(selected, 2, y)).toBeGreaterThan(40);
     expect(alphaAt(selected, 2, y)).toBeLessThan(120);
+    // The halo's bottom is round, not cut by the image edge.
+    const mid = Math.floor(selected.width / 2);
+    expect(alphaAt(selected, mid, selected.height - 1)).toBeLessThan(20);
   });
 });
 

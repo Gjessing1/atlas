@@ -64,7 +64,7 @@ import type { RoutePlanner } from '../routing/useRoute';
 import type { TransitPlan } from '../routing/useTransit';
 import type { DestinationTarget } from '../ui/DestinationCard';
 import { PlacePin } from '../ui/icons';
-import { PIN_IMAGE_SCALE, pinImageId, pinImageUri, type PinLook } from './pinImages';
+import { PIN_IMAGE_SCALE, PIN_TIP_PAD, pinImageId, pinImageUri, type PinLook } from './pinImages';
 import { Layer, TopLayer, useTopLayerGeneration } from './topLayers';
 import { useSideInsets } from '../ui/insets';
 import { MapCompass } from './MapCompass';
@@ -158,6 +158,7 @@ const NAV_DESTINATION_PIN: PinLook = { color: '#16324f', icon: '🏁' };
 const PIN_LAYOUT: {
   'icon-image': ['get', string];
   'icon-anchor': 'bottom';
+  'icon-offset': [number, number];
   'icon-size': typeof MARKER_SCALE_ICON_SIZE;
   'icon-allow-overlap': boolean;
   'icon-ignore-placement': boolean;
@@ -166,6 +167,8 @@ const PIN_LAYOUT: {
 } = {
   'icon-image': ['get', 'image'],
   'icon-anchor': 'bottom',
+  // The image carries PIN_TIP_PAD below the tail tip; shift it back down.
+  'icon-offset': [0, PIN_TIP_PAD],
   'icon-size': MARKER_SCALE_ICON_SIZE,
   'icon-allow-overlap': true,
   'icon-ignore-placement': true,
@@ -629,6 +632,10 @@ export function MapScene({
   // no longer re-renders the scene to resize them.
   const topGeneration = useTopLayerGeneration();
   const selectedPlaceId = destination?.placeId;
+  // A saved place on the map is already drawn (selected) by the pin layer; a
+  // second, picked-point pin under it showed as a square-cut halo.
+  const destinationIsPin =
+    selectedPlaceId !== undefined && visiblePlaces.some((place) => place.id === selectedPlaceId);
   const pins = useMemo(() => {
     const list: { lngLat: [number, number]; look: PinLook; rank: number }[] = [];
     if (inPip) return list;
@@ -2449,7 +2456,7 @@ export function MapScene({
             it moves with the map; full-size on purpose, as a zoom-scaled view
             would need a fresh bitmap at every step. */}
         {!inPip && !nav.destination ? (
-          destination && destination.showMapMarker !== false ? (
+          destination && destination.showMapMarker !== false && !destinationIsPin ? (
             <ViewAnnotation
               id="destination-pin"
               lngLat={[destination.lng, destination.lat]}

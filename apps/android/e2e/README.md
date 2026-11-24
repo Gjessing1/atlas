@@ -297,7 +297,11 @@ before that destination. Also:
   overrides the default, and this renderer showed street and place labels on 2026-10-28. Wait for
   the app and map to finish loading before capturing. The regression keeps its default renderer;
   verify other symbol layers on a real device or through a temporary `circle` layer on the same
-  source.
+  source. **Symbol _icons_ are invisible too** — saved-place pins (a symbol layer since v0.271.0)
+  and even the red `destination-pin` ViewAnnotation (a SymbolManager symbol). So the regression's
+  `saved-place-pin*.png` show an empty map on a local run and the real pin only from the worker's
+  GPU. For an ad-hoc look, boot with `-gpu swangle`, open Collections and tap the saved place's
+  row (`favorite-<id>`): its card opens framed on the selected pin (verified 2026-11-24).
 - **MapLibre ViewAnnotations are visible in screenshots but absent from UiAutomator's tree.** The
   v0.255.0 release candidate showed its route point and line correctly, yet neither
   `route-map-point-*` testID appeared in the worker's window dump. Do not wait for or tap those IDs
