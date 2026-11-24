@@ -361,3 +361,13 @@ export {
 } from './libraryViews.js';
 
 export { type SavedRouteMetadata } from './libraryViews.js';
+export {
+  garminCourseIdOf,
+  libraryPlaceActions,
+  libraryTrackActions,
+  libraryTrackProfile,
+  libraryTrackStart,
+  type LibraryAction,
+  type LibraryPlaceVerb,
+  type LibraryTrackVerb,
+} from './libraryActions.js';

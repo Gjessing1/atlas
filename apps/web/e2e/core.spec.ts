@@ -1649,12 +1649,66 @@ test('a planned route saves as a track and reopens as an editable route', async 
   await sidebar.getByRole('button', { name: 'More actions for Desktop ride', exact: true }).click();
   await page
     .getByRole('group', { name: 'Desktop ride actions', exact: true })
-    .getByRole('button', { name: 'Plan as route' })
+    .getByRole('button', { name: 'Edit in planner' })
     .click();
 
   await expect(page.locator('.route-panel')).toBeVisible();
   await expect(page.locator('.route-waypoints li')).toHaveCount(2);
   await expect(page.locator('.route-waypoints')).toContainText('Desktop ride start');
+});
+
+test('a saved track acts from its row: verbs in order, move, navigate to start', async ({
+  page,
+}) => {
+  await mockRouting(page);
+  await page.goto('/#map=12/59.91/10.75');
+  await waitForMap(page);
+  await openRoutePlannerAt(page, 59.905, 10.74);
+  const [x2, y2] = await project(page, 59.915, 10.76);
+  await page.mouse.click(x2, y2);
+  await expect(page.locator('.route-stats')).toBeVisible();
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: 'Save track' }).click();
+  const save = page.locator('.route-save-track');
+  await save.getByLabel('Track name').fill('Row ride');
+  await save.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Saved as track' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close route planning' }).click();
+
+  await page.getByRole('button', { name: 'Collections' }).click();
+  const sidebar = page.locator('.sidebar');
+  await page.getByRole('button', { name: 'New folder', exact: true }).click();
+  await page.getByPlaceholder('New folder name').fill('Rides');
+  await page.getByPlaceholder('New folder name').press('Enter');
+
+  // The same verbs, in the same order, as Android's long-press sheet (libraryTrackActions).
+  // A drive is never offered to Garmin, and no Garmin account is connected here anyway.
+  await sidebar.getByRole('button', { name: 'More actions for Row ride', exact: true }).click();
+  const menu = page.getByRole('group', { name: 'Row ride actions', exact: true });
+  await expect(menu.getByRole('button')).toHaveText([
+    'Navigate to start',
+    'Edit in planner',
+    'Move to folder…',
+    'Export GPX',
+    'Export KML',
+    'Edit details',
+    'Delete track…',
+  ]);
+  await menu.getByRole('button', { name: 'Move to folder…' }).click();
+  const move = page.getByTestId('move-dialog');
+  await expect(move.getByRole('button', { name: 'No folder ✓' })).toBeVisible();
+  await move.getByRole('button', { name: 'Rides', exact: true }).click();
+  await expect(move).toHaveCount(0);
+  // Filed inside the folder now: the root no longer lists it until Rides is opened.
+  await expect(sidebar.getByRole('button', { name: 'Row ride', exact: true })).toHaveCount(0);
+  await sidebar.getByRole('button', { name: 'Expand Rides' }).click();
+  await expect(sidebar.getByRole('button', { name: 'Row ride', exact: true })).toBeVisible();
+
+  await sidebar.getByRole('button', { name: 'More actions for Row ride', exact: true }).click();
+  await menu.getByRole('button', { name: 'Navigate to start' }).click();
+  await expect(sidebar).toHaveCount(0);
+  await expect(page.locator('.route-panel')).toBeVisible();
+  await expect(page.locator('.route-waypoints')).toContainText('Row ride start');
 });
 
 test('running and custom trail preferences reach the routing engine', async ({ page }) => {

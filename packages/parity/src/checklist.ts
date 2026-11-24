@@ -452,6 +452,16 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     note: 'The category is the label the card showed (`PlaceTarget.kind`): a basemap POI’s class, a queried POI’s category, or a search hit’s OSM kind when it names more than an address. A dropped pin saves none. It syncs on the place row; an older peer that omits it keeps the local value.',
   },
   {
+    id: 'collections-row-actions',
+    surface: 'collections',
+    capability:
+      'Act on a saved place or track from its row: navigate to it, edit in planner, send to Garmin, move, share or export',
+    hook: 'libraryTrackActions',
+    web: { file: 'apps/web/src/Sidebar.tsx', contains: 'libraryTrackActions(' },
+    android: { file: 'apps/android/src/ui/FavoritesSheet.tsx', contains: 'libraryTrackActions(' },
+    note: 'Same verbs in the same order from `libraryPlaceActions`/`libraryTrackActions`: web behind the row’s ⋯ (or right-click), Android behind a long-press. Move picks from an indented folder list; web’s Share sends the Atlas link (OS share sheet, else clipboard) where Android opens the same format chooser as the card.',
+  },
+  {
     id: 'collections-new-folder',
     surface: 'collections',
     capability: 'Create a folder, including inside another folder',
@@ -511,7 +521,7 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     surface: 'collections',
     capability: 'Plan a route to a saved place from its row',
     web: { file: 'apps/web/src/Sidebar.tsx', contains: 'onGoToPlace' },
-    android: { file: 'apps/android/src/ui/FavoritesSheet.tsx', contains: 'Plan route' },
+    android: { file: 'apps/android/src/ui/FavoritesSheet.tsx', contains: 'onNavigate(place)' },
   },
   {
     id: 'collections-visibility',
@@ -563,7 +573,7 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     id: 'collections-export-track',
     surface: 'collections',
     capability: 'Export a single track as GPX or KML',
-    web: { file: 'apps/web/src/Sidebar.tsx', contains: 'Download GPX' },
+    web: { file: 'apps/web/src/Sidebar.tsx', contains: "data.exportTrack(track.id, 'gpx')" },
     android: {
       file: 'apps/android/src/ui/FavoritesSheet.tsx',
       contains: "onExportTrack(track.id, 'gpx')",

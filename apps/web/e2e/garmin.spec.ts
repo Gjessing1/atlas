@@ -138,7 +138,25 @@ test('connects Garmin, imports a GPS activity and sends a planned course', async
   expect(sent).toMatchObject({ name: 'Forest run', profile: 'run', deviceId: '456' });
   expect(sent?.gpx).toContain('<trk>');
 
+  // The imported activity goes to the watch from its own row, as a run, without the planner.
+  sent = null;
   await page.getByRole('button', { name: 'Collections' }).click();
+  await library.getByRole('tab', { name: 'Activities' }).click();
+  await library.getByRole('button', { name: 'More actions for Morning run', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'Morning run actions', exact: true })
+    .getByRole('button', { name: 'Send to Garmin…' })
+    .click();
+  const send = page.getByTestId('garmin-send-dialog');
+  await send.getByLabel('Course name').fill('Morning run again');
+  await send.getByLabel('Device').selectOption('456');
+  await send.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(send.getByText(/Queued for your watch/)).toBeVisible();
+  expect(sent).toMatchObject({ name: 'Morning run again', profile: 'run', deviceId: '456' });
+  expect(sent?.gpx).toContain('<trk>');
+  await send.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(send).toHaveCount(0);
+
   await library.getByRole('tab', { name: 'Places' }).click();
   await library.getByRole('button', { name: 'All places', exact: true }).click();
   await library.locator('input[accept=".gpx,.kml,.kmz"]').setInputFiles({

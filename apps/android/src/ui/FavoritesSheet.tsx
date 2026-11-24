@@ -3,7 +3,6 @@ import {
   libraryPlaceLine,
   libraryPlaceName,
   libraryVisibility,
-  isQuickAccess,
   quickAccessTags,
   quickAccessTiles,
   libraryOnMapCount,
@@ -34,6 +33,10 @@ import {
   tracksForList,
   type PinLabelsController,
   type GarminState,
+  libraryPlaceActions,
+  libraryTrackActions,
+  type LibraryPlaceVerb,
+  type LibraryTrackVerb,
   useCollectionTree,
   type CollectionDragItem,
   type CollectionDropZone,
@@ -75,9 +78,32 @@ import { ReorderableList } from './ReorderableList';
 import { PinLabelIcon } from './icons';
 import { ActionMenu, ActionSheet, FilterMenu, FilterToggle, type MenuAction } from './FilterMenu';
 import { GarminCourses } from './GarminCourses';
+import { GarminSendSheet } from './GarminSendSheet';
 import { FolderIcon, FolderPlusIcon, LayersIcon, MapPinIcon } from './modeIcons';
 import { theme } from './theme';
 import { TrackThumb } from './TrackThumb';
+
+/** The testID each place verb has always had, so the device regression keeps its taps. */
+const PLACE_VERB_IDS: Record<LibraryPlaceVerb, string> = {
+  navigate: 'favorite-nav',
+  move: 'favorite-move',
+  share: 'favorite-share',
+  'quick-access': 'favorite-quick',
+  edit: 'favorite-edit',
+  delete: 'favorite-delete',
+};
+
+/** The testID each track verb has always had, so the device regression keeps its taps. */
+const TRACK_VERB_IDS: Record<LibraryTrackVerb, string> = {
+  'navigate-start': 'track-start',
+  plan: 'track-plan',
+  garmin: 'track-garmin',
+  move: 'track-move',
+  'export-gpx': 'track-export-gpx',
+  'export-kml': 'track-export-kml',
+  edit: 'track-edit',
+  delete: 'track-delete',
+};
 
 /** Tracks a folder level draws before its "Show more" button. */
 const TRACK_PAGE = 30;
@@ -511,6 +537,8 @@ export function FavoritesSheet({
   pinLabels,
   onFlyTo,
   onNavigate,
+  onNavigateTrackStart,
+  onSharePlace,
   onPatch,
   onDelete,
   onShowTrack,
@@ -553,8 +581,12 @@ export function FavoritesSheet({
   pinLabels: PinLabelsController;
   /** Reveal a place on the map with its card — what tapping a row or a tile does. */
   onFlyTo: (place: PlaceRecord) => void;
-  /** Plan a route there now: a row's long-press Directions. */
+  /** Plan a route there now: a row's long-press Navigate to. */
   onNavigate: (place: PlaceRecord) => void;
+  /** Plan a route to where a track begins: a track row's Navigate to start. */
+  onNavigateTrackStart: (track: TrackRecord) => void;
+  /** Open the share sheet for a place (the same one its card's Share opens). */
+  onSharePlace: (place: PlaceRecord) => void;
   /** Patch a place (the editor batches its fields behind an explicit Save). */
   onPatch: (id: string, patch: EditablePlacePatch) => void;
   onDelete: (id: string) => void;
@@ -656,6 +688,8 @@ export function FavoritesSheet({
   const [highlighted, setHighlighted] = useState<string | null>(null);
   // The long-pressed row's actions (or Manage's), in one sheet for the whole list.
   const [menu, setMenu] = useState<{ title: string; actions: MenuAction[] } | null>(null);
+  // The track a row's Send to Garmin is open for.
+  const [sendingTrack, setSendingTrack] = useState<TrackRecord | null>(null);
   // Quick access: removing shortcuts is its own mode, and past six the rest fold away.
   const [quickEditing, setQuickEditing] = useState(false);
   const [quickExpanded, setQuickExpanded] = useState(false);
@@ -963,38 +997,57 @@ export function FavoritesSheet({
     return false;
   };
 
-  /** A place's occasional actions — a long-press away, never a button on every row. */
-  const placeActions = (place: PlaceRecord): MenuAction[] => [
-    {
-      label: 'Directions',
-      onPress: () => {
+  /**
+   * A row's Move to folder: a second menu listing every folder, indented as in the tree, with
+   * the current one ticked. Picking one files the record there.
+   */
+  const moveMenu = (name: string, current: string | null, move: (id: string | null) => void) =>
+    setMenu({
+      title: `Move “${name}” to…`,
+      actions: [
+        { folder: { id: null as string | null, name: 'No folder' }, depth: 0 },
+        ...flatFolders,
+      ].map(({ folder, depth }) => ({
+        label: `${'   '.repeat(depth)}${folder.id === current ? '✓ ' : ''}${folder.name}`,
+        selected: folder.id === current,
+        onPress: () => {
+          if (folder.id !== current) move(folder.id);
+        },
+        testID: `move-to-${folder.id ?? 'root'}`,
+      })),
+    });
+
+  /**
+   * A place's occasional actions — a long-press away, never a button on every row. The list
+   * and its order are `libraryPlaceActions`, shared with the web row's ⋯ menu.
+   */
+  const placeActions = (place: PlaceRecord): MenuAction[] => {
+    const run: Record<LibraryPlaceVerb, () => void> = {
+      navigate: () => {
         onNavigate(place);
         onClose();
       },
-      testID: `favorite-nav-${place.id}`,
-    },
-    {
-      label: 'Edit place',
-      onPress: () => setEditingKey(`place:${place.id}`),
-      testID: `favorite-edit-${place.id}`,
-    },
-    {
-      label: isQuickAccess(place) ? 'Remove from Quick access' : 'Pin to Quick access',
-      onPress: () => onPatch(place.id, { tags: quickAccessTags(place) }),
-      testID: `favorite-quick-${place.id}`,
-    },
-    {
-      label: 'Delete place…',
-      danger: true,
-      onPress: () =>
+      move: () =>
+        moveMenu(libraryPlaceName(place), place.collectionId, (collectionId) =>
+          onPatch(place.id, { collectionId }),
+        ),
+      share: () => onSharePlace(place),
+      'quick-access': () => onPatch(place.id, { tags: quickAccessTags(place) }),
+      edit: () => setEditingKey(`place:${place.id}`),
+      delete: () =>
         confirmDelete(
           `Delete “${libraryPlaceName(place)}”?`,
           'You can undo this right after.',
           () => onDelete(place.id),
         ),
-      testID: `favorite-delete-${place.id}`,
-    },
-  ];
+    };
+    return libraryPlaceActions(place).map((action) => ({
+      label: action.label,
+      danger: action.danger,
+      onPress: run[action.verb],
+      testID: `${PLACE_VERB_IDS[action.verb]}-${place.id}`,
+    }));
+  };
 
   /**
    * A place row: its pin, name and where it is filed, and the eye. Tapping reveals it on the
@@ -1075,41 +1128,37 @@ export function FavoritesSheet({
     );
   };
 
-  /** A track's actions, behind a long-press like a place's. */
-  const trackActions = (track: TrackRecord): MenuAction[] => [
-    {
-      label: 'Edit',
-      onPress: () => setEditingKey(`track:${track.id}`),
-      testID: `track-edit-${track.id}`,
-    },
-    {
-      label: 'Plan route',
-      onPress: () => {
+  /** A track's actions, behind a long-press like a place's; the list is `libraryTrackActions`. */
+  const trackActions = (track: TrackRecord): MenuAction[] => {
+    const run: Record<LibraryTrackVerb, () => void> = {
+      'navigate-start': () => {
+        onNavigateTrackStart(track);
+        onClose();
+      },
+      plan: () => {
         onPlanTrack(track);
         onClose();
       },
-      testID: `track-plan-${track.id}`,
-    },
-    {
-      label: 'Export GPX',
-      onPress: () => onExportTrack(track.id, 'gpx'),
-      testID: `track-export-gpx-${track.id}`,
-    },
-    {
-      label: 'Export KML',
-      onPress: () => onExportTrack(track.id, 'kml'),
-      testID: `track-export-kml-${track.id}`,
-    },
-    {
-      label: 'Delete…',
-      danger: true,
-      onPress: () =>
+      garmin: () => setSendingTrack(track),
+      move: () =>
+        moveMenu(track.name, track.collectionId, (collectionId) =>
+          onPatchTrack(track.id, { collectionId }),
+        ),
+      'export-gpx': () => onExportTrack(track.id, 'gpx'),
+      'export-kml': () => onExportTrack(track.id, 'kml'),
+      edit: () => setEditingKey(`track:${track.id}`),
+      delete: () =>
         confirmDelete(`Delete “${track.name}”?`, 'You can undo this right after.', () =>
           onDeleteTrack(track.id),
         ),
-      testID: `track-delete-${track.id}`,
-    },
-  ];
+    };
+    return libraryTrackActions(track, { garmin: garmin.connected === true }).map((action) => ({
+      label: action.label,
+      danger: action.danger,
+      onPress: run[action.verb],
+      testID: `${TRACK_VERB_IDS[action.verb]}-${track.id}`,
+    }));
+  };
 
   /**
    * A track row: sport, name, the one line that answers "which one was it", and the eye.
@@ -2150,6 +2199,7 @@ export function FavoritesSheet({
         actions={menu?.actions ?? null}
         onClose={() => setMenu(null)}
       />
+      <GarminSendSheet track={sendingTrack} garmin={garmin} onClose={() => setSendingTrack(null)} />
     </BottomSheet>
   );
 }

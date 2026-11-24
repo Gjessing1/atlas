@@ -11,6 +11,7 @@ import type {
   PinLabelsController,
   LibraryMatches,
 } from '@atlas/app-hooks';
+import { libraryPlaceName, libraryTrackStart } from '@atlas/app-hooks';
 import type { CollectionRevealTarget, LatLng, LngLatBbox, SettingsSectionId } from '@atlas/core';
 import type { TrackRecord } from '@atlas/storage';
 
@@ -26,6 +27,7 @@ import type { DestinationTarget } from './DestinationCard';
 import { FavoritesSheet, PlaceEditSheet } from './FavoritesSheet';
 import { LayersSheet, type KeepOfflineControls } from './LayersSheet';
 import { SettingsSheet } from './SettingsSheet';
+import type { ShareTarget } from './ShareSheet';
 
 interface AppSheetsProps {
   data: UserData;
@@ -88,6 +90,8 @@ interface AppSheetsProps {
   onShowTrack: (track: TrackRecord) => void;
   /** Convert a stored/imported track to an editable snapped route. */
   onPlanTrack: (track: TrackRecord) => void;
+  /** Open the share-format chooser for a point (a place row's Share…). */
+  onShare: (target: ShareTarget) => void;
   /** Open a Garmin course in the planner to reshape and replace it. */
   onEditGarminCourse: (id: string) => void;
   onImportTracks: (options?: ImportOptions) => Promise<ImportResult | null>;
@@ -144,6 +148,7 @@ export function AppSheets({
   onDirectionsTo,
   onShowTrack,
   onPlanTrack,
+  onShare,
   onEditGarminCourse,
   onImportTracks,
   onImportInatur,
@@ -187,6 +192,14 @@ export function AppSheets({
           onCloseFavorites();
           onDirectionsTo({ lat: p.lat, lng: p.lng }, p.name);
         }}
+        onNavigateTrackStart={(track) =>
+          void libraryTrackStart(track.id, data.trackDigests, data.getTrackData).then((start) => {
+            if (start) onDirectionsTo(start, `${track.name} start`);
+          })
+        }
+        onSharePlace={(place) =>
+          onShare({ lat: place.lat, lng: place.lng, name: libraryPlaceName(place) })
+        }
         onPatch={(id, patch) => void data.updatePlace(id, patch)}
         onDelete={(id) => void data.deletePlace(id)}
         onShowTrack={onShowTrack}

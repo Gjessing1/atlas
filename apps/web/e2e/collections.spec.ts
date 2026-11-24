@@ -203,7 +203,7 @@ test('a saved place reaches the planner from its row menu, and Export all has tw
   // The row itself only shows the place; Directions is an explicit choice in its
   // menu, with no card in between, and the panel steps aside for the planner.
   await expect(page.getByRole('button', { name: 'Directions to Cabin' })).toHaveCount(0);
-  await collectionAction(page, 'Cabin', 'Directions');
+  await collectionAction(page, 'Cabin', 'Navigate to');
   await expect(page.locator('.sidebar')).toHaveCount(0);
   await expect(page.locator('.route-panel')).toBeVisible();
 

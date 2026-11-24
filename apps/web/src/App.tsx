@@ -28,6 +28,7 @@ import {
   type MainSearchResult,
   type CollectionRevealTarget,
   type SettingsSectionId,
+  shareFormats,
   type ShareFormat,
 } from '@atlas/core';
 import {
@@ -155,7 +156,12 @@ import { SearchBox } from './SearchBox.js';
 import { StorageBanner } from './storage/StorageBanner.js';
 import { type ImportOptions, type ImportResult, useUserData } from './storage/useUserData.js';
 import { useSync } from './sync/useSync.js';
-import { garminCourseProfile, useGarmin } from '@atlas/app-hooks';
+import {
+  garminCourseProfile,
+  libraryTrackProfile,
+  libraryTrackStart,
+  useGarmin,
+} from '@atlas/app-hooks';
 import { useWeather } from './weather/useWeather.js';
 import { useWeatherTarget } from './weather/useWeatherTarget.js';
 
@@ -1183,9 +1189,22 @@ export function App() {
     },
     [closePanels, getTrackData, route],
   );
+  // A track is planned in the mode it was made for — a run as a run — and a plain GPX, which
+  // says nothing about that, in whatever mode the planner already has.
   const planTrack = useCallback(
-    (track: TrackRecord) => void planTrackId(track.id, track.name, route.profile),
+    (track: TrackRecord) =>
+      void planTrackId(track.id, track.name, libraryTrackProfile(track) ?? route.profile),
     [planTrackId, route.profile],
+  );
+  // A track row's Navigate to start: a trip to where following the track begins.
+  const goToTrackStart = useCallback(
+    async (track: TrackRecord) => {
+      const start = await libraryTrackStart(track.id, userData.trackDigests, getTrackData);
+      if (!start) return;
+      closePanels();
+      onDirectionsToTarget(start, `${track.name} start`);
+    },
+    [closePanels, getTrackData, onDirectionsToTarget, userData.trackDigests],
   );
 
   // A Garmin course reshaped in the planner is replaced on Garmin from the route panel.
@@ -1312,6 +1331,21 @@ export function App() {
     await navigator.clipboard.writeText(format.payload);
     return 'copied';
   }, []);
+
+  // A place row's Share: its Atlas link, sent the way the card's Atlas link option sends it.
+  const sharePlace = useCallback(
+    (place: PlaceRecord) => {
+      const point = { lat: place.lat, lng: place.lng };
+      const url = atlasShareUrl(
+        `${window.location.origin}${window.location.pathname}`,
+        point,
+        Math.max(mapRef.current?.getZoom() ?? 14, 14),
+      );
+      const link = shareFormats(point, place.name, url).find((format) => format.key === 'link');
+      return link ? onShareTarget(link) : Promise.resolve<'copied'>('copied');
+    },
+    [onShareTarget],
+  );
 
   // Elevation-profile hover → a small dot marker on the map.
   const hoverMarkerRef = useRef<maplibregl.Marker | null>(null);
@@ -1845,6 +1879,8 @@ export function App() {
             onShowTrack={showTrack}
             onPlanTrack={planTrack}
             onGoToPlace={goToPlace}
+            onGoToTrackStart={(track) => void goToTrackStart(track)}
+            onSharePlace={sharePlace}
             onImported={onImported}
             onSavePermit={savePermit}
             getMapCenter={getBias}

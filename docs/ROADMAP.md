@@ -79,9 +79,12 @@ dissolved into Routes & courses, Activities and Places. What remains:
         as (a synced `category` field, v0.273.0). The list follows the map (v0.274.0): In view
         lists only what the visible map holds, a narrowed list is marked on it and its marks
         open their record, and a tapped row is framed clear of the panel and its card.
-      - **Act from the row:** *Navigate to* (places, track start), *Follow* (track), *Edit in
-        planner*, *Send to Garmin*, *Move*, *Share/export* — the same verbs in the same order
-        on web and Android.
+      - **Act from the row** (v0.275.0): both clients list one shared verb set in one order —
+        places: Navigate to, Move to folder, Share, Quick access, Edit, Delete; tracks:
+        Navigate to start, Edit in planner (in the track's own mode), Send to Garmin, Move to
+        folder, Export GPX/KML, Edit details, Delete. Still needed: *Follow* a track — guidance
+        along the saved line itself rather than a route re-snapped through its points, which
+        is navigation work, not a row verb.
       - **Search** keeps finding records and folders (main search already does) and gains the
         sport/kind filters.
 

@@ -13,6 +13,9 @@ import { routePathToTrackData, type RoutePath, type RoutingProfile } from '@atla
 import type { AtlasStorage, CollectionRecord, TrackRecord } from '@atlas/storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SyncState } from './useSync.js';
+import { garminCourseIdOf, libraryTrackProfile } from './libraryActions.js';
+
+export { garminCourseProfile } from './libraryActions.js';
 import type { UserData } from './useUserData.js';
 
 interface GarminActivity {
@@ -78,15 +81,6 @@ export interface GarminReplacement {
   name: string;
   /** The watch the new course was queued for, when that succeeded. */
   queuedTo: string | null;
-}
-
-/** The planner profile to reshape a course in: its sport's closest routing costing. */
-export function garminCourseProfile(type: string | null): RoutingProfile {
-  if (!type) return 'hike';
-  if (type.includes('running')) return 'run';
-  if (type.includes('cycling') || type.includes('biking')) return 'bike';
-  if (type === 'walking') return 'foot';
-  return 'hike';
 }
 
 /** The watch an edited course should go back to: the one it was last sent to. */
@@ -190,6 +184,12 @@ export interface GarminState {
     profile: RoutingProfile,
     deviceId?: string,
   ) => Promise<void>;
+  /**
+   * Send a library track to Garmin as a course, optionally queued for a watch. A saved copy of
+   * a Garmin course is queued as that course instead of being uploaded again; `name` is then
+   * unused. Results land in `lastCourseUrl`/`lastCourseQueued`/`error`, like `uploadCourse`.
+   */
+  sendTrack: (track: TrackRecord, name: string, deviceId?: string) => Promise<void>;
   clearCourseResult: () => void;
   /** Imports the next 30 activities further back in history. */
   importActivities: () => Promise<void>;
@@ -237,6 +237,8 @@ export interface GarminState {
   deleteReplacedCourse: () => Promise<boolean>;
   keepReplacedCourse: () => void;
 }
+
+const CAR_COURSE_ERROR = 'Garmin courses are available for walking, running, hiking and cycling.';
 
 const activityOffsetKey = (email: string) => `local.garmin.activityOffset.${email}`;
 /** Set once importing walked back to the oldest activity Garmin has. */
@@ -421,38 +423,82 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
     [request, run],
   );
 
+  // Posts a GPX as a new Garmin course, optionally queued for a watch: the planner's route
+  // and a library track both end here.
+  const postCourse = useCallback(
+    async (gpx: string, name: string, profile: RoutingProfile, deviceId?: string) => {
+      const response = await request<{ id: number; url: string; queued: boolean }>(
+        '/api/garmin/course',
+        {
+          name,
+          profile,
+          gpx,
+          ...(deviceId ? { deviceId } : {}),
+        },
+      );
+      setLastCourseUrl(response.url);
+      setLastCourseQueued(response.queued);
+      if (response.queued && deviceId && Number.isFinite(response.id)) {
+        const delivery = {
+          deviceName: devices.find((device) => device.id === deviceId)?.name ?? 'your device',
+          deviceId,
+          queuedAt: Date.now(),
+          courseUpdated: null,
+        };
+        await data.setSetting(`garmin.delivery.${response.id}`, JSON.stringify(delivery));
+        setDeliveries((current) => new Map(current).set(String(response.id), delivery));
+      }
+      setCourses(null); // the library has a new course; reload when next shown
+    },
+    [data.setSetting, devices, request],
+  );
+
   const uploadCourse = useCallback(
     (path: RoutePath, name: string, profile: RoutingProfile, deviceId?: string) =>
       run(async () => {
         setLastCourseUrl(null);
         setLastCourseQueued(null);
-        if (profile === 'car')
-          throw new Error('Garmin courses are available for walking, running, hiking and cycling.');
-        const gpx = buildGpx(routePathToTrackData(path, name));
-        const response = await request<{ id: number; url: string; queued: boolean }>(
-          '/api/garmin/course',
-          {
-            name,
-            profile,
-            gpx,
-            ...(deviceId ? { deviceId } : {}),
-          },
-        );
-        setLastCourseUrl(response.url);
-        setLastCourseQueued(response.queued);
-        if (response.queued && deviceId && Number.isFinite(response.id)) {
+        if (profile === 'car') throw new Error(CAR_COURSE_ERROR);
+        await postCourse(buildGpx(routePathToTrackData(path, name)), name, profile, deviceId);
+      }),
+    [postCourse, run],
+  );
+
+  const sendTrack = useCallback(
+    (track: TrackRecord, name: string, deviceId?: string) =>
+      run(async () => {
+        setLastCourseUrl(null);
+        setLastCourseQueued(null);
+        const courseId = garminCourseIdOf(track);
+        if (courseId) {
+          // Already a course in Connect: queue that one for the watch rather than upload a
+          // duplicate beside it. With no watch picked there is nothing left to do but say where
+          // it already is.
+          setLastCourseUrl(`https://connect.garmin.com/modern/course/${courseId}`);
+          if (!deviceId) {
+            setLastCourseQueued(false);
+            return;
+          }
+          await request(`/api/garmin/courses/${courseId}/send`, { deviceId });
           const delivery = {
             deviceName: devices.find((device) => device.id === deviceId)?.name ?? 'your device',
             deviceId,
             queuedAt: Date.now(),
-            courseUpdated: null,
+            courseUpdated: courses?.find((course) => course.id === courseId)?.updated ?? null,
           };
-          await data.setSetting(`garmin.delivery.${response.id}`, JSON.stringify(delivery));
-          setDeliveries((current) => new Map(current).set(String(response.id), delivery));
+          await data.setSetting(`garmin.delivery.${courseId}`, JSON.stringify(delivery));
+          setDeliveries((current) => new Map(current).set(courseId, delivery));
+          setLastCourseQueued(true);
+          return;
         }
-        setCourses(null); // the library has a new course; reload when next shown
+        const profile = libraryTrackProfile(track) ?? 'hike';
+        if (profile === 'car') throw new Error(CAR_COURSE_ERROR);
+        const trackData = await data.getTrackData(track.id);
+        if (!trackData || trackData.segments.every((segment) => segment.length < 2))
+          throw new Error('This track has no line to send.');
+        await postCourse(buildGpx({ ...trackData, name }), name, profile, deviceId);
       }),
-    [data.setSetting, devices, request, run],
+    [courses, data.getTrackData, data.setSetting, devices, postCourse, request, run],
   );
 
   const clearCourseResult = useCallback(() => {
@@ -992,6 +1038,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
     disconnect,
     loadDevices,
     uploadCourse,
+    sendTrack,
     clearCourseResult,
     importActivities,
     restartActivityImport,

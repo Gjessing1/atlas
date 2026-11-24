@@ -3,7 +3,6 @@ import {
   libraryPlaceLine,
   libraryPlaceName,
   libraryVisibility,
-  isQuickAccess,
   quickAccessTags,
   quickAccessTiles,
   libraryOnMapCount,
@@ -28,6 +27,10 @@ import {
   promoteParentId,
   type PinLabelsController,
   type GarminState,
+  libraryPlaceActions,
+  libraryTrackActions,
+  type LibraryPlaceVerb,
+  type LibraryTrackVerb,
   tagQuery,
   useCollectionTree,
 } from '@atlas/app-hooks';
@@ -55,6 +58,7 @@ import { CollectionMenu } from './sidebar/CollectionMenu.js';
 import { GarminCourses } from './settings/GarminCourses.js';
 import type { ConfirmRequest } from './sidebar/ConfirmDialog.js';
 import { ConfirmDialog } from './sidebar/ConfirmDialog.js';
+import { GarminSendDialog, MoveDialog } from './sidebar/RowDialogs.js';
 import { ItemEditor } from './sidebar/ItemEditor.js';
 import { TrackThumb } from './sidebar/TrackThumb.js';
 import { useMapInView } from './sidebar/useMapInView.js';
@@ -81,8 +85,12 @@ interface SidebarProps {
   onShowTrack: (track: TrackRecord) => void;
   /** Convert a stored/imported track into an editable snapped route. */
   onPlanTrack: (track: TrackRecord) => void;
-  /** Plan a trip to this place — a row menu's Directions. */
+  /** Plan a trip to this place — a row menu's Navigate to. */
   onGoToPlace: (place: PlaceRecord) => void;
+  /** Plan a trip to where a track begins — a track row's Navigate to start. */
+  onGoToTrackStart: (track: TrackRecord) => void;
+  /** Share a place's link: the OS share sheet where there is one, else the clipboard. */
+  onSharePlace: (place: PlaceRecord) => Promise<'shared' | 'copied'>;
   onImported: (result: ImportResult) => void;
   /** Resolve and persist an iNatur permit as a filled area overlay. */
   onSavePermit: (input: string, options?: ImportOptions) => Promise<TrackRecord | null>;
@@ -234,6 +242,8 @@ export function Sidebar({
   onShowTrack,
   onPlanTrack,
   onGoToPlace,
+  onGoToTrackStart,
+  onSharePlace,
   onImported,
   onSavePermit,
   getMapCenter,
@@ -268,6 +278,18 @@ export function Sidebar({
   const [creating, setCreating] = useState<{ parentId: string | null } | null>(null);
   // Pending destructive action, awaiting the confirmation dialog.
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  // A row's Move to folder and Send to Garmin, each its own small dialog.
+  const [moving, setMoving] = useState<
+    { kind: 'place'; record: PlaceRecord } | { kind: 'track'; record: TrackRecord } | null
+  >(null);
+  const [sendingTrack, setSendingTrack] = useState<TrackRecord | null>(null);
+  // "Link copied" after a row's Share fell back to the clipboard; clears itself.
+  const [shareNotice, setShareNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!shareNotice) return;
+    const timer = window.setTimeout(() => setShareNotice(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [shareNotice]);
   // What the tree is narrowed to — name, tag, notes or address, with a
   // leading `#` meaning tags alone. Session-only, like the expansion state: a
   // filter is a way of looking at the list, not a property of it.
@@ -598,6 +620,56 @@ export function Sidebar({
     trigger.click();
   };
 
+  /** Carry out a place row's verb; the list and its order are `libraryPlaceActions`. */
+  const placeVerb = (place: PlaceRecord, verb: LibraryPlaceVerb) => {
+    switch (verb) {
+      case 'navigate':
+        return onGoToPlace(place);
+      case 'move':
+        return setMoving({ kind: 'place', record: place });
+      case 'share':
+        return void onSharePlace(place).then((how) => {
+          if (how === 'copied') setShareNotice(`Link to “${libraryPlaceName(place)}” copied`);
+        });
+      case 'quick-access':
+        return void data.updatePlace(place.id, { tags: quickAccessTags(place) });
+      case 'edit':
+        return toggleExpanded(`place:${place.id}`);
+      case 'delete':
+        return setConfirm({
+          title: `Delete “${place.name}”?`,
+          confirmLabel: 'Delete place',
+          onConfirm: () => void data.deletePlace(place.id),
+        });
+    }
+  };
+
+  /** Carry out a track row's verb; the list and its order are `libraryTrackActions`. */
+  const trackVerb = (track: TrackRecord, verb: LibraryTrackVerb) => {
+    switch (verb) {
+      case 'navigate-start':
+        return onGoToTrackStart(track);
+      case 'plan':
+        return onPlanTrack(track);
+      case 'garmin':
+        return setSendingTrack(track);
+      case 'move':
+        return setMoving({ kind: 'track', record: track });
+      case 'export-gpx':
+        return void data.exportTrack(track.id, 'gpx');
+      case 'export-kml':
+        return void data.exportTrack(track.id, 'kml');
+      case 'edit':
+        return toggleExpanded(`track:${track.id}`);
+      case 'delete':
+        return setConfirm({
+          title: `Delete “${track.name}”?`,
+          confirmLabel: 'Delete track',
+          onConfirm: () => void data.deleteTrack(track.id),
+        });
+    }
+  };
+
   /**
    * A place row: its pin, name and where it is filed, and the eye. Clicking the name shows it
    * on the map with its card, where Directions is an explicit choice; the occasional actions
@@ -650,34 +722,17 @@ export function Sidebar({
           </button>
           <span className="row-actions">
             <CollectionMenu title={place.name}>
-              <button type="button" onClick={() => onGoToPlace(place)}>
-                Directions
-              </button>
-              <button
-                type="button"
-                aria-label={`Edit ${place.name}`}
-                onClick={() => toggleExpanded(key)}
-              >
-                Edit place
-              </button>
-              <button
-                type="button"
-                onClick={() => void data.updatePlace(place.id, { tags: quickAccessTags(place) })}
-              >
-                {isQuickAccess(place) ? 'Remove from Quick access' : 'Pin to Quick access'}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setConfirm({
-                    title: `Delete “${place.name}”?`,
-                    confirmLabel: 'Delete place',
-                    onConfirm: () => void data.deletePlace(place.id),
-                  })
-                }
-              >
-                Delete place…
-              </button>
+              {libraryPlaceActions(place).map((action) => (
+                <button
+                  key={action.verb}
+                  type="button"
+                  className={action.danger ? 'danger' : undefined}
+                  aria-label={action.verb === 'edit' ? `Edit ${place.name}` : undefined}
+                  onClick={() => placeVerb(place, action.verb)}
+                >
+                  {action.label}
+                </button>
+              ))}
             </CollectionMenu>
           </span>
           <button
@@ -756,34 +811,17 @@ export function Sidebar({
           </button>
           <span className="row-actions">
             <CollectionMenu title={track.name}>
-              <button
-                type="button"
-                aria-label={`Edit ${track.name}`}
-                onClick={() => toggleExpanded(key)}
-              >
-                Edit
-              </button>
-              <button type="button" onClick={() => onPlanTrack(track)}>
-                Plan as route
-              </button>
-              <button type="button" onClick={() => void data.exportTrack(track.id, 'gpx')}>
-                Download GPX
-              </button>
-              <button type="button" onClick={() => void data.exportTrack(track.id, 'kml')}>
-                Download KML
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setConfirm({
-                    title: `Delete “${track.name}”?`,
-                    confirmLabel: 'Delete track',
-                    onConfirm: () => void data.deleteTrack(track.id),
-                  })
-                }
-              >
-                Delete…
-              </button>
+              {libraryTrackActions(track, { garmin: garmin.connected === true }).map((action) => (
+                <button
+                  key={action.verb}
+                  type="button"
+                  className={action.danger ? 'danger' : undefined}
+                  aria-label={action.verb === 'edit' ? `Edit ${track.name}` : undefined}
+                  onClick={() => trackVerb(track, action.verb)}
+                >
+                  {action.label}
+                </button>
+              ))}
             </CollectionMenu>
           </span>
           <button
@@ -1691,6 +1729,31 @@ export function Sidebar({
           ))}
       </div>
       {confirm && <ConfirmDialog request={confirm} onCancel={closeConfirm} />}
+      {moving && (
+        <MoveDialog
+          name={moving.record.name}
+          collectionId={moving.record.collectionId}
+          collections={data.collections}
+          onMove={(collectionId) =>
+            void (moving.kind === 'place'
+              ? data.updatePlace(moving.record.id, { collectionId })
+              : data.updateTrack(moving.record.id, { collectionId }))
+          }
+          onClose={() => setMoving(null)}
+        />
+      )}
+      {sendingTrack && (
+        <GarminSendDialog
+          track={sendingTrack}
+          garmin={garmin}
+          onClose={() => setSendingTrack(null)}
+        />
+      )}
+      {shareNotice && (
+        <p className="sidebar-toast" role="status">
+          {shareNotice}
+        </p>
+      )}
     </aside>
   );
 }

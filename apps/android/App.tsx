@@ -32,6 +32,7 @@ import {
   type ExploreArea,
   type StandBoardRow,
   type PoiViewportFetch,
+  libraryTrackProfile,
 } from '@atlas/app-hooks';
 import {
   atlasRouteUrl,
@@ -1410,8 +1411,11 @@ function AppInner() {
     },
     [data, route],
   );
+  // A track is planned in the mode it was made for — a run as a run — and a plain GPX, which
+  // says nothing about that, in whatever mode the planner already has.
   const planTrack = useCallback(
-    (track: TrackRecord) => void planTrackId(track.id, track.name, route.profile),
+    (track: TrackRecord) =>
+      void planTrackId(track.id, track.name, libraryTrackProfile(track) ?? route.profile),
     [planTrackId, route.profile],
   );
 
@@ -2201,6 +2205,7 @@ function AppInner() {
             }}
             onShowTrack={showTrack}
             onPlanTrack={planTrack}
+            onShare={setShareTarget}
             onEditGarminCourse={(id) => void editGarminCourse(id)}
             onImportTracks={importTracks}
             onImportInatur={importInatur}
