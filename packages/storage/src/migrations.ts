@@ -106,6 +106,13 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE places ADD COLUMN stand TEXT;
   `,
+  // A track's derived digest (start point and a thumbnail-sized line, JSON), so library rows
+  // can draw and rank tracks without parsing every GPX. Local only: never in a sync payload
+  // or an export, and NULL whenever the row is (re)written by a create, restore or remote
+  // change — every INSERT OR REPLACE leaves it out — so a stale digest cannot outlive its GPX.
+  `
+  ALTER TABLE tracks ADD COLUMN digest TEXT;
+  `,
 ];
 
 /**

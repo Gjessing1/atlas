@@ -2,11 +2,14 @@ import {
   buildGpx,
   buildKml,
   buildKmlTree,
+  computeTrackDigest,
   computeTrackStats,
   parseGpx,
+  parseTrackDigest,
   parseTrackFile,
   type KmlFolder,
   type TrackData,
+  type TrackDigest,
 } from '@atlas/gpx';
 import { plannedRouteMetadata, type SavedRouteMetadata } from './libraryViews.js';
 import { inaturSegments, inaturTrackName, type InaturArea } from '@atlas/core';
@@ -267,6 +270,19 @@ export interface UserData<TFile> extends StorageAvailability {
   deleteTrack: (id: string) => Promise<void>;
   /** Parsed geometry for a track (cached in memory). */
   getTrackData: (id: string) => Promise<TrackData | null>;
+  /**
+   * Each track's start and thumbnail line, by id, for the ones computed so far — what library
+   * rows draw and the Nearby sort ranks by. A track with no entry is still to be computed or
+   * has no geometry.
+   */
+  trackDigests: ReadonlyMap<string, TrackDigest>;
+  /**
+   * Compute the missing digests among `ids`, in that order, in the background: one GPX parse
+   * at a time with a yield between, each cached on the device so it is paid once. Pass the
+   * list as shown, so the rows on screen fill first. Returns a cancel; a newer call also
+   * supersedes an older one.
+   */
+  fillTrackDigests: (ids: readonly string[]) => () => void;
   /** Export one track as .gpx (stored original) or .kml (converted). */
   exportTrack: (id: string, format: 'gpx' | 'kml') => Promise<void>;
 
@@ -304,6 +320,16 @@ export interface UserData<TFile> extends StorageAvailability {
    * doesn't cannot leave an unhandled rejection behind.
    */
   setSetting: (key: string, value: string) => Promise<boolean>;
+}
+
+/** Stored digests as the clients use them: parseable ones only, no-geometry rows left out. */
+function readTrackDigests(stored: ReadonlyMap<string, unknown>): Map<string, TrackDigest> {
+  const digests = new Map<string, TrackDigest>();
+  for (const [id, value] of stored) {
+    const digest = parseTrackDigest(value);
+    if (digest) digests.set(id, digest);
+  }
+  return digests;
 }
 
 export const sanitizeFileName = (name: string): string =>
@@ -373,6 +399,10 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
   const [storage, setStorage] = useState<AtlasStorage | null>(null);
   const storageRef = useRef<AtlasStorage | null>(null);
   const trackDataCache = useRef(new Map<string, TrackData>());
+  const [trackDigests, setTrackDigests] = useState<ReadonlyMap<string, TrackDigest>>(
+    () => new Map(),
+  );
+  const fillGeneration = useRef(0);
 
   const clearWriteError = useCallback(() => setWriteError(null), []);
   const clearUndoable = useCallback(() => setUndoable(null), []);
@@ -436,12 +466,18 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
     };
 
     const loadStorageState = async (s: AtlasStorage): Promise<void> => {
-      const [c, p, t] = await Promise.all([s.listCollections(), s.listPlaces(), s.listTracks()]);
+      const [c, p, t, d] = await Promise.all([
+        s.listCollections(),
+        s.listPlaces(),
+        s.listTracks(),
+        s.listTrackDigests(),
+      ]);
       if (cancelled) return;
       storageRef.current = s;
       setCollections(c);
       setPlaces(p);
       setTracks(t);
+      setTrackDigests(readTrackDigests(d));
       setStorage(s);
       setError(null);
       setErrorReason(null);
@@ -540,7 +576,67 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
     if (storageRef.current) setPlaces(await storageRef.current.listPlaces());
   }, []);
   const refreshTracks = useCallback(async () => {
-    if (storageRef.current) setTracks(await storageRef.current.listTracks());
+    const s = storageRef.current;
+    if (!s) return;
+    const [t, d] = await Promise.all([s.listTracks(), s.listTrackDigests()]);
+    setTracks(t);
+    setTrackDigests(readTrackDigests(d));
+  }, []);
+
+  const fillTrackDigests = useCallback((ids: readonly string[]) => {
+    const generation = ++fillGeneration.current;
+    const live = () => fillGeneration.current === generation;
+    void (async () => {
+      const s = storageRef.current;
+      if (!s || ids.length === 0) return;
+      try {
+        const missing = new Map(
+          (await s.listTracksWithoutDigest()).map((row) => [row.id, row.updatedAt]),
+        );
+        const computed = new Map<string, TrackDigest>();
+        const flush = () => {
+          if (computed.size === 0) return;
+          const batch = new Map(computed);
+          computed.clear();
+          setTrackDigests((current) => new Map([...current, ...batch]));
+        };
+        let lastFlush = Date.now();
+        for (const id of ids) {
+          if (!live()) break;
+          const updatedAt = missing.get(id);
+          if (updatedAt === undefined) continue;
+          // Parsed straight from storage rather than through getTrackData: filling a library
+          // of activities must not leave every one of them parsed in memory.
+          let data = trackDataCache.current.get(id) ?? null;
+          if (!data) {
+            const gpx = await s.getTrackGpx(id);
+            if (gpx === null) continue;
+            try {
+              data = parseGpx(gpx);
+            } catch {
+              data = null;
+            }
+          }
+          const digest = data ? computeTrackDigest(data) : null;
+          if ((await s.setTrackDigest(id, updatedAt, digest)) && digest) computed.set(id, digest);
+          // A batch per ~quarter second: rows fill in visibly without a render per track.
+          if (Date.now() - lastFlush > 250) {
+            flush();
+            lastFlush = Date.now();
+          }
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+        // Flushed even when superseded: what was computed is cached already, and the newer
+        // fill skips it as done, so only this pass can put it in state.
+        flush();
+      } catch (err) {
+        // A cache that failed to fill only costs thumbnails; the list itself is unaffected.
+        console.error('Filling track digests failed', err);
+      }
+    })();
+    return () => {
+      if (live()) fillGeneration.current++;
+    };
   }, []);
   const refreshCollections = useCallback(async () => {
     if (storageRef.current) setCollections(await storageRef.current.listCollections());
@@ -1078,6 +1174,8 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
     updateTrack,
     deleteTrack,
     getTrackData,
+    trackDigests,
+    fillTrackDigests,
     exportTrack,
     createCollection,
     renameCollection,

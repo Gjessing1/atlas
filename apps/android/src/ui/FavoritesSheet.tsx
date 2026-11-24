@@ -20,6 +20,8 @@ import {
   libraryTrackSport,
   libraryTrackTags,
   libraryTracks,
+  libraryTrackAwayM,
+  libraryDigestOrder,
   type LibraryView,
   flattenCollectionTree,
   folderContentsLine,
@@ -37,7 +39,6 @@ import {
 import {
   fmtShortDate,
   folderHasPinLabels,
-  garminSportIcon,
   tagHasPinLabels,
   type CollectionRevealTarget,
   type LatLng,
@@ -49,6 +50,7 @@ import type {
   TrackPatch,
   TrackRecord,
 } from '@atlas/storage';
+import type { TrackDigest } from '@atlas/gpx';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -70,6 +72,7 @@ import { ActionMenu, ActionSheet, FilterMenu, type MenuAction } from './FilterMe
 import { GarminCourses } from './GarminCourses';
 import { FolderIcon, FolderPlusIcon, LayersIcon, MapPinIcon } from './modeIcons';
 import { theme } from './theme';
+import { TrackThumb } from './TrackThumb';
 
 /** Tracks a folder level draws before its "Show more" button. */
 const TRACK_PAGE = 30;
@@ -520,6 +523,8 @@ export function FavoritesSheet({
   onImportInatur,
   onDrop,
   getMapCenter,
+  trackDigests,
+  fillTrackDigests,
   bottomInset = 0,
 }: {
   visible: boolean;
@@ -568,8 +573,12 @@ export function FavoritesSheet({
   onImportInatur: (input: string, options?: ImportOptions) => Promise<ImportResult | null>;
   /** Apply the shared place/folder drop spec after the native gesture is measured. */
   onDrop: (drag: CollectionDragItem, target: CollectionDragItem, zone: CollectionDropZone) => void;
-  /** The map view's centre, which the Nearby place sort measures from. */
+  /** The map view's centre, which the Nearby place and track sorts measure from. */
   getMapCenter: () => Promise<LatLng | null>;
+  /** Each track's start and thumbnail line, as computed so far (useUserData). */
+  trackDigests: ReadonlyMap<string, TrackDigest>;
+  /** Compute missing digests for these track ids, in order; returns a cancel. */
+  fillTrackDigests: (ids: readonly string[]) => () => void;
   /** System nav-bar inset — keeps the Close button clear of it (edge-to-edge). */
   bottomInset?: number;
 }) {
@@ -588,8 +597,12 @@ export function FavoritesSheet({
   // Where a Nearby list measures from: the map centre as the sheet opened or the sort was
   // chosen. Taken once, not followed — the list should not re-sort while it is being read.
   const [nearFrom, setNearFrom] = useState<LatLng | null>(null);
+  const [trackSort, setTrackSort] = useState<LibraryTrackSort>('newest');
+  const trackView = view === 'courses' || view === 'activities';
+  const nearbyList =
+    (view === 'places' && placeSort === 'nearby') || (trackView && trackSort === 'nearby');
   useEffect(() => {
-    if (!visible || view !== 'places' || placeSort !== 'nearby') return;
+    if (!visible || !nearbyList) return;
     let live = true;
     void getMapCenter().then((center) => {
       if (live) setNearFrom(center);
@@ -597,9 +610,15 @@ export function FavoritesSheet({
     return () => {
       live = false;
     };
-  }, [visible, view, placeSort, getMapCenter]);
+  }, [visible, nearbyList, view, getMapCenter]);
   const placeDistanceFrom = view === 'places' && placeSort === 'nearby' ? nearFrom : null;
-  const [trackSort, setTrackSort] = useState<LibraryTrackSort>('newest');
+  const trackNear = useMemo(
+    () =>
+      trackView && trackSort === 'nearby' && nearFrom
+        ? { from: nearFrom, digests: trackDigests }
+        : null,
+    [trackView, trackSort, nearFrom, trackDigests],
+  );
   const [reordering, setReordering] = useState(false);
   const [sport, setSport] = useState<string | null>(null);
   const [year, setYear] = useState<number | null>(null);
@@ -719,8 +738,21 @@ export function FavoritesSheet({
         sport,
         year,
         trackSort,
+        trackNear,
       ),
-    [filtered.tracks, view, sport, year, trackSort],
+    [filtered.tracks, view, sport, year, trackSort, trackNear],
+  );
+  // Thumbnails and the Nearby sort need each track's digest; compute the missing ones while a
+  // track tab is open, the rows on screen first. Keyed by the joined ids, so a list that only
+  // re-rendered does not restart the fill.
+  const fillIds = useMemo(
+    () =>
+      visible && trackView ? libraryDigestOrder(viewTracks, viewSource, trackSort).join('\n') : '',
+    [visible, trackView, viewTracks, viewSource, trackSort],
+  );
+  useEffect(
+    () => (fillIds ? fillTrackDigests(fillIds.split('\n')) : undefined),
+    [fillIds, fillTrackDigests],
   );
   const sports = useMemo(() => librarySportCounts(viewSource), [viewSource]);
   const onMap = useMemo(
@@ -1021,15 +1053,17 @@ export function FavoritesSheet({
             accessibilityHint="Shows it on the map. Long-press for more actions."
             testID={`track-${track.id}`}
           >
-            <View style={styles.trackIconBox}>
-              <Text style={styles.trackIcon}>{garminSportIcon(libraryTrackSport(track))}</Text>
-            </View>
+            <TrackThumb
+              digest={trackDigests.get(track.id)}
+              sport={libraryTrackSport(track)}
+              testID={`track-thumb-${track.id}`}
+            />
             <View style={styles.rowMain}>
               <Text style={styles.rowText} numberOfLines={2}>
                 {track.name}
               </Text>
               <Text style={styles.muted} numberOfLines={1}>
-                {libraryTrackLine(track)}
+                {libraryTrackLine(track, Date.now(), libraryTrackAwayM(track, trackNear))}
               </Text>
               <TagChips tags={libraryTrackTags(track)} onPick={setFilter} />
             </View>
@@ -1606,6 +1640,7 @@ export function FavoritesSheet({
               { key: 'oldest', label: 'Oldest first' },
               { key: 'name', label: 'Name' },
               { key: 'distance', label: 'Longest first' },
+              { key: 'nearby', label: 'Nearest first' },
             ]}
             onChange={(value) => {
               setTrackSort(value ?? 'newest');
@@ -2249,8 +2284,6 @@ const styles = StyleSheet.create({
   },
   badgeIcon: { fontSize: 17 },
   // Same footprint as a place's colour badge, so track and place names line up.
-  trackIconBox: { width: 34, alignItems: 'center', justifyContent: 'center' },
-  trackIcon: { fontSize: 18, color: theme.textMuted },
   rowMain: { flexShrink: 1, flexGrow: 1 },
   rowText: { fontSize: 16, color: theme.text },
   buttonRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },

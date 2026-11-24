@@ -326,6 +326,45 @@ describe('AtlasStorage', () => {
     expect(await storage.listTracks()).toEqual([]);
   });
 
+  it('caches a track digest locally, outside sync and export, until the GPX is rewritten', async () => {
+    const track = await storage.createTrack({ name: 'Ridge', gpx: '<gpx/>' });
+    expect(await storage.listTracksWithoutDigest()).toEqual([
+      { id: track.id, updatedAt: track.updatedAt },
+    ]);
+    const digest = { start: { lat: 60, lng: 10 }, line: [[[60, 10]]] };
+    const outboxBefore = await storage.listOutbox();
+
+    // A digest computed for an older version is refused, so a raced edit is recomputed.
+    expect(await storage.setTrackDigest(track.id, track.updatedAt - 1, digest)).toBe(false);
+    expect(await storage.setTrackDigest(track.id, track.updatedAt, digest)).toBe(true);
+    expect(await storage.listTrackDigests()).toEqual(new Map([[track.id, digest]]));
+    expect(await storage.listTracksWithoutDigest()).toEqual([]);
+    // Not a user edit: no new version, nothing to push, nothing in the export.
+    expect((await storage.listTracks())[0]!.updatedAt).toBe(track.updatedAt);
+    expect(await storage.listOutbox()).toEqual(outboxBefore);
+    expect(JSON.stringify(await storage.exportAll())).not.toContain('digest');
+
+    // A metadata edit keeps the line it was drawn from.
+    await storage.updateTrack(track.id, { visible: false });
+    expect((await storage.listTrackDigests()).has(track.id)).toBe(true);
+
+    // A remote rewrite may carry new geometry: the cached digest goes with the old row.
+    await storage.applyRemoteChange({
+      entity: 'track',
+      id: track.id,
+      updatedAt: Date.now() + 60_000,
+      deleted: false,
+      data: { name: 'Ridge', gpx: '<gpx><trk/></gpx>', createdAt: track.createdAt },
+    });
+    expect((await storage.listTrackDigests()).has(track.id)).toBe(false);
+
+    // A track with no geometry is computed once, as null, not retried forever.
+    const [pending] = await storage.listTracksWithoutDigest();
+    expect(await storage.setTrackDigest(track.id, pending!.updatedAt, null)).toBe(true);
+    expect(await storage.listTrackDigests()).toEqual(new Map([[track.id, null]]));
+    expect(await storage.listTracksWithoutDigest()).toEqual([]);
+  });
+
   describe('undo (restore a deleted record)', () => {
     it('puts a place back with its id and contents intact', async () => {
       const folder = await storage.createCollection('Hikes');

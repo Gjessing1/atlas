@@ -11,6 +11,7 @@ import {
   userTags,
   visibleOnMap,
 } from '@atlas/core';
+import { trackDigestDistanceM, type TrackDigest } from '@atlas/gpx';
 import { isRoutingProfile, type RoutingProfile } from '@atlas/routing';
 import type { CollectionRecord, PlaceRecord, TrackRecord } from '@atlas/storage';
 
@@ -66,13 +67,53 @@ export function libraryTrackSport(track: TrackRecord): string | null {
   return type ? garminSportFolder(type) : null;
 }
 
+/**
+ * What a Nearby track list measures from: a fixed point (the map centre when the list was
+ * opened) and the digests computed so far.
+ */
+export interface LibraryTrackNear {
+  from: LatLng;
+  digests: ReadonlyMap<string, TrackDigest>;
+}
+
+/** How close a track passes to the Nearby point, or null while its digest is still unknown. */
+export function libraryTrackAwayM(
+  track: TrackRecord,
+  near: LibraryTrackNear | null,
+): number | null {
+  const digest = near?.digests.get(track.id);
+  return near && digest ? trackDigestDistanceM(digest, near.from) : null;
+}
+
+/**
+ * The order to compute missing digests in: the rows as shown first, so what is on screen gets
+ * its thumbnail before anything below it, then the rest of the tab. A Nearby list is ordered
+ * by the digests themselves, so it takes the tab's own order instead of chasing its own.
+ */
+export function libraryDigestOrder(
+  shown: readonly TrackRecord[],
+  tab: readonly TrackRecord[],
+  sort: LibraryTrackSort,
+): string[] {
+  const ids = (sort === 'nearby' ? tab : [...shown, ...tab]).map((track) => track.id);
+  return [...new Set(ids)];
+}
+
 export function libraryTracks(
   tracks: readonly TrackRecord[],
   view: 'courses' | 'activities',
   sport: string | null,
   year: number | null,
   sort: LibraryTrackSort = 'newest',
+  near: LibraryTrackNear | null = null,
 ): TrackRecord[] {
+  // Nearby ranks by the nearest stretch of each line, so a long ridge run passing the map
+  // centre counts as near even when it started far away. Tracks not yet measured follow,
+  // newest first, rather than being guessed into place.
+  const away =
+    sort === 'nearby' && near
+      ? new Map(tracks.map((track) => [track.id, libraryTrackAwayM(track, near) ?? Infinity]))
+      : null;
   return tracks
     .filter((track) => {
       const kind = libraryTrackKind(track);
@@ -83,6 +124,10 @@ export function libraryTracks(
       return true;
     })
     .sort((a, b) => {
+      if (away) {
+        const nearer = away.get(a.id)! - away.get(b.id)!;
+        if (nearer) return Number.isNaN(nearer) ? 0 : nearer;
+      }
       if (sort === 'name') return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
       if (sort === 'distance')
         return (
@@ -143,15 +188,22 @@ export function activityYearCounts(
  * provenance ("Garmin recording · Atlas copy"), the date (recorded and GPX start) and the sport
  * (text and tag chip), which wrapped to three lines on a phone.
  */
-export function libraryTrackLine(track: TrackRecord, nowMs = Date.now()): string {
+export function libraryTrackLine(
+  track: TrackRecord,
+  nowMs = Date.now(),
+  awayM: number | null = null,
+): string {
+  // In a Nearby list the line leads with the fact the list is ordered by. "away" keeps it
+  // from reading as the track's own length, which the same line also states.
+  const away = awayM === null ? [] : [`${fmtDistanceM(awayM)} away`];
   const kind = libraryTrackKind(track);
   if (kind === 'track')
-    return [libraryTrackSport(track), trackListLine(track.stats, nowMs)]
+    return [...away, libraryTrackSport(track), trackListLine(track.stats, nowMs)]
       .filter(Boolean)
       .join(' · ');
   const sport = libraryTrackSport(track);
   const recorded = activityDate(track);
-  const parts: string[] = [];
+  const parts: string[] = [...away];
   if (kind === 'activity' && recorded) {
     const [year, month, day] = recorded.split('-').map(Number) as [number, number, number];
     parts.push(fmtShortDate(new Date(year, month - 1, day).getTime(), nowMs));
@@ -176,7 +228,7 @@ export function libraryTrackTags(track: TrackRecord): string[] {
   return tags.filter((tag) => tag !== type);
 }
 
-export type LibraryTrackSort = 'newest' | 'oldest' | 'name' | 'distance';
+export type LibraryTrackSort = 'newest' | 'oldest' | 'name' | 'distance' | 'nearby';
 export type LibraryPlaceSort = 'manual' | 'name' | 'recent' | 'folder' | 'nearby';
 
 /** A normal exported/synced tag keeps shortcuts usable offline without a second place copy. */

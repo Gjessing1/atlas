@@ -344,9 +344,12 @@ export {
   quickAccessTags,
   quickAccessTiles,
   libraryOnMapCount,
+  libraryTrackAwayM,
+  libraryDigestOrder,
   QUICK_ACCESS_LIMIT,
   QUICK_ACCESS_TAG,
   type LibraryPlaceSort,
+  type LibraryTrackNear,
   type LibraryTrackSort,
 } from './libraryViews.js';
 

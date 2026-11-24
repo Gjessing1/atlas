@@ -616,3 +616,87 @@ test('large libraries page their lists without changing map visibility', async (
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/collections-mobile.png' });
 });
+
+test('Routes draw each track’s shape and sort by how near it passes the map centre', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await waitForMap(page);
+  await page.evaluate(() => window.__atlasMap!.jumpTo({ center: [10.7, 59.9], zoom: 12 }));
+  await page.getByRole('button', { name: 'Collections', exact: true }).click();
+  await collectionAction(page, 'Collections', 'Import');
+  const line = (points: [number, number][]) =>
+    `<gpx><trk><trkseg>${points.map(([lat, lng]) => `<trkpt lat="${lat}" lon="${lng}"/>`).join('')}</trkseg></trk></gpx>`;
+  const common = {
+    visible: false,
+    notes: '',
+    tags: [],
+    stats: { distanceM: 5000 },
+    collectionId: null,
+    area: null,
+  };
+  const tracks = [
+    // Newest, and far away.
+    {
+      ...common,
+      id: 'far',
+      name: 'Far',
+      createdAt: 3,
+      updatedAt: 3,
+      gpx: line([
+        [63.4, 10.4],
+        [63.43, 10.4],
+      ]),
+    },
+    // Starts 1 km away and heads north.
+    {
+      ...common,
+      id: 'near',
+      name: 'Near start',
+      createdAt: 2,
+      updatedAt: 2,
+      gpx: line([
+        [59.91, 10.7],
+        [59.95, 10.7],
+      ]),
+    },
+    // Starts 33 km away, but its far end passes the centre.
+    {
+      ...common,
+      id: 'passing',
+      name: 'Passing',
+      createdAt: 1,
+      updatedAt: 1,
+      gpx: line([
+        [60.2, 10.7],
+        [60.1, 10.75],
+        [59.9005, 10.7],
+      ]),
+    },
+  ];
+  const library = page.locator('.sidebar');
+  await library.locator('input[accept=".gpx,.kml,.kmz,.json,.zip"]').setInputFiles({
+    name: 'routes.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({ exportedAt: 10, collections: [], places: [], tracks, settings: {} }),
+    ),
+  });
+  await expect(library).toContainText('Restored');
+  await library.getByRole('tab', { name: 'Routes', exact: true }).click();
+  const names = library.locator('.item-row .item-title');
+  await expect(names).toHaveText(['Far', 'Near start', 'Passing']);
+  // Every row's tile draws its line once the device has measured it.
+  await expect(library.locator('.item-row .track-thumb svg path')).toHaveCount(3);
+  await expect(library.locator('.item-row .track-thumb svg path').first()).toHaveAttribute(
+    'd',
+    /^M[\d.]+ [\d.]+ L/,
+  );
+  await library.getByLabel('Sort tracks').selectOption('nearby');
+  await expect(names).toHaveText(['Passing', 'Near start', 'Far']);
+  const context = library.locator('.item-row .item-context');
+  await expect(context.first()).toHaveText(/^\d+ m away · /);
+  await expect(context.nth(1)).toHaveText(/^1\.1 km away · /);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'test-results/routes-nearby-mobile.png' });
+});

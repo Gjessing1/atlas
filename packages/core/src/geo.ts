@@ -291,6 +291,22 @@ const perpendicularM = (p: LatLng, a: LatLng, b: LatLng): number => {
 };
 
 /**
+ * The shortest distance from `p` to a polyline, in metres: to its nearest segment, not its
+ * nearest vertex, so a long straight leg passing close by still counts as close. Local
+ * tangent-plane maths — exact enough to rank "what passes near here", not to survey.
+ */
+export function distanceToLineM(p: LatLng, line: readonly LatLng[]): number {
+  if (line.length === 0) return Infinity;
+  if (line.length === 1) return haversineM(p, line[0]!);
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const d = perpendicularM(p, line[i - 1]!, line[i]!);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/**
  * Douglas–Peucker, for *drawn* copies of a line only — vertices that are ink,
  * not evidence. The traffic corridor table drops from 32 877 to 5 200 vertices
  * at 10 m, and a 1 Hz running track loses most of its points at a few metres;

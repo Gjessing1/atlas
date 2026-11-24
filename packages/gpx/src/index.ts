@@ -11,3 +11,10 @@ export {
 } from './parse.js';
 export { buildGpx, buildKml, buildKmlTree, type KmlFolder } from './build.js';
 export { buildElevationProfile, type ElevationProfilePoint } from './profile.js';
+export {
+  computeTrackDigest,
+  parseTrackDigest,
+  trackDigestDistanceM,
+  trackThumbnailPath,
+  type TrackDigest,
+} from './digest.js';

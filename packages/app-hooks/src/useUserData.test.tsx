@@ -383,6 +383,29 @@ describe('useUserData', () => {
     );
   });
 
+  it('fills track digests in the background, once per device, without syncing them', async () => {
+    const { storage, platform } = createPlatform();
+    const { result } = renderHook(() => useUserData(platform));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    await act(async () => {
+      await result.current.importFiles([gpxFile('ride.gpx')]);
+    });
+    const [track] = result.current.tracks;
+    expect(result.current.trackDigests.has(track!.id)).toBe(false);
+    const outbox = await storage.listOutbox();
+
+    act(() => void result.current.fillTrackDigests([track!.id]));
+    await waitFor(() =>
+      expect(result.current.trackDigests.get(track!.id)?.start).toEqual({ lat: 59.9, lng: 10.7 }),
+    );
+    expect(await storage.listTracksWithoutDigest()).toEqual([]);
+    expect(await storage.listOutbox()).toEqual(outbox);
+
+    // A fresh session reads the cached digest back without parsing anything.
+    const reopened = renderHook(() => useUserData(platform));
+    await waitFor(() => expect(reopened.result.current.trackDigests.has(track!.id)).toBe(true));
+  });
+
   it('offers an undo for each delete and restores the record on demand', async () => {
     const { platform } = createPlatform();
     const { result } = renderHook(() => useUserData(platform));

@@ -1165,6 +1165,13 @@ async function verifyPersistence({ folderId, placeId, trackId }) {
     );
   }
   shell('input', 'keyevent', 'KEYCODE_BACK');
+  // Routes draws each track's shape through react-native-svg, from a digest the device computes
+  // from the GPX the first time a track tab opens (the folder view never asks for one).
+  await tap('collections-view-courses');
+  await waitForId(`track-thumb-${trackId}`, true, 30_000);
+  keepScreenshot('collections-routes.png');
+  // The sheet remembers its tab across closes; the search reveal after this expects folders.
+  await tap('collections-view-folders');
   await tap('favorites-close');
 }
 

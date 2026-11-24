@@ -19,6 +19,8 @@ import {
   librarySports,
   libraryTrackSport,
   libraryTracks,
+  libraryTrackAwayM,
+  libraryDigestOrder,
   type LibraryView,
   parseCollectionQuery,
   promoteParentId,
@@ -30,7 +32,6 @@ import {
 import {
   folderHasPinLabels,
   tagHasPinLabels,
-  garminSportIcon,
   type CollectionRevealTarget,
   type LatLng,
 } from '@atlas/core';
@@ -51,6 +52,7 @@ import { GarminCourses } from './settings/GarminCourses.js';
 import type { ConfirmRequest } from './sidebar/ConfirmDialog.js';
 import { ConfirmDialog } from './sidebar/ConfirmDialog.js';
 import { ItemEditor } from './sidebar/ItemEditor.js';
+import { TrackThumb } from './sidebar/TrackThumb.js';
 import { useSidebarDnd } from './sidebar/useSidebarDnd.js';
 import type { ImportOptions, ImportResult, UserData } from './storage/useUserData.js';
 
@@ -262,11 +264,21 @@ export function Sidebar({
   // chosen, not live — showing a row moves the map, and a list that re-sorted under the
   // pointer would lose the row just tapped.
   const [nearFrom, setNearFrom] = useState<LatLng | null>(null);
-  useEffect(() => {
-    if (view === 'places' && placeSort === 'nearby') setNearFrom(getMapCenter());
-  }, [view, placeSort, getMapCenter]);
-  const placeDistanceFrom = view === 'places' && placeSort === 'nearby' ? nearFrom : null;
   const [trackSort, setTrackSort] = useState<LibraryTrackSort>('newest');
+  const trackView = view === 'courses' || view === 'activities';
+  const nearbyList =
+    (view === 'places' && placeSort === 'nearby') || (trackView && trackSort === 'nearby');
+  useEffect(() => {
+    if (nearbyList) setNearFrom(getMapCenter());
+  }, [nearbyList, view, getMapCenter]);
+  const placeDistanceFrom = view === 'places' && placeSort === 'nearby' ? nearFrom : null;
+  const trackNear = useMemo(
+    () =>
+      trackView && trackSort === 'nearby' && nearFrom
+        ? { from: nearFrom, digests: data.trackDigests }
+        : null,
+    [trackView, trackSort, nearFrom, data.trackDigests],
+  );
   const [reordering, setReordering] = useState(false);
   const [placeLimit, setPlaceLimit] = useState(40);
   const [trackLimit, setTrackLimit] = useState(30);
@@ -303,8 +315,21 @@ export function Sidebar({
         sport,
         year,
         trackSort,
+        trackNear,
       ),
-    [filtered.tracks, view, sport, year, trackSort],
+    [filtered.tracks, view, sport, year, trackSort, trackNear],
+  );
+  // Thumbnails and the Nearby sort need each track's digest; compute the missing ones while a
+  // track tab is open, the rows on screen first. Keyed by the joined ids, so a list that only
+  // re-rendered does not restart the fill.
+  const { fillTrackDigests } = data;
+  const fillIds = useMemo(
+    () => (trackView ? libraryDigestOrder(viewTracks, viewSource, trackSort).join('\n') : ''),
+    [trackView, viewTracks, viewSource, trackSort],
+  );
+  useEffect(
+    () => (fillIds ? fillTrackDigests(fillIds.split('\n')) : undefined),
+    [fillIds, fillTrackDigests],
   );
   const bodyRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -623,6 +648,7 @@ export function Sidebar({
   const trackRow = (track: TrackRecord) => {
     const key = `track:${track.id}`;
     const mapState = libraryVisibility(track, data.collections);
+    const line = libraryTrackLine(track, Date.now(), libraryTrackAwayM(track, trackNear));
     return (
       <li
         key={key}
@@ -632,19 +658,17 @@ export function Sidebar({
         <div className="item-line" onContextMenu={openRowMenu}>
           {/* Lines up with the folder chevrons in the tree; a flat list has none. */}
           {view === 'folders' && <span className="row-indent" aria-hidden="true" />}
-          <span className="item-icon track-icon" aria-hidden="true">
-            {garminSportIcon(libraryTrackSport(track))}
-          </span>
+          <TrackThumb digest={data.trackDigests.get(track.id)} sport={libraryTrackSport(track)} />
           <button
             type="button"
             className="item-name"
             aria-label={track.name}
-            aria-description={`${libraryTrackLine(track)}. ${mapState}`}
-            title={`${track.name}\n${libraryTrackLine(track)}`}
+            aria-description={`${line}. ${mapState}`}
+            title={`${track.name}\n${line}`}
             onClick={() => onShowTrack(track)}
           >
             <span className="item-title">{track.name}</span>
-            <span className="item-context">{libraryTrackLine(track)}</span>
+            <span className="item-context">{line}</span>
           </button>
           <span className="row-actions">
             <CollectionMenu title={track.name}>
@@ -1265,6 +1289,7 @@ export function Sidebar({
                 <option value="oldest">Oldest first</option>
                 <option value="name">Name</option>
                 <option value="distance">Longest first</option>
+                <option value="nearby">Nearest first</option>
               </select>
             </div>
             {/* How much of the list is drawn, in one line; showing or hiding all of it is

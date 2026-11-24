@@ -21,6 +21,8 @@ import {
   libraryTrackLine,
   libraryTrackTags,
   libraryTracks,
+  libraryTrackAwayM,
+  libraryDigestOrder,
 } from './libraryViews.js';
 
 const track = (id: string, tags: string[], notes: string, createdAt: number): TrackRecord => ({
@@ -243,4 +245,63 @@ it('counts listed tracks the map draws, including a hidden folder above them', (
   const all = [shown, hidden, filed];
   expect(libraryOnMapCount(all, all, [folder])).toBe(1);
   expect(libraryOnMapCount([hidden, filed], all, [{ ...folder, visible: true }])).toBe(1);
+});
+
+it('ranks Nearby tracks by their nearest stretch, unmeasured ones last, newest first', () => {
+  const from = { lat: 60, lng: 10 };
+  // Starts 20 km away but its far end passes the centre.
+  const passing = track('passing', [], '', 1);
+  // Starts 2 km away and heads off.
+  const close = track('close', [], '', 2);
+  const unmeasured = track('unmeasured', [], '', 3);
+  const older = track('older', [], '', 0);
+  const digests = new Map([
+    [
+      'passing',
+      {
+        start: { lat: 60.18, lng: 10 },
+        line: [
+          [
+            [60.18, 10],
+            [60.0001, 10],
+          ],
+        ] as [number, number][][],
+      },
+    ],
+    [
+      'close',
+      {
+        start: { lat: 60.018, lng: 10 },
+        line: [
+          [
+            [60.018, 10],
+            [60.1, 10],
+          ],
+        ] as [number, number][][],
+      },
+    ],
+  ]);
+  const near = { from, digests };
+  expect(
+    libraryTracks([older, unmeasured, close, passing], 'courses', null, null, 'nearby', near).map(
+      (t) => t.id,
+    ),
+  ).toEqual(['passing', 'close', 'unmeasured', 'older']);
+  expect(libraryTrackAwayM(close, near)).toBeCloseTo(2004, -1);
+  expect(libraryTrackAwayM(unmeasured, near)).toBeNull();
+  expect(libraryTrackLine(close, 0, libraryTrackAwayM(close, near))).toMatch(/^2\.0 km away/);
+  // Without a centre yet the sort is the default order, not a shuffle.
+  expect(
+    libraryTracks([older, close, passing], 'courses', null, null, 'nearby').map((t) => t.id),
+  ).toEqual(['close', 'passing', 'older']);
+});
+
+it('measures the rows on screen first, but a Nearby list in the tab’s own order', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map((id, index) => track(id, [], '', index)) as [
+    TrackRecord,
+    TrackRecord,
+    TrackRecord,
+  ];
+  expect(libraryDigestOrder([c, a], [a, b, c], 'oldest')).toEqual(['c', 'a', 'b']);
+  expect(libraryDigestOrder([c, a], [a, b, c], 'nearby')).toEqual(['a', 'b', 'c']);
 });

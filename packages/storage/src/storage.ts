@@ -516,6 +516,49 @@ export class AtlasStorage {
     return rows.length > 0 ? String(rows[0]!['gpx']) : null;
   }
 
+  /**
+   * Every stored track digest by track id, as the JSON the client wrote (storage stays
+   * format-agnostic; @atlas/gpx owns the shape). A track whose digest is still to be computed
+   * is absent; one with no geometry maps to null.
+   */
+  async listTrackDigests(): Promise<Map<string, unknown>> {
+    const rows = await this.driver.query('SELECT id, digest FROM tracks WHERE digest IS NOT NULL');
+    const digests = new Map<string, unknown>();
+    for (const row of rows) {
+      try {
+        digests.set(String(row['id']), JSON.parse(String(row['digest'])));
+      } catch {
+        // A corrupt cache entry is the same as a missing one: recomputed on the next fill.
+      }
+    }
+    return digests;
+  }
+
+  /** Tracks whose digest is still to be computed, with the version it must be computed for. */
+  async listTracksWithoutDigest(): Promise<{ id: string; updatedAt: number }[]> {
+    const rows = await this.driver.query('SELECT id, updated_at FROM tracks WHERE digest IS NULL');
+    return rows.map((row) => ({ id: String(row['id']), updatedAt: Number(row['updated_at']) }));
+  }
+
+  /**
+   * Cache a digest computed from the GPX of version `updatedAt`. Not a user edit: it neither
+   * stamps `updated_at` nor enters the outbox. Refused (false) when the row has changed
+   * since — a remote change or a delete raced the computation — so it is computed again.
+   */
+  async setTrackDigest(id: string, updatedAt: number, digest: unknown): Promise<boolean> {
+    await this.driver.batch([
+      {
+        sql: 'UPDATE tracks SET digest = ? WHERE id = ? AND updated_at = ?',
+        params: [JSON.stringify(digest ?? null), id, updatedAt],
+      },
+    ]);
+    const rows = await this.driver.query(
+      'SELECT 1 FROM tracks WHERE id = ? AND updated_at = ? AND digest IS NOT NULL',
+      [id, updatedAt],
+    );
+    return rows.length > 0;
+  }
+
   async createTrack(input: NewTrack): Promise<TrackRecord> {
     const now = this.tick();
     const record: TrackRecord = {

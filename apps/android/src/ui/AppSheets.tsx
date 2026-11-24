@@ -160,6 +160,8 @@ export function AppSheets({
         onClose={onCloseFavorites}
         places={data.places}
         tracks={data.tracks}
+        trackDigests={data.trackDigests}
+        fillTrackDigests={data.fillTrackDigests}
         collections={data.collections}
         pinLabels={pinLabels}
         onFlyTo={(place) =>

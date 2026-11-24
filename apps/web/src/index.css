@@ -1600,7 +1600,50 @@ button {
   color: var(--accent);
 }
 
-.track-icon {
+/* A track's shape, so two runs of the same sport and length are told apart by eye. */
+.track-thumb {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+
+.track-thumb svg {
+  display: block;
+}
+
+.track-thumb path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.track-thumb circle {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 1.4;
+}
+
+.track-thumb-empty {
+  font-size: 15px;
+  color: var(--text-muted);
+}
+
+.track-thumb-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  font-size: 11px;
+  line-height: 1;
+  padding: 1px;
+  border-radius: 6px;
+  background: var(--surface);
   color: var(--text-muted);
 }
 
