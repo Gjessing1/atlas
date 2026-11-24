@@ -311,7 +311,8 @@ export function libraryPlaces(
 /**
  * Human context belongs in lists; coordinates remain in the place details. Given `from` (the
  * map centre a nearby list is sorted by), the line leads with how far away the place is — the
- * fact that list is ordered by, so the order reads as an answer rather than a shuffle.
+ * fact that list is ordered by, so the order reads as an answer rather than a shuffle. What
+ * kind of place it is comes next: "Café" tells two saved places apart before their folder does.
  */
 export function libraryPlaceLine(
   place: PlaceRecord,
@@ -319,7 +320,9 @@ export function libraryPlaceLine(
   from: LatLng | null = null,
 ): string {
   const folder = folders.find((item) => item.id === place.collectionId)?.name;
-  const context = [folder, place.address || place.notes.split('\n')[0]].filter(Boolean);
+  const context = [place.category, folder, place.address || place.notes.split('\n')[0]].filter(
+    Boolean,
+  );
   if (from) return [fmtDistanceM(haversineM(from, place)), ...context].join(' · ');
   return context.join(' · ') || 'Saved place';
 }
@@ -369,9 +372,11 @@ export function plannedRouteMetadata(metadata?: SavedRouteMetadata): {
 }
 
 /** Old unnamed pins used their coordinates as a generated name; keep that in details only. */
-export function libraryPlaceName(place: Pick<PlaceRecord, 'name' | 'address' | 'notes'>): string {
+export function libraryPlaceName(
+  place: Pick<PlaceRecord, 'name' | 'address' | 'notes'> & { category?: string },
+): string {
   return /^[+-]?\d+(?:\.\d+)?\s*,\s*[+-]?\d+(?:\.\d+)?$/.test(place.name.trim())
-    ? place.address || place.notes.split('\n')[0] || 'Saved place'
+    ? place.address || place.category || place.notes.split('\n')[0] || 'Saved place'
     : place.name;
 }
 

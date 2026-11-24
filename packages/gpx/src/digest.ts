@@ -9,15 +9,16 @@ import type { TrackData } from './model.js';
 export interface TrackDigest {
   /** The first point of the first segment: where following the track begins. */
   start: LatLng;
-  /** A few dozen `[lat, lng]` vertices per segment, rounded to ~1 m. */
+  /** At most `DIGEST_MAX_VERTICES` `[lat, lng]` vertices in all, rounded to ~1 m. */
   line: [number, number][][];
 }
 
 /**
- * A thumbnail is ~40 px across; past this many vertices extra ones are below a pixel. Keeping
- * it small is also what makes caching a digest for every activity on a phone cheap.
+ * A thumbnail is ~40 px across and must read as the whole track's outline, so a winding
+ * trail keeps its switchbacks: 64 vertices coarsened long loops into a few straight strokes.
+ * Still a few KB per track, so caching one for every activity on a phone stays cheap.
  */
-const DIGEST_MAX_VERTICES = 64;
+const DIGEST_MAX_VERTICES = 200;
 
 /** The digest of a parsed track, or null when it has no points at all. */
 export function computeTrackDigest(data: TrackData): TrackDigest | null {
@@ -37,11 +38,11 @@ export function computeTrackDigest(data: TrackData): TrackDigest | null {
     }
   const cosLat = Math.cos((((south + north) / 2) * Math.PI) / 180);
   const spanM = Math.max(north - south, (east - west) * cosLat) * 111_320;
-  // Start at about a pixel of a 40 px drawing and coarsen until the whole line fits the cap.
-  let toleranceM = Math.max(spanM / 40, 1);
+  // Start at about half a pixel of a 40 px drawing and coarsen until the whole line fits.
+  let toleranceM = Math.max(spanM / 80, 1);
   let simplified = segments.map((segment) => simplifyLine(segment, toleranceM));
   while (simplified.reduce((sum, s) => sum + s.length, 0) > DIGEST_MAX_VERTICES) {
-    toleranceM *= 1.5;
+    toleranceM *= 1.25;
     simplified = segments.map((segment) => simplifyLine(segment, toleranceM));
   }
   const round = (value: number): number => Math.round(value * 1e5) / 1e5;

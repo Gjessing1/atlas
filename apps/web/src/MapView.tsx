@@ -259,6 +259,7 @@ export function MapView({
               : { lat: e.lngLat.lat, lng: e.lngLat.lng },
           name,
           category: poiCategoryLabel(props, name),
+          kind: poiCategoryLabel(props, name),
         });
       });
       map.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'));
@@ -408,7 +409,7 @@ export function MapView({
           position: { lat: place.lat, lng: place.lng },
           name: place.name,
           address: place.address || undefined,
-          category: place.notes.split('\n')[0] || undefined,
+          category: place.category || place.notes.split('\n')[0] || undefined,
           placeId: place.id,
         });
       });

@@ -98,6 +98,7 @@ function buildLibraryKmz(dump: ExportedData): Uint8Array {
       // A saved hunting stand's plan lives in its notes; a file that carried
       // only the pin's name would strip the reason it exists.
       notes: p.notes || undefined,
+      type: p.category || undefined,
     }));
     if (waypoints.length > 0) items.push({ segments: [], waypoints });
     for (const track of dump.tracks.filter(inFolder)) {
@@ -813,6 +814,7 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
                   lat: w.lat,
                   lng: w.lng,
                   address: w.address,
+                  category: w.type,
                   notes: w.notes,
                   collectionId: await resolveTargetCollection(),
                 }),
@@ -1110,6 +1112,7 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
             name: p.name,
             address: p.address || undefined,
             notes: p.notes || undefined,
+            type: p.category || undefined,
           })),
         }),
       );

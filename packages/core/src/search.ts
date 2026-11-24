@@ -301,6 +301,8 @@ export interface SearchablePlace {
   address?: string;
   /** Free text the user attached. */
   notes?: string;
+  /** What kind of place it was saved as ("Restaurant · Fast food"). */
+  category?: string;
   /**
    * The labels the user (or the app) put on it. Searched because the app writes
    * them itself — `spotPlaceDraft()` tags every saved stand `hunt`/`spot`/
@@ -322,9 +324,10 @@ export const SAVED_PLACE_LABEL = 'Saved place';
  * only ever went to Photon could never find it. Matching locally also means
  * favourites keep resolving with no network at all.
  *
- * Tags, address and notes are searched after names, in that order; a name match
- * always ranks first. Tags come before the two free-text fields because they
- * are a deliberate label rather than prose the query happened to land in.
+ * Tags, category, address and notes are searched after names, in that order; a
+ * name match always ranks first. Tags and category come before the two
+ * free-text fields because they are labels rather than prose the query
+ * happened to land in.
  */
 export function savedPlaceResults<T extends SearchablePlace>(
   places: T[],
@@ -352,15 +355,19 @@ export function savedPlaceResults<T extends SearchablePlace>(
     (p) => (p.tags ?? []).some((tag) => tag.toLowerCase().includes(q)),
     byName.length,
   );
+  const byCategory = tier(
+    (p) => (p.category ?? '').toLowerCase().includes(q),
+    byName.length + byTag.length,
+  );
   const byAddress = tier(
     (p) => (p.address ?? '').toLowerCase().includes(q),
-    byName.length + byTag.length,
+    byName.length + byTag.length + byCategory.length,
   );
   const byNotes = tier(
     (p) => (p.notes ?? '').toLowerCase().includes(q),
-    byName.length + byTag.length + byAddress.length,
+    byName.length + byTag.length + byCategory.length + byAddress.length,
   );
-  return [...byName, ...byTag, ...byAddress, ...byNotes].map((p) => ({
+  return [...byName, ...byTag, ...byCategory, ...byAddress, ...byNotes].map((p) => ({
     name: p.name,
     label: p.address || SAVED_PLACE_LABEL,
     ...(p.address ? { address: p.address } : {}),

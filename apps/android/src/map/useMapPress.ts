@@ -5,6 +5,7 @@ import {
   iceObservationsIdentify,
   identifyOverlays,
   POI_LAYER_IDS,
+  poiCategoryLabel,
   PUBLIC_TOILETS_ID,
   publicToiletIdentify,
   speedCameraIdentify,
@@ -202,16 +203,16 @@ export function useMapPress({
         const props = (poi.properties ?? {}) as Record<string, unknown>;
         const name = (props['name'] ?? props['name:latin']) as string | undefined;
         if (!name) return null;
-        const kind = [props['class'], props['subclass']]
-          .filter((v): v is string => typeof v === 'string' && v !== name)
-          .join(' · ');
+        // The same humanised label web shows ("Restaurant · Fast food", not "fast_food").
+        const kind = poiCategoryLabel(props, name);
         const [poiLng, poiLat] =
           poi.geometry?.type === 'Point' ? (poi.geometry.coordinates as number[]) : [lng, lat];
         return {
           lat: poiLat ?? lat,
           lng: poiLng ?? lng,
           name,
-          detail: kind || undefined,
+          detail: kind,
+          kind,
           canSave: true,
           // The style's POI symbol is already the visual target. A second
           // teardrop at the same coordinate can reorder behind it while the
@@ -427,6 +428,7 @@ export function useMapPress({
             lng: best.lng,
             name: best.name,
             address: best.address || undefined,
+            detail: best.category || undefined,
             canSave: false,
             placeId: best.id,
           });

@@ -642,6 +642,7 @@ export function poiResultTarget(result: PoiResult): PlaceTarget {
     position: result.position,
     name: result.name,
     category: result.category,
+    kind: result.category,
     poiCategoryId: result.categoryId,
     address: result.address,
     phone: result.phone,

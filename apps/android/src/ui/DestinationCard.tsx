@@ -53,8 +53,13 @@ export interface DestinationTarget {
   lng: number;
   /** Label to show (search result name, place name, or coordinates). */
   name: string;
-  /** Secondary line, e.g. a tapped POI's category ("cafe · restaurant"). */
+  /** Secondary line, e.g. a tapped POI's category ("Cafe · Restaurant"). */
   detail?: string;
+  /**
+   * What kind of place this is, when a source said so — the category a Save keeps (see
+   * `PlaceTarget.kind`). Not `detail`, which may be a search hit's location line.
+   */
+  kind?: string;
   poiCategoryId?: PoiCategoryId;
   /** Postal/street address for search hits and saved places. */
   address?: string;

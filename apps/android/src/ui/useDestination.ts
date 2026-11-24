@@ -1,4 +1,10 @@
-import { haversineM, type LatLng, type OverlayIdentifyGroup, type SearchResult } from '@atlas/core';
+import {
+  haversineM,
+  searchKindLabel,
+  type LatLng,
+  type OverlayIdentifyGroup,
+  type SearchResult,
+} from '@atlas/core';
 import { useCallback, useState } from 'react';
 
 import type { DestinationTarget } from './DestinationCard';
@@ -112,6 +118,7 @@ export function useDestination(
         name: result.name || result.label || 'Dropped pin',
         address: result.address,
         detail: result.address ? undefined : result.label || undefined,
+        kind: searchKindLabel(result.kind),
         canSave: true,
         transitStopId: result.transitStopId,
       });

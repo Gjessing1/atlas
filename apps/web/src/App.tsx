@@ -11,6 +11,7 @@ import {
   poiResultTarget,
   poiTilesUrl,
   placeTargetTitle,
+  searchKindLabel,
   resolveInaturOffer,
   savedPlaceAt,
   SATELLITES_ID,
@@ -829,6 +830,7 @@ export function App() {
         name: result.name,
         address: result.address,
         category: result.address ? undefined : result.label || undefined,
+        kind: searchKindLabel(result.kind),
         transitStopId: result.transitStopId,
       });
       followPin(result.position);
@@ -1072,7 +1074,7 @@ export function App() {
       position: { lat: place.lat, lng: place.lng },
       name: place.name,
       address: place.address || undefined,
-      category: place.notes.split('\n')[0] || undefined,
+      category: place.category || place.notes.split('\n')[0] || undefined,
       placeId: place.id,
     });
   }, []);
@@ -1232,6 +1234,8 @@ export function App() {
       lat: target.position.lat,
       lng: target.position.lng,
       address: target.source === 'search' ? target.address : undefined,
+      // What kind of place it is, as the card said: the library row shows it.
+      category: target.kind,
     }).then((place) => {
       if (place && needsName) setEditPlaceId(place.id);
     });

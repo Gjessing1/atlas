@@ -863,6 +863,7 @@ function AppInner() {
         lng: result.position.lng,
         name: result.name,
         detail: result.category,
+        kind: result.category,
         poiCategoryId: result.categoryId,
         address: result.address,
         phone: result.phone,
@@ -893,6 +894,7 @@ function AppInner() {
         lng: result.position.lng,
         name: result.name,
         detail: result.category,
+        kind: result.category,
         poiCategoryId: result.categoryId,
         address: result.address,
         phone: result.phone,
@@ -2021,6 +2023,8 @@ function AppInner() {
                           lat: destination.lat,
                           lng: destination.lng,
                           address: destination.address,
+                          // What kind of place it is: the library row shows it.
+                          category: destination.kind,
                         })
                         .then((place) => {
                           // A long-pressed point is saved under its own

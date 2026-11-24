@@ -5,6 +5,7 @@ import {
   placeTargetTitle,
   poiCategoryLabel,
   savedPlaceAt,
+  searchKindLabel,
   type PlaceTarget,
   visibleOnMap,
   type VisibilityFolder,
@@ -69,6 +70,16 @@ describe('place card model', () => {
     expect(poiCategoryLabel({ class: 'cafe', subclass: 'cafe' })).toBe('Cafe');
     expect(poiCategoryLabel({ class: 'shop', subclass: 'Rimi' }, 'Rimi')).toBe('Shop');
     expect(poiCategoryLabel({})).toBeUndefined();
+  });
+
+  it('names what kind of place a search hit is, but not an address or a road', () => {
+    expect(searchKindLabel('tourism/viewpoint')).toBe('Viewpoint');
+    expect(searchKindLabel('amenity/fast_food')).toBe('Fast food');
+    expect(searchKindLabel('highway/bus_stop')).toBe('Bus stop');
+    expect(searchKindLabel('building/yes')).toBeUndefined();
+    expect(searchKindLabel('place/house')).toBeUndefined();
+    expect(searchKindLabel('highway/residential')).toBeUndefined();
+    expect(searchKindLabel(undefined)).toBeUndefined();
   });
 
   it('titles a bare pin with its coordinates and a named target with its name', () => {

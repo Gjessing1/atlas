@@ -185,6 +185,10 @@ it('places use readable context, independent shortcuts and deterministic sort or
   expect(libraryPlaces([work, home], [folder], 'nearby').map((p) => p.id)).toEqual(['h', 'w']);
   expect(libraryPlaceLine(work, [folder], near)).toBe('0 m · By the lake');
   expect(libraryPlaceLine(home, [folder], near)).toBe('5.2 km · Cabins · By the lake');
+  // What kind of place it was saved as leads the context, before its folder.
+  expect(libraryPlaceLine({ ...home, category: 'Cafe' }, [folder])).toBe(
+    'Cafe · Cabins · By the lake',
+  );
   expect(isQuickAccess(home)).toBe(false);
   const pinned = { ...home, tags: quickAccessTags(home) };
   expect(isQuickAccess(pinned)).toBe(true);

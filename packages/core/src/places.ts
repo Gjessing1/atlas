@@ -156,6 +156,12 @@ export interface PlaceTarget {
   name?: string;
   /** Category or address line shown under the name. */
   category?: string;
+  /**
+   * What kind of place this is ("Restaurant · Fast food"), when a source said so — the
+   * category a Save keeps on the place. Separate from `category`, which may be a search hit's
+   * location line or a spot's reasoning: neither is what kind of place it is.
+   */
+  kind?: string;
   /** Stable queried-POI category, used only to choose the card's fact order. */
   poiCategoryId?: PoiCategoryId;
   /** Postal/street address, kept distinct from a POI category. */
@@ -203,6 +209,28 @@ export function poiCategoryLabel(
     if (part && !parts.includes(part)) parts.push(part);
   }
   return parts.length > 0 ? parts.join(' · ') : undefined;
+}
+
+/**
+ * Values of an OSM key/value search kind that say nothing about the place: every street
+ * address is a `building/yes` or `place/house`, and a road's class is not what anyone saves.
+ */
+const UNTELLING_KIND_VALUES = new Set(['yes', 'house', 'residential', 'unclassified', 'tertiary']);
+const UNTELLING_KIND_KEYS = new Set(['building', 'highway', 'boundary', 'landuse']);
+
+/**
+ * A search hit's OSM `key/value` kind as a category a saved place keeps, e.g.
+ * `tourism/viewpoint` → "Viewpoint", `amenity/fast_food` → "Fast food". Undefined for kinds
+ * that only describe an address or a road (`building/yes`, `highway/residential`) — those
+ * hits are saved for where they are, not for what they are. A road-side bus stop still reads.
+ */
+export function searchKindLabel(kind: string | undefined): string | undefined {
+  if (!kind) return undefined;
+  const [key = '', value = ''] = kind.split('/');
+  if (!value || UNTELLING_KIND_VALUES.has(value)) return undefined;
+  if (UNTELLING_KIND_KEYS.has(key) && value !== 'bus_stop') return undefined;
+  const text = value.replaceAll('_', ' ');
+  return text[0]!.toUpperCase() + text.slice(1);
 }
 
 /** What the card shows as its heading: the name, or the coordinates for a bare pin. */

@@ -170,6 +170,7 @@ export function AppSheets({
             lng: place.lng,
             name: place.name,
             address: place.address || undefined,
+            detail: place.category || undefined,
             placeId: place.id,
             canSave: false,
           })

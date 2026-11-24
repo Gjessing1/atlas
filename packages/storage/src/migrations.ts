@@ -113,6 +113,17 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE tracks ADD COLUMN digest TEXT;
   `,
+  // Digests became finer (up to 200 vertices, so a thumbnail shows the whole outline rather
+  // than a few straight strokes). They are a disposable cache: clearing them makes the next
+  // open of a track tab recompute every one from its GPX.
+  `
+  UPDATE tracks SET digest = NULL;
+  `,
+  // What kind of place a saved place is ("Restaurant · Fast food", "Viewpoint"), kept as the
+  // card showed it at save time so the library row can say it. Existing pins have none.
+  `
+  ALTER TABLE places ADD COLUMN category TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 /**

@@ -124,6 +124,17 @@ describe('waypoint addresses and notes', () => {
     expect(parseKml(buildKml(original)).waypoints).toEqual(original.waypoints);
   });
 
+  // A saved place's category travels as GPX <type>, so a re-import keeps saying "Viewpoint".
+  it('carries a waypoint type out and back through GPX', () => {
+    const original = {
+      segments: [],
+      waypoints: [{ lat: 59.85, lng: 10.42, name: 'Kollen', type: 'Viewpoint' }],
+    };
+    const gpx = buildGpx(original);
+    expect(gpx).toContain('<type>Viewpoint</type>');
+    expect(parseGpx(gpx).waypoints).toEqual(original.waypoints);
+  });
+
   it('puts the notes in <desc>, the element other apps show', () => {
     const gpx = buildGpx({
       segments: [],

@@ -198,7 +198,17 @@ test('POI categories query the viewport and open a full details card', async ({ 
   const [pinX, pinY] = await project(page, 59.91, 10.75);
   await page.mouse.click(pinX, pinY);
   await expect(card).toContainText('Atlas Market');
+  // Saving keeps what kind of place it is: the library row says "Groceries", and a
+  // search for the kind finds it.
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(card.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
   await card.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Collections', exact: true }).click();
+  const library = page.locator('.sidebar');
+  await library.getByRole('button', { name: 'All places' }).click();
+  await expect(library.locator('.item-row', { hasText: 'Atlas Market' })).toContainText(
+    'Groceries',
+  );
 
   // The choice belongs to Explore. Switching profile restores that profile's
   // untouched default instead of globally stripping POIs from every map.

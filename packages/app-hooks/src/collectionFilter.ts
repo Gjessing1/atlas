@@ -22,6 +22,8 @@ export interface FilterableRecord {
   tags?: readonly string[];
   notes?: string;
   address?: string;
+  /** A saved place's kind ("Viewpoint"), so typing "viewpoint" finds the ones saved as such. */
+  category?: string;
 }
 
 /** A folder, for the tree-shaped half of filtering. */
@@ -124,7 +126,8 @@ export function recordMatchesQuery(record: FilterableRecord, query: CollectionQu
     record.name.toLowerCase().includes(text) ||
     hasTag(record, text) ||
     (record.notes ?? '').toLowerCase().includes(text) ||
-    (record.address ?? '').toLowerCase().includes(text)
+    (record.address ?? '').toLowerCase().includes(text) ||
+    (record.category ?? '').toLowerCase().includes(text)
   );
 }
 

@@ -434,6 +434,15 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     android: { file: 'apps/android/src/ui/FavoritesSheet.tsx', contains: 'setPlaceSort' },
   },
   {
+    id: 'collections-place-category',
+    surface: 'collections',
+    capability: 'Keep what kind of place a saved POI or search hit is, and show it on its row',
+    hook: 'libraryPlaceLine',
+    web: { file: 'apps/web/src/App.tsx', contains: 'category: target.kind' },
+    android: { file: 'apps/android/App.tsx', contains: 'category: destination.kind' },
+    note: 'The category is the label the card showed (`PlaceTarget.kind`): a basemap POI’s class, a queried POI’s category, or a search hit’s OSM kind when it names more than an address. A dropped pin saves none. It syncs on the place row; an older peer that omits it keeps the local value.',
+  },
+  {
     id: 'collections-new-folder',
     surface: 'collections',
     capability: 'Create a folder, including inside another folder',

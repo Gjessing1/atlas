@@ -21,7 +21,7 @@ describe('computeTrackDigest', () => {
     const digest = computeTrackDigest(denseRun())!;
     expect(digest.start).toEqual({ lat: 60, lng: 10 });
     const vertices = digest.line.flat();
-    expect(vertices.length).toBeLessThanOrEqual(64);
+    expect(vertices.length).toBeLessThanOrEqual(200);
     // The corner survives: an L-shaped run still reads as an L.
     expect(vertices.some(([lat, lng]) => lat > 60.09 && lng < 10.01)).toBe(true);
   });

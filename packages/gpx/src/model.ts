@@ -25,6 +25,8 @@ export interface Waypoint {
    * (rule: everything exportable).
    */
   notes?: string;
+  /** What kind of place it is ("Viewpoint"): a saved place's category, GPX `<type>`. */
+  type?: string;
 }
 
 /** Parsed contents of a track file, normalized across GPX/KML/KMZ. */

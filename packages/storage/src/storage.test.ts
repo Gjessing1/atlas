@@ -165,6 +165,37 @@ describe('AtlasStorage', () => {
       expect(stored.stand).toEqual(ROE_STAND);
     });
 
+    // Category came later under the same rule: an older bundle's rename keeps it.
+    it('keeps the local category when an older peer says nothing about it', async () => {
+      const place = await storage.createPlace({
+        name: 'Fjellstua',
+        lat: 59.85,
+        lng: 10.42,
+        category: 'Restaurant',
+      });
+      expect((await storage.listPlaces())[0]!.category).toBe('Restaurant');
+      await storage.applyRemoteChange({
+        entity: 'place',
+        id: place.id,
+        updatedAt: place.updatedAt + 1000,
+        deleted: false,
+        data: { name: 'Fjellstua kafé', lat: 59.85, lng: 10.42, createdAt: 1 },
+      });
+      expect((await storage.listPlaces())[0]!).toMatchObject({
+        name: 'Fjellstua kafé',
+        category: 'Restaurant',
+      });
+      // A peer that knows the field can still change it.
+      await storage.applyRemoteChange({
+        entity: 'place',
+        id: place.id,
+        updatedAt: place.updatedAt + 2000,
+        deleted: false,
+        data: { name: 'Fjellstua', lat: 59.85, lng: 10.42, category: 'Cafe', createdAt: 1 },
+      });
+      expect((await storage.listPlaces())[0]!.category).toBe('Cafe');
+    });
+
     // …while a client that *does* know about stands can still clear one.
     it('clears the plan when a peer explicitly sends none', async () => {
       const place = await storage.createPlace({

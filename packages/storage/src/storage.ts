@@ -153,6 +153,7 @@ function rowToPlace(r: SqlRow): PlaceRecord {
     lat: Number(r['lat']),
     lng: Number(r['lng']),
     address: r['address'] == null ? '' : String(r['address']),
+    category: r['category'] == null ? '' : String(r['category']),
     collectionId: r['collection_id'] === null ? null : String(r['collection_id']),
     notes: String(r['notes']),
     tags: parseTags(r['tags']),
@@ -406,6 +407,7 @@ export class AtlasStorage {
       lat: input.lat,
       lng: input.lng,
       address: input.address ?? '',
+      category: input.category ?? '',
       collectionId: input.collectionId ?? null,
       notes: input.notes ?? '',
       tags: input.tags ?? [],
@@ -421,8 +423,9 @@ export class AtlasStorage {
     await this.driver.batch([
       {
         sql: `INSERT INTO places (id, name, lat, lng, address, collection_id, notes, tags,
-                                  created_at, updated_at, icon, color, visible, sort_index, stand)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                  created_at, updated_at, icon, color, visible, sort_index, stand,
+                                  category)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         params: [
           record.id,
           record.name,
@@ -439,6 +442,7 @@ export class AtlasStorage {
           record.visible ? 1 : 0,
           record.sortIndex,
           record.stand ? JSON.stringify(record.stand) : null,
+          record.category,
         ],
       },
       this.enqueueStmt('place', record.id, 'upsert', now),
@@ -452,6 +456,7 @@ export class AtlasStorage {
       lat: patch.lat,
       lng: patch.lng,
       address: patch.address,
+      category: patch.category,
       collection_id: patch.collectionId,
       notes: patch.notes,
       tags: patch.tags === undefined ? undefined : JSON.stringify(patch.tags),
@@ -804,6 +809,7 @@ export class AtlasStorage {
           lat: p.lat,
           lng: p.lng,
           address: p.address,
+          category: p.category,
           collectionId: p.collectionId,
           notes: p.notes,
           tags: p.tags,
@@ -946,6 +952,7 @@ export class AtlasStorage {
           lat: p.lat,
           lng: p.lng,
           address: p.address,
+          category: p.category,
           collectionId: p.collectionId,
           notes: p.notes,
           tags: p.tags,
@@ -1102,8 +1109,8 @@ export class AtlasStorage {
         return {
           sql: `INSERT OR REPLACE INTO places
                   (id, name, lat, lng, address, collection_id, notes, tags,
-                   created_at, updated_at, icon, color, visible, sort_index, stand)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                   created_at, updated_at, icon, color, visible, sort_index, stand, category)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           params: [
             change.id,
             str('name', '(unnamed)'),
@@ -1125,6 +1132,7 @@ export class AtlasStorage {
             // stand everywhere. Storing only what parses keeps the column and
             // the record agreeing about what this row holds.
             standJson(d['stand']),
+            str('category'),
           ],
         };
       case 'track':
@@ -1153,7 +1161,7 @@ export class AtlasStorage {
   }
 
   /**
-   * Keep a local stand that the incoming payload simply does not mention.
+   * Keep a local stand or category that the incoming payload simply does not mention.
    *
    * Places sync as whole snapshots, so a peer that has never heard of stands —
    * an Android still on the bundle before this shipped, or an older backup being
@@ -1163,15 +1171,27 @@ export class AtlasStorage {
    *
    * The distinction is *absent* versus *explicitly null*: a client that knows
    * about stands always sends the key (null for an ordinary pin), so clearing a
-   * stand still works and only silence is treated as "no opinion".
+   * stand still works and only silence is treated as "no opinion". A place's `category` came
+   * later under the same rule: an older bundle renaming a café must not make it a bare pin.
    */
   private async withLocalStand(change: SyncChange): Promise<SyncChange> {
     if (change.entity !== 'place' || change.deleted || change.data === null) return change;
-    if (change.data['stand'] !== undefined) return change;
-    const rows = await this.driver.query('SELECT stand FROM places WHERE id = ?', [change.id]);
-    const local = parsePlaceStandColumn(rows[0]?.['stand']);
-    if (!local) return change;
-    return { ...change, data: { ...change.data, stand: local } };
+    const keepStand = change.data['stand'] === undefined;
+    const keepCategory = change.data['category'] === undefined;
+    if (!keepStand && !keepCategory) return change;
+    const rows = await this.driver.query('SELECT stand, category FROM places WHERE id = ?', [
+      change.id,
+    ]);
+    const row = rows[0];
+    if (!row) return change;
+    const data = { ...change.data };
+    if (keepStand) {
+      const local = parsePlaceStandColumn(row['stand']);
+      if (local) data['stand'] = local;
+    }
+    if (keepCategory && row['category'] != null && String(row['category']) !== '')
+      data['category'] = String(row['category']);
+    return { ...change, data };
   }
 
   private settingUpsertStmt(key: string, value: string, updatedAt: number): SqlStatement {

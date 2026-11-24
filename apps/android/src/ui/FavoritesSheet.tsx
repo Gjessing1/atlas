@@ -17,7 +17,6 @@ import {
   activityYearCounts,
   librarySportCounts,
   libraryTrackLine,
-  libraryTrackSport,
   libraryTrackTags,
   libraryTracks,
   libraryTrackAwayM,
@@ -1053,11 +1052,7 @@ export function FavoritesSheet({
             accessibilityHint="Shows it on the map. Long-press for more actions."
             testID={`track-${track.id}`}
           >
-            <TrackThumb
-              digest={trackDigests.get(track.id)}
-              sport={libraryTrackSport(track)}
-              testID={`track-thumb-${track.id}`}
-            />
+            <TrackThumb digest={trackDigests.get(track.id)} testID={`track-thumb-${track.id}`} />
             <View style={styles.rowMain}>
               <Text style={styles.rowText} numberOfLines={2}>
                 {track.name}

@@ -21,6 +21,12 @@ export interface PlaceRecord {
   lng: number;
   /** Human-readable postal/street address, when known. */
   address: string;
+  /**
+   * What kind of place this is ("Restaurant · Fast food", "Viewpoint"), as the card showed it
+   * when the place was saved; '' when nothing said (a dropped pin). A synced field, not a line
+   * in `notes`, so lists can show it without guessing which line of prose it is.
+   */
+  category: string;
   collectionId: string | null;
   notes: string;
   tags: string[];
@@ -81,6 +87,7 @@ export interface NewPlace {
   lat: number;
   lng: number;
   address?: string;
+  category?: string;
   collectionId?: string | null;
   notes?: string;
   tags?: string[];
@@ -107,6 +114,7 @@ export interface PlacePatch {
   lat?: number;
   lng?: number;
   address?: string;
+  category?: string;
   collectionId?: string | null;
   notes?: string;
   tags?: string[];

@@ -114,6 +114,8 @@ export function parseGpx(xml: string): TrackData {
     if (address !== undefined) waypoint.address = address;
     const notes = text(wpt['desc']);
     if (notes !== undefined) waypoint.notes = notes;
+    const type = text(wpt['type']);
+    if (type !== undefined) waypoint.type = type;
     data.waypoints.push(waypoint);
   }
 

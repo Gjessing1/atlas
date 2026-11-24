@@ -17,7 +17,6 @@ import {
   filterCollectionRecords,
   activityYears,
   librarySports,
-  libraryTrackSport,
   libraryTracks,
   libraryTrackAwayM,
   libraryDigestOrder,
@@ -658,7 +657,7 @@ export function Sidebar({
         <div className="item-line" onContextMenu={openRowMenu}>
           {/* Lines up with the folder chevrons in the tree; a flat list has none. */}
           {view === 'folders' && <span className="row-indent" aria-hidden="true" />}
-          <TrackThumb digest={data.trackDigests.get(track.id)} sport={libraryTrackSport(track)} />
+          <TrackThumb digest={data.trackDigests.get(track.id)} />
           <button
             type="button"
             className="item-name"

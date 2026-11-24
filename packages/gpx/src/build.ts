@@ -39,6 +39,7 @@ export function buildGpx(data: TrackData): string {
     // back into the two fields it came from.
     if (w.address) lines.push(`    <cmt>${escapeXml(w.address)}</cmt>`);
     if (w.notes) lines.push(`    <desc>${escapeXml(w.notes)}</desc>`);
+    if (w.type) lines.push(`    <type>${escapeXml(w.type)}</type>`);
     lines.push('  </wpt>');
   }
 
