@@ -769,7 +769,12 @@ async function searchAndSavePlace() {
   await waitForSettled('destination-save');
   await tap('destination-save');
   await waitForId('destination-edit');
+  // Saved-place pins are a symbol layer (pinImages.ts): the window dump cannot
+  // see them, so keep the picture — selected while the card is open, plain after.
+  keepScreenshot('saved-place-pin-selected.png');
   await tap('destination-cancel');
+  await waitForId('destination-sheet', false);
+  keepScreenshot('saved-place-pin.png');
 }
 
 /** Save a screenshot on a passing run, for layouts a window dump cannot judge. */
