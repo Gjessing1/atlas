@@ -700,3 +700,134 @@ test('Routes draw each track’s shape and sort by how near it passes the map ce
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/routes-nearby-mobile.png' });
 });
+
+test('In view lists what the visible map holds, follows a pan and marks its matches', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await waitForMap(page);
+  await page.evaluate(() => window.__atlasMap!.jumpTo({ center: [10.7, 59.9], zoom: 12 }));
+  await page.getByRole('button', { name: 'Collections', exact: true }).click();
+  await collectionAction(page, 'Collections', 'Import');
+  const common = {
+    createdAt: 1,
+    updatedAt: 1,
+    notes: '',
+    tags: [],
+    collectionId: null,
+  };
+  const track = (id: string, name: string, from: [number, number], to: [number, number]) => ({
+    ...common,
+    id,
+    name,
+    // Hidden from the map: the list still lists it, and the mark still shows where it is.
+    visible: false,
+    stats: { distanceM: 5000 },
+    area: null,
+    gpx: `<gpx><trk><trkseg>${[from, to].map(([lat, lng]) => `<trkpt lat="${lat}" lon="${lng}"/>`).join('')}</trkseg></trk></gpx>`,
+  });
+  const place = (id: string, name: string, lat: number, lng: number) => ({
+    ...common,
+    id,
+    name,
+    lat,
+    lng,
+    visible: false,
+    address: '',
+    icon: '⭐',
+    color: '#e11d48',
+    sortIndex: 0,
+  });
+  const library = page.locator('.sidebar');
+  await library.locator('input[accept=".gpx,.kml,.kmz,.json,.zip"]').setInputFiles({
+    name: 'library.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        exportedAt: 10,
+        collections: [],
+        places: [place('here', 'Here', 59.9, 10.73), place('there', 'There', 59.9, 11.3)],
+        // `Covered` lies under the sidebar: on the map, but not in view.
+        tracks: [
+          track('crossing', 'Crossing', [59.7, 10.72], [60.1, 10.72]),
+          track('covered', 'Covered', [59.895, 10.605], [59.905, 10.605]),
+          track('east', 'East', [59.89, 11.1], [59.91, 11.1]),
+        ],
+        settings: {},
+      }),
+    ),
+  });
+  await expect(library).toContainText('Restored');
+  await library.getByRole('tab', { name: 'Routes', exact: true }).click();
+  const names = library.locator('.item-row .item-title');
+  await expect(names).toHaveCount(3);
+  await expect(library.locator('.item-row .track-thumb svg path')).toHaveCount(3);
+
+  const marked = () =>
+    page.evaluate(() => {
+      const map = window.__atlasMap!;
+      if (!map.getLayer('atlas-library-matches-line')) return [];
+      return [
+        ...new Set(
+          map
+            .queryRenderedFeatures({
+              layers: ['atlas-library-matches-line', 'atlas-library-matches-ring'],
+            })
+            .map((feature) => feature.properties['recordId'] as string),
+        ),
+      ].sort();
+    });
+  // The whole library is not marked; a list narrowed by search is, hidden tracks included.
+  expect(await marked()).toEqual([]);
+  await library.getByLabel('Filter collections').fill('cover');
+  await expect.poll(marked).toEqual(['covered']);
+  await library.getByLabel('Clear filter').click();
+  await expect.poll(marked).toEqual([]);
+
+  const inView = library.getByRole('button', { name: 'In view', exact: true });
+  await inView.click();
+  await expect(names).toHaveText(['Crossing']);
+  await expect.poll(marked).toEqual(['crossing']);
+  await page.screenshot({ path: 'test-results/routes-in-view.png' });
+
+  // Clicking the mark opens the hidden track without moving the map.
+  const before = await page.evaluate(() => window.__atlasMap!.getCenter().toArray());
+  const at = await page.evaluate(() => window.__atlasMap!.project([10.72, 59.92]));
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByRole('button', { name: 'Close profile' })).toBeVisible();
+  expect(await page.evaluate(() => window.__atlasMap!.getCenter().toArray())).toEqual(before);
+  await page.getByRole('button', { name: 'Close profile' }).click();
+
+  // Clicking a row frames its track beside the sidebar, and leaves the list as it was.
+  await library.locator('.item-row .item-name').click();
+  await expect(page.getByRole('button', { name: 'Close profile' })).toBeVisible();
+  await page.waitForFunction(() => !window.__atlasMap!.isMoving());
+  const framed = await page.evaluate(() => {
+    const map = window.__atlasMap!;
+    const [a, b] = [map.project([10.72, 59.7]), map.project([10.72, 60.1])];
+    return { x: a.x, top: b.y, bottom: a.y };
+  });
+  const panel = (await library.boundingBox())!;
+  const profile = (await page.locator('.elevation-panel').boundingBox())!;
+  expect(framed.x).toBeGreaterThan(panel.x + panel.width);
+  expect(framed.top).toBeGreaterThan(0);
+  expect(framed.bottom).toBeLessThan(profile.y);
+  await expect(names).toHaveText(['Crossing']);
+  await page.getByRole('button', { name: 'Close profile' }).click();
+
+  // A pan by hand re-lists.
+  await page.evaluate(() => window.__atlasMap!.jumpTo({ center: [11.0, 59.9], zoom: 12 }));
+  await page.mouse.move(900, 400);
+  await page.mouse.down();
+  await page.mouse.move(700, 400, { steps: 8 });
+  await page.mouse.up();
+  await expect(names).toHaveText(['East']);
+
+  // All places takes the same filter, and marks places with a ring.
+  await library.getByRole('tab', { name: 'Places', exact: true }).click();
+  await library.getByRole('button', { name: 'All places', exact: true }).click();
+  await expect(library).toContainText('Nothing here is in view');
+  await library.getByRole('button', { name: 'In view', exact: true }).click();
+  await expect(names).toHaveText(['Here', 'There']);
+});

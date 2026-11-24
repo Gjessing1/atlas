@@ -434,6 +434,15 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     android: { file: 'apps/android/src/ui/FavoritesSheet.tsx', contains: 'setPlaceSort' },
   },
   {
+    id: 'collections-map-synced',
+    surface: 'collections',
+    capability: 'List only what the map shows, and mark a narrowed list on the map',
+    hook: 'libraryMap',
+    web: { file: 'apps/web/src/Sidebar.tsx', contains: 'libraryTracksInView' },
+    android: { file: 'apps/android/src/ui/FavoritesSheet.tsx', contains: 'libraryTracksInView' },
+    note: 'In view is the part of the map the panel or sheet leaves uncovered. On the web it follows the user’s own moves, not the framing a clicked row causes; on Android a row closes the sheet, so it follows the settled camera. Hovering a row to mark it is web only: touch has no hover.',
+  },
+  {
     id: 'collections-place-category',
     surface: 'collections',
     capability: 'Keep what kind of place a saved POI or search hit is, and show it on its row',

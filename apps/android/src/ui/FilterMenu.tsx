@@ -103,6 +103,34 @@ export function FilterMenu<K extends string | number>({
   );
 }
 
+/** A filter that is simply on or off, as a pill beside the menus. */
+export function FilterToggle({
+  label,
+  hint,
+  on,
+  onChange,
+  testID,
+}: {
+  label: string;
+  hint: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+  testID: string;
+}) {
+  return (
+    <Pressable
+      style={[styles.pill, styles.pillToggle, on && styles.pillOn]}
+      onPress={() => onChange(!on)}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on }}
+      accessibilityHint={hint}
+      testID={testID}
+    >
+      <Text style={[styles.pillText, on && styles.pillTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export interface MenuAction {
   selected?: boolean;
   label: string;
@@ -199,6 +227,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.border,
   },
+  pillToggle: { paddingHorizontal: 12 },
   pillOn: { borderColor: theme.accent, backgroundColor: theme.accentFaint },
   pillMain: {
     flexDirection: 'row',

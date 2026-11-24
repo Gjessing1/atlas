@@ -1,4 +1,4 @@
-import type { NavController } from '@atlas/app-hooks';
+import { libraryMatchFeatures, type NavController } from '@atlas/app-hooks';
 import {
   bboxOutlinesFeatureCollection,
   exploreResultsFeatureCollection,
@@ -194,6 +194,7 @@ export const ROAD_WEATHER_LAYER_IDS = ['atlas-road-weather-symbol', 'atlas-road-
 const WEATHER_ANCHOR_ID = 'atlas-weather-anchor';
 const WEATHER_ANCHOR_LAYER_ID = 'atlas-weather-anchor-layer';
 const EMPTY_WEATHER_ANCHOR: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+const EMPTY_MATCHES = libraryMatchFeatures(null, new Map());
 const EMPTY_TRACKS: TrackGeometry = { type: 'FeatureCollection', features: [] };
 /** A region's level badge or area answers a tap. */
 export const AVALANCHE_DANGER_LAYER_IDS = [
@@ -391,6 +392,9 @@ interface MapSceneProps {
   measure: GeoJSON.FeatureCollection | null;
   /** Geometry of the visible tracks (see useTrackGeometry). */
   trackGeo: TrackGeometry;
+  /** A narrowed Collections list, marked on the map; empty while it is closed or whole. */
+  libraryMatches: ReturnType<typeof libraryMatchFeatures>;
+  onPickLibraryMatch: (kind: 'track' | 'place', id: string) => void;
   selectedTrackId: string | null;
   /** The selected track's full geometry, drawn above the others; null when none. */
   selectedTrackGeo: TrackGeometry | null;
@@ -479,6 +483,8 @@ export function MapScene({
   poiResults,
   measure,
   trackGeo,
+  libraryMatches,
+  onPickLibraryMatch,
   selectedTrackId,
   selectedTrackGeo,
   onSelectTrack,
@@ -1921,6 +1927,41 @@ export function MapScene({
             />
           </GeoJSONSource>
         ) : null}
+        {/* Collections' matches: a soft band along each track and a ring at each place,
+            hidden ones included. A band because it is drawn from the track's digest, which
+            follows the recording closely but not exactly — and under the recordings' own
+            lines, so a match that is drawn stays readable. Always mounted, as below. */}
+        <GeoJSONSource
+          id="atlas-library-matches"
+          data={inPip ? EMPTY_MATCHES : libraryMatches}
+          onPress={(event) => {
+            const props = event.nativeEvent.features[0]?.properties;
+            const id: unknown = props?.['recordId'];
+            if (typeof id !== 'string') return;
+            event.stopPropagation();
+            onPickLibraryMatch(props?.['kind'] === 'place' ? 'place' : 'track', id);
+          }}
+        >
+          <Layer
+            type="line"
+            id="atlas-library-matches-line"
+            filter={['==', ['get', 'kind'], 'track']}
+            layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+            paint={{ 'line-color': '#ec4899', 'line-width': 16, 'line-opacity': 0.4 }}
+          />
+          <Layer
+            type="circle"
+            id="atlas-library-matches-ring"
+            filter={['==', ['get', 'kind'], 'place']}
+            paint={{
+              'circle-radius': 10,
+              'circle-color': '#ec4899',
+              'circle-opacity': 0.25,
+              'circle-stroke-color': '#ec4899',
+              'circle-stroke-width': 3,
+            }}
+          />
+        </GeoJSONSource>
         {/* Saved/imported tracks (visible ones), drawn under the routes. Always
             mounted, emptied rather than unmounted: a source that mounts later
             lands on top of everything mounted before it, routes included. */}

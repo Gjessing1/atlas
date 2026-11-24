@@ -15,6 +15,7 @@ export {
   computeTrackDigest,
   parseTrackDigest,
   trackDigestDistanceM,
+  trackDigestInBbox,
   trackThumbnailPath,
   type TrackDigest,
 } from './digest.js';

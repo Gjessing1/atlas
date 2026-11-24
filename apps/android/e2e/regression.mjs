@@ -1170,9 +1170,37 @@ async function verifyPersistence({ folderId, placeId, trackId }) {
   await tap('collections-view-courses');
   await waitForId(`track-thumb-${trackId}`, true, 30_000);
   keepScreenshot('collections-routes.png');
+  await verifyRoutesInView(trackId);
   // The sheet remembers its tab across closes; the search reveal after this expects folders.
   await tap('collections-view-folders');
   await tap('favorites-close');
+}
+
+/**
+ * In view follows the map behind the sheet: the camera was left framing this track, so it is
+ * listed, and panning the strip above the half-height sheet until it is gone empties the list.
+ * Collections is a map sheet for exactly this, so the pan also proves the map takes gestures.
+ */
+async function verifyRoutesInView(trackId) {
+  await tap('library-in-view');
+  await waitForId(`track-${trackId}`);
+  // Full → half, which uncovers the map.
+  await tap('favorites-sheet-handle');
+  await waitForSettled('favorites-sheet-handle');
+  keepScreenshot('collections-in-view.png');
+  const gone = () => !nodeForId(hierarchy(), `track-${trackId}`);
+  for (let attempt = 0; attempt < 8 && !gone(); attempt++) {
+    const sheet = visibleNode(hierarchy(), 'favorites-sheet')?.bounds;
+    if (!sheet) throw new Error('Collections closed when the map behind it was panned');
+    const y = String(Math.round(sheet.top * 0.6));
+    const right = String(Math.round(sheet.left + sheet.width * 0.9));
+    const left = String(Math.round(sheet.left + sheet.width * 0.1));
+    shell('input', 'swipe', right, y, left, y, '400');
+    await delay(1_500);
+  }
+  if (!gone()) throw new Error('A track panned out of the map stayed listed as in view');
+  await tap('library-in-view');
+  await waitForId(`track-${trackId}`);
 }
 
 async function verifySavedCollectionSearch({ folderId, trackId }) {

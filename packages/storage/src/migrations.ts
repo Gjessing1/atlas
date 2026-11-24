@@ -124,6 +124,11 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE places ADD COLUMN category TEXT NOT NULL DEFAULT '';
   `,
+  // Digests follow the line closely enough to be drawn on the map, not only as a thumbnail.
+  // Cleared again so they are recomputed at that detail.
+  `
+  UPDATE tracks SET digest = NULL;
+  `,
 ];
 
 /**

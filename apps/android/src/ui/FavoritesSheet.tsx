@@ -19,6 +19,9 @@ import {
   libraryTrackLine,
   libraryTrackTags,
   libraryTracks,
+  libraryTracksInView,
+  libraryPlacesInView,
+  type LibraryMatches,
   libraryTrackAwayM,
   libraryDigestOrder,
   type LibraryView,
@@ -37,10 +40,12 @@ import {
 } from '@atlas/app-hooks';
 import {
   fmtShortDate,
+  insetBbox,
   folderHasPinLabels,
   tagHasPinLabels,
   type CollectionRevealTarget,
   type LatLng,
+  type LngLatBbox,
 } from '@atlas/core';
 import type {
   CollectionRecord,
@@ -58,16 +63,17 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 
 import type { ImportOptions, ImportResult } from '../useUserData';
-import { BottomSheet } from './BottomSheet';
+import { BottomSheet, type SheetSnap } from './BottomSheet';
 import { flattenFolders } from './folders';
 import { confirmDelete, ItemEditor } from './ItemEditor';
 import { ReorderableList } from './ReorderableList';
 import { PinLabelIcon } from './icons';
-import { ActionMenu, ActionSheet, FilterMenu, type MenuAction } from './FilterMenu';
+import { ActionMenu, ActionSheet, FilterMenu, FilterToggle, type MenuAction } from './FilterMenu';
 import { GarminCourses } from './GarminCourses';
 import { FolderIcon, FolderPlusIcon, LayersIcon, MapPinIcon } from './modeIcons';
 import { theme } from './theme';
@@ -80,6 +86,9 @@ const TRACK_PAGE = 30;
  * is 780 pins, and every row drawn up front made the Places tab take seconds to open.
  */
 const PLACE_PAGE = 40;
+/** The sheet's lowest position, and the share of the screen its opening one takes (BottomSheet). */
+const PEEK_HEIGHT = 168;
+const HALF_SHARE = 0.56;
 /** The folder a Garmin Explore waypoint export is filed into. */
 const GARMIN_LOCATIONS = 'Garmin locations';
 
@@ -522,6 +531,9 @@ export function FavoritesSheet({
   onImportInatur,
   onDrop,
   getMapCenter,
+  overMap,
+  mapBbox,
+  onMatchesChange,
   trackDigests,
   fillTrackDigests,
   bottomInset = 0,
@@ -574,6 +586,15 @@ export function FavoritesSheet({
   onDrop: (drag: CollectionDragItem, target: CollectionDragItem, zone: CollectionDropZone) => void;
   /** The map view's centre, which the Nearby place and track sorts measure from. */
   getMapCenter: () => Promise<LatLng | null>;
+  /**
+   * Leave the map behind the sheet usable, so it can be panned under an In view list. False
+   * while something else (the planner) owns the map; the sheet is modal then.
+   */
+  overMap: boolean;
+  /** The settled map view, full screen; the In view filter takes the part above the sheet. */
+  mapBbox: LngLatBbox | null;
+  /** What the map should mark: a narrowed list's records, or null for none. */
+  onMatchesChange: (matches: LibraryMatches | null) => void;
   /** Each track's start and thumbnail line, as computed so far (useUserData). */
   trackDigests: ReadonlyMap<string, TrackDigest>;
   /** Compute missing digests for these track ids, in order; returns a cancel. */
@@ -729,7 +750,25 @@ export function FavoritesSheet({
     () => libraryTracks(tracks, view === 'activities' ? 'activities' : 'courses', null, null),
     [tracks, view],
   );
-  const viewTracks = useMemo(
+  // Only what the map shows above the sheet. Session-only, like the other filters. At full
+  // height the sheet hides the map, so the list keeps answering for the half-height strip.
+  const [inViewOnly, setInViewOnly] = useState(false);
+  const [snap, setSnap] = useState<SheetSnap>('half');
+  useEffect(() => {
+    if (visible) setSnap('half');
+  }, [visible]);
+  const window = useWindowDimensions();
+  const coveredPx =
+    bottomInset +
+    (snap === 'peek' ? PEEK_HEIGHT : Math.round((window.height - bottomInset) * HALF_SHARE));
+  const inViewBbox = useMemo(
+    () =>
+      visible && inViewOnly && mapBbox && (trackView || view === 'places')
+        ? insetBbox(mapBbox, { bottom: coveredPx / window.height })
+        : null,
+    [visible, inViewOnly, mapBbox, trackView, view, coveredPx, window.height],
+  );
+  const listedTracks = useMemo(
     () =>
       libraryTracks(
         filtered.tracks,
@@ -741,13 +780,57 @@ export function FavoritesSheet({
       ),
     [filtered.tracks, view, sport, year, trackSort, trackNear],
   );
+  const { tracks: viewTracks, pending: unmeasured } = useMemo(
+    () =>
+      inViewBbox
+        ? libraryTracksInView(listedTracks, trackDigests, inViewBbox)
+        : { tracks: listedTracks, pending: 0 },
+    [listedTracks, trackDigests, inViewBbox],
+  );
+  const listedPlaces = useMemo(
+    () => (inViewBbox ? libraryPlacesInView(filtered.places, inViewBbox) : filtered.places),
+    [filtered.places, inViewBbox],
+  );
+  // A narrowed list is marked on the map; the whole library is not — every saved line lit up
+  // at once would point at nothing.
+  const matches = useMemo<LibraryMatches | null>(() => {
+    if (!visible) return null;
+    if (trackView)
+      return filtered.active || sport || year || inViewBbox
+        ? { tracks: viewTracks, places: [] }
+        : null;
+    if (filtered.active) return { tracks: [], places: filtered.places };
+    return view === 'places' && inViewBbox ? { tracks: [], places: listedPlaces } : null;
+  }, [
+    visible,
+    trackView,
+    view,
+    filtered.active,
+    filtered.places,
+    sport,
+    year,
+    inViewBbox,
+    viewTracks,
+    listedPlaces,
+  ]);
+  useEffect(() => onMatchesChange(matches), [matches, onMatchesChange]);
+  // Panning re-lists: start the new answer from its top.
+  useEffect(() => {
+    if (!inViewBbox) return;
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    setTrackLimit(TRACK_PAGE);
+    setPlaceLimit(PLACE_PAGE);
+  }, [inViewBbox]);
   // Thumbnails and the Nearby sort need each track's digest; compute the missing ones while a
   // track tab is open, the rows on screen first. Keyed by the joined ids, so a list that only
   // re-rendered does not restart the fill.
   const fillIds = useMemo(
     () =>
-      visible && trackView ? libraryDigestOrder(viewTracks, viewSource, trackSort).join('\n') : '',
-    [visible, trackView, viewTracks, viewSource, trackSort],
+      // The list before In view narrows it: that filter is answered *by* the digests.
+      visible && trackView
+        ? libraryDigestOrder(listedTracks, viewSource, trackSort).join('\n')
+        : '',
+    [visible, trackView, listedTracks, viewSource, trackSort],
   );
   useEffect(
     () => (fillIds ? fillTrackDigests(fillIds.split('\n')) : undefined),
@@ -1580,6 +1663,16 @@ export function FavoritesSheet({
     );
   };
 
+  const inViewToggle = (): ReactNode => (
+    <FilterToggle
+      label="In view"
+      hint="Lists only what the map shows above this sheet"
+      on={inViewOnly}
+      onChange={setInViewOnly}
+      testID="library-in-view"
+    />
+  );
+
   /**
    * Sport, year and sort, then one line saying how much of the list is on the map. Showing
    * or hiding the whole list is under Manage: the tab is for finding an activity, not for
@@ -1593,6 +1686,7 @@ export function FavoritesSheet({
     return (
       <View style={styles.libraryFilters}>
         <View style={styles.filterPills}>
+          {inViewToggle()}
           {sports.length > 1 ? (
             <FilterMenu
               label="Sport"
@@ -1689,6 +1783,13 @@ export function FavoritesSheet({
 
   /** What a library tab says when it has nothing to list, and where to get some. */
   const libraryEmpty = (): ReactNode => {
+    if (inViewBbox && (view === 'places' ? filtered.places : listedTracks).length > 0) {
+      return (
+        <Text style={styles.muted}>
+          Nothing here is in view. Move the map, or turn off In view.
+        </Text>
+      );
+    }
     if (view === 'places') {
       return filtered.active ? (
         <Text style={styles.muted}>No saved places match “{filter.trim()}”.</Text>
@@ -1827,8 +1928,11 @@ export function FavoritesSheet({
   return (
     <BottomSheet
       visible={visible}
+      mode={overMap ? 'map' : 'modal'}
       onClose={onClose}
       initialSnap="half"
+      peekHeight={PEEK_HEIGHT}
+      onSnapChange={setSnap}
       bottomInset={bottomInset}
       testID="favorites-sheet"
     >
@@ -1976,6 +2080,7 @@ export function FavoritesSheet({
             <Text style={styles.backText}>‹</Text>
           </Pressable>
           <Text style={[styles.rowText, styles.rowMain]}>All places</Text>
+          {inViewToggle()}
           <FilterMenu
             label="Name"
             allLabel="Name"
@@ -2018,12 +2123,17 @@ export function FavoritesSheet({
             ? renderResults()
             : view === 'folders'
               ? renderLevel()
-              : places.length > 0
-                ? renderPlaces(libraryPlaces(places, collections, placeSort, nearFrom), true)
+              : listedPlaces.length > 0
+                ? renderPlaces(libraryPlaces(listedPlaces, collections, placeSort, nearFrom), true)
                 : libraryEmpty()
           : viewTracks.length > 0
             ? renderTracks(viewTracks, true)
             : libraryEmpty()}
+        {unmeasured > 0 ? (
+          <Text style={styles.muted}>
+            Still measuring {unmeasured} {unmeasured === 1 ? 'track' : 'tracks'}; more may appear.
+          </Text>
+        ) : null}
         {view === 'places' && garmin.connected ? garminLocationsCard() : null}
         {view === 'courses' && garmin.connected ? (
           <GarminCourses

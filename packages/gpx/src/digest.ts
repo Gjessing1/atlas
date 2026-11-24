@@ -1,4 +1,4 @@
-import { distanceToLineM, simplifyLine, type LatLng } from '@atlas/core';
+import { distanceToLineM, simplifyLine, type LatLng, type LngLatBbox } from '@atlas/core';
 import type { TrackData } from './model.js';
 
 /**
@@ -38,12 +38,15 @@ export function computeTrackDigest(data: TrackData): TrackDigest | null {
     }
   const cosLat = Math.cos((((south + north) / 2) * Math.PI) / 180);
   const spanM = Math.max(north - south, (east - west) * cosLat) * 111_320;
-  // Start at about half a pixel of a 40 px drawing and coarsen until the whole line fits.
-  let toleranceM = Math.max(spanM / 80, 1);
+  // The thumbnail alone would do with half a pixel of its 40 (a 1/80 of the span), but the
+  // library also marks matches on the map with this line, where that is a visible detour: a
+  // 20 km ride would be 250 m off. Start much finer and coarsen until the line fits; each
+  // pass thins the previous one, so a long recording is walked in full only once.
+  let toleranceM = Math.max(spanM / 400, 1);
   let simplified = segments.map((segment) => simplifyLine(segment, toleranceM));
   while (simplified.reduce((sum, s) => sum + s.length, 0) > DIGEST_MAX_VERTICES) {
     toleranceM *= 1.25;
-    simplified = segments.map((segment) => simplifyLine(segment, toleranceM));
+    simplified = simplified.map((segment) => simplifyLine(segment, toleranceM));
   }
   const round = (value: number): number => Math.round(value * 1e5) / 1e5;
   return {
@@ -83,6 +86,47 @@ export function trackDigestDistanceM(digest: TrackDigest, from: LatLng): number 
     if (d < best) best = d;
   }
   return best;
+}
+
+/** Whether the segment a→b touches the box (Liang–Barsky clipping, in degrees). */
+function segmentInBbox(
+  a: readonly [number, number],
+  b: readonly [number, number],
+  [w, s, e, n]: LngLatBbox,
+): boolean {
+  const [lat, lng] = a;
+  const dLat = b[0] - lat;
+  const dLng = b[1] - lng;
+  let enter = 0;
+  let leave = 1;
+  for (const [delta, room] of [
+    [-dLng, lng - w],
+    [dLng, e - lng],
+    [-dLat, lat - s],
+    [dLat, n - lat],
+  ] as const) {
+    if (delta === 0) {
+      if (room < 0) return false;
+      continue;
+    }
+    const t = room / delta;
+    if (delta < 0) enter = Math.max(enter, t);
+    else leave = Math.min(leave, t);
+    if (enter > leave) return false;
+  }
+  return true;
+}
+
+/**
+ * Whether any stretch of a track crosses the box — the line itself, not its bounding box: a
+ * loop around a lake is not "in" a view of the middle of the lake.
+ */
+export function trackDigestInBbox(digest: TrackDigest, bbox: LngLatBbox): boolean {
+  return digest.line.some((segment) =>
+    segment.length === 1
+      ? segmentInBbox(segment[0]!, segment[0]!, bbox)
+      : segment.some((point, i) => i > 0 && segmentInBbox(segment[i - 1]!, point, bbox)),
+  );
 }
 
 /**

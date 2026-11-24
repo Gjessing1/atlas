@@ -7,6 +7,9 @@ import { BottomSheet } from './BottomSheet';
 import { ElevationChart } from './ElevationChart';
 import { theme } from './theme';
 
+/** The profile's resting height, which framing a track leaves room for. */
+export const TRACK_PROFILE_PEEK = 230;
+
 /**
  * A saved track's shape, in height — opened by tapping its row in Collections,
  * the same gesture that frames it on the map.
@@ -38,7 +41,7 @@ export function TrackProfileSheet({
       mode="map"
       onClose={onClose}
       initialSnap="peek"
-      peekHeight={230}
+      peekHeight={TRACK_PROFILE_PEEK}
       bottomInset={bottomInset}
       testID="track-profile-sheet"
     >

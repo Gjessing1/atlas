@@ -3,6 +3,7 @@ import {
   computeTrackDigest,
   parseTrackDigest,
   trackDigestDistanceM,
+  trackDigestInBbox,
   trackThumbnailPath,
 } from './digest.js';
 import type { TrackData } from './model.js';
@@ -26,6 +27,17 @@ describe('computeTrackDigest', () => {
     expect(vertices.some(([lat, lng]) => lat > 60.09 && lng < 10.01)).toBe(true);
   });
 
+  it('stays close enough to the line to be drawn on the map', () => {
+    // A 20 km zigzag: ten 1 km-wide bends that a thumbnail-grade line would cut across.
+    const segment = [];
+    for (let i = 0; i <= 2000; i++)
+      segment.push({ lat: 60 + i * 0.00009, lng: 10 + Math.sin(i / 32) * 0.009 });
+    const digest = computeTrackDigest({ segments: [segment], waypoints: [] })!;
+    expect(digest.line.flat().length).toBeLessThanOrEqual(200);
+    const worst = Math.max(...segment.map((point) => trackDigestDistanceM(digest, point)));
+    expect(worst).toBeLessThan(60);
+  });
+
   it('is null for a track with no points', () => {
     expect(computeTrackDigest({ segments: [[]], waypoints: [] })).toBeNull();
   });
@@ -45,6 +57,34 @@ describe('trackDigestDistanceM', () => {
     // Beside the far end of the eastward leg, ~22 km from the start.
     const nearEnd = { lat: 60.0999, lng: 10.19 };
     expect(trackDigestDistanceM(digest, nearEnd)).toBeLessThan(50);
+  });
+});
+
+describe('trackDigestInBbox', () => {
+  // An L: due north along 10°E, then due east along 60.1°N.
+  const line = {
+    start: { lat: 60, lng: 10 },
+    line: [
+      [
+        [60, 10],
+        [60.1, 10],
+        [60.1, 10.2],
+      ],
+    ] as [number, number][][],
+  };
+
+  it('finds a view the line crosses without a vertex in it', () => {
+    expect(trackDigestInBbox(line, [9.9, 60.04, 10.1, 60.06])).toBe(true);
+  });
+
+  it('is false inside the line’s bounding box but off the line', () => {
+    expect(trackDigestInBbox(line, [10.05, 60.02, 10.15, 60.08])).toBe(false);
+  });
+
+  it('counts a single-point segment by its point', () => {
+    const dot = { start: line.start, line: [[[60, 10]]] as [number, number][][] };
+    expect(trackDigestInBbox(dot, [9.9, 59.9, 10.1, 60.1])).toBe(true);
+    expect(trackDigestInBbox(dot, [10.1, 59.9, 10.2, 60.1])).toBe(false);
   });
 });
 

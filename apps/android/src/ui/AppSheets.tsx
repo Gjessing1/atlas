@@ -9,8 +9,9 @@ import type {
   VehicleProfileController,
   TransitPreferencesController,
   PinLabelsController,
+  LibraryMatches,
 } from '@atlas/app-hooks';
-import type { CollectionRevealTarget, LatLng, SettingsSectionId } from '@atlas/core';
+import type { CollectionRevealTarget, LatLng, LngLatBbox, SettingsSectionId } from '@atlas/core';
 import type { TrackRecord } from '@atlas/storage';
 
 import type { OverlaysController } from '../layers/useOverlays';
@@ -37,6 +38,10 @@ interface AppSheetsProps {
   getMapCenter: () => Promise<LatLng | null>;
 
   favoritesOpen: boolean;
+  /** Collections leaves the map usable behind it (see FavoritesSheet). */
+  favoritesOverMap: boolean;
+  mapBbox: LngLatBbox | null;
+  onLibraryMatchesChange: (matches: LibraryMatches | null) => void;
   revealCollectionItem: CollectionRevealTarget | null;
   onRevealedCollectionItem: () => void;
   /** Open Collections at an item from elsewhere (Settings › Garmin courses). */
@@ -104,6 +109,9 @@ export function AppSheets({
   bottomInset,
   getMapCenter,
   favoritesOpen,
+  favoritesOverMap,
+  mapBbox,
+  onLibraryMatchesChange,
   revealCollectionItem,
   onRevealedCollectionItem,
   onRevealCollectionItem,
@@ -199,6 +207,9 @@ export function AppSheets({
         onImportInatur={onImportInatur}
         onDrop={(drag, target, zone) => void data.arrangeCollectionItem(drag, target, zone)}
         getMapCenter={getMapCenter}
+        overMap={favoritesOverMap}
+        mapBbox={mapBbox}
+        onMatchesChange={onLibraryMatchesChange}
         bottomInset={bottomInset}
       />
       <PlaceEditSheet

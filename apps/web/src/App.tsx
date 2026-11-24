@@ -213,6 +213,26 @@ interface SatelliteSelection {
   observerSource: 'map' | 'location';
 }
 
+/** Room for the elevation profile a framed track opens along the bottom edge. */
+const PROFILE_PANEL_PX = 230;
+
+/**
+ * Padding that frames a track in the part of the map left visible: beside the sidebar it was
+ * picked from and above the profile it opens. Dropped for a side that has no such room — a
+ * phone's sidebar spans the map, and a short window cannot spare the profile's height.
+ */
+function trackFramePadding(map: maplibregl.Map): maplibregl.PaddingOptions {
+  const frame = map.getContainer().getBoundingClientRect();
+  const panel = document.querySelector('.sidebar')?.getBoundingClientRect();
+  const covered = panel ? Math.max(0, panel.right - frame.left) : 0;
+  return {
+    top: 60,
+    right: 60,
+    bottom: frame.height > 600 ? PROFILE_PANEL_PX : 60,
+    left: covered < frame.width * 0.6 ? covered + 60 : 60,
+  };
+}
+
 function useSystemColorScheme(): ColorScheme {
   const query = '(prefers-color-scheme: dark)';
   const [scheme, setScheme] = useState<ColorScheme>(() =>
@@ -1105,7 +1125,7 @@ export function App() {
               [bounds.sw.lng, bounds.sw.lat],
               [bounds.ne.lng, bounds.ne.lat],
             ],
-            { padding: 60, maxZoom: 15 },
+            { padding: trackFramePadding(mapRef.current), maxZoom: 15 },
           );
         }
       });
@@ -1828,6 +1848,9 @@ export function App() {
             onImported={onImported}
             onSavePermit={savePermit}
             getMapCenter={getBias}
+            map={map}
+            onSelectTrack={selectTrack}
+            suppressMapClicks={blockPassiveClicksRef}
             onClose={closePanels}
           />
         )}

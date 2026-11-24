@@ -76,9 +76,9 @@ dissolved into Routes & courses, Activities and Places. What remains:
         on each row), tracks by newest/oldest, name, distance or nearness. Rows answer the
         question: track rows lead with the track's whole outline and read sport · date ·
         distance · ascent; place rows lead with the category a POI or search hit was saved
-        as (a synced `category` field, v0.273.0).
-      - **Map-synced list:** scrolling or filtering highlights the matching lines/pins on the
-        map; panning offers "only what's in view". Tapping a row frames it and opens its card.
+        as (a synced `category` field, v0.273.0). The list follows the map (v0.274.0): In view
+        lists only what the visible map holds, a narrowed list is marked on it and its marks
+        open their record, and a tapped row is framed clear of the panel and its card.
       - **Act from the row:** *Navigate to* (places, track start), *Follow* (track), *Edit in
         planner*, *Send to Garmin*, *Move*, *Share/export* — the same verbs in the same order
         on web and Android.

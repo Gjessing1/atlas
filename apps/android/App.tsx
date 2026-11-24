@@ -1,4 +1,6 @@
 import {
+  libraryMatchFeatures,
+  type LibraryMatches,
   garminCourseProfile,
   useBestSpots,
   useGarmin,
@@ -174,7 +176,7 @@ import { RoutePanel } from './src/ui/RoutePanel';
 import { TransitGuidance } from './src/ui/TransitGuidance';
 import { ShareSheet, type ShareTarget } from './src/ui/ShareSheet';
 import { SatellitePassSheet } from './src/ui/SatellitePassSheet';
-import { TrackProfileSheet } from './src/ui/TrackProfileSheet';
+import { TRACK_PROFILE_PEEK, TrackProfileSheet } from './src/ui/TrackProfileSheet';
 import { WeatherSheet } from './src/ui/WeatherSheet';
 import { UpdateNotices } from './src/update/UpdateNotices';
 import { selectedTrackGeometry, useTrackGeometry } from './src/useTrackGeometry';
@@ -302,6 +304,12 @@ function AppInner() {
   const openVehicleSettings = useCallback(() => openSettings('navigation'), [openSettings]);
   const [layersOpen, setLayersOpen] = useState(false);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
+  // What an open, narrowed Collections list marks on the map.
+  const [libraryMatches, setLibraryMatches] = useState<LibraryMatches | null>(null);
+  const libraryMatchGeo = useMemo(
+    () => libraryMatchFeatures(libraryMatches, data.trackDigests),
+    [libraryMatches, data.trackDigests],
+  );
   const [revealCollectionItem, setRevealCollectionItem] = useState<CollectionRevealTarget | null>(
     null,
   );
@@ -798,6 +806,7 @@ function AppInner() {
   const idleSheetOpen =
     searchOpen ||
     exploreOpen ||
+    favoritesOpen ||
     menuOpen ||
     measure.open ||
     dest.destination !== null ||
@@ -1003,6 +1012,9 @@ function AppInner() {
         selectOfflineRegionPoint(point);
         return;
       }
+      // Collections stands over a live map: a tap past it closes it, as the dimmed backdrop
+      // used to, and still does what a tap on the map does.
+      setFavoritesOpen(false);
       onRegularMapPress(point, pixel);
     },
     [measuring, addMeasurePoint, offlineRegion, onRegularMapPress, selectOfflineRegionPoint],
@@ -1020,6 +1032,7 @@ function AppInner() {
         selectOfflineRegionPoint(point);
         return;
       }
+      setFavoritesOpen(false);
       onRegularPickPoint(point);
     },
     [measuring, addMeasurePoint, offlineRegion, onRegularPickPoint, selectOfflineRegionPoint],
@@ -1204,6 +1217,8 @@ function AppInner() {
   // Idle map actions are one region with one visibility rule. Navigation owns
   // that region from route startup through arrival/error, not only while its
   // follow camera is running.
+  // The planner and guidance own the map and draw above Collections; it is modal over them.
+  const favoritesOverMap = !planning && !navActive && transit.guidanceTrip === null;
   const showIdleChrome = !planning && !navActive && !idleSheetOpen;
   // MapActivityControls stacks a row per quarry and filter switch over its
   // bottom row; the weather dock sits above all of them, and the scale bar and
@@ -1302,22 +1317,47 @@ function AppInner() {
           padding: {
             top: topInset + 48,
             right: side.right + 48,
-            bottom: bottomInset + 48,
+            // Above the profile the same tap opens; a short screen cannot spare the room.
+            bottom: bottomInset + 48 + (win.height > 600 ? TRACK_PROFILE_PEEK : 0),
             left: side.left + 48,
           },
           duration: 700,
         });
       });
     },
-    [data, topInset, bottomInset, side],
+    [data, topInset, bottomInset, side, win.height],
   );
 
   const selectMapTrack = useCallback(
     (id: string) => {
       const track = data.tracks.find((candidate) => candidate.id === id);
+      // Picked past an open Collections sheet: the profile takes its place.
+      setFavoritesOpen(false);
       if (track) showTrack(track, false);
     },
     [data.tracks, showTrack],
+  );
+  const { pick: pickDestinationTarget } = dest;
+  const pickLibraryMatch = useCallback(
+    (kind: 'track' | 'place', id: string) => {
+      if (kind === 'track') {
+        selectMapTrack(id);
+        return;
+      }
+      const place = data.places.find((candidate) => candidate.id === id);
+      if (!place) return;
+      setFavoritesOpen(false);
+      pickDestinationTarget({
+        lat: place.lat,
+        lng: place.lng,
+        name: place.name,
+        address: place.address || undefined,
+        detail: place.category || undefined,
+        placeId: place.id,
+        canSave: false,
+      });
+    },
+    [data.places, selectMapTrack, pickDestinationTarget],
   );
 
   // Follow the record while the profile is up: a rename shows through, and a
@@ -1559,6 +1599,8 @@ function AppInner() {
         poiResults={viewportPois.results}
         measure={measure.open ? measure.features : null}
         trackGeo={trackGeo}
+        libraryMatches={libraryMatchGeo}
+        onPickLibraryMatch={pickLibraryMatch}
         selectedTrackId={planning || navActive ? null : (trackProfile?.track.id ?? null)}
         selectedTrackGeo={planning || navActive ? null : selectedTrackGeo}
         onSelectTrack={selectMapTrack}
@@ -2111,6 +2153,9 @@ function AppInner() {
             bottomInset={bottomInset}
             getMapCenter={getBias}
             favoritesOpen={favoritesOpen}
+            favoritesOverMap={favoritesOverMap}
+            mapBbox={camera.mapViewport?.bbox ?? null}
+            onLibraryMatchesChange={setLibraryMatches}
             revealCollectionItem={revealCollectionItem}
             onRevealedCollectionItem={() => setRevealCollectionItem(null)}
             onRevealCollectionItem={(target) => {

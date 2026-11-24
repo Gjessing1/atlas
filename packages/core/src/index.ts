@@ -57,6 +57,7 @@ export {
   polygonLabelPoint,
   snapLabelBbox,
   utm33ToWgs84,
+  insetBbox,
   viewportBbox,
   wgs84ToUtm33,
   OVERLAY_LABEL_SNAP_DEG,

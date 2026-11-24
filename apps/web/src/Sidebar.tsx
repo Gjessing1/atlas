@@ -18,6 +18,9 @@ import {
   activityYears,
   librarySports,
   libraryTracks,
+  libraryTracksInView,
+  libraryPlacesInView,
+  type LibraryMatches,
   libraryTrackAwayM,
   libraryDigestOrder,
   type LibraryView,
@@ -35,6 +38,7 @@ import {
   type LatLng,
 } from '@atlas/core';
 import type { ImportSummary, PlaceRecord, TrackRecord } from '@atlas/storage';
+import type maplibregl from 'maplibre-gl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronIcon,
@@ -46,12 +50,14 @@ import {
   PinLabelIcon,
   SearchIcon,
 } from './icons.js';
+import { useLibraryMatchesLayer } from './map/useLibraryMatchesLayer.js';
 import { CollectionMenu } from './sidebar/CollectionMenu.js';
 import { GarminCourses } from './settings/GarminCourses.js';
 import type { ConfirmRequest } from './sidebar/ConfirmDialog.js';
 import { ConfirmDialog } from './sidebar/ConfirmDialog.js';
 import { ItemEditor } from './sidebar/ItemEditor.js';
 import { TrackThumb } from './sidebar/TrackThumb.js';
+import { useMapInView } from './sidebar/useMapInView.js';
 import { useSidebarDnd } from './sidebar/useSidebarDnd.js';
 import type { ImportOptions, ImportResult, UserData } from './storage/useUserData.js';
 
@@ -82,6 +88,12 @@ interface SidebarProps {
   onSavePermit: (input: string, options?: ImportOptions) => Promise<TrackRecord | null>;
   /** The map view's centre, which the Nearby place sort measures from. */
   getMapCenter: () => LatLng | null;
+  /** The map the In view filter follows and the list's matches are marked on. */
+  map: maplibregl.Map | null;
+  /** Select a track whose mark was clicked on the map, without moving the camera. */
+  onSelectTrack: (id: string) => void;
+  /** True while map clicks belong to a tool (planner, ruler) rather than to the list's marks. */
+  suppressMapClicks: { readonly current: boolean };
   onClose: () => void;
 }
 
@@ -225,6 +237,9 @@ export function Sidebar({
   onImported,
   onSavePermit,
   getMapCenter,
+  map,
+  onSelectTrack,
+  suppressMapClicks,
   onClose,
 }: SidebarProps) {
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -306,7 +321,11 @@ export function Sidebar({
     () => libraryTracks(data.tracks, view === 'activities' ? 'activities' : 'courses', null, null),
     [data.tracks, view],
   );
-  const viewTracks = useMemo(
+  // Only what the map shows. Session-only, like every other way of looking at the list.
+  const [inViewOnly, setInViewOnly] = useState(false);
+  const panelRef = useRef<HTMLElement>(null);
+  const inViewBbox = useMapInView(map, panelRef, inViewOnly && (trackView || view === 'places'));
+  const listedTracks = useMemo(
     () =>
       libraryTracks(
         filtered.tracks,
@@ -318,13 +337,21 @@ export function Sidebar({
       ),
     [filtered.tracks, view, sport, year, trackSort, trackNear],
   );
+  const { tracks: viewTracks, pending: unmeasured } = useMemo(
+    () =>
+      inViewBbox
+        ? libraryTracksInView(listedTracks, data.trackDigests, inViewBbox)
+        : { tracks: listedTracks, pending: 0 },
+    [listedTracks, data.trackDigests, inViewBbox],
+  );
   // Thumbnails and the Nearby sort need each track's digest; compute the missing ones while a
   // track tab is open, the rows on screen first. Keyed by the joined ids, so a list that only
   // re-rendered does not restart the fill.
   const { fillTrackDigests } = data;
   const fillIds = useMemo(
-    () => (trackView ? libraryDigestOrder(viewTracks, viewSource, trackSort).join('\n') : ''),
-    [trackView, viewTracks, viewSource, trackSort],
+    // The list before In view narrows it: that filter is answered *by* the digests.
+    () => (trackView ? libraryDigestOrder(listedTracks, viewSource, trackSort).join('\n') : ''),
+    [trackView, listedTracks, viewSource, trackSort],
   );
   useEffect(
     () => (fillIds ? fillTrackDigests(fillIds.split('\n')) : undefined),
@@ -335,11 +362,59 @@ export function Sidebar({
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
     setPlaceLimit(40);
     setTrackLimit(30);
-  }, [view, filter, sport, year, placeSort, trackSort]);
+  }, [view, filter, sport, year, placeSort, trackSort, inViewBbox]);
   const sortedPlaces = useMemo(
-    () => libraryPlaces(filtered.places, data.collections, placeSort, nearFrom),
-    [filtered.places, data.collections, placeSort, nearFrom],
+    () =>
+      libraryPlaces(
+        inViewBbox ? libraryPlacesInView(filtered.places, inViewBbox) : filtered.places,
+        data.collections,
+        placeSort,
+        nearFrom,
+      ),
+    [filtered.places, data.collections, placeSort, nearFrom, inViewBbox],
   );
+  // A narrowed list is marked on the map, and so is the row under the pointer. The whole
+  // library is not: every saved line lit up at once would point at nothing.
+  const matches = useMemo<LibraryMatches | null>(() => {
+    if (trackView)
+      return filtered.active || sport || year || inViewBbox
+        ? { tracks: viewTracks, places: [] }
+        : null;
+    if (filtered.active) return { tracks: [], places: filtered.places };
+    return view === 'places' && inViewBbox ? { tracks: [], places: sortedPlaces } : null;
+  }, [
+    trackView,
+    view,
+    filtered.active,
+    filtered.places,
+    sport,
+    year,
+    inViewBbox,
+    viewTracks,
+    sortedPlaces,
+  ]);
+  const [hovered, setHovered] = useState<LibraryMatches | null>(null);
+  useEffect(() => setHovered(null), [view, filter]);
+  useLibraryMatchesLayer(
+    map,
+    matches,
+    hovered,
+    data.trackDigests,
+    (kind, id) => {
+      if (kind === 'track') {
+        onSelectTrack(id);
+        return;
+      }
+      const place = data.places.find((item) => item.id === id);
+      if (place) onShowPlace(place);
+    },
+    suppressMapClicks,
+  );
+  // Selecting on the map brings the track's row into the list's view.
+  const selectedRowRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (selectedTrackId) selectedRowRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [selectedTrackId]);
   const sports = useMemo(() => librarySports(viewSource), [viewSource]);
   const onMap = useMemo(
     () => libraryOnMapCount(viewTracks, data.tracks, data.collections),
@@ -540,6 +615,8 @@ export function Sidebar({
         // whatever it finds attached.
         ref={revealItem?.kind === 'place' && place.id === revealItem.id ? revealRowRef : undefined}
         className={`item-row${key === highlighted ? ' revealed' : ''}`}
+        onMouseEnter={() => setHovered({ tracks: [], places: [place] })}
+        onMouseLeave={() => setHovered(null)}
       >
         <div
           className={`item-line${dropClass(key)}${drag?.id === place.id ? ' dragging' : ''}`}
@@ -651,8 +728,16 @@ export function Sidebar({
     return (
       <li
         key={key}
-        ref={revealItem?.kind === 'track' && track.id === revealItem.id ? revealRowRef : undefined}
+        ref={
+          revealItem?.kind === 'track' && track.id === revealItem.id
+            ? revealRowRef
+            : selectedTrackId === track.id
+              ? selectedRowRef
+              : undefined
+        }
         className={`item-row${selectedTrackId === track.id ? ' selected' : ''}${key === highlighted ? ' revealed' : ''}`}
+        onMouseEnter={() => setHovered({ tracks: [track], places: [] })}
+        onMouseLeave={() => setHovered(null)}
       >
         <div className="item-line" onContextMenu={openRowMenu}>
           {/* Lines up with the folder chevrons in the tree; a flat list has none. */}
@@ -1085,8 +1170,20 @@ export function Sidebar({
     </div>
   );
 
+  const inViewToggle = (
+    <button
+      type="button"
+      className={`library-in-view${inViewOnly ? ' on' : ''}`}
+      aria-pressed={inViewOnly}
+      title="List only what the map shows"
+      onClick={() => setInViewOnly((on) => !on)}
+    >
+      In view
+    </button>
+  );
+
   return (
-    <aside className="sidebar" aria-label="Collections">
+    <aside className="sidebar" aria-label="Collections" ref={panelRef}>
       <div className="sidebar-header">
         <strong>Collections</strong>
         <div className="sidebar-actions">
@@ -1226,6 +1323,7 @@ export function Sidebar({
               ‹
             </button>
             <strong>All places</strong>
+            {inViewToggle}
             <select
               aria-label="Sort places"
               value={placeSort}
@@ -1249,6 +1347,7 @@ export function Sidebar({
         {(view === 'courses' || view === 'activities') && viewSource.length > 0 && (
           <>
             <div className="library-filters">
+              {inViewToggle}
               {sports.length > 0 && (
                 <select
                   aria-label="Library sport"
@@ -1500,9 +1599,18 @@ export function Sidebar({
                   Show more ({viewTracks.length - trackLimit} remaining)
                 </button>
               )}
-              {(view === 'places' ? filtered.places.length === 0 : viewTracks.length === 0) && (
+              {unmeasured > 0 && (
+                <p className="settings-note">
+                  Still measuring {unmeasured} {unmeasured === 1 ? 'track' : 'tracks'}; more may
+                  appear.
+                </p>
+              )}
+              {(view === 'places' ? sortedPlaces.length === 0 : viewTracks.length === 0) && (
                 <div className="sidebar-empty">
-                  {filtered.active || (view !== 'places' && viewSource.length > 0) ? (
+                  {inViewBbox &&
+                  (view === 'places' ? filtered.places.length > 0 : listedTracks.length > 0) ? (
+                    <p>Nothing here is in view. Move the map, or turn off In view.</p>
+                  ) : filtered.active || (view !== 'places' && viewSource.length > 0) ? (
                     <p>Nothing matches these filters.</p>
                   ) : (
                     <>

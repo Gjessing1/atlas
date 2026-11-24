@@ -173,6 +173,32 @@ export function viewportBbox(
   ];
 }
 
+/**
+ * The part of a viewport a panel or sheet leaves uncovered. Insets are fractions of the map's
+ * width and height. Latitudes are cut in Mercator, as the screen is, so a half-height sheet
+ * over a country-wide view cuts where its edge really falls. Insets that leave less than a
+ * tenth of either axis (a panel spanning a phone) are ignored for that axis: "nothing is in
+ * view" would be true of the pixels and useless as an answer.
+ */
+export function insetBbox(
+  [w, s, e, n]: LngLatBbox,
+  insets: { top?: number; right?: number; bottom?: number; left?: number },
+): LngLatBbox {
+  const { top = 0, right = 0, bottom = 0, left = 0 } = insets;
+  const mercator = (lat: number) => Math.asinh(Math.tan((lat * Math.PI) / 180));
+  const latitude = (y: number) => (Math.atan(Math.sinh(y)) * 180) / Math.PI;
+  const wide = left + right < 0.9;
+  const tall = top + bottom < 0.9;
+  const south = mercator(s);
+  const north = mercator(n);
+  return [
+    wide ? w + (e - w) * left : w,
+    tall ? latitude(south + (north - south) * bottom) : s,
+    wide ? e - (e - w) * right : e,
+    tall ? latitude(north - (north - south) * top) : n,
+  ];
+}
+
 /** Round a viewport outwards to the shared label grid. */
 export function snapLabelBbox([w, s, e, n]: LngLatBbox, snap = OVERLAY_LABEL_SNAP_DEG): LngLatBbox {
   const floor = (v: number) => Math.floor(v / snap) * snap;

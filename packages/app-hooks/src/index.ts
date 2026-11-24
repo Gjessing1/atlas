@@ -20,6 +20,13 @@ export {
   type GarminState,
 } from './useGarmin.js';
 export {
+  libraryMatchFeatures,
+  libraryPlacesInView,
+  libraryTracksInView,
+  type LibraryMatches,
+  type LibraryTracksInView,
+} from './libraryMap.js';
+export {
   activityDate,
   activityYear,
   activityYearCounts,

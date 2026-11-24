@@ -3,7 +3,7 @@
     "name": "Atlas",
     "slug": "atlas",
     "scheme": "atlas",
-    "version": "0.273.0",
+    "version": "0.274.0",
     "runtimeVersion": "25",
     "updates": {
       "url": "https://atlas.gjessing.io/api/app/manifest",

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  insetBbox,
   bboxToUtm33,
   polygonLabelPoint,
   snapLabelBbox,
@@ -183,5 +184,19 @@ describe('polygonLabelPoint', () => {
         ],
       ]),
     ).toBeNull();
+  });
+});
+
+describe('insetBbox', () => {
+  it('cuts the covered side off, and latitude in Mercator', () => {
+    const [w, s, e, n] = insetBbox([0, 50, 10, 70], { left: 0.4, bottom: 0.5 });
+    expect([w, e, n]).toEqual([4, 10, expect.closeTo(70, 9)]);
+    // Half the screen is north of 60° here: Mercator stretches the north.
+    expect(s).toBeGreaterThan(61);
+    expect(s).toBeLessThan(63);
+  });
+
+  it('ignores insets that would leave next to nothing', () => {
+    expect(insetBbox([0, 50, 10, 70], { left: 0.5, right: 0.48 })).toEqual([0, 50, 10, 70]);
   });
 });
