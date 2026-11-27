@@ -1,3 +1,4 @@
+import { layerGroupGlyph, type MapProfileIcon } from '@atlas/core';
 import type { RouteActionKey, RoutingProfile } from '@atlas/routing';
 import type { CSSProperties, ReactNode } from 'react';
 
@@ -762,17 +763,83 @@ export const ROUTING_ICON: Record<RoutingProfile, IconComponent> = {
   run: RunIcon,
 };
 
-const MAP_PROFILE_ICON: Record<string, IconComponent> = {
-  explore: CompassIcon,
-  drive: CarIcon,
+/** Every glyph a profile can wear (`MAP_PROFILE_ICONS`), Android's twin in modeIcons. */
+const MAP_PROFILE_ICON: Record<MapProfileIcon, IconComponent> = {
+  compass: CompassIcon,
+  car: CarIcon,
   bike: BicycleIcon,
+  walk: WalkIcon,
   hike: HikeIcon,
   run: RunIcon,
   ski: SkiIcon,
   fishhunt: FishHuntIcon,
   curiosities: CuriositiesIcon,
+  train: TrainIcon,
+  pin: MapPinIcon,
+  bookmark: BookmarkIcon,
+  sparkle: SparkleIcon,
 };
 
-export function mapProfileIcon(id: string): IconComponent {
-  return MAP_PROFILE_ICON[id] ?? CompassIcon;
+/** The glyph for a profile's icon key; Compass for a key this bundle predates. */
+export function mapProfileIcon(icon: string): IconComponent {
+  return MAP_PROFILE_ICON[icon as MapProfileIcon] ?? CompassIcon;
+}
+
+/** A layer-group heading's glyph, drawn from the shared stroke paths in core. */
+export function LayerGroupIcon({ group, ...props }: IconProps & { group: string }) {
+  return (
+    <IconFrame {...props}>
+      {layerGroupGlyph(group).map((d) => (
+        <path
+          key={d}
+          d={d}
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
+    </IconFrame>
+  );
+}
+
+export function CloseIcon(props: IconProps) {
+  return (
+    <IconFrame {...props}>
+      <path
+        d="M6 6l12 12M18 6L6 18"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+    </IconFrame>
+  );
+}
+
+export function ArrowUpIcon(props: IconProps) {
+  return (
+    <IconFrame {...props}>
+      <path
+        d="M12 19V5M6 11l6-6 6 6"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </IconFrame>
+  );
+}
+
+export function ArrowDownIcon(props: IconProps) {
+  return (
+    <IconFrame {...props}>
+      <path
+        d="M12 5v14M6 13l6 6 6-6"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </IconFrame>
+  );
 }

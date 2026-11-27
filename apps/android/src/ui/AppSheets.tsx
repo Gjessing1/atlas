@@ -61,6 +61,9 @@ interface AppSheetsProps {
   /** Overlay catalog + per-device state for the Layers sheet. */
   overlays: OverlaysController;
   profilePreferences: MapProfilePreferencesController;
+  /** The profile on the map now, so deleting it in Settings can fall back to its base. */
+  activeProfileId: string;
+  onPickProfile: (id: string) => void;
   settingsOpen: boolean;
   /** Which section Settings should drill into when it opens (deep links). */
   settingsSection?: SettingsSectionId | null;
@@ -130,6 +133,8 @@ export function AppSheets({
   keepOffline,
   overlays,
   profilePreferences,
+  activeProfileId,
+  onPickProfile,
   settingsOpen,
   settingsSection,
   onCloseSettings,
@@ -263,6 +268,8 @@ export function AppSheets({
         mapStyleEditor={mapStyleEditor}
         overlays={overlays}
         profilePreferences={profilePreferences}
+        activeProfileId={activeProfileId}
+        onPickProfile={onPickProfile}
         navPrefs={navPrefs}
         vehicle={vehicle}
         transitPreferences={transitPreferences}

@@ -202,13 +202,13 @@ export const TOUR = [
         name: 'quick-switcher',
         title: 'Map layer quick switcher',
         steps: [layerMenu],
-        expect: 'layer-quick-search-toggle',
+        expect: 'layer-quick-search',
       },
       {
-        name: 'quick-search',
-        title: 'Searching the layer quick switcher',
-        steps: [layerMenu, tap('layer-quick-search-toggle')],
-        expect: 'layer-quick-search',
+        name: 'quick-category',
+        title: 'A category in the layer quick switcher',
+        steps: [layerMenu, tap('layer-quick-group-terrain')],
+        expect: 'layer-quick-back',
       },
       {
         name: 'quick-active',

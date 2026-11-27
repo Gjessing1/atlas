@@ -2,7 +2,7 @@ import { deflateSync } from 'node:zlib';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { waitForMap } from './helpers';
+import { switchQuickLayer, waitForMap } from './helpers';
 
 /** A 1×1 RGBA PNG: MapLibre stretches any raster tile image over its tile. */
 function pixelPng([r, g, b, a]: [number, number, number, number]): Buffer {
@@ -115,8 +115,7 @@ test('playing radar never shows the bare map between frames', async ({ page }) =
   await mockRadar(page);
   await page.goto('/#map=5/62/12');
   await waitForMap(page);
-  await page.getByRole('button', { name: /^Map layers/ }).click();
-  await page.getByRole('switch', { name: 'Precipitation' }).click();
+  await switchQuickLayer(page, 'Precipitation');
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
   // Let the first picture arrive before judging what replaces it.
   await page.waitForFunction(() => {

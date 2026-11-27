@@ -1,4 +1,4 @@
-import { isMapProfile, mapProfileForRouting } from '@atlas/core';
+import { baseProfileId, isMapProfile, mapProfileForRouting } from '@atlas/core';
 import type { NavActivity } from '@atlas/navigation';
 import { useEffect, useRef, useState } from 'react';
 
@@ -67,7 +67,9 @@ export function useNavProfileReturn(settings: SettingsAccess, input: NavProfileR
     if (activity === 'guidance') {
       if (awaitingOffer) setAwaitingOffer(false);
       const target = mapProfileForRouting(routingProfile)?.id;
-      if (target && target !== profileId) {
+      // A custom profile over the right base already wears this map — the
+      // user's own hiking profile must not be swapped for the stock one.
+      if (target && target !== baseProfileId(profileId)) {
         if (returnTo.current === null) {
           returnTo.current = profileId;
           void setSetting(RETURN_PROFILE_SETTING, profileId);

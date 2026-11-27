@@ -32,6 +32,18 @@ export async function project(page: Page, lat: number, lng: number): Promise<[nu
   );
 }
 
+/**
+ * Open the quick layer switcher and flip one overlay by name. Layers sit behind
+ * their category since v0.278.0, so this goes through the always-visible
+ * search, as someone who knows the layer's name would. Leaves the menu open.
+ */
+export async function switchQuickLayer(page: Page, title: string): Promise<void> {
+  await page.getByRole('button', { name: /^Map layers/ }).click();
+  const menu = page.getByRole('group', { name: 'Map layers' });
+  await menu.getByRole('searchbox', { name: 'Search layers' }).fill(title);
+  await menu.getByRole('switch', { name: title, exact: true }).click();
+}
+
 /** Switch activity profile the way a user does: open the switcher, pick a row. */
 export async function pickProfile(page: Page, label: string): Promise<void> {
   await page.getByRole('button', { name: /^Map profile/ }).click();

@@ -40,6 +40,17 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
       file: 'apps/android/src/ui/MapActivityControls.tsx',
       contains: 'layer-quick-toggle',
     },
+    note: 'Same three levels on both: the active layers with a count, one row per category (glyphs from `layerGroupGlyph`) that opens its layers, and a search that is always in view. Points of interest and the base map stay at the foot.',
+  },
+  {
+    id: 'map-profile-customise',
+    surface: 'map',
+    capability:
+      'Reorder and hide switcher profiles, make your own with a name and icon, reset one to its defaults',
+    hook: 'useMapProfilePreferences',
+    web: { file: 'apps/web/src/settings/SettingsPanel.tsx', contains: 'createCustom' },
+    android: { file: 'apps/android/src/ui/SettingsSheet.tsx', contains: 'createCustom' },
+    note: 'Reached from "Customise profiles" at the foot of the map switcher on both clients. A custom profile borrows its base’s map, layer catalog and travel mode; the order, hidden set and custom list sync with the account.',
   },
   {
     id: 'map-live-traffic',

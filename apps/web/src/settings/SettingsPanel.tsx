@@ -17,8 +17,13 @@ import {
 } from '@atlas/app-hooks';
 import {
   layersForProfile,
+  mapProfile,
+  MAP_PROFILE_ICONS,
   MAP_PROFILES,
+  MAX_CUSTOM_PROFILES,
   MAX_NAV_WIDGETS,
+  MAX_PROFILE_LABEL,
+  type MapProfileIcon,
   NAV_WIDGETS,
   settingsSectionsFor,
   type SettingsSectionId,
@@ -26,7 +31,7 @@ import {
   type UpstreamStatus,
 } from '@atlas/core';
 import { useState } from 'react';
-import { mapProfileIcon } from '../icons.js';
+import { ArrowDownIcon, ArrowUpIcon, mapProfileIcon } from '../icons.js';
 import { LayersPanel } from '../layers/LayersPanel.js';
 import type { LayerCatalog } from '../layers/useLayerCatalog.js';
 import { AccountPanel } from '../sync/AccountPanel.js';
@@ -53,6 +58,9 @@ interface SettingsPanelProps {
   layers: LayerCatalog;
   mapZoom: number;
   profilePreferences: MapProfilePreferencesController;
+  /** The profile on the map now, so deleting it can fall back to its base. */
+  activeProfileId: string;
+  onPickProfile: (id: string) => void;
   /** Export everything (rule 5) — also offered on the Collections header. */
   onExportAll: () => void;
   /** Open Collections at a saved item — a Garmin course just copied into Atlas. */
@@ -135,32 +143,184 @@ function MapStyleSection({ editor }: { editor: MapStyleEditorController }) {
   );
 }
 
+/** A row of icon choices for a profile, as toggle buttons. */
+function ProfileIconPicker({
+  value,
+  onChange,
+}: {
+  value: MapProfileIcon;
+  onChange: (icon: MapProfileIcon) => void;
+}) {
+  return (
+    <div className="profile-icon-picker" role="group" aria-label="Icon">
+      {MAP_PROFILE_ICONS.map((icon) => {
+        const Icon = mapProfileIcon(icon);
+        return (
+          <button
+            key={icon}
+            type="button"
+            className={`profile-icon-choice${icon === value ? ' on' : ''}`}
+            aria-pressed={icon === value}
+            aria-label={`Icon: ${icon}`}
+            onClick={() => onChange(icon)}
+          >
+            <Icon size={20} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Name + icon editor, used both to create a profile and to edit one. */
+function ProfileIdentityForm({
+  initialLabel,
+  initialIcon,
+  base,
+  onBaseChange,
+  submitLabel,
+  onSubmit,
+  onCancel,
+}: {
+  initialLabel: string;
+  initialIcon: MapProfileIcon;
+  /** Shown as a picker only while creating: a profile's base is fixed. */
+  base?: string;
+  onBaseChange?: (base: string) => void;
+  submitLabel: string;
+  onSubmit: (label: string, icon: MapProfileIcon) => void;
+  onCancel?: () => void;
+}) {
+  const [label, setLabel] = useState(initialLabel);
+  const [icon, setIcon] = useState<MapProfileIcon>(initialIcon);
+  return (
+    <form
+      className="profile-identity-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (label.trim()) onSubmit(label, icon);
+      }}
+    >
+      <label className="profile-identity-field">
+        <span>Name</span>
+        <input
+          type="text"
+          value={label}
+          maxLength={MAX_PROFILE_LABEL}
+          onChange={(event) => setLabel(event.target.value)}
+          placeholder="e.g. Trail run"
+        />
+      </label>
+      {base !== undefined && onBaseChange && (
+        <label className="profile-identity-field">
+          <span>Works like</span>
+          <select
+            value={base}
+            onChange={(event) => {
+              onBaseChange(event.target.value);
+              setIcon(mapProfile(event.target.value).icon);
+            }}
+          >
+            {MAP_PROFILES.map((profile) => (
+              <option key={profile.id} value={profile.id}>
+                {profile.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <ProfileIconPicker value={icon} onChange={setIcon} />
+      <div className="profile-identity-actions">
+        <button
+          type="submit"
+          className="profile-button profile-button-primary"
+          disabled={!label.trim()}
+        >
+          {submitLabel}
+        </button>
+        {onCancel && (
+          <button type="button" className="link-button" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
 function ProfileSettings({
   preferences,
   layers,
+  activeProfileId,
+  onPickProfile,
 }: {
   preferences: MapProfilePreferencesController;
   layers: LayerCatalog;
+  activeProfileId: string;
+  onPickProfile: (id: string) => void;
 }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [newBase, setNewBase] = useState('hike');
+  const [creating, setCreating] = useState(false);
+  const all = preferences.profiles;
+
+  // Match the device-local quick state to a profile's defaults, so a reset
+  // shows at once instead of waiting for the next profile switch.
+  const applyDefaults = (profileId: string) => {
+    const defaults = new Set(mapProfile(profileId).defaultLayers ?? []);
+    for (const layer of layersForProfile(layers.allCatalog, profileId)) {
+      layers.setProfileOn(profileId, layer.id, defaults.has(layer.id));
+    }
+  };
+
   return (
     <>
       <p className="settings-note settings-note-leading">
-        Choose which activities appear in the map switcher and the layers each one prefers. Profile
-        layouts sync with your account; quick layer changes stay on this device.
+        Order the map switcher, hide the activities you never use, make profiles of your own and
+        choose the layers each one starts with. Profile layouts sync with your account; quick layer
+        changes stay on this device.
       </p>
       <div className="profile-settings-list">
-        {MAP_PROFILES.map((profile) => {
-          const Icon = mapProfileIcon(profile.id);
+        {all.map((profile, index) => {
+          const Icon = mapProfileIcon(profile.icon);
           const visible = preferences.value.visible.includes(profile.id);
           const onlyVisible = visible && preferences.value.visible.length === 1;
           const preferred = new Set(preferences.preferredLayers(profile.id));
           const offered = layersForProfile(layers.allCatalog, profile.id);
+          const base = mapProfile(profile.base);
           return (
-            <section className="profile-settings-card" key={profile.id}>
+            <section
+              className={`profile-settings-card${visible ? '' : ' profile-settings-card-hidden'}`}
+              key={profile.id}
+              aria-label={profile.label}
+            >
               <div className="profile-settings-head">
                 <span className="profile-settings-name">
                   <Icon size={20} />
                   <strong>{profile.label}</strong>
+                  {profile.custom && (
+                    <span className="profile-settings-base">Like {base.label}</span>
+                  )}
+                </span>
+                <span className="profile-settings-order">
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={`Move ${profile.label} up`}
+                    disabled={index === 0}
+                    onClick={() => preferences.move(profile.id, -1)}
+                  >
+                    <ArrowUpIcon size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={`Move ${profile.label} down`}
+                    disabled={index === all.length - 1}
+                    onClick={() => preferences.move(profile.id, 1)}
+                  >
+                    <ArrowDownIcon size={16} />
+                  </button>
                 </span>
                 <label className="profile-visible">
                   <input
@@ -172,6 +332,18 @@ function ProfileSettings({
                   Quick switcher
                 </label>
               </div>
+              {editing === profile.id && profile.custom ? (
+                <ProfileIdentityForm
+                  initialLabel={profile.label}
+                  initialIcon={profile.icon}
+                  submitLabel="Save"
+                  onSubmit={(label, icon) => {
+                    preferences.updateCustom(profile.id, { label, icon });
+                    setEditing(null);
+                  }}
+                  onCancel={() => setEditing(null)}
+                />
+              ) : null}
               {offered.length > 0 ? (
                 <div className="profile-layer-options">
                   {offered.map((layer) => {
@@ -199,24 +371,97 @@ function ProfileSettings({
               ) : (
                 <p className="settings-note">No overlay layers are available from this server.</p>
               )}
+              <div className="profile-settings-actions">
+                <button
+                  type="button"
+                  className="link-button"
+                  disabled={!preferences.customizedLayers(profile.id)}
+                  title={
+                    profile.custom
+                      ? `Start with ${base.label}’s default layers again`
+                      : 'Start with Atlas’s default layers again'
+                  }
+                  onClick={() => {
+                    applyDefaults(profile.id);
+                    preferences.resetProfile(profile.id);
+                  }}
+                >
+                  Reset to defaults
+                </button>
+                {profile.custom && (
+                  <>
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => setEditing(editing === profile.id ? null : profile.id)}
+                    >
+                      Rename or change icon
+                    </button>
+                    <button
+                      type="button"
+                      className="link-button link-danger"
+                      onClick={() => {
+                        if (!window.confirm(`Delete the profile “${profile.label}”?`)) return;
+                        if (activeProfileId === profile.id) onPickProfile(profile.base);
+                        preferences.deleteCustom(profile.id);
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </>
+                )}
+              </div>
             </section>
           );
         })}
       </div>
+      {creating ? (
+        <section className="profile-settings-card profile-settings-new" aria-label="New profile">
+          <strong>New profile</strong>
+          <p className="settings-note">
+            A profile of your own borrows the map, layers and travel mode of the one it works like;
+            you choose its name, icon and starting layers.
+          </p>
+          <ProfileIdentityForm
+            initialLabel=""
+            initialIcon={mapProfile(newBase).icon}
+            base={newBase}
+            onBaseChange={setNewBase}
+            submitLabel="Create profile"
+            onSubmit={(label, icon) => {
+              preferences.createCustom({ label, icon, base: newBase });
+              setCreating(false);
+            }}
+            onCancel={() => setCreating(false)}
+          />
+        </section>
+      ) : (
+        <button
+          type="button"
+          className="profile-button profile-settings-add"
+          disabled={preferences.value.custom.length >= MAX_CUSTOM_PROFILES}
+          onClick={() => setCreating(true)}
+        >
+          New profile
+        </button>
+      )}
       <button
         type="button"
         className="link-button"
         onClick={() => {
-          for (const profile of MAP_PROFILES) {
-            const defaults = new Set(profile.defaultLayers ?? []);
-            for (const layer of layersForProfile(layers.allCatalog, profile.id)) {
-              layers.setProfileOn(profile.id, layer.id, defaults.has(layer.id));
-            }
+          if (
+            preferences.value.custom.length > 0 &&
+            !window.confirm('Reset every profile? Your own profiles will be deleted.')
+          )
+            return;
+          for (const profile of all) applyDefaults(profile.id);
+          if (preferences.value.custom.some((custom) => custom.id === activeProfileId)) {
+            onPickProfile(mapProfile(activeProfileId).id);
           }
           preferences.reset();
         }}
       >
-        Reset profile layout
+        Reset all profiles
       </button>
     </>
   );
@@ -389,6 +634,8 @@ export function SettingsPanel({
   layers,
   mapZoom,
   profilePreferences,
+  activeProfileId,
+  onPickProfile,
   onExportAll,
   onClose,
 }: SettingsPanelProps) {
@@ -478,7 +725,12 @@ export function SettingsPanel({
 
           {tab === 'profiles' && (
             <section className="settings-group settings-group-plain">
-              <ProfileSettings preferences={profilePreferences} layers={layers} />
+              <ProfileSettings
+                preferences={profilePreferences}
+                layers={layers}
+                activeProfileId={activeProfileId}
+                onPickProfile={onPickProfile}
+              />
             </section>
           )}
 

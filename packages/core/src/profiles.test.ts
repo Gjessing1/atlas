@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_MAP_PROFILE,
   defaultMapProfilePreferences,
+  baseProfileId,
+  canonicalProfileId,
   isMapProfile,
   groupLayerCatalog,
   layerDefaultsOn,
@@ -10,7 +12,9 @@ import {
   MAP_PROFILES,
   mapProfile,
   mapProfileForRouting,
+  newCustomProfileId,
   preferredLayersForProfile,
+  resolveMapProfiles,
   sanitizeMapProfilePreferences,
   searchLayerGroups,
   type LayerMeta,
@@ -31,7 +35,8 @@ describe('map profiles', () => {
     expect(mapProfileForRouting('car')?.id).toBe('drive');
     expect(mapProfileForRouting('bike')?.id).toBe('bike');
     expect(mapProfileForRouting('hike')?.id).toBe('hike');
-    expect(mapProfileForRouting('run')?.id).toBe('run');
+    // Hike & Run is the map for both foot costings.
+    expect(mapProfileForRouting('run')?.id).toBe('hike');
     expect(mapProfileForRouting('foot')?.id).toBe('explore');
   });
 
@@ -144,19 +149,39 @@ describe('map profiles', () => {
     }
   });
 
-  it('starts the trail and terrain overlays on for Run and Ski', () => {
-    expect(mapProfile('run').defaultLayers).toEqual(['trails-hiking']);
+  it('starts the trail and terrain overlays on for Hike & Run and Ski', () => {
+    expect(mapProfile('hike').defaultLayers).toEqual(['trails-hiking', 'topo-footpaths']);
     expect(mapProfile('ski').defaultLayers).toEqual(['trails-ski', 'avalanche-danger']);
-    expect(layerDefaultsOn('trails-hiking', 'run')).toBe(true);
     // The day's forecast is on in Ski; the steepness surface below is not.
     expect(layerDefaultsOn('avalanche-danger', 'ski')).toBe(true);
     expect(layerDefaultsOn('trails-ski', 'ski')).toBe(true);
     // terrain-slope is noisy, so it is offered in Ski but not started on.
     expect(layerDefaultsOn('terrain-slope', 'ski')).toBe(false);
-    // Each default/offer is genuinely surfaced in its own profile (Run reaches
-    // the hiking trails through its `hiking` tag; the ski layers are ski-tagged).
-    expect(layerInProfile(meta('trails-hiking', ['hiking']), 'run')).toBe(true);
     expect(layerInProfile(meta('terrain-slope', ['hiking', 'ski']), 'ski')).toBe(true);
+  });
+
+  it('reads the retired Run profile as Hike & Run', () => {
+    expect(MAP_PROFILES.map((p) => p.id)).not.toContain('run');
+    expect(mapProfile('hike').label).toBe('Hike & Run');
+    expect(isMapProfile('run')).toBe(true);
+    expect(canonicalProfileId('run')).toBe('hike');
+    expect(mapProfile('run').id).toBe('hike');
+    expect(layerDefaultsOn('trails-hiking', 'run')).toBe(true);
+    // Run's running-tagged rows stay offered after the merge.
+    expect(layerInProfile(meta('track-run', ['running']), 'hike')).toBe(true);
+  });
+
+  it('resolves a custom profile to its base everywhere an id is enough', () => {
+    const id = newCustomProfileId('ski', () => 0.5);
+    expect(id).toMatch(/^ski~[a-z0-9]{8}$/);
+    expect(baseProfileId(id)).toBe('ski');
+    expect(isMapProfile(id)).toBe(true);
+    expect(mapProfile(id).id).toBe('ski');
+    expect(layerDefaultsOn('trails-ski', id)).toBe(true);
+    expect(layerInProfile(meta('trails-ski', ['ski']), id)).toBe(true);
+    // A custom id over an unknown base is not a profile.
+    expect(isMapProfile('rocket~abcdef12')).toBe(false);
+    expect(baseProfileId('rocket~abcdef12')).toBe(DEFAULT_MAP_PROFILE);
   });
 
   it('offers Fish & Hunt as a non-routing preset over general-purpose layers', () => {
@@ -243,8 +268,10 @@ describe('map profile preferences', () => {
         layers: { hike: ['trails-hiking', 'weather', 'weather'], rocket: ['x'] },
       }),
     ).toEqual({
-      visible: ['explore', 'bike', 'hike', 'run', 'ski', 'fishhunt', 'curiosities'],
+      order: ['explore', 'drive', 'bike', 'hike', 'ski', 'fishhunt', 'curiosities'],
+      visible: ['explore', 'bike', 'hike', 'ski', 'fishhunt', 'curiosities'],
       hidden: ['drive'],
+      custom: [],
       layers: { hike: ['trails-hiking', 'weather'] },
     });
     // Hiding everything is not a state the switcher can render, so Explore
@@ -273,6 +300,76 @@ describe('map profile preferences', () => {
     // profiles: the old sanitizer replaced it with Explore rather than honour
     // it, so reading intent out of it now would invent a choice nobody made.
     expect(sanitizeMapProfilePreferences({ visible: [] })).toEqual(defaultMapProfilePreferences());
+  });
+
+  it('keeps the user order and slots unnamed profiles beside their curated neighbour', () => {
+    const prefs = sanitizeMapProfilePreferences({
+      order: ['ski', 'explore', 'hike'],
+      hidden: [],
+    });
+    // Each unnamed profile lands after its nearest curated predecessor that
+    // is named: drive and bike after explore, fishhunt and curiosities after ski.
+    expect(prefs.order).toEqual([
+      'ski',
+      'fishhunt',
+      'curiosities',
+      'explore',
+      'drive',
+      'bike',
+      'hike',
+    ]);
+    expect(prefs.visible).toEqual(prefs.order);
+  });
+
+  it('migrates the retired Run profile into Hike & Run', () => {
+    const prefs = sanitizeMapProfilePreferences({
+      order: ['run', 'explore'],
+      hidden: ['run'],
+      layers: { run: ['trails-hiking'] },
+    });
+    expect(prefs.order[0]).toBe('hike');
+    expect(prefs.hidden).toEqual(['hike']);
+    expect(prefs.layers).toEqual({ hike: ['trails-hiking'] });
+    // Hike & Run's own choice beats the one inherited from Run.
+    expect(sanitizeMapProfilePreferences({ layers: { run: ['a'], hike: ['b'] } }).layers).toEqual({
+      hike: ['b'],
+    });
+  });
+
+  it('keeps well-formed custom profiles and drops the rest', () => {
+    const prefs = sanitizeMapProfilePreferences({
+      order: ['hike~abcd1234', 'explore'],
+      hidden: ['hike~abcd1234'],
+      custom: [
+        { id: 'hike~abcd1234', label: '  Trail run  ', icon: 'run', base: 'drive' },
+        { id: 'hike~abcd1234', label: 'Duplicate', icon: 'run' },
+        { id: 'rocket~abcd1234', label: 'Bad base', icon: 'run' },
+        { id: 'ski~zzzz9999', label: '', icon: 'ski' },
+        { id: 'ski~yyyy8888', label: 'Off-piste', icon: 'not-an-icon' },
+      ],
+      layers: { 'hike~abcd1234': ['trails-hiking'], 'drive~gone1234': ['x'] },
+    });
+    expect(prefs.custom).toEqual([
+      // The base comes from the id, never from a field that could disagree.
+      { id: 'hike~abcd1234', label: 'Trail run', icon: 'run', base: 'hike' },
+      { id: 'ski~yyyy8888', label: 'Off-piste', icon: 'ski', base: 'ski' },
+    ]);
+    expect(prefs.order[0]).toBe('hike~abcd1234');
+    // Unnamed in the stored order, so placed right after its base.
+    expect(prefs.order.indexOf('ski~yyyy8888')).toBe(prefs.order.indexOf('ski') + 1);
+    expect(prefs.hidden).toEqual(['hike~abcd1234']);
+    expect(prefs.layers).toEqual({ 'hike~abcd1234': ['trails-hiking'] });
+
+    const resolved = resolveMapProfiles(prefs);
+    const custom = resolved.find((p) => p.id === 'hike~abcd1234')!;
+    expect(custom).toMatchObject({
+      label: 'Trail run',
+      icon: 'run',
+      base: 'hike',
+      routing: 'hike',
+      custom: true,
+    });
+    expect(custom.defaultLayers).toEqual(mapProfile('hike').defaultLayers);
   });
 
   it('uses Atlas defaults until a profile has an explicit layer selection', () => {

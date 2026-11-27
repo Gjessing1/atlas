@@ -250,8 +250,8 @@ function AppInner() {
   const trackGeo = useTrackGeometry(data.storage, visibleTracks);
   // The active profile and quick overlay state are device-local; the preferred
   // switcher layout syncs and is shared by Settings and the one-tap controls.
-  const profiles = useMapProfile(data);
   const profilePreferences = useMapProfilePreferences(data);
+  const profiles = useMapProfile(data, profilePreferences.profiles);
   const overlaysCtl = useOverlays(
     data,
     profiles.profile.id,
@@ -1833,6 +1833,7 @@ function AppInner() {
               // expand upward, so profile switching no longer floats mid-map.
               bottom={bottomInset + 24}
               onPickProfile={onPickMapProfile}
+              onCustomizeProfiles={() => openSettings('profiles')}
             />
           ) : null}
 
@@ -2204,6 +2205,8 @@ function AppInner() {
             keepOffline={keepOfflineControls}
             overlays={overlaysCtl}
             profilePreferences={profilePreferences}
+            activeProfileId={profiles.profile.id}
+            onPickProfile={onPickMapProfile}
             tiles={tiles}
             settingsOpen={settingsOpen}
             settingsSection={settingsSection}

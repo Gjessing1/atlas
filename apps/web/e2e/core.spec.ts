@@ -7,6 +7,7 @@ import {
   mockSearch,
   openRoutePlannerAt,
   pickProfile,
+  switchQuickLayer,
   project,
   waitForMap,
 } from './helpers';
@@ -212,7 +213,7 @@ test('POI categories query the viewport and open a full details card', async ({ 
 
   // The choice belongs to Explore. Switching profile restores that profile's
   // untouched default instead of globally stripping POIs from every map.
-  await pickProfile(page, 'Hike');
+  await pickProfile(page, 'Hike & Run');
   await expect
     .poll(() => page.evaluate(() => Boolean(window.__atlasMap!.getLayer('poi_r20'))))
     .toBe(false);
@@ -358,7 +359,7 @@ test('dark mode themes the UI and basemap, persists, and profiles change map emp
       ),
     )
     .toBe('#123456');
-  await pickProfile(page, 'Hike');
+  await pickProfile(page, 'Hike & Run');
   await expect
     .poll(() => page.evaluate(() => window.__atlasMap!.getStyle().name))
     .toBe('Atlas Dark · hike');
@@ -522,8 +523,7 @@ test('what the overlays say lands on the place card, not in a popup of its own',
 
   await page.goto('/#map=14/59.8553/10.4211');
   await waitForMap(page);
-  await page.getByRole('button', { name: /^Map layers/ }).click();
-  await page.getByRole('switch', { name: 'Lake depth' }).click();
+  await switchQuickLayer(page, 'Lake depth');
   await page.keyboard.press('Escape');
 
   const box = (await page.locator('canvas').first().boundingBox())!;
@@ -619,8 +619,7 @@ test('a satellite tap opens the on-device pass predictor', async ({ page }) => {
   await page.goto('/');
   await waitForMap(page);
   await pickProfile(page, 'Curiosities');
-  await page.getByRole('button', { name: /^Map layers/ }).click();
-  await page.getByRole('switch', { name: 'Satellites & ISS' }).click();
+  await switchQuickLayer(page, 'Satellites & ISS');
   await page.keyboard.press('Escape');
 
   await expect
@@ -738,8 +737,7 @@ test('a freshly launched batch is drawn as a purple train', async ({ page }) => 
   await page.goto('/');
   await waitForMap(page);
   await pickProfile(page, 'Curiosities');
-  await page.getByRole('button', { name: /^Map layers/ }).click();
-  await page.getByRole('switch', { name: 'Satellites & ISS' }).click();
+  await switchQuickLayer(page, 'Satellites & ISS');
   await page.keyboard.press('Escape');
 
   // Every member purple, in one of the two shades: hue says "train", value
@@ -827,8 +825,7 @@ test('Curiosities draws public toilets and says whether one is shut for winter',
   await page.goto('/#map=12/60/10');
   await waitForMap(page);
   await pickProfile(page, 'Curiosities');
-  await page.getByRole('button', { name: /^Map layers/ }).click();
-  await page.getByRole('switch', { name: 'Public toilets' }).click();
+  await switchQuickLayer(page, 'Public toilets');
   await page.keyboard.press('Escape');
 
   const marker = await project(page, 60, 10);

@@ -304,8 +304,9 @@ async function tap(id, timeoutMs = 45_000) {
 const QUICK_MENU_CHROME = new Set([
   'layer-quick-toggle',
   'layer-quick-backdrop',
-  'layer-quick-search-toggle',
+  'layer-quick-close',
   'layer-quick-search',
+  'layer-quick-search-clear',
 ]);
 
 async function tapQuickLayer(id) {
@@ -382,12 +383,12 @@ async function verifyPoiCategoryDock() {
   // POI categories; typing first made every release depend on the AVD's
   // least reliable input path before it reached the categories at all.
   if (process.env.ATLAS_ANDROID_CHECK_LAYER_SEARCH === '1') {
-    await tap('layer-quick-search-toggle');
+    await tap('layer-quick-search');
     await replaceText('layer-quick-search', 'point');
     await waitFor('the layer search keyboard to open', keyboardShown, (shown) => shown);
-    await tap('layer-quick-search-toggle');
-    await waitForId('layer-quick-search', false);
-    await waitFor('closing layer search to hide the keyboard', keyboardShown, (shown) => !shown);
+    await tap('layer-quick-search-clear');
+    await waitForId('layer-quick-search-clear', false);
+    await waitFor('clearing layer search to hide the keyboard', keyboardShown, (shown) => !shown);
   }
   await tapQuickLayer('layer-quick-points-of-interest');
   let xml = await waitForId('poi-category-all');

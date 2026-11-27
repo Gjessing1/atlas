@@ -1,5 +1,6 @@
 import type { WeatherGridViewport } from '@atlas/app-hooks';
 import { sampleWindGrid, weatherValueLabels, type WeatherGridResponse } from '@atlas/conditions';
+import { rasterOverlayAnchor } from '@atlas/core';
 import type maplibregl from 'maplibre-gl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -120,7 +121,9 @@ export function useWeatherValueLabels(
           'text-halo-width': 1.4,
         };
         if (!map.getLayer(LABEL_LAYER)) {
-          const labelAnchor = (style.layers ?? []).find((layer) => layer.type === 'symbol')?.id;
+          const labelAnchor = rasterOverlayAnchor(style.layers ?? [], {
+            extrusionsAbove: Boolean(style.terrain),
+          });
           map.addLayer(
             {
               id: LABEL_LAYER,

@@ -1,5 +1,6 @@
 import { haversineM, type LatLng } from './geo.js';
 import type { SearchResult } from './search.js';
+import { baseProfileId } from './profiles.js';
 
 export type ExploreCategoryId =
   | 'food'
@@ -116,7 +117,6 @@ const PROFILE_CATEGORY_IDS: Readonly<Record<string, readonly ExploreCategoryId[]
   drive: ['food', 'coffee', 'fuel', 'charging', 'supermarket', 'rest-area'],
   bike: ['coffee', 'food', 'parking', 'viewpoints', 'essentials'],
   hike: ['parking', 'cabins', 'viewpoints', 'nature'],
-  run: ['parking', 'viewpoints', 'nature', 'coffee'],
   ski: ['parking', 'cabins', 'viewpoints'],
   fishhunt: ['parking', 'boat-access', 'cabins', 'viewpoints', 'gates'],
   curiosities: ['sights', 'nature', 'viewpoints', 'parking'],
@@ -124,8 +124,9 @@ const PROFILE_CATEGORY_IDS: Readonly<Record<string, readonly ExploreCategoryId[]
 
 /** The nearby questions that make sense for the activity currently on the map. */
 export function exploreCategoriesForProfile(profileId: string): readonly ExploreCategory[] {
-  return (PROFILE_CATEGORY_IDS[profileId] ?? PROFILE_CATEGORY_IDS['explore']!).map((id) =>
-    CATEGORIES_BY_ID.get(id)!,
+  // A custom profile asks its base's questions until the user picks their own.
+  return (PROFILE_CATEGORY_IDS[baseProfileId(profileId)] ?? PROFILE_CATEGORY_IDS['explore']!).map(
+    (id) => CATEGORIES_BY_ID.get(id)!,
   );
 }
 

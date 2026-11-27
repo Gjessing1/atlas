@@ -9150,3 +9150,310 @@ button.transit-notice-summary {
   height: 24px;
   font-size: 12px;
 }
+
+/* --- Layer switcher, v0.278.0 layout ---
+   Header with a close button, a search field that is always there, the active
+   layers with a count, then one row per category that opens its layers. Later
+   in the sheet than the rules above, so these win where they differ. */
+.layer-switch-menu {
+  width: min(300px, calc(100vw - 24px));
+  max-width: min(300px, calc(100vw - 24px));
+  max-height: min(70vh, 560px);
+}
+
+.layer-switch-menu-head {
+  padding: 4px 2px 6px 10px;
+  font-size: 16px;
+}
+
+.layer-switch-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.layer-switch-close:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.layer-search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 4px 6px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.layer-search-field:focus-within {
+  border-color: var(--accent);
+}
+
+.layer-search-field .layer-search {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 0;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  color: var(--text);
+  outline: none;
+}
+
+.layer-switch-heading-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  text-transform: uppercase;
+}
+
+.layer-switch-heading-count {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+}
+
+.layer-switch-active .layer-switch-heading {
+  color: var(--text-muted);
+}
+
+.layer-switch-categories .layer-switch-heading {
+  text-transform: uppercase;
+}
+
+.layer-switch-active {
+  margin-bottom: 0;
+  border-bottom: none;
+}
+
+.layer-switch-item > svg:first-child,
+.layer-switch-back svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.layer-switch-category-chevron,
+.profile-switch-customize-chevron {
+  flex: none;
+  transform: rotate(90deg);
+  color: var(--text-muted);
+}
+
+.layer-switch-category-count {
+  flex: none;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-selected);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.layer-switch-back {
+  position: sticky;
+  top: -6px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.layer-switch-back:hover {
+  background: var(--surface-muted);
+}
+
+.layer-switch-back-chevron {
+  transform: rotate(-90deg);
+}
+
+.layer-switch-empty {
+  margin: 6px 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* --- Profile switcher: heading and the way to customise it --- */
+.profile-switch-heading {
+  padding: 8px 10px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.profile-switch-customize {
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 8px 8px;
+  font-size: 13px;
+}
+
+.profile-switch-customize span {
+  flex: 1;
+}
+
+.profile-switch-customize svg:first-child {
+  flex: none;
+  color: var(--text-muted);
+}
+
+/* --- Profile editor in Settings --- */
+.profile-settings-card-hidden .profile-settings-name {
+  opacity: 0.55;
+}
+
+.profile-settings-name {
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.profile-settings-base {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.profile-settings-order {
+  display: flex;
+  gap: 2px;
+}
+
+.profile-settings-order .icon-button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+
+.profile-settings-order .icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: none;
+}
+
+.profile-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+}
+
+.profile-identity-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.profile-identity-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.profile-identity-field input,
+.profile-identity-field select {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.profile-icon-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.profile-icon-choice {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.profile-icon-choice.on {
+  border-color: var(--accent);
+  background: var(--surface-selected);
+  color: var(--accent);
+}
+
+.profile-identity-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.profile-button {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.profile-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.profile-button-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  /* Surface, not white: dark mode's accent is light, and white on it fails contrast. */
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.profile-settings-new {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.profile-settings-add {
+  display: block;
+  margin-bottom: 10px;
+}

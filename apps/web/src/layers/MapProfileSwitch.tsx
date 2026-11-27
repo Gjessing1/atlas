@@ -1,11 +1,16 @@
 import type { MapProfile } from '@atlas/core';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { CheckIcon, ChevronIcon, mapProfileIcon } from '../icons.js';
+import { CheckIcon, ChevronIcon, mapProfileIcon, SlidersIcon } from '../icons.js';
 import { useDismiss } from '../useDismiss.js';
 
 interface MapProfileSwitchProps {
   /** Id of the active profile. */
   active: string;
+  /**
+   * The active profile itself — it can be one the user hid from this list,
+   * and the trigger still has to say which map is on.
+   */
+  current: MapProfile;
   profiles: readonly MapProfile[];
   /**
    * Pick a profile. App handles it rather than the hook alone, because a pick
@@ -13,17 +18,28 @@ interface MapProfileSwitchProps {
    * an effect that could fight a restored plan or a share link.
    */
   onPick: (id: string) => void;
+  /** Open Settings at the profile editor (order, visibility, own profiles). */
+  onCustomize: () => void;
 }
 
 /**
  * Compact activity picker beside the layer control, with the same list of
- * labelled profiles Android opens from its active-profile button.
+ * labelled profiles Android opens from its active-profile button, in the
+ * user's order and with their own profiles among the built-ins. The way to
+ * change that list sits at its foot, where someone looking for a missing
+ * profile already is.
  */
-export function MapProfileSwitch({ active, profiles, onPick }: MapProfileSwitchProps) {
+export function MapProfileSwitch({
+  active,
+  profiles,
+  current: currentProfile,
+  onPick,
+  onCustomize,
+}: MapProfileSwitchProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const current = profiles.find((profile) => profile.id === active) ?? profiles[0];
-  const CurrentIcon = current ? mapProfileIcon(current.id) : null;
+  const current = profiles.find((profile) => profile.id === active) ?? currentProfile;
+  const CurrentIcon = mapProfileIcon(current.icon);
 
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -66,46 +82,57 @@ export function MapProfileSwitch({ active, profiles, onPick }: MapProfileSwitchP
         ref={trigger}
         type="button"
         className={`profile-switch-trigger map-control has-tip${open ? ' open' : ''}`}
-        aria-label={`Map profile: ${current?.label ?? 'Choose'}`}
+        aria-label={`Map profile: ${current.label}`}
         aria-expanded={open}
         aria-haspopup="true"
         data-tip="Change map profile"
         onClick={() => setOpen((value) => !value)}
       >
-        {CurrentIcon && <CurrentIcon size={20} />}
-        <span className="profile-switch-label">{current?.label}</span>
+        <CurrentIcon size={20} />
+        <span className="profile-switch-label">{current.label}</span>
         <ChevronIcon className="profile-switch-chevron" size={16} />
       </button>
       {open && (
-        <div
-          ref={menu}
-          className="profile-switch-menu map-popover"
-          role="radiogroup"
-          aria-label="Map profile"
-          onKeyDown={onMenuKeyDown}
-        >
-          {profiles.map((profile) => {
-            const selected = profile.id === active;
-            const Icon = mapProfileIcon(profile.id);
-            return (
-              <button
-                key={profile.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                tabIndex={selected ? 0 : -1}
-                className={`profile-switch-item map-popover-item${selected ? ' profile-switch-item-on' : ''}`}
-                onClick={() => {
-                  onPick(profile.id);
-                  close();
-                }}
-              >
-                <Icon size={20} />
-                <span>{profile.label}</span>
-                {selected && <CheckIcon className="profile-switch-check" size={18} />}
-              </button>
-            );
-          })}
+        <div ref={menu} className="profile-switch-menu map-popover">
+          <div className="profile-switch-heading" id="profile-switch-heading">
+            Map profiles
+          </div>
+          <div role="radiogroup" aria-label="Map profile" onKeyDown={onMenuKeyDown}>
+            {profiles.map((profile) => {
+              const selected = profile.id === active;
+              const Icon = mapProfileIcon(profile.icon);
+              return (
+                <button
+                  key={profile.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  tabIndex={selected ? 0 : -1}
+                  className={`profile-switch-item map-popover-item${selected ? ' profile-switch-item-on' : ''}`}
+                  onClick={() => {
+                    onPick(profile.id);
+                    close();
+                  }}
+                >
+                  <Icon size={20} />
+                  <span>{profile.label}</span>
+                  {selected && <CheckIcon className="profile-switch-check" size={18} />}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            className="profile-switch-customize map-popover-item"
+            onClick={() => {
+              setOpen(false);
+              onCustomize();
+            }}
+          >
+            <SlidersIcon size={18} />
+            <span>Customise profiles</span>
+            <ChevronIcon className="profile-switch-customize-chevron" size={16} />
+          </button>
         </div>
       )}
     </div>

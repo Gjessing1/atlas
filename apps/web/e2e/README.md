@@ -34,7 +34,10 @@ Stop the server afterwards — by its PID from `ss -ltnp 'sport = :3199'` — be
 Locator traps (v0.222.0):
 
 - **Layer rows are `role="switch"`**, not buttons: `getByRole('switch', { name: 'Lake depth' })`.
-  A layer that is already on moves to Active and is hidden from its category until switched off.
+  Since v0.278.0 the quick switcher opens on Active layers plus one **button per category**
+  (`getByRole('button', { name: /^Terrain/ })` — its name gains `, N on`); a layer's switch exists
+  only inside its open category, under Active, or in search results. The search field is always
+  there (`searchbox` named `Search layers`), and a non-empty query replaces the Active list.
 - **The place card's icon buttons are named by `aria-label`, not by their visible text.** Two
   buttons both _read_ "Nearby"; their names are "Photos nearby" and "Nearby places". Edit, Share
   and Weather are icon-only with those names.
@@ -61,7 +64,7 @@ Locator traps (v0.222.0):
 
 - **Activity profiles are a dropdown since 2026-10-06 (`df662f4`), not a radio row.** Their
   `radio` rows exist only while the switcher is open, so `getByRole('radio', { name: 'Hike' })`
-  on a closed map waits out the 60 s timeout. Use `pickProfile(page, 'Hike')` from `helpers.ts`.
+  on a closed map waits out the 60 s timeout. Use `pickProfile(page, 'Hike & Run')` from `helpers.ts`.
   Eight `core.spec.ts` tests sat broken this way until v0.261.0 because nobody ran that spec.
 - **Settings covers the bottom-right control column** (it always has: both are anchored right).
   A test that needs the profile or layer switcher with a drawer open must use Collections, on the
@@ -182,5 +185,5 @@ Review locator trap (2026-11-13): the search input is `type="search"`, whose imp
 `searchbox`, not `textbox`. Use its accessible label (`Search places`) in review steps.
 
 The quick layer menu can extend above a short viewport. Its unfiltered capture shows the
-original layout. Filtered recipes activate **Search layers** with Enter so they can capture
-the search and active-layer states even when the button is clipped.
+original layout. Filtered recipes fill the always-visible **Search layers** field, then clear it
+before checking the Active list, which a non-empty query replaces with results.

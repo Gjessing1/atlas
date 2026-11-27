@@ -3,8 +3,13 @@ import {
   fmtDistanceM,
   isImageryPack,
   layersForProfile,
+  mapProfile,
+  MAP_PROFILE_ICONS,
   MAP_PROFILES,
+  MAX_CUSTOM_PROFILES,
   MAX_NAV_WIDGETS,
+  MAX_PROFILE_LABEL,
+  type MapProfileIcon,
   NAV_WIDGETS,
   packFileEntries,
   settingsSectionsFor,
@@ -33,6 +38,7 @@ import { formatLogDuration } from '@atlas/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -61,7 +67,7 @@ import { JS_VERSION, useOtaUpdate } from '../update/useOtaUpdate';
 import { BottomSheet } from './BottomSheet';
 import { ChevronLeftIcon, ChevronRightIcon } from './icons';
 import { LayersContent } from './LayersSheet';
-import { MAP_PROFILE_ICON } from './modeIcons';
+import { mapProfileIcon } from './modeIcons';
 import { theme } from './theme';
 
 const STATUS_LABEL: Record<SyncState['status'], string> = {
@@ -1081,42 +1087,200 @@ function MapStyleSection({ editor }: { editor: MapStyleEditorController }) {
   );
 }
 
+/** Name, icon and — while creating — the profile it works like. */
+function ProfileIdentityForm({
+  initialLabel,
+  initialIcon,
+  base,
+  onBaseChange,
+  submitLabel,
+  onSubmit,
+  onCancel,
+  testPrefix,
+}: {
+  initialLabel: string;
+  initialIcon: MapProfileIcon;
+  base?: string;
+  onBaseChange?: (base: string) => void;
+  submitLabel: string;
+  onSubmit: (label: string, icon: MapProfileIcon) => void;
+  onCancel: () => void;
+  testPrefix: string;
+}) {
+  const [label, setLabel] = useState(initialLabel);
+  const [icon, setIcon] = useState<MapProfileIcon>(initialIcon);
+  return (
+    <View style={styles.profileForm}>
+      <TextInput
+        style={styles.input}
+        value={label}
+        onChangeText={setLabel}
+        maxLength={MAX_PROFILE_LABEL}
+        placeholder="Name, e.g. Trail run"
+        placeholderTextColor={theme.textMuted}
+        testID={`${testPrefix}-name`}
+      />
+      {base !== undefined && onBaseChange ? (
+        <>
+          <Text style={styles.muted}>Works like</Text>
+          <View style={styles.profileLayers}>
+            {MAP_PROFILES.map((profile) => {
+              const on = profile.id === base;
+              return (
+                <Pressable
+                  key={profile.id}
+                  style={[styles.profileLayer, on && styles.profileLayerOn]}
+                  onPress={() => {
+                    onBaseChange(profile.id);
+                    setIcon(profile.icon);
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  testID={`${testPrefix}-base-${profile.id}`}
+                >
+                  <Text style={[styles.themeOptionText, on && styles.themeOptionTextOn]}>
+                    {profile.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
+      ) : null}
+      <Text style={styles.muted}>Icon</Text>
+      <View style={styles.profileIcons}>
+        {MAP_PROFILE_ICONS.map((key) => {
+          const Icon = mapProfileIcon(key);
+          const on = key === icon;
+          return (
+            <Pressable
+              key={key}
+              style={[styles.profileIcon, on && styles.profileLayerOn]}
+              onPress={() => setIcon(key)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={`Icon: ${key}`}
+              testID={`${testPrefix}-icon-${key}`}
+            >
+              <Icon color={on ? theme.accent : theme.icon} size={20} />
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={styles.buttonRow}>
+        <Pressable
+          style={[styles.button, !label.trim() && styles.buttonDisabled]}
+          disabled={!label.trim()}
+          onPress={() => onSubmit(label, icon)}
+          testID={`${testPrefix}-save`}
+        >
+          <Text style={styles.buttonText}>{submitLabel}</Text>
+        </Pressable>
+        <Pressable style={[styles.button, styles.buttonQuiet]} onPress={onCancel}>
+          <Text style={styles.buttonQuietText}>Cancel</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 function ProfileSection({
   preferences,
   overlays,
+  activeProfileId,
+  onPickProfile,
 }: {
   preferences: MapProfilePreferencesController;
   overlays: OverlaysController;
+  activeProfileId: string;
+  onPickProfile: (id: string) => void;
 }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [newBase, setNewBase] = useState('hike');
+  const all = preferences.profiles;
+
+  // Match the device-local quick state to a profile's defaults, so a reset
+  // shows at once instead of waiting for the next profile switch.
+  const applyDefaults = (profileId: string) => {
+    const defaults = new Set(mapProfile(profileId).defaultLayers ?? []);
+    for (const layer of layersForProfile(overlays.allCatalog, profileId)) {
+      overlays.setProfileOn(profileId, layer.id, defaults.has(layer.id));
+    }
+  };
+
   return (
     <View>
       <Text style={styles.muted}>
-        Choose the activities in the map switcher and the layers each one prefers. These choices
-        sync with your account; quick layer changes stay on this device.
+        Order the map switcher, hide the activities you never use, make profiles of your own and
+        choose the layers each one starts with. These choices sync with your account; quick layer
+        changes stay on this device.
       </Text>
-      {MAP_PROFILES.map((profile) => {
-        const Icon = MAP_PROFILE_ICON[profile.id]!;
+      {all.map((profile, index) => {
+        const Icon = mapProfileIcon(profile.icon);
         const visible = preferences.value.visible.includes(profile.id);
         const onlyVisible = visible && preferences.value.visible.length === 1;
         const preferred = new Set(preferences.preferredLayers(profile.id));
         const offered = layersForProfile(overlays.allCatalog, profile.id);
+        const base = mapProfile(profile.base);
         return (
           <View style={styles.profileCard} key={profile.id}>
             <View style={styles.profileHead}>
-              <View style={styles.profileName}>
+              <View style={[styles.profileName, !visible && styles.profileNameHidden]}>
                 <Icon color={theme.icon} size={21} />
-                <Text style={styles.rowText}>{profile.label}</Text>
+                <View style={styles.profileNameText}>
+                  <Text style={styles.rowText} numberOfLines={1}>
+                    {profile.label}
+                  </Text>
+                  {profile.custom ? <Text style={styles.muted}>Like {base.label}</Text> : null}
+                </View>
               </View>
-              <View style={styles.profileVisible}>
-                <Text style={styles.muted}>Quick switcher</Text>
-                <Switch
-                  value={visible}
-                  disabled={onlyVisible}
-                  onValueChange={(on) => preferences.setVisible(profile.id, on)}
-                  testID={`profile-visible-${profile.id}`}
-                />
+              <View style={styles.profileOrder}>
+                <Pressable
+                  style={[styles.profileOrderButton, index === 0 && styles.buttonDisabled]}
+                  disabled={index === 0}
+                  onPress={() => preferences.move(profile.id, -1)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Move ${profile.label} up`}
+                  testID={`profile-up-${profile.id}`}
+                >
+                  <Text style={styles.profileOrderGlyph}>↑</Text>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.profileOrderButton,
+                    index === all.length - 1 && styles.buttonDisabled,
+                  ]}
+                  disabled={index === all.length - 1}
+                  onPress={() => preferences.move(profile.id, 1)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Move ${profile.label} down`}
+                  testID={`profile-down-${profile.id}`}
+                >
+                  <Text style={styles.profileOrderGlyph}>↓</Text>
+                </Pressable>
               </View>
+              <Switch
+                value={visible}
+                disabled={onlyVisible}
+                onValueChange={(on) => preferences.setVisible(profile.id, on)}
+                accessibilityLabel={`Show ${profile.label} in the map switcher`}
+                testID={`profile-visible-${profile.id}`}
+              />
             </View>
+            {editing === profile.id && profile.custom ? (
+              <ProfileIdentityForm
+                initialLabel={profile.label}
+                initialIcon={profile.icon}
+                submitLabel="Save"
+                onSubmit={(label, icon) => {
+                  preferences.updateCustom(profile.id, { label, icon });
+                  setEditing(null);
+                }}
+                onCancel={() => setEditing(null)}
+                testPrefix={`profile-edit-${profile.id}`}
+              />
+            ) : null}
             <View style={styles.profileLayers}>
               {offered.map((layer) => {
                 const on = preferred.has(layer.id);
@@ -1143,23 +1307,117 @@ function ProfileSection({
                 );
               })}
             </View>
+            <View style={styles.profileActions}>
+              <Pressable
+                disabled={!preferences.customizedLayers(profile.id)}
+                onPress={() => {
+                  applyDefaults(profile.id);
+                  preferences.resetProfile(profile.id);
+                }}
+                accessibilityRole="button"
+                testID={`profile-reset-${profile.id}`}
+              >
+                <Text
+                  style={[
+                    styles.profileAction,
+                    !preferences.customizedLayers(profile.id) && styles.profileActionOff,
+                  ]}
+                >
+                  Reset to defaults
+                </Text>
+              </Pressable>
+              {profile.custom ? (
+                <>
+                  <Pressable
+                    onPress={() => setEditing(editing === profile.id ? null : profile.id)}
+                    accessibilityRole="button"
+                    testID={`profile-rename-${profile.id}`}
+                  >
+                    <Text style={styles.profileAction}>Rename or change icon</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() =>
+                      Alert.alert('Delete profile', `Delete the profile “${profile.label}”?`, [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Delete',
+                          style: 'destructive',
+                          onPress: () => {
+                            if (activeProfileId === profile.id) onPickProfile(profile.base);
+                            preferences.deleteCustom(profile.id);
+                          },
+                        },
+                      ])
+                    }
+                    accessibilityRole="button"
+                    testID={`profile-delete-${profile.id}`}
+                  >
+                    <Text style={[styles.profileAction, styles.profileActionDanger]}>Delete</Text>
+                  </Pressable>
+                </>
+              ) : null}
+            </View>
           </View>
         );
       })}
+      {creating ? (
+        <View style={styles.profileCard}>
+          <Text style={styles.rowText}>New profile</Text>
+          <Text style={styles.muted}>
+            A profile of your own borrows the map, layers and travel mode of the one it works like;
+            you choose its name, icon and starting layers.
+          </Text>
+          <ProfileIdentityForm
+            initialLabel=""
+            initialIcon={mapProfile(newBase).icon}
+            base={newBase}
+            onBaseChange={setNewBase}
+            submitLabel="Create profile"
+            onSubmit={(label, icon) => {
+              preferences.createCustom({ label, icon, base: newBase });
+              setCreating(false);
+            }}
+            onCancel={() => setCreating(false)}
+            testPrefix="profile-new"
+          />
+        </View>
+      ) : null}
       <View style={styles.buttonRow}>
+        {!creating ? (
+          <Pressable
+            style={[
+              styles.button,
+              preferences.value.custom.length >= MAX_CUSTOM_PROFILES && styles.buttonDisabled,
+            ]}
+            disabled={preferences.value.custom.length >= MAX_CUSTOM_PROFILES}
+            onPress={() => setCreating(true)}
+            testID="profile-new"
+          >
+            <Text style={styles.buttonText}>New profile</Text>
+          </Pressable>
+        ) : null}
         <Pressable
           style={[styles.button, styles.buttonQuiet]}
           onPress={() => {
-            for (const profile of MAP_PROFILES) {
-              const defaults = new Set(profile.defaultLayers ?? []);
-              for (const layer of layersForProfile(overlays.allCatalog, profile.id)) {
-                overlays.setProfileOn(profile.id, layer.id, defaults.has(layer.id));
+            const resetAll = () => {
+              for (const profile of all) applyDefaults(profile.id);
+              if (preferences.value.custom.some((custom) => custom.id === activeProfileId)) {
+                onPickProfile(mapProfile(activeProfileId).id);
               }
+              preferences.reset();
+            };
+            if (preferences.value.custom.length === 0) {
+              resetAll();
+              return;
             }
-            preferences.reset();
+            Alert.alert('Reset every profile', 'Your own profiles will be deleted.', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Reset', style: 'destructive', onPress: resetAll },
+            ]);
           }}
+          testID="profile-reset-all"
         >
-          <Text style={styles.buttonQuietText}>Reset profile layout</Text>
+          <Text style={styles.buttonQuietText}>Reset all profiles</Text>
         </Pressable>
       </View>
     </View>
@@ -1595,6 +1853,8 @@ export function SettingsSheet({
   mapStyleEditor,
   overlays,
   profilePreferences,
+  activeProfileId,
+  onPickProfile,
   navPrefs,
   vehicle,
   transitPreferences,
@@ -1624,6 +1884,8 @@ export function SettingsSheet({
   mapStyleEditor: MapStyleEditorController;
   overlays: OverlaysController;
   profilePreferences: MapProfilePreferencesController;
+  activeProfileId: string;
+  onPickProfile: (id: string) => void;
   navPrefs: NavPrefsController;
   vehicle: VehicleProfileController;
   transitPreferences: TransitPreferencesController;
@@ -1725,7 +1987,12 @@ export function SettingsSheet({
         {section === 'layers' ? <LayersContent overlays={overlays} /> : null}
         {section === 'tiles' ? <TilesSection tiles={tiles} /> : null}
         {section === 'profiles' ? (
-          <ProfileSection preferences={profilePreferences} overlays={overlays} />
+          <ProfileSection
+            preferences={profilePreferences}
+            overlays={overlays}
+            activeProfileId={activeProfileId}
+            onPickProfile={onPickProfile}
+          />
         ) : null}
         {section === 'navigation' ? (
           <>
@@ -2170,7 +2437,35 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  profileName: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  profileName: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  profileNameHidden: { opacity: 0.5 },
+  profileNameText: { flex: 1, minWidth: 0 },
+  profileOrder: { flexDirection: 'row', gap: 4 },
+  profileOrderButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.surfaceMuted,
+  },
+  profileOrderGlyph: { color: theme.text, fontSize: 16, fontWeight: '700' },
+  profileActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 10 },
+  profileAction: { color: theme.accent, fontWeight: '600', fontSize: 14 },
+  profileActionOff: { color: theme.textMuted },
+  profileActionDanger: { color: theme.danger },
+  profileForm: { marginTop: 10, gap: 6 },
+  profileIcons: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  profileIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: theme.border,
+    backgroundColor: theme.surfaceMuted,
+  },
   profileVisible: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   profileLayers: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
   profileLayer: {

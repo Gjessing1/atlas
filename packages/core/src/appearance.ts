@@ -1,4 +1,5 @@
 import type { PoiCategoryId } from './poi.js';
+import { baseProfileId, canonicalProfileId } from './profiles.js';
 
 /** A per-device UI preference; `system` follows the operating system live. */
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -500,7 +501,7 @@ function tuneBrunnel(layer: StyleLayer, dark: boolean): void {
  * changes the plan. Drive/Explore/Ski deliberately stay out of it — surface is
  * noise on a car map, and Ski's own winter palette owns those colours.
  */
-const SURFACE_AWARE_PROFILES = ['run', 'hike', 'fishhunt', 'bike'];
+const SURFACE_AWARE_PROFILES = ['hike', 'fishhunt', 'bike'];
 
 /**
  * Profiles that ask "can I actually get through here?" — a gate across a forest
@@ -1258,17 +1259,14 @@ export function applyMapAppearance(template: string, appearance: MapAppearance):
   // Profiles with bespoke cartography. An unknown stored id falls back to
   // `neutral` — the untouched restrained base, which is what a general preset
   // wants (roads and terrain fully visible).
-  const profile = [
-    'drive',
-    'bike',
-    'hike',
-    'ski',
-    'run',
-    'explore',
-    'fishhunt',
-    'curiosities',
-  ].includes(appearance.profile)
-    ? appearance.profile
+  // A custom profile draws as its base, and the retired Run as Hike & Run.
+  const requested = canonicalProfileId(appearance.profile)
+    ? baseProfileId(appearance.profile)
+    : appearance.profile;
+  const profile = ['drive', 'bike', 'hike', 'ski', 'explore', 'fishhunt', 'curiosities'].includes(
+    requested,
+  )
+    ? requested
     : 'neutral';
   const wantsBarriers = BARRIER_PROFILES.includes(profile);
   const wantsPoi = appearance.poi !== false;
@@ -1292,15 +1290,13 @@ export function applyMapAppearance(template: string, appearance: MapAppearance):
   // a bridge's path casing has to be widened by the same factor as the path it
   // carries, or the deck stops containing the line.
   const pathWidthFactor =
-    profile === 'run'
-      ? 1.4
-      : profile === 'hike' || profile === 'bike'
-        ? 1.22
-        : profile === 'fishhunt'
-          ? 1.15
-          : profile === 'explore'
-            ? 1.12
-            : 1;
+    profile === 'hike' || profile === 'bike'
+      ? 1.22
+      : profile === 'fishhunt'
+        ? 1.15
+        : profile === 'explore'
+          ? 1.12
+          : 1;
   // The base style's own POI layer, used as the template for the outdoor-POI
   // clone and for the barrier layer's source binding — so the source name and
   // the whole icon/text layout come from the style rather than being restated
@@ -1336,14 +1332,13 @@ export function applyMapAppearance(template: string, appearance: MapAppearance):
       ]);
       paint(layer, 'line-dasharray', [2, 1.35]);
       paint(layer, 'line-opacity', profile === 'drive' ? 0.46 : 0.95);
-      // Run leans harder on the foot network than Hike, and reveals it as early.
       if (pathWidthFactor !== 1) multiplyPaint(layer, 'line-width', pathWidthFactor);
-      if (profile === 'hike' || profile === 'run')
-        layer.minzoom = Math.min(layer.minzoom ?? 14, 12);
+      if (profile === 'hike') layer.minzoom = Math.min(layer.minzoom ?? 14, 12);
 
-      // Stairs are a genuine hazard/landmark on a run — split them off the shared
-      // path layer with a tight crosshatch dash once the width is decided.
-      if (profile === 'run') {
+      // Stairs are a genuine hazard/landmark on foot, at a run's pace above all
+      // — split them off the shared path layer with a tight crosshatch dash once
+      // the width is decided.
+      if (profile === 'hike') {
         const stairs = JSON.parse(JSON.stringify(layer)) as StyleLayer;
         stairs.id = `atlas-${layer.id}-stairs`;
         stairs.filter = layer.filter
@@ -1379,7 +1374,6 @@ export function applyMapAppearance(template: string, appearance: MapAppearance):
         ),
       );
       if (profile === 'hike' || profile === 'bike') multiplyPaint(layer, 'line-width', 1.12);
-      if (profile === 'run') multiplyPaint(layer, 'line-width', 1.2);
       if (profile === 'fishhunt') {
         // The forest road *is* the network here — it is how you get to the
         // water, so it is revealed as early as the paths and drawn heaviest.
@@ -1415,10 +1409,6 @@ export function applyMapAppearance(template: string, appearance: MapAppearance):
       }
     } else if (profile === 'bike' && /path_pedestrian$/.test(layer.id)) {
       paint(layer, 'line-color', dark ? '#65c5bd' : '#227b75');
-    } else if (profile === 'run') {
-      // Foot network already emphasized above; here we mildly recede the car
-      // roads it crosses so the run reads as the primary line.
-      if (isCarRoad(layer)) paint(layer, 'line-opacity', 0.72);
     } else if (profile === 'fishhunt') {
       // Wilderness access map: the forest-road network (widened above) and the
       // water carry it, so the through-roads recede a little and the urban POI

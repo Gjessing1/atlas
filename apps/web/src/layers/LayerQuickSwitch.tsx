@@ -1,6 +1,6 @@
-import { groupLayerCatalog, searchLayerGroups, type LayerMeta } from '@atlas/core';
-import { useMemo, useRef, useState } from 'react';
-import { LayersIcon, SearchIcon } from '../icons.js';
+import { groupLayerCatalog, searchLayerGroups, type LayerGroup, type LayerMeta } from '@atlas/core';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronIcon, CloseIcon, LayerGroupIcon, LayersIcon, SearchIcon } from '../icons.js';
 import type { LayerCatalog } from './useLayerCatalog.js';
 import { useDismiss } from '../useDismiss.js';
 
@@ -20,52 +20,96 @@ function variantLabel(layers: LayerCatalog, meta: LayerMeta): string | null {
   return labels.length > 0 ? labels.join(' · ') : null;
 }
 
+/** One switchable row: title, the variant it is set to, a zoom hint, the switch. */
+function LayerRow({
+  layers,
+  meta,
+  mapZoom,
+}: {
+  layers: LayerCatalog;
+  meta: LayerMeta;
+  mapZoom: number;
+}) {
+  const on = layers.isOn(meta.id);
+  // "Blank ≠ broken": say so before the user turns it on and sees nothing.
+  const tooLowZoom = meta.minzoom !== undefined && mapZoom < meta.minzoom;
+  const variant = on ? variantLabel(layers, meta) : null;
+  return (
+    <button
+      type="button"
+      className={`layer-switch-item${on ? ' layer-switch-item-on' : ''}`}
+      role="switch"
+      aria-checked={on}
+      aria-label={meta.title}
+      onClick={() => layers.toggle(meta.id)}
+    >
+      <span className="layer-switch-label">
+        {meta.title}
+        {variant && <span className="layer-switch-variant">{variant}</span>}
+      </span>
+      {on && tooLowZoom && (
+        <span className="layer-switch-hint" title={`Zoom in to z${meta.minzoom}+`}>
+          z{meta.minzoom}+
+        </span>
+      )}
+      <span
+        className={`layer-switch-control${on ? ' layer-switch-control-on' : ''}`}
+        aria-hidden="true"
+      />
+    </button>
+  );
+}
+
 /**
  * Map-corner overlay switcher: one tap to turn a layer on or off without
- * opening the Collections sidebar. Deliberately a *switcher*, not a second panel —
- * opacity, descriptions, source links and the variant chips stay in LayersPanel,
- * which this points at. Shares the same catalog state, so the two never disagree.
+ * opening the Collections sidebar. Deliberately a *switcher*, not a second
+ * panel — opacity, descriptions, source links and the variant chips stay in
+ * LayersPanel. Shares the same catalog state, so the two never disagree.
  *
- * Grouped under the same headings as that panel (and in the same profile-first
- * order), because a flat list stops being scannable at the length Curiosities
- * reaches: eleven rows with no headings, opening on the general-purpose layers.
- * A layer that has variants shows the one it is set to rather than a chip row —
- * the switcher says what is on, the panel changes it, and the filter control
- * above changes it without leaving the map.
+ * Three levels, the same on Android (MapActivityControls):
  *
- * The basemap sits at the foot of the list, below a rule: it is not one of the
- * overlays, it is the map they are drawn on, and switching it off is what makes
- * a scanned 1826 sheet or any raster with holes readable — today's coloured land
- * fills those holes and the eye takes it for part of the old survey.
+ * - **Active layers** first, with how many are on — what the map is showing
+ *   is the question the switcher is opened for most often.
+ * - **All layers** as one row per category (the `groupLayerCatalog` headings,
+ *   the profile's own first), each opening its layers. A flat list of every
+ *   switch reached thirty rows in Curiosities and had to scroll to find
+ *   anything; categories keep the first screen short and the same every time.
+ * - **Search** across the profile's whole catalog, always in view, for when
+ *   you know the name and not the category.
+ *
+ * Points of interest and the base map sit at the foot below a rule: not
+ * overlays, but the map they are drawn on — switching the base map off is what
+ * makes a scanned 1826 sheet or any raster with holes readable.
  */
 export function LayerQuickSwitch({ layers, mapZoom }: LayerQuickSwitchProps) {
   const [open, setOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
 
-  useDismiss(open, rootRef, () => setOpen(false));
+  const close = () => {
+    setOpen(false);
+    setQuery('');
+    setCategory(null);
+  };
+  useDismiss(open, rootRef, close);
 
   const groups = useMemo(
     () => groupLayerCatalog(layers.catalog, layers.profileId),
     [layers.catalog, layers.profileId],
   );
-  const searching = query.trim().length > 0;
-  const visibleGroups = useMemo(() => searchLayerGroups(groups, query), [groups, query]);
-  const activeLayers = layers.catalog.filter((meta) => layers.isOn(meta.id));
-  const visibleIds = new Set(visibleGroups.flatMap((group) => group.layers.map((meta) => meta.id)));
-  const visibleActiveLayers = searching
-    ? activeLayers.filter((meta) => visibleIds.has(meta.id))
-    : activeLayers;
-  const availableGroups = visibleGroups
-    .map((group) => ({
-      ...group,
-      layers: group.layers.filter((meta) => !layers.isOn(meta.id)),
-    }))
-    .filter((group) => group.layers.length > 0);
+  // A profile switch can take the open category's heading away.
+  useEffect(() => {
+    if (category && !groups.some((group) => group.name === category)) setCategory(null);
+  }, [category, groups]);
 
   if (layers.catalog.length === 0) return null;
 
+  const searching = query.trim().length > 0;
+  const results = searching ? searchLayerGroups(groups, query) : [];
+  const activeLayers = layers.catalog.filter((meta) => layers.isOn(meta.id));
+  const openGroup: LayerGroup | undefined = groups.find((group) => group.name === category);
   const activeCount = layers.overlays.length + (layers.poiOn ? 1 : 0);
 
   return (
@@ -76,81 +120,97 @@ export function LayerQuickSwitch({ layers, mapZoom }: LayerQuickSwitchProps) {
             <strong>Layers</strong>
             <button
               type="button"
-              className="layer-search-toggle"
-              aria-label="Search layers"
-              aria-expanded={searchOpen}
+              className="layer-switch-close"
+              aria-label="Close layers"
               onClick={() => {
-                setSearchOpen((value) => !value);
-                if (searchOpen) setQuery('');
+                close();
+                toggleRef.current?.focus();
               }}
             >
-              <SearchIcon size={18} />
+              <CloseIcon size={18} />
             </button>
           </div>
-          {searchOpen && (
+          <label className="layer-search-field">
+            <SearchIcon size={16} />
             <input
               className="layer-search"
               type="search"
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
-              placeholder="Search layers"
-              aria-label="Search available layers"
-              autoFocus
+              placeholder="Search layers…"
+              aria-label="Search layers"
             />
-          )}
-          {visibleActiveLayers.length > 0 && (
-            <div className="layer-switch-group layer-switch-active">
-              <div className="layer-switch-heading">Active</div>
-              {visibleActiveLayers.map((meta) => (
-                <button
-                  key={`active-${meta.id}`}
-                  type="button"
-                  className="layer-switch-item layer-switch-item-on"
-                  role="switch"
-                  aria-checked="true"
-                  onClick={() => layers.toggle(meta.id)}
-                >
-                  <span className="layer-switch-label">{meta.title}</span>
-                  <span className="layer-switch-control" aria-hidden="true" />
-                </button>
+          </label>
+
+          {searching ? (
+            <>
+              {results.map((group) => (
+                <div key={group.name} className="layer-switch-group">
+                  <div className="layer-switch-heading">{group.name}</div>
+                  {group.layers.map((meta) => (
+                    <LayerRow key={meta.id} layers={layers} meta={meta} mapZoom={mapZoom} />
+                  ))}
+                </div>
+              ))}
+              {results.length === 0 && <p className="layer-switch-empty">No layers match.</p>}
+            </>
+          ) : openGroup ? (
+            <div className="layer-switch-group layer-switch-category-open">
+              <button
+                type="button"
+                className="layer-switch-back"
+                onClick={() => setCategory(null)}
+                aria-label={`Back to all layers from ${openGroup.name}`}
+              >
+                <ChevronIcon className="layer-switch-back-chevron" size={16} />
+                <LayerGroupIcon group={openGroup.name} size={18} />
+                <span>{openGroup.name}</span>
+              </button>
+              {openGroup.layers.map((meta) => (
+                <LayerRow key={meta.id} layers={layers} meta={meta} mapZoom={mapZoom} />
               ))}
             </div>
+          ) : (
+            <>
+              <div className="layer-switch-group layer-switch-active">
+                <div className="layer-switch-heading layer-switch-heading-row">
+                  <span>Active layers</span>
+                  <span className="layer-switch-heading-count">
+                    {activeLayers.length > 0 ? `${activeLayers.length} enabled` : 'None'}
+                  </span>
+                </div>
+                {activeLayers.map((meta) => (
+                  <LayerRow
+                    key={`active-${meta.id}`}
+                    layers={layers}
+                    meta={meta}
+                    mapZoom={mapZoom}
+                  />
+                ))}
+              </div>
+              <div className="layer-switch-group layer-switch-categories">
+                <div className="layer-switch-heading">All layers</div>
+                {groups.map((group) => {
+                  const on = group.layers.filter((meta) => layers.isOn(meta.id)).length;
+                  return (
+                    <button
+                      key={group.name}
+                      type="button"
+                      className="layer-switch-item layer-switch-category"
+                      onClick={() => setCategory(group.name)}
+                      aria-label={on > 0 ? `${group.name}, ${on} on` : group.name}
+                    >
+                      <LayerGroupIcon group={group.name} size={18} />
+                      <span className="layer-switch-label">{group.name}</span>
+                      {on > 0 && <span className="layer-switch-category-count">{on}</span>}
+                      <ChevronIcon className="layer-switch-category-chevron" size={16} />
+                    </button>
+                  );
+                })}
+              </div>
+            </>
           )}
-          {availableGroups.map((group) => (
-            <div key={group.name} className="layer-switch-group">
-              <div className="layer-switch-heading">{group.name}</div>
-              {group.layers.map((meta) => {
-                const on = layers.isOn(meta.id);
-                // "Blank ≠ broken": say so before the user turns it on and sees nothing.
-                const tooLowZoom = meta.minzoom !== undefined && mapZoom < meta.minzoom;
-                const variant = on ? variantLabel(layers, meta) : null;
-                return (
-                  <button
-                    key={meta.id}
-                    type="button"
-                    className={`layer-switch-item${on ? ' layer-switch-item-on' : ''}`}
-                    role="switch"
-                    aria-checked={on}
-                    onClick={() => layers.toggle(meta.id)}
-                  >
-                    <span className="layer-switch-label">
-                      {meta.title}
-                      {variant && <span className="layer-switch-variant">{variant}</span>}
-                    </span>
-                    {on && tooLowZoom && (
-                      <span className="layer-switch-hint" title={`Zoom in to z${meta.minzoom}+`}>
-                        z{meta.minzoom}+
-                      </span>
-                    )}
-                    <span
-                      className={`layer-switch-control${on ? ' layer-switch-control-on' : ''}`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+
           <div className="layer-switch-group layer-switch-base">
             <button
               type="button"
@@ -160,6 +220,7 @@ export function LayerQuickSwitch({ layers, mapZoom }: LayerQuickSwitchProps) {
               onClick={() => layers.setPoiOn(!layers.poiOn)}
               title="Show points of interest and category filters"
             >
+              <LayerGroupIcon group="points of interest" size={18} />
               <span className="layer-switch-label">Points of interest</span>
               <span
                 className={`layer-switch-control${layers.poiOn ? ' layer-switch-control-on' : ''}`}
@@ -174,6 +235,7 @@ export function LayerQuickSwitch({ layers, mapZoom }: LayerQuickSwitchProps) {
               onClick={() => layers.setBasemapOn(!layers.basemapOn)}
               title="Draw the ordinary map under the overlays"
             >
+              <LayerGroupIcon group="base map" size={18} />
               <span className="layer-switch-label">Base map</span>
               <span
                 className={`layer-switch-control${layers.basemapOn ? ' layer-switch-control-on' : ''}`}
@@ -184,12 +246,13 @@ export function LayerQuickSwitch({ layers, mapZoom }: LayerQuickSwitchProps) {
         </div>
       )}
       <button
+        ref={toggleRef}
         type="button"
         className={`layer-switch-toggle map-control has-tip${activeCount > 0 ? ' layer-switch-toggle-on' : ''}${open ? ' open' : ''}`}
         aria-expanded={open}
         aria-label={activeCount > 0 ? `Map layers (${activeCount} on)` : 'Map layers'}
         data-tip="Map layers"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => (open ? close() : setOpen(true))}
       >
         <LayersIcon size={18} />
         {activeCount > 0 && <span className="layer-switch-count">{activeCount}</span>}

@@ -31,18 +31,32 @@ test('settings areas own layers and profile layout while map controls stay in on
 
   await grid.getByRole('button', { name: 'Map layers' }).click();
   const quickLayers = page.getByRole('group', { name: 'Map layers' });
-  const terrainLayers = quickLayers.locator('.layer-switch-group').filter({ hasText: 'Terrain' });
-  await terrainLayers.getByRole('switch', { name: 'Hillshade' }).click();
-  await expect(
-    quickLayers.locator('.layer-switch-active').getByRole('switch', { name: 'Hillshade' }),
-  ).toHaveCount(1);
-  await expect(terrainLayers.getByRole('switch', { name: 'Hillshade' })).toHaveCount(0);
-  await quickLayers
-    .locator('.layer-switch-active')
-    .getByRole('switch', { name: 'Hillshade' })
-    .click();
-  await expect(terrainLayers.getByRole('switch', { name: 'Hillshade' })).toHaveCount(1);
-  await grid.getByRole('button', { name: 'Map layers' }).click();
+  const active = quickLayers.locator('.layer-switch-active');
+  await expect(active).toContainText('None');
+  // Layers live behind their category; the first screen is the active list
+  // and one row per category.
+  await quickLayers.getByRole('button', { name: /^Terrain/ }).click();
+  await quickLayers.getByRole('switch', { name: 'Hillshade' }).click();
+  await expect(quickLayers.getByRole('switch', { name: 'Hillshade' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await quickLayers.getByRole('button', { name: /^Back to all layers/ }).click();
+  await expect(active).toContainText('1 enabled');
+  await expect(quickLayers.getByRole('button', { name: 'Terrain, 1 on' })).toBeVisible();
+  // An active layer's switch must *look* on, not only say so to a screen reader.
+  await expect(active.getByRole('switch', { name: 'Hillshade' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await expect(active.locator('.layer-switch-control-on')).toHaveCount(1);
+  await active.getByRole('switch', { name: 'Hillshade' }).click();
+  await expect(active.getByRole('switch', { name: 'Hillshade' })).toHaveCount(0);
+  // Search reaches a layer without knowing its category.
+  await quickLayers.getByRole('searchbox', { name: 'Search layers' }).fill('hillsh');
+  await expect(quickLayers.getByRole('switch', { name: 'Hillshade' })).toHaveCount(1);
+  await quickLayers.getByRole('button', { name: 'Close layers' }).click();
+  await expect(quickLayers).toHaveCount(0);
 
   const cells = await Promise.all(
     ['.profile-switch', '.layer-switch', '.map-zoom-controls', '.map-locate-control'].map(

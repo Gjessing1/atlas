@@ -195,23 +195,22 @@ export function createDevice(serial) {
     }
     throw new Error(`Cannot reach ${id} inside ${container}`);
   }
-  async function quickLayer(id) {
-    const activeId = `layer-quick-active-${id}`;
-    const availableId = `layer-quick-${id}`;
-    await waitFor('layer-quick-search-toggle');
-    for (let i = 0; i < 14; i++) {
+  /** Swipe the quick menu's rows (its ScrollView has no ID) until `find` answers. */
+  async function scrollQuickMenu(find, limit = 14) {
+    for (let i = 0; i < limit; i++) {
       const xml = hierarchy();
-      if (visible(xml, activeId)) return { id: activeId, on: true };
-      if (visible(xml, availableId)) return { id: availableId, on: false };
-      // The quick menu's ScrollView has no ID. Use the visible switch rows as
-      // the swipe bounds, keeping the fixed search and map controls out of it.
+      const found = find(xml);
+      if (found) return found;
       const rows = nodes(xml).filter(
         (node) =>
           node['resource-id']?.startsWith('layer-quick-') &&
-          node.class === 'android.widget.Switch' &&
+          !['layer-quick-toggle', 'layer-quick-backdrop', 'layer-quick-close'].includes(
+            node['resource-id'],
+          ) &&
+          !node['resource-id'].startsWith('layer-quick-search') &&
           isVisible(node),
       );
-      if (!rows.length) break;
+      if (!rows.length) return null;
       swipeUp([
         rows[0].box[0],
         Math.min(...rows.map((r) => r.box[1])),
@@ -219,6 +218,38 @@ export function createDevice(serial) {
         Math.max(...rows.map((r) => r.box[3])),
       ]);
       await delay(400);
+    }
+    return null;
+  }
+  // Since v0.278.0 a layer's row lives behind its category: look under Active
+  // first, then open each category in turn and come back.
+  async function quickLayer(id) {
+    const activeId = `layer-quick-active-${id}`;
+    const availableId = `layer-quick-${id}`;
+    await waitFor('layer-quick-search');
+    const groups = new Set();
+    await scrollQuickMenu((xml) => {
+      for (const node of nodes(xml)) {
+        if (node['resource-id']?.startsWith('layer-quick-group-') && isVisible(node)) {
+          groups.add(node['resource-id']);
+        }
+      }
+      if (visible(xml, activeId)) return true;
+      return visible(xml, 'layer-quick-basemap') ? 'end' : null;
+    });
+    if (visible(hierarchy(), activeId)) return { id: activeId, on: true };
+    for (const group of groups) {
+      // Reopen the menu so its list starts from the top again: the swipes
+      // only ever move down.
+      await tap('layer-quick-close');
+      await tap('layer-quick-toggle');
+      await waitFor('layer-quick-search');
+      await scrollQuickMenu((xml) => visible(xml, group));
+      await tap(group);
+      await waitFor('layer-quick-back');
+      if (await scrollQuickMenu((xml) => visible(xml, availableId))) {
+        return { id: availableId, on: false };
+      }
     }
     throw new Error(`Cannot find ${id} in the layer quick switcher`);
   }

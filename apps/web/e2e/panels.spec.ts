@@ -85,3 +85,61 @@ test('opening a drawer moves the map only when it would cover the selected place
     .poll(async () => (await project(page, covered.lat, covered.lng))[0])
     .toBeLessThan(drawerLeft - 40);
 });
+
+test('Customise profiles reorders, hides and adds profiles in the switcher', async ({ page }) => {
+  await page.goto('/');
+  await waitForMap(page);
+
+  const trigger = page.getByRole('button', { name: /^Map profile/ });
+  await trigger.click();
+  await expect(page.locator('.profile-switch-menu')).toContainText('Map profiles');
+  await page.getByRole('button', { name: 'Customise profiles' }).click();
+  const settings = page.locator('.settings-panel');
+  await expect(settings.getByRole('tab', { name: 'Activity profiles' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+
+  // Move Ski above Hike & Run, and hide Drive.
+  await settings.getByRole('button', { name: 'Move Ski up' }).click();
+  await settings
+    .getByRole('region', { name: 'Drive' })
+    .getByRole('checkbox', { name: 'Quick switcher' })
+    .uncheck();
+
+  // A profile of one's own, working like Hike & Run.
+  await settings.getByRole('button', { name: 'New profile' }).click();
+  const form = settings.getByRole('region', { name: 'New profile' });
+  await form.getByLabel('Name').fill('Trail run');
+  await form.getByLabel('Works like').selectOption('hike');
+  await form.getByRole('button', { name: 'Icon: run' }).click();
+  await form.getByRole('button', { name: 'Create profile' }).click();
+  const custom = settings.getByRole('region', { name: 'Trail run' });
+  await expect(custom).toContainText('Like Hike & Run');
+
+  await page.keyboard.press('Escape');
+  await trigger.click();
+  const radios = page.getByRole('radiogroup', { name: 'Map profile' }).getByRole('radio');
+  await expect(radios).toHaveText([
+    'Explore',
+    'Cycle',
+    'Ski',
+    'Hike & Run',
+    'Trail run',
+    'Fish & Hunt',
+    'Curiosities',
+  ]);
+  await page.getByRole('radio', { name: 'Trail run' }).click();
+  await expect(trigger).toHaveAttribute('aria-label', 'Map profile: Trail run');
+
+  // Deleting the active custom profile falls back to the profile it worked like.
+  await trigger.click();
+  await page.getByRole('button', { name: 'Customise profiles' }).click();
+  page.once('dialog', (dialog) => void dialog.accept());
+  await settings
+    .getByRole('region', { name: 'Trail run' })
+    .getByRole('button', { name: 'Delete' })
+    .click();
+  await expect(settings.getByRole('region', { name: 'Trail run' })).toHaveCount(0);
+  await expect(trigger).toHaveAttribute('aria-label', 'Map profile: Hike & Run');
+});

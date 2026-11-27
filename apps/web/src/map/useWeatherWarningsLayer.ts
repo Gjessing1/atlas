@@ -1,5 +1,5 @@
 import { WEATHER_WARNINGS_ID } from '@atlas/conditions';
-import { overlayFeaturesUrl } from '@atlas/core';
+import { overlayFeaturesUrl, rasterOverlayAnchor } from '@atlas/core';
 import type maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 
@@ -70,7 +70,9 @@ export function useWeatherWarningsLayer(
             attribution: metaRef.current?.attribution,
           });
         }
-        const labelAnchor = (style.layers ?? []).find((layer) => layer.type === 'symbol')?.id;
+        const labelAnchor = rasterOverlayAnchor(style.layers ?? [], {
+          extrusionsAbove: Boolean(style.terrain),
+        });
         if (!map.getLayer(FILL_ID)) {
           map.addLayer(
             {

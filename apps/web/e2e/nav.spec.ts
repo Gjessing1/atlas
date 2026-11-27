@@ -194,7 +194,7 @@ test('hike guidance shows only the elevation still ahead', async ({ page }) => {
   await expect(profile.locator('.nav-elevation-line')).toHaveCount(1);
 });
 
-test('driving guidance borrows the map profile and returns it to Hike', async ({ page }) => {
+test('driving guidance borrows the map profile and returns it to Hike & Run', async ({ page }) => {
   await mockRouting(page);
   await page.goto('/#map=13/59.91/10.75&pin=59.92/10.76');
   await waitForMap(page);
@@ -204,7 +204,7 @@ test('driving guidance borrows the map profile and returns it to Hike', async ({
   await profileSwitch.getByRole('radio', { name: 'Hike' }).click();
   await expect(profileSwitch.locator('.profile-switch-trigger')).toHaveAttribute(
     'aria-label',
-    'Map profile: Hike',
+    'Map profile: Hike & Run',
   );
 
   await page.locator('.place-marker').click();
@@ -219,7 +219,7 @@ test('driving guidance borrows the map profile and returns it to Hike', async ({
 
   await expect(profileSwitch.locator('.profile-switch-trigger')).toHaveAttribute(
     'aria-label',
-    'Map profile: Hike',
+    'Map profile: Hike & Run',
   );
 });
 
@@ -232,7 +232,7 @@ test('an interrupted drive still knows which profile to return to', async ({ pag
   const trigger = profileSwitch.locator('.profile-switch-trigger');
   await trigger.click();
   await profileSwitch.getByRole('radio', { name: 'Hike' }).click();
-  await expect(trigger).toHaveAttribute('aria-label', 'Map profile: Hike');
+  await expect(trigger).toHaveAttribute('aria-label', 'Map profile: Hike & Run');
 
   await page.locator('.place-marker').click();
   await page.getByRole('button', { name: 'Directions' }).click();
@@ -252,7 +252,7 @@ test('an interrupted drive still knows which profile to return to', async ({ pag
   await expect(trigger).toHaveAttribute('aria-label', 'Map profile: Drive');
 
   await page.getByRole('button', { name: 'Dismiss' }).click();
-  await expect(trigger).toHaveAttribute('aria-label', 'Map profile: Hike');
+  await expect(trigger).toHaveAttribute('aria-label', 'Map profile: Hike & Run');
 });
 
 test('plain walking guidance returns to the profile it started from', async ({ page }) => {

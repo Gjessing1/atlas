@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { mapProfile, type MapProfile } from '@atlas/core';
 import { useMapProfile, type MapProfileSettings } from './useMapProfile.js';
 
 function settings(stored: string | null): MapProfileSettings {
@@ -32,5 +33,29 @@ describe('useMapProfile', () => {
     act(() => result.current.setProfile('rocket'));
     expect(result.current.profile.id).toBe('explore');
     expect(store.setSetting).not.toHaveBeenCalled();
+  });
+
+  it('reads a stored Run as Hike & Run', async () => {
+    const { result } = renderHook(() => useMapProfile(settings('run')));
+    await waitFor(() => expect(result.current.profile.id).toBe('hike'));
+    expect(result.current.profile.label).toBe('Hike & Run');
+  });
+
+  it('wears a custom profile once the synced list names it, its base until then', async () => {
+    const custom = {
+      ...mapProfile('ski'),
+      id: 'ski~abcd1234',
+      label: 'Off-piste',
+      icon: 'sparkle' as const,
+      custom: true,
+    };
+    let profiles: MapProfile[] = [];
+    const { result, rerender } = renderHook(() =>
+      useMapProfile(settings('ski~abcd1234'), profiles),
+    );
+    await waitFor(() => expect(result.current.profile.id).toBe('ski'));
+    profiles = [mapProfile('explore'), custom];
+    rerender();
+    expect(result.current.profile).toBe(custom);
   });
 });

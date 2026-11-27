@@ -18,7 +18,14 @@ import {
 
 import type { OverlaysController } from '../layers/useOverlays';
 import { useSideInsets } from './insets';
-import { FilterIcon, FishHuntIcon, LayersIcon, MAP_PROFILE_ICON } from './modeIcons';
+import {
+  FilterIcon,
+  FishHuntIcon,
+  LayerGroupIcon,
+  LayersIcon,
+  mapProfileIcon,
+  SlidersIcon,
+} from './modeIcons';
 import { theme } from './theme';
 
 /** The chosen variant of a layer that has one ("Springs", "Severe") — web's twin. */
@@ -63,6 +70,7 @@ export function MapActivityControls({
   bottom,
   menuLift = 0,
   onPickProfile,
+  onCustomizeProfiles,
 }: {
   profile: MapProfileController;
   visibleProfiles: readonly MapProfile[];
@@ -89,12 +97,14 @@ export function MapActivityControls({
    */
   menuLift?: number;
   onPickProfile: (id: string) => void;
+  /** Open Settings at the profile editor (order, visibility, own profiles). */
+  onCustomizeProfiles: () => void;
 }) {
   const [layersOpen, setLayersOpen] = useState(false);
   const [profilesOpen, setProfilesOpen] = useState(false);
   const [targetsOpen, setTargetsOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [layerSearchOpen, setLayerSearchOpen] = useState(false);
+  const [layerCategory, setLayerCategory] = useState<string | null>(null);
   const [layerQuery, setLayerQuery] = useState('');
   const [keyboardTop, setKeyboardTop] = useState<number | null>(null);
   const layerSearchInput = useRef<TextInput>(null);
@@ -116,7 +126,7 @@ export function MapActivityControls({
   }, []);
   const activeCount = overlays.overlays.length + (overlays.poiOn ? 1 : 0);
   const activeProfile = profile.profile;
-  const ActiveIcon = MAP_PROFILE_ICON[activeProfile.id]!;
+  const ActiveIcon = mapProfileIcon(activeProfile.icon);
   const quarry = targets.active;
   // The quarry pill gets a row of its own rather than a third seat in the
   // bottom row: a labelled pill beside two 44 dp circles reaches ~270 dp, which
@@ -132,23 +142,12 @@ export function MapActivityControls({
     [overlays.catalog, overlays.profileId],
   );
   const searchingLayers = layerQuery.trim().length > 0;
-  const visibleLayerGroups = useMemo(
-    () => searchLayerGroups(layerGroups, layerQuery),
-    [layerGroups, layerQuery],
+  const layerResults = useMemo(
+    () => (searchingLayers ? searchLayerGroups(layerGroups, layerQuery) : []),
+    [layerGroups, layerQuery, searchingLayers],
   );
   const activeLayers = overlays.catalog.filter((meta) => overlays.isOn(meta.id));
-  const visibleLayerIds = new Set(
-    visibleLayerGroups.flatMap((group) => group.layers.map((meta) => meta.id)),
-  );
-  const visibleActiveLayers = searchingLayers
-    ? activeLayers.filter((meta) => visibleLayerIds.has(meta.id))
-    : activeLayers;
-  const availableLayerGroups = visibleLayerGroups
-    .map((group) => ({
-      ...group,
-      layers: group.layers.filter((meta) => !overlays.isOn(meta.id)),
-    }))
-    .filter((group) => group.layers.length > 0);
+  const openCategory = layerGroups.find((group) => group.name === layerCategory);
   const controlsBottom = bottom + menuLift + 52 + (quarryRow ? 52 : 0) + (filterRow ? 52 : 0);
   // Edge-to-edge Android inconsistently resizes the React window for the IME.
   // `window.height - screenY` is therefore the keyboard overlap when it does
@@ -164,8 +163,35 @@ export function MapActivityControls({
   const closeLayerMenu = () => {
     dismissLayerKeyboard();
     setLayersOpen(false);
-    setLayerSearchOpen(false);
+    setLayerCategory(null);
     setLayerQuery('');
+  };
+  /** One switchable overlay row — the same in the active list, a category and search. */
+  const layerRow = (meta: LayerMeta, testID: string) => {
+    const on = overlays.isOn(meta.id);
+    const tooLowZoom = meta.minzoom !== undefined && mapZoom < meta.minzoom;
+    const variant = on ? variantLabel(overlays, meta) : null;
+    return (
+      <Pressable
+        key={testID}
+        style={[styles.layerItem, on && styles.layerItemOn]}
+        onPress={() => {
+          dismissLayerKeyboard();
+          overlays.toggle(meta.id);
+        }}
+        accessibilityRole="switch"
+        accessibilityState={{ checked: on }}
+        accessibilityLabel={variant ? `${meta.title}, ${variant}` : meta.title}
+        testID={testID}
+      >
+        <Text style={[styles.layerLabel, on && styles.layerLabelOn]} numberOfLines={1}>
+          {meta.title}
+          {variant ? <Text style={styles.layerVariant}>{`  ${variant}`}</Text> : null}
+        </Text>
+        {on && tooLowZoom ? <Text style={styles.zoomHint}>z{meta.minzoom}+</Text> : null}
+        <SwitchTrack on={on} />
+      </Pressable>
+    );
   };
   const closeMenus = () => {
     closeLayerMenu();
@@ -187,33 +213,61 @@ export function MapActivityControls({
 
       {profilesOpen ? (
         <View
-          style={[styles.profileMenu, { bottom: menuBottom, right }]}
+          style={[
+            styles.profileMenu,
+            {
+              bottom: menuBottom,
+              right,
+              maxHeight: Math.max(160, Math.min(win.height * 0.7, win.height - menuBottom - 64)),
+            },
+          ]}
           accessibilityLabel="Map profile"
         >
-          {visibleProfiles.map((item) => {
-            const active = item.id === activeProfile.id;
-            const Icon = MAP_PROFILE_ICON[item.id]!;
-            return (
-              <Pressable
-                key={item.id}
-                style={[styles.profileItem, active && styles.profileItemOn]}
-                onPress={() => {
-                  onPickProfile(item.id);
-                  setProfilesOpen(false);
-                }}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: active }}
-                accessibilityLabel={item.label}
-                testID={`map-profile-${item.id}`}
-              >
-                <Icon color={active ? theme.accent : theme.icon} size={21} />
-                <Text style={[styles.profileLabel, active && styles.profileLabelOn]}>
-                  {item.label}
-                </Text>
-                {active ? <Text style={styles.profileCheck}>✓</Text> : null}
-              </Pressable>
-            );
-          })}
+          <Text style={styles.menuHeading}>Map profiles</Text>
+          <ScrollView bounces={false} style={styles.profileList}>
+            {visibleProfiles.map((item) => {
+              const active = item.id === activeProfile.id;
+              const Icon = mapProfileIcon(item.icon);
+              return (
+                <Pressable
+                  key={item.id}
+                  style={[styles.profileItem, active && styles.profileItemOn]}
+                  onPress={() => {
+                    onPickProfile(item.id);
+                    setProfilesOpen(false);
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: active }}
+                  accessibilityLabel={item.label}
+                  testID={`map-profile-${item.id}`}
+                >
+                  <Icon color={active ? theme.accent : theme.icon} size={21} />
+                  <Text
+                    style={[styles.profileLabel, active && styles.profileLabelOn]}
+                    numberOfLines={1}
+                  >
+                    {item.label}
+                  </Text>
+                  {active ? <Text style={styles.profileCheck}>✓</Text> : null}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          {/* Where someone looking for a hidden or missing profile already is. */}
+          <Pressable
+            style={styles.customizeRow}
+            onPress={() => {
+              setProfilesOpen(false);
+              onCustomizeProfiles();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Customise profiles"
+            testID="map-profile-customize"
+          >
+            <SlidersIcon color={theme.icon} size={19} />
+            <Text style={styles.customizeLabel}>Customise profiles</Text>
+            <Text style={styles.chevron}>›</Text>
+          </Pressable>
         </View>
       ) : null}
 
@@ -354,121 +408,127 @@ export function MapActivityControls({
               // half the short edge; cap the menu to the room actually left.
               maxHeight: Math.max(
                 88,
-                Math.min(win.height * 0.48, 380, win.height - menuBottom - 64),
+                Math.min(win.height * 0.62, 480, win.height - menuBottom - 64),
               ),
             },
           ]}
           accessibilityLabel="Map layers"
         >
-          {/* Web's twin (LayerQuickSwitch): a header whose search narrows the
-              profile's own catalog, then everything switched on in one place,
-              then the categories — which still show those layers as on, so the
-              structure reads the same either way. */}
+          {/* Web's twin (LayerQuickSwitch): the active layers with a count,
+              then one row per category that opens its layers, and a search
+              across the profile's catalog that is always in view. */}
           <View style={styles.layerMenuHead}>
             <Text style={styles.layerMenuTitle}>Layers</Text>
             <Pressable
               style={styles.layerSearchButton}
-              onPress={() => {
-                if (layerSearchOpen) {
-                  dismissLayerKeyboard();
-                  setLayerQuery('');
-                  setLayerSearchOpen(false);
-                } else {
-                  setLayerSearchOpen(true);
-                }
-              }}
+              onPress={closeLayerMenu}
               accessibilityRole="button"
-              accessibilityLabel="Search layers"
-              accessibilityState={{ expanded: layerSearchOpen }}
-              testID="layer-quick-search-toggle"
+              accessibilityLabel="Close layers"
+              testID="layer-quick-close"
             >
-              <Text style={styles.layerSearchGlyph}>⌕</Text>
+              <Text style={styles.closeGlyph}>×</Text>
             </Pressable>
           </View>
-          {layerSearchOpen ? (
+          <View style={styles.layerSearchField}>
+            <Text style={styles.layerSearchGlyph}>⌕</Text>
             <TextInput
               ref={layerSearchInput}
               style={styles.layerSearchInput}
               value={layerQuery}
               onChangeText={setLayerQuery}
-              placeholder="Search layers"
+              placeholder="Search layers…"
               placeholderTextColor={theme.textMuted}
-              autoFocus
               returnKeyType="done"
               onSubmitEditing={dismissLayerKeyboard}
               testID="layer-quick-search"
             />
-          ) : null}
+            {layerQuery ? (
+              <Pressable
+                onPress={() => {
+                  dismissLayerKeyboard();
+                  setLayerQuery('');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Clear layer search"
+                hitSlop={8}
+                testID="layer-quick-search-clear"
+              >
+                <Text style={styles.closeGlyph}>×</Text>
+              </Pressable>
+            ) : null}
+          </View>
           <ScrollView
             bounces={false}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.layerMenuContent}
           >
-            {visibleActiveLayers.length > 0 ? (
-              <View style={styles.activeLayers}>
-                <Text style={styles.layerGroupHeading}>Active</Text>
-                {visibleActiveLayers.map((meta) => (
-                  <Pressable
-                    key={`active-${meta.id}`}
-                    style={styles.layerItem}
-                    onPress={() => {
-                      dismissLayerKeyboard();
-                      overlays.toggle(meta.id);
-                    }}
-                    accessibilityRole="switch"
-                    accessibilityState={{ checked: true }}
-                    accessibilityLabel={meta.title}
-                    testID={`layer-quick-active-${meta.id}`}
-                  >
-                    <Text style={[styles.layerLabel, styles.layerLabelOn]} numberOfLines={1}>
-                      {meta.title}
-                    </Text>
-                    <SwitchTrack on />
-                  </Pressable>
+            {searchingLayers ? (
+              <>
+                {layerResults.map((group) => (
+                  <View key={group.name}>
+                    <Text style={styles.layerGroupHeading}>{group.name}</Text>
+                    {group.layers.map((meta) => layerRow(meta, `layer-quick-${meta.id}`))}
+                  </View>
                 ))}
+                {layerResults.length === 0 ? (
+                  <Text style={styles.layerNoMatch}>No layers match.</Text>
+                ) : null}
+              </>
+            ) : openCategory ? (
+              <View>
+                <Pressable
+                  style={styles.categoryBack}
+                  onPress={() => setLayerCategory(null)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Back to all layers from ${openCategory.name}`}
+                  testID="layer-quick-back"
+                >
+                  <Text style={styles.chevron}>‹</Text>
+                  <LayerGroupIcon group={openCategory.name} color={theme.icon} size={19} />
+                  <Text style={styles.categoryBackLabel}>{openCategory.name}</Text>
+                </Pressable>
+                {openCategory.layers.map((meta) => layerRow(meta, `layer-quick-${meta.id}`))}
               </View>
-            ) : null}
-            {availableLayerGroups.map((group) => (
-              <View key={group.name}>
-                <Text style={styles.layerGroupHeading}>{group.name}</Text>
-                {group.layers.map((meta) => {
-                  const on = overlays.isOn(meta.id);
-                  const tooLowZoom = meta.minzoom !== undefined && mapZoom < meta.minzoom;
-                  const variant = on ? variantLabel(overlays, meta) : null;
+            ) : (
+              <>
+                <View style={styles.layerHeadingRow}>
+                  <Text style={styles.layerGroupHeading}>Active layers</Text>
+                  <Text style={styles.layerHeadingCount}>
+                    {activeLayers.length > 0 ? `${activeLayers.length} enabled` : 'None'}
+                  </Text>
+                </View>
+                {activeLayers.map((meta) => layerRow(meta, `layer-quick-active-${meta.id}`))}
+                <View style={styles.sectionRule} />
+                <Text style={styles.layerGroupHeading}>All layers</Text>
+                {layerGroups.map((group) => {
+                  const on = group.layers.filter((meta) => overlays.isOn(meta.id)).length;
                   return (
                     <Pressable
-                      key={meta.id}
-                      style={[styles.layerItem, on && styles.layerItemOn]}
+                      key={group.name}
+                      style={styles.layerItem}
                       onPress={() => {
                         dismissLayerKeyboard();
-                        overlays.toggle(meta.id);
+                        setLayerCategory(group.name);
                       }}
-                      accessibilityRole="switch"
-                      accessibilityState={{ checked: on }}
-                      accessibilityLabel={variant ? `${meta.title}, ${variant}` : meta.title}
-                      testID={`layer-quick-${meta.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={on > 0 ? `${group.name}, ${on} on` : group.name}
+                      testID={`layer-quick-group-${group.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
                     >
-                      <Text
-                        style={[styles.layerLabel, on && styles.layerLabelOn]}
-                        numberOfLines={1}
-                      >
-                        {meta.title}
-                        {variant ? <Text style={styles.layerVariant}>{`  ${variant}`}</Text> : null}
+                      <LayerGroupIcon group={group.name} color={theme.icon} size={19} />
+                      <Text style={styles.layerLabel} numberOfLines={1}>
+                        {group.name}
                       </Text>
-                      {on && tooLowZoom ? (
-                        <Text style={styles.zoomHint}>z{meta.minzoom}+</Text>
+                      {on > 0 ? (
+                        <View style={styles.categoryCount}>
+                          <Text style={styles.categoryCountText}>{on}</Text>
+                        </View>
                       ) : null}
-                      <SwitchTrack on={on} />
+                      <Text style={styles.chevron}>›</Text>
                     </Pressable>
                   );
                 })}
-              </View>
-            ))}
-            {searchingLayers &&
-            visibleActiveLayers.length === 0 &&
-            availableLayerGroups.length === 0 ? (
-              <Text style={styles.layerNoMatch}>No layers match.</Text>
-            ) : null}
+              </>
+            )}
             {/* Built-in map content sits at the foot below a rule: POIs and the
                 basemap are not remote catalog overlays, but users still need
                 their switches beside the layers they visually compete with. */}
@@ -483,6 +543,7 @@ export function MapActivityControls({
               accessibilityLabel="Points of interest"
               testID="layer-quick-points-of-interest"
             >
+              <LayerGroupIcon group="points of interest" color={theme.icon} size={19} />
               <Text
                 style={[styles.layerLabel, overlays.poiOn && styles.layerLabelOn]}
                 numberOfLines={1}
@@ -502,6 +563,7 @@ export function MapActivityControls({
               accessibilityLabel="Base map"
               testID="layer-quick-basemap"
             >
+              <LayerGroupIcon group="base map" color={theme.icon} size={19} />
               <Text
                 style={[styles.layerLabel, overlays.basemapOn && styles.layerLabelOn]}
                 numberOfLines={1}
@@ -736,7 +798,7 @@ const styles = StyleSheet.create({
   countText: { color: theme.onAccent, fontSize: 10, fontWeight: '800' },
   layerMenu: {
     position: 'absolute',
-    width: 250,
+    width: 280,
     padding: 4,
     borderRadius: 12,
     backgroundColor: theme.surface,
@@ -744,7 +806,7 @@ const styles = StyleSheet.create({
   },
   profileMenu: {
     position: 'absolute',
-    width: 172,
+    width: 220,
     padding: 4,
     borderRadius: 12,
     backgroundColor: theme.surface,
@@ -763,6 +825,67 @@ const styles = StyleSheet.create({
   profileLabelOn: { color: theme.accent, fontWeight: '700' },
   profileCheck: { color: theme.accent, fontWeight: '800' },
   layerMenuContent: { paddingVertical: 2 },
+  profileList: { flexGrow: 0 },
+  menuHeading: {
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 4,
+    color: theme.textMuted,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  customizeRow: {
+    minHeight: 44,
+    marginTop: 4,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderTopWidth: 1,
+    borderTopColor: theme.border,
+  },
+  customizeLabel: { flex: 1, color: theme.text, fontSize: 14 },
+  chevron: { color: theme.textMuted, fontSize: 20, lineHeight: 22 },
+  closeGlyph: { color: theme.textMuted, fontSize: 22, lineHeight: 24 },
+  layerSearchField: {
+    marginHorizontal: 4,
+    marginBottom: 4,
+    paddingHorizontal: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: theme.border,
+    borderRadius: 10,
+    backgroundColor: theme.surfaceMuted,
+  },
+  layerHeadingRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingRight: 9,
+  },
+  layerHeadingCount: { color: theme.textMuted, fontSize: 11 },
+  sectionRule: { height: 1, marginTop: 6, marginHorizontal: 4, backgroundColor: theme.border },
+  categoryBack: {
+    minHeight: 42,
+    paddingHorizontal: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  categoryBackLabel: { flex: 1, color: theme.text, fontSize: 14, fontWeight: '700' },
+  categoryCount: {
+    minWidth: 20,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 10,
+    backgroundColor: theme.surfaceActive,
+    alignItems: 'center',
+  },
+  categoryCountText: { color: theme.accent, fontSize: 11, fontWeight: '700' },
   layerItem: {
     minHeight: 42,
     paddingHorizontal: 9,
@@ -789,7 +912,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  layerMenuTitle: { color: theme.text, fontSize: 14, fontWeight: '700' },
+  layerMenuTitle: { color: theme.text, fontSize: 16, fontWeight: '700' },
   layerSearchButton: {
     width: 36,
     height: 36,
@@ -797,23 +920,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  layerSearchGlyph: { color: theme.text, fontSize: 20 },
+  layerSearchGlyph: { color: theme.textMuted, fontSize: 18 },
   layerSearchInput: {
-    marginHorizontal: 4,
-    marginBottom: 4,
-    paddingHorizontal: 9,
+    flex: 1,
     paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: theme.border,
-    borderRadius: 8,
     color: theme.text,
     fontSize: 14,
-  },
-  activeLayers: {
-    marginBottom: 4,
-    paddingBottom: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.border,
   },
   layerNoMatch: { paddingHorizontal: 9, paddingVertical: 10, color: theme.textMuted, fontSize: 13 },
   layerLabel: { flex: 1, color: theme.text, fontSize: 14 },

@@ -285,23 +285,29 @@ describe('map appearance', () => {
     ).toEqual(['interpolate', ['linear'], ['zoom'], 8, 0.56, 20, 14.560000000000002]);
   });
 
-  it('emphasizes the foot network and splits stairs off for Run', () => {
-    const result = layers(applyMapAppearance(style, { colorScheme: 'light', profile: 'run' }));
-    expect(
-      result.find((layer) => layer.id === 'road_path_pedestrian')?.paint['line-width'],
-    ).toEqual(['interpolate', ['linear'], ['zoom'], 14, 1.4, 20, 11.2]);
+  it('emphasizes the foot network and splits stairs off for Hike & Run', () => {
+    const result = layers(applyMapAppearance(style, { colorScheme: 'light', profile: 'hike' }));
+    const width = result.find((layer) => layer.id === 'road_path_pedestrian')?.paint[
+      'line-width'
+    ] as unknown[];
+    expect(width.slice(0, 4)).toEqual(['interpolate', ['linear'], ['zoom'], 14]);
+    expect(width[4]).toBeCloseTo(1.22);
+    expect(width[6]).toBeCloseTo(9.76);
     expect(result.find((layer) => layer.id === 'road_path_pedestrian')?.minzoom).toBe(12);
-    // Car roads recede so the run reads as the primary line.
-    expect(
-      result.find((layer) => layer.id === 'road_secondary_tertiary')?.paint['line-opacity'],
-    ).toBe(0.72);
     const stairs = result.find((layer) => layer.id === 'atlas-road_path_pedestrian-stairs');
     expect(stairs?.paint['line-dasharray']).toEqual([0.5, 0.8]);
     expect(stairs?.filter).toEqual(['==', ['get', 'subclass'], 'steps']);
+    // The retired Run id and a custom profile over Hike draw exactly the same.
+    for (const profile of ['run', 'hike~abcd1234']) {
+      expect(layers(applyMapAppearance(style, { colorScheme: 'light', profile }))).toEqual(result);
+    }
   });
 
   it('keeps bridges and tunnels reading as one road with the surface layer', () => {
-    const result = layers(applyMapAppearance(style, { colorScheme: 'light', profile: 'run' }));
+    const result = layers(
+      applyMapAppearance(style, { colorScheme: 'light', profile: 'curiosities' }),
+    );
+    const hike = layers(applyMapAppearance(style, { colorScheme: 'light', profile: 'hike' }));
     // Liberty splits every class into road_/bridge_/tunnel_ layers, so an
     // emphasis that only matched road_ snapped back at every crossing.
     expect(
@@ -323,8 +329,8 @@ describe('map appearance', () => {
     ).toBe('#8e887e');
     // A widened path must not overflow the bridge deck that carries it.
     expect(
-      result.find((layer) => layer.id === 'bridge_path_pedestrian_casing')?.paint['line-width'],
-    ).toBeCloseTo(14);
+      hike.find((layer) => layer.id === 'bridge_path_pedestrian_casing')?.paint['line-width'],
+    ).toBeCloseTo(12.2);
   });
 
   it('marks unpaved ways for on-the-ground profiles and asserts nothing otherwise', () => {
@@ -505,7 +511,7 @@ describe('map appearance', () => {
   });
 
   it('leaves barriers and outdoor POIs out of the profiles they would clutter', () => {
-    for (const profile of ['drive', 'explore', 'run', 'ski']) {
+    for (const profile of ['drive', 'explore', 'ski']) {
       const ids = layers(applyMapAppearance(style, { colorScheme: 'light', profile })).map(
         (layer) => layer.id,
       );
@@ -646,7 +652,7 @@ describe('map appearance', () => {
   });
 
   it('never opens the overlay source for a profile that draws none of its layers', () => {
-    for (const profile of ['drive', 'explore', 'run', 'ski']) {
+    for (const profile of ['drive', 'explore', 'ski']) {
       const parsed = JSON.parse(
         applyMapAppearance(style, {
           colorScheme: 'light',

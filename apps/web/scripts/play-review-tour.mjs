@@ -18,12 +18,11 @@ const layerCatalog = [...settings, tab('Map layers')];
 const enableLayer = (title) => ({ enableLayer: title });
 const layerLabel = (title) => `.layer-switch-label:text-is("${title}")`;
 const libraryItem = (title) => `.item-title:text-is("${title}")`;
-// Short viewports can clip the search button above the map. Its keyboard
-// interaction still reaches the filtered list, and the unfiltered capture
-// preserves the layout as shown by the app.
-const searchLayers = { ...button('Search layers'), key: 'Enter' };
+// The quick switcher's search field is always in view; a filled search shows
+// results instead of the Active list, so it is cleared before an active check.
+const searchFor = (value) => ({ fill: 'Search layers', value });
 const lakeOpacity = '.layers-active input[aria-label="Lake depth opacity"]';
-const layerSearch = [layerMenu, searchLayers, { fill: 'Search available layers', value: 'lake' }];
+const layerSearch = [layerMenu, searchFor('lake')];
 const route = [...pin, button('Directions')];
 const preview = [...route, button('Start navigation')];
 export const TOUR = [
@@ -225,7 +224,7 @@ export const TOUR = [
         name: 'quick-active',
         title: 'Active layer in the quick switcher',
         view: '13/59.971/10.728',
-        steps: [...layerSearch, enableLayer('Lake depth')],
+        steps: [...layerSearch, enableLayer('Lake depth'), searchFor('')],
         expect: `.layer-switch-active ${layerLabel('Lake depth')}`,
         waitForMap: true,
       },
@@ -249,9 +248,9 @@ export const TOUR = [
         steps: [
           ...(layer.profile ? profile(layer.profile) : []),
           layerMenu,
-          searchLayers,
-          { fill: 'Search available layers', value: layer.title },
+          searchFor(layer.title),
           enableLayer(layer.title),
+          searchFor(''),
           { wait: `.layer-switch-active ${layerLabel(layer.title)}` },
           layerMenu,
         ],

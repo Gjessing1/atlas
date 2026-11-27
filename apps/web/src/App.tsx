@@ -306,6 +306,10 @@ export function App() {
     setSettingsSection('navigation');
     setPanel('settings');
   }, []);
+  const openProfileSettings = useCallback(() => {
+    setSettingsSection('profiles');
+    setPanel('settings');
+  }, []);
   const openGarminSettings = useCallback(() => {
     setSettingsSection('account');
     setPanel('settings');
@@ -431,9 +435,9 @@ export function App() {
 
   // ---- overlay layers (catalog + raster rendering + tap-to-identify) ----
 
-  const profiles = useMapProfile(userData);
-  const terrainPreference = usePersistedSetting(userData, TERRAIN_3D_SETTING);
   const profilePreferences = useMapProfilePreferences(userData);
+  const profiles = useMapProfile(userData, profilePreferences.profiles);
+  const terrainPreference = usePersistedSetting(userData, TERRAIN_3D_SETTING);
   const layers = useLayerCatalog(
     userData,
     profiles.profile.id,
@@ -1669,8 +1673,10 @@ export function App() {
           <div className="map-control-profile">
             <MapProfileSwitch
               active={profiles.profile.id}
+              current={profiles.profile}
               profiles={profilePreferences.visibleProfiles}
               onPick={onPickProfile}
+              onCustomize={openProfileSettings}
             />
           </div>
           <div className="map-control-group" role="group" aria-label="Map tools">
@@ -1932,6 +1938,9 @@ export function App() {
         )}
         {settingsOpen && (
           <SettingsPanel
+            // A deep link while Settings is already open (Customise profiles)
+            // must still land on its section, and the panel only reads it on mount.
+            key={settingsSection}
             section={settingsSection}
             sync={sync}
             garmin={garmin}
@@ -1944,6 +1953,8 @@ export function App() {
             layers={layers}
             mapZoom={mapZoom}
             profilePreferences={profilePreferences}
+            activeProfileId={profiles.profile.id}
+            onPickProfile={onPickProfile}
             onExportAll={() => void userData.exportAll()}
             onClose={closePanels}
           />

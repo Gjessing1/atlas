@@ -20,6 +20,8 @@ export * from './geolink.js';
 export * from './inatur.js';
 export * from './layers.js';
 export * from './maphash.js';
+export * from './layer-glyphs.js';
+export * from './map-order.js';
 export * from './measure.js';
 export * from './nav-widgets.js';
 export * from './opening-hours.js';

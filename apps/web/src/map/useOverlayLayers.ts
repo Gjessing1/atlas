@@ -5,6 +5,7 @@ import {
   layerOptionSignature,
   overlayTileUrl,
   publicToiletIdentify,
+  rasterOverlaySlot,
   snapLabelBbox,
   speedCameraIdentify,
   trafficIdentify,
@@ -111,8 +112,13 @@ export function useOverlayLayers(map: maplibregl.Map | null, overlays: ActiveOve
         for (const id of Object.keys(style.sources ?? {})) {
           if (id.startsWith(ID_PREFIX) && !wanted.has(id)) map.removeSource(id);
         }
-        // Overlays slide in under the basemap's labels.
-        const labelAnchor = (style.layers ?? []).find((l) => l.type === 'symbol')?.id;
+        // Overlays slide in over the ground layers and under the labels
+        // (see rasterOverlayAnchor for why that is not just "the first label").
+        const layerIds = (style.layers ?? []).map((layer) => layer.id);
+        const slot = rasterOverlaySlot(style.layers ?? [], {
+          extrusionsAbove: Boolean(style.terrain),
+        });
+        const labelAnchor = slot.anchor;
         for (const [id, overlay] of wanted) {
           if (!map.getSource(id)) {
             map.addSource(id, {
@@ -131,6 +137,12 @@ export function useOverlayLayers(map: maplibregl.Map | null, overlays: ActiveOve
             );
           } else {
             map.setPaintProperty(id, 'raster-opacity', overlay.opacity);
+            // Toggling 3D moves the slot (extrusions go above or below the
+            // imagery), and an existing raster stays where it was added.
+            const at = layerIds.indexOf(id);
+            const above = slot.above ? layerIds.indexOf(slot.above) : -1;
+            const before = labelAnchor ? layerIds.indexOf(labelAnchor) : layerIds.length;
+            if (at >= 0 && (at < above || at > before)) map.moveLayer(id, labelAnchor);
           }
         }
       } catch {

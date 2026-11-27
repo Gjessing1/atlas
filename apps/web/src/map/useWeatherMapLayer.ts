@@ -1,5 +1,6 @@
 import type { WeatherMapsController } from '@atlas/app-hooks';
 import { WEATHER_FRAME_FADE } from '@atlas/conditions';
+import { rasterOverlayAnchor } from '@atlas/core';
 import type maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 
@@ -140,7 +141,9 @@ export function useWeatherMapLayer(
           return;
         }
 
-        const labelAnchor = (style.layers ?? []).find((layer) => layer.type === 'symbol')?.id;
+        const labelAnchor = rasterOverlayAnchor(style.layers ?? [], {
+          extrusionsAbove: Boolean(style.terrain),
+        });
         for (const next of wanted) {
           const id = sourceIdOf(next.id);
           if (!map.getSource(id)) {

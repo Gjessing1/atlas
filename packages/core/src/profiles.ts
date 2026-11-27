@@ -18,7 +18,24 @@ import type { LayerMeta } from './layers.js';
 export interface MapProfile {
   id: string;
   label: string;
+  /**
+   * The built-in profile this one behaves as: its cartography, layer tags,
+   * default overlays and travel mode. A built-in is its own base; a custom
+   * profile (`CustomMapProfile`) borrows everything but its name, icon and the
+   * layer choices the user gives it.
+   */
+  base: string;
+  /** Key into `MAP_PROFILE_ICONS`, which each client maps to its own glyph. */
+  icon: MapProfileIcon;
+  /** Set on a user-made profile, which can be renamed and deleted. */
+  custom?: boolean;
   routing: string | null;
+  /**
+   * Further travel modes this profile is the map for, besides `routing`. Hike &
+   * Run defaults new routes to the hike costing but is just as much the map for
+   * a run, so navigating with `run` must not switch it away.
+   */
+  alsoRouting?: string[];
   /**
    * `LayerMeta.profiles` tags this profile surfaces. Kept explicit rather than
    * matching on `id`, because the two vocabularies genuinely differ — the
@@ -45,34 +62,45 @@ export interface MapProfile {
 }
 
 export const MAP_PROFILES: readonly MapProfile[] = [
-  { id: 'explore', label: 'Explore', routing: null, layerTags: [] },
+  {
+    id: 'explore',
+    label: 'Explore',
+    base: 'explore',
+    icon: 'compass',
+    routing: null,
+    layerTags: [],
+  },
   {
     id: 'drive',
     label: 'Drive',
+    base: 'drive',
+    icon: 'car',
     routing: 'car',
     layerTags: ['driving'],
     defaultLayers: ['traffic', 'speed-cameras'],
   },
-  { id: 'bike', label: 'Cycle', routing: 'bike', layerTags: ['bike'] },
+  { id: 'bike', label: 'Cycle', base: 'bike', icon: 'bike', routing: 'bike', layerTags: ['bike'] },
   {
+    // One profile for both since v0.278.0: a run and a hike read the same map —
+    // the trail network, footpaths, terrain — and keeping two near-identical
+    // entries only made the switcher longer. The id stays `hike` so every stored
+    // choice and layer state of the larger group carries over; a stored `run`
+    // resolves here through `LEGACY_PROFILE_ALIASES`. The planner still offers
+    // both costings — only the default for a new route is hike.
     id: 'hike',
-    label: 'Hike',
+    label: 'Hike & Run',
+    base: 'hike',
+    icon: 'hike',
     routing: 'hike',
-    layerTags: ['hiking'],
+    alsoRouting: ['run'],
+    layerTags: ['hiking', 'running'],
     defaultLayers: ['trails-hiking', 'topo-footpaths'],
-  },
-  {
-    id: 'run',
-    label: 'Run',
-    routing: 'run',
-    layerTags: ['running', 'hiking'],
-    // Runners want the marked-trail network there without a second tap, same as
-    // Hike — Run carries the `hiking` tag, so `trails-hiking` is already offered.
-    defaultLayers: ['trails-hiking'],
   },
   {
     id: 'ski',
     label: 'Ski',
+    base: 'ski',
+    icon: 'ski',
     routing: null,
     layerTags: ['ski'],
     // Groomed ski tracks are what the Ski preset is for, so start them on.
@@ -93,6 +121,8 @@ export const MAP_PROFILES: readonly MapProfile[] = [
     // (N4/N5) and any fish/hunt-specific vector layers as they are built.
     id: 'fishhunt',
     label: 'Fish & Hunt',
+    base: 'fishhunt',
+    icon: 'fishhunt',
     routing: null,
     // `potential` surfaces the derived rows and is deliberately a tag of
     // its own rather than reusing `fishing`: a client whose bundle predates the
@@ -141,6 +171,8 @@ export const MAP_PROFILES: readonly MapProfile[] = [
     // `curiosities` tag none of these rows would be offered anywhere.
     id: 'curiosities',
     label: 'Curiosities',
+    base: 'curiosities',
+    icon: 'curiosities',
     routing: null,
     layerTags: ['curiosities'],
     // The two that answer the question everywhere in the country. Wrecks are
@@ -164,14 +196,119 @@ export const MAP_PROFILES: readonly MapProfile[] = [
 export const DEFAULT_MAP_PROFILE = 'explore';
 
 /**
+ * Profile ids that no longer exist, and the profile that took them over. A
+ * stored choice, a navigation-return marker or a synced layer list naming one
+ * of these is read as its successor rather than falling back to Explore.
+ */
+const LEGACY_PROFILE_ALIASES: Readonly<Record<string, string>> = { run: 'hike' };
+
+/**
+ * Glyphs a profile can wear. Keys, not components: core draws nothing, and each
+ * client maps a key to its own vector icon. Every key must exist on both
+ * clients — a synced custom profile is drawn by whichever device opens it.
+ */
+export const MAP_PROFILE_ICONS = [
+  'compass',
+  'car',
+  'bike',
+  'walk',
+  'hike',
+  'run',
+  'ski',
+  'fishhunt',
+  'curiosities',
+  'train',
+  'pin',
+  'bookmark',
+  'sparkle',
+] as const;
+export type MapProfileIcon = (typeof MAP_PROFILE_ICONS)[number];
+
+function isMapProfileIcon(value: unknown): value is MapProfileIcon {
+  return typeof value === 'string' && (MAP_PROFILE_ICONS as readonly string[]).includes(value);
+}
+
+/** Longest custom-profile name kept; a switcher row has room for about this. */
+export const MAX_PROFILE_LABEL = 24;
+/** Custom profiles kept per account — a switcher, not a library. */
+export const MAX_CUSTOM_PROFILES = 12;
+
+/**
+ * A profile the user made: a name and icon of their own over a built-in base,
+ * whose cartography, layer catalog and travel mode it borrows.
+ *
+ * The id carries the base as its prefix (`hike~k3j9a2`), which is what lets
+ * every id-keyed helper here — `layerInProfile`, `layerDefaultsOn`, the
+ * cartography in `applyMapAppearance` — resolve a custom profile without being
+ * handed the user's preferences. The base is therefore fixed at creation.
+ */
+export interface CustomMapProfile {
+  id: string;
+  label: string;
+  icon: MapProfileIcon;
+  base: string;
+}
+
+const CUSTOM_ID = /^([a-z]+)~([a-z0-9]{4,16})$/;
+
+function builtinProfile(id: string): MapProfile | undefined {
+  return MAP_PROFILES.find((profile) => profile.id === id);
+}
+
+/**
+ * The built-in profile an id behaves as: itself for a built-in, its successor
+ * for a retired id, the prefix for a custom id, and Explore for anything else.
+ */
+export function baseProfileId(id: string | null | undefined): string {
+  if (typeof id !== 'string') return DEFAULT_MAP_PROFILE;
+  const aliased = LEGACY_PROFILE_ALIASES[id] ?? id;
+  if (builtinProfile(aliased)) return aliased;
+  const custom = CUSTOM_ID.exec(id);
+  if (custom && builtinProfile(custom[1]!)) return custom[1]!;
+  return DEFAULT_MAP_PROFILE;
+}
+
+/** Whether an id is shaped like a custom profile over a known base. */
+export function isCustomProfileId(id: unknown): id is string {
+  if (typeof id !== 'string') return false;
+  const match = CUSTOM_ID.exec(id);
+  return match !== null && builtinProfile(match[1]!) !== undefined;
+}
+
+/**
+ * Canonical form of a stored profile id: a retired id becomes its successor;
+ * built-ins and well-formed custom ids pass through; anything else is null.
+ */
+export function canonicalProfileId(id: unknown): string | null {
+  if (typeof id !== 'string') return null;
+  const aliased = LEGACY_PROFILE_ALIASES[id] ?? id;
+  if (builtinProfile(aliased) || isCustomProfileId(aliased)) return aliased;
+  return null;
+}
+
+/** A fresh custom-profile id over `base`. */
+export function newCustomProfileId(base: string, random: () => number = Math.random): string {
+  const suffix = Array.from({ length: 8 }, () =>
+    '0123456789abcdefghijklmnopqrstuvwxyz'.charAt(Math.floor(random() * 36)),
+  ).join('');
+  return `${baseProfileId(base)}~${suffix}`;
+}
+
+/**
  * Account-level profile layout. The active profile remains device-local, but
- * which shortcuts are offered and which overlays a profile starts with travel
- * with the user's other Atlas data.
+ * the switcher's order, which profiles it offers, the user's own profiles and
+ * which overlays each starts with travel with the user's other Atlas data.
  */
 export interface MapProfilePreferences {
   /**
-   * Profile ids shown in the one-tap map switcher, in Atlas's curated order.
-   * **Derived** from `hidden`, not stored — see `sanitizeMapProfilePreferences`.
+   * Every profile in the user's switcher order, built-ins and custom alike.
+   * Stored; a profile it does not name (one added in a later release) is
+   * slotted in beside its curated neighbour on read — see `sanitize…`.
+   */
+  order: string[];
+  /**
+   * Profile ids shown in the one-tap map switcher, in the user's order.
+   * **Derived** from `order` and `hidden`, not stored.
    */
   visible: string[];
   /**
@@ -187,6 +324,8 @@ export interface MapProfilePreferences {
    * property that makes it right for every *future* profile too.
    */
   hidden: string[];
+  /** The user's own profiles, in creation order. */
+  custom: CustomMapProfile[];
   /**
    * Preferred overlay ids per profile. A missing profile uses Atlas defaults;
    * an explicit empty array means that profile starts with no overlays.
@@ -208,11 +347,32 @@ const LEGACY_PROFILE_IDS = ['explore', 'drive', 'bike', 'hike', 'run', 'ski', 'f
 
 /** Atlas defaults before the user has customized their profile layout. */
 export function defaultMapProfilePreferences(): MapProfilePreferences {
-  return {
-    visible: MAP_PROFILES.map((profile) => profile.id),
-    hidden: [],
-    layers: {},
-  };
+  const order = MAP_PROFILES.map((profile) => profile.id);
+  return { order, visible: [...order], hidden: [], custom: [], layers: {} };
+}
+
+function sanitizeCustom(input: unknown): CustomMapProfile[] {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set<string>();
+  const out: CustomMapProfile[] = [];
+  for (const item of input) {
+    if (out.length >= MAX_CUSTOM_PROFILES) break;
+    if (typeof item !== 'object' || item === null) continue;
+    const raw = item as Record<string, unknown>;
+    const id = raw['id'];
+    if (!isCustomProfileId(id) || seen.has(id)) continue;
+    const label =
+      typeof raw['label'] === 'string' ? raw['label'].trim().slice(0, MAX_PROFILE_LABEL) : '';
+    if (!label) continue;
+    seen.add(id);
+    out.push({
+      id,
+      label,
+      icon: isMapProfileIcon(raw['icon']) ? raw['icon'] : builtinProfile(baseProfileId(id))!.icon,
+      base: baseProfileId(id),
+    });
+  }
+  return out;
 }
 
 /**
@@ -220,23 +380,54 @@ export function defaultMapProfilePreferences(): MapProfilePreferences {
  * newer-version data. Unknown profile ids are ignored; unknown layer ids stay
  * because the overlay catalog is server-provided and may be newer than core.
  *
- * Also migrates the pre-v0.143.0 `{visible}` shape in place — a device that
- * still writes it (an older bundle on another device, syncing) is read the same
- * way every time, so the two can disagree about a profile's visibility without
- * either corrupting the other.
+ * Also migrates older shapes in place — the pre-v0.143.0 `{visible}` list,
+ * and the retired Run profile, whose layer choice Hike & Run adopts when it
+ * has none of its own. A device that still writes an older shape (an older
+ * bundle on another device, syncing) is read the same way every time, so the
+ * two can disagree without either corrupting the other.
  */
 export function sanitizeMapProfilePreferences(input: unknown): MapProfilePreferences {
   const fallback = defaultMapProfilePreferences();
   if (typeof input !== 'object' || input === null) return fallback;
   const raw = input as Record<string, unknown>;
-  const order = MAP_PROFILES.map((profile) => profile.id);
-  const known = new Set(order);
+  const custom = sanitizeCustom(raw['custom']);
+  // Atlas's own order, each custom profile right after its base — which is
+  // where one the stored order does not name yet (created on a device that
+  // synced only half a change) belongs.
+  const curated = MAP_PROFILES.flatMap((profile) => [
+    profile.id,
+    ...custom.filter((c) => c.base === profile.id).map((c) => c.id),
+  ]);
+  const known = new Set(curated);
   const strings = (value: unknown): string[] =>
     Array.isArray(value)
-      ? value.filter((id): id is string => typeof id === 'string' && known.has(id))
+      ? [
+          ...new Set(
+            value
+              .map((id) => (typeof id === 'string' ? (LEGACY_PROFILE_ALIASES[id] ?? id) : null))
+              .filter((id): id is string => id !== null && known.has(id)),
+          ),
+        ]
       : [];
 
-  const legacyVisible = Array.isArray(raw['hidden']) ? [] : strings(raw['visible']);
+  // Order: the stored sequence, then anything it does not name slotted in
+  // right after its curated predecessor — so a profile added in a later
+  // release lands where Atlas put it, not at the bottom of someone's list.
+  const order = strings(raw['order']);
+  curated.forEach((id, index) => {
+    if (order.includes(id)) return;
+    const before = curated
+      .slice(0, index)
+      .reverse()
+      .find((prev) => order.includes(prev));
+    order.splice(before === undefined ? 0 : order.indexOf(before) + 1, 0, id);
+  });
+
+  const legacyVisible = Array.isArray(raw['hidden'])
+    ? []
+    : (Array.isArray(raw['visible']) ? raw['visible'] : []).filter(
+        (id): id is string => typeof id === 'string',
+      );
   const hiddenSet = new Set(
     Array.isArray(raw['hidden'])
       ? strings(raw['hidden'])
@@ -248,29 +439,49 @@ export function sanitizeMapProfilePreferences(input: unknown): MapProfilePrefere
         ? LEGACY_PROFILE_IDS.filter((id) => known.has(id) && !legacyVisible.includes(id))
         : [],
   );
-  const visibleSet = new Set(order.filter((id) => !hiddenSet.has(id)));
   // Never let customization remove the switcher completely. Explore is the
   // neutral recovery choice when a corrupt or hand-edited value hides all.
-  if (visibleSet.size === 0) {
-    visibleSet.add(DEFAULT_MAP_PROFILE);
-    hiddenSet.delete(DEFAULT_MAP_PROFILE);
-  }
+  if (order.every((id) => hiddenSet.has(id))) hiddenSet.delete(DEFAULT_MAP_PROFILE);
 
   const layers: Record<string, string[]> = {};
   const rawLayers = raw['layers'];
   if (typeof rawLayers === 'object' && rawLayers !== null) {
-    for (const [profileId, ids] of Object.entries(rawLayers as Record<string, unknown>)) {
-      if (!known.has(profileId) || !Array.isArray(ids)) continue;
+    const entries = Object.entries(rawLayers as Record<string, unknown>);
+    // Canonical ids first, so Hike & Run's own list wins over the one it
+    // inherits from the retired Run profile.
+    entries.sort(
+      ([a], [b]) => Number(a in LEGACY_PROFILE_ALIASES) - Number(b in LEGACY_PROFILE_ALIASES),
+    );
+    for (const [storedId, ids] of entries) {
+      const profileId = LEGACY_PROFILE_ALIASES[storedId] ?? storedId;
+      if (!known.has(profileId) || !Array.isArray(ids) || layers[profileId]) continue;
       layers[profileId] = [
         ...new Set(ids.filter((id): id is string => typeof id === 'string' && id.length > 0)),
       ];
     }
   }
   return {
-    visible: order.filter((id) => visibleSet.has(id)),
+    order,
+    visible: order.filter((id) => !hiddenSet.has(id)),
     hidden: order.filter((id) => hiddenSet.has(id)),
+    custom,
     layers,
   };
+}
+
+/**
+ * Every profile the user has, in their switcher order: built-ins as Atlas
+ * defines them, custom profiles as their base with the user's name and icon.
+ */
+export function resolveMapProfiles(preferences: MapProfilePreferences): MapProfile[] {
+  return preferences.order.flatMap((id): MapProfile[] => {
+    const builtin = builtinProfile(id);
+    if (builtin) return [builtin];
+    const custom = preferences.custom.find((entry) => entry.id === id);
+    if (!custom) return [];
+    const base = builtinProfile(custom.base)!;
+    return [{ ...base, id: custom.id, label: custom.label, icon: custom.icon, custom: true }];
+  });
 }
 
 /** Preferred layer ids for a profile, falling back to Atlas's curated defaults. */
@@ -281,26 +492,38 @@ export function preferredLayersForProfile(
   return preferences.layers[profileId] ?? mapProfile(profileId).defaultLayers ?? [];
 }
 
-/** Narrow an untrusted string (a stored setting, a share link) to a known profile. */
+/**
+ * Narrow an untrusted string (a stored setting, a share link) to a profile id
+ * worth keeping: a built-in, a retired id with a successor, or a well-formed
+ * custom id. Resolve it with `canonicalProfileId` before use.
+ */
 export function isMapProfile(value: unknown): value is string {
-  return typeof value === 'string' && MAP_PROFILES.some((p) => p.id === value);
+  return canonicalProfileId(value) !== null;
 }
 
-/** Look up a profile by id, falling back to the default for anything unknown. */
+/**
+ * The built-in definition an id behaves as (see `baseProfileId`). For a custom
+ * profile this is its base — the name and icon live in the user's preferences,
+ * so use `resolveMapProfiles` for anything shown.
+ */
 export function mapProfile(id: string): MapProfile {
-  return MAP_PROFILES.find((p) => p.id === id) ?? MAP_PROFILES[0]!;
+  return builtinProfile(baseProfileId(id)) ?? MAP_PROFILES[0]!;
 }
 
 /**
  * Map activity that corresponds to a routing mode, or null where no dedicated
  * cartography exists. Plain walking deliberately uses Explore: it is the
- * general-purpose pedestrian map, while Hike and Run keep their distinct
- * costing and outdoor cartography. Navigation uses this to keep a route from
- * wearing an unrelated activity's map.
+ * general-purpose pedestrian map, while Hike & Run keeps its outdoor
+ * cartography. Navigation uses this to keep a route from wearing an unrelated
+ * activity's map.
  */
 export function mapProfileForRouting(routing: string): MapProfile | null {
   if (routing === 'foot') return mapProfile('explore');
-  return MAP_PROFILES.find((profile) => profile.routing === routing) ?? null;
+  return (
+    MAP_PROFILES.find(
+      (profile) => profile.routing === routing || profile.alsoRouting?.includes(routing),
+    ) ?? null
+  );
 }
 
 /**

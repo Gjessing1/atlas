@@ -1,6 +1,7 @@
 import type { RouteActionKey, RoutingProfile } from '@atlas/routing';
 import type { TransitMode } from '@atlas/transit';
 import { filterModeOf } from '@atlas/transit';
+import { layerGroupGlyph, type MapProfileIcon } from '@atlas/core';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { theme } from './theme';
@@ -699,17 +700,50 @@ export const PROFILE_ICON: Record<RoutingProfile, ModeIcon> = {
   run: RunIcon,
 };
 
-/** Activity profiles, including the non-routing Explore and Ski modes. */
-export const MAP_PROFILE_ICON: Record<string, ModeIcon> = {
-  explore: CompassIcon,
-  drive: CarIcon,
+/** Every glyph a profile can wear (`MAP_PROFILE_ICONS`) — web's twin in icons.tsx. */
+const MAP_PROFILE_ICON: Record<MapProfileIcon, ModeIcon> = {
+  compass: CompassIcon,
+  car: CarIcon,
   bike: BicycleIcon,
+  walk: WalkIcon,
   hike: HikeIcon,
   run: RunIcon,
   ski: SkiIcon,
   fishhunt: FishHuntIcon,
   curiosities: CuriositiesIcon,
+  train: TrainIcon,
+  pin: MapPinIcon,
+  bookmark: BookmarkIcon,
+  sparkle: SparkleIcon,
 };
+
+/** The glyph for a profile's icon key; Compass for a key this bundle predates. */
+export function mapProfileIcon(icon: string): ModeIcon {
+  return MAP_PROFILE_ICON[icon as MapProfileIcon] ?? CompassIcon;
+}
+
+/** A layer-group heading's glyph, from the stroke paths shared with web in core. */
+export function LayerGroupIcon({
+  group,
+  color = DEFAULT_COLOR,
+  size = 20,
+}: ModeIconProps & { group: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {layerGroupGlyph(group).map((d) => (
+        <Path
+          key={d}
+          d={d}
+          stroke={color}
+          strokeWidth={1.7}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      ))}
+    </Svg>
+  );
+}
 
 /**
  * Transit modes. `coach` shares the bus glyph deliberately: the wire keeps them
