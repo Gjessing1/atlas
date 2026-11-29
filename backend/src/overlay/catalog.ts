@@ -143,6 +143,19 @@ export interface WmsUpstream {
    */
   optionParamsOnIdentify?: boolean;
   /**
+   * Queried layers that answer *for* a drawn one: keyed by the layer the tap
+   * asks, valued by the drawn layer holding the same features. A tap normally
+   * asks only what the map draws, but some upstreams publish the same features
+   * twice and put the useful attributes on the copy that is styled for
+   * something else — GRANADA's drilled depth is only on `Borehull_boredyp`,
+   * whose symbols are depth classes, while the map draws `Grunnvannsborehull`.
+   * Declaring the pair is a claim measured against the service (same feature
+   * ids), and it is what lets the "never ask wider than you draw" test accept
+   * it: a chip that draws a narrower layer must then narrow the tap with
+   * `optionFilter`.
+   */
+  identifyStandIns?: Record<string, string>;
+  /**
    * `optionFilter`'s always-on sibling: keep only identify results whose `field`
    * holds one of these values, whatever the user has selected.
    *
@@ -801,7 +814,11 @@ export function norwegianLayers(): OverlayLayer[] {
         group: 'Terrain',
         attribution: '© Kartverket',
         metadataUrl: `${KARTKATALOG}h%C3%B8ydekurver`,
-        minzoom: 7,
+        // N2000 is declared to 1:2 M, but the server draws nothing until z9:
+        // z7 and z8 came back as the 334 B empty PNG over Jotunheimen as well as
+        // Nordmarka (2026-11-29). The old z7 floor showed a switched-on, empty
+        // layer for two zooms.
+        minzoom: 9,
         maxzoom: 18,
         defaultOpacity: 0.72,
         identify: false,
@@ -1617,8 +1634,11 @@ export function norwegianLayers(): OverlayLayer[] {
         group: 'History',
         attribution: '© Riksantikvaren',
         metadataUrl: `${KARTKATALOG}kulturminner%20lokaliteter`,
-        // The icon layers stop at 1:450 000 (z11); the outlines at 1:25 000.
-        minzoom: 11,
+        // The icon layers stop at 1:450 000 and the outlines at 1:25 000. The
+        // OGC 0.28 mm pixel puts 1:450 000 at z11, but kart.ra.no computes the
+        // scale at 72 dpi (z10 ≈ 1:433 000), and a 256 px tile at z10 is a full
+        // field of icons — measured 2026-11-29, blank at z9.
+        minzoom: 10,
         maxzoom: 17,
         defaultOpacity: 1,
         identify: true,
@@ -1976,19 +1996,30 @@ export function norwegianLayers(): OverlayLayer[] {
         // `bygningsendring` and `askeladdenid` are empty on **every** record
         // this WMS returns — an allow-list entry for a column the export never
         // populates is indistinguishable from a field that is merely rare.
+        //
+        // The local name and the survey line come straight after the identity
+        // and the setting (2026-11 register audit): `lokaltnavn` is the name the
+        // place itself used ("STUGGU, LÅN") and `feltregistrert` says where,
+        // when and by whom this 1970s–90s record was observed — the date every
+        // other row is true as of. Both are on roughly half the records, and
+        // the card shows six rows, so construction detail now follows them.
         identifyFields: [
           'objektnavn',
+          'lokaltnavn',
           'tidsangivelsetekst',
           'sefrakstatustekst',
           'fysiskmiljotekst',
-          'opprinneligsosialtmiljotekst',
+          'feltregistrert',
           'ytterveggtekst',
+          'opprinneligsosialtmiljotekst',
           'bygningstypetekst',
           'takformtekst',
           'underbyggingskonstrtekst',
         ],
         identifyLabels: {
           objektnavn: 'Building',
+          lokaltnavn: 'Local name',
+          feltregistrert: 'Surveyed',
           tidsangivelsetekst: 'Built',
           sefrakstatustekst: 'Register status',
           fysiskmiljotekst: 'Setting',
@@ -2314,6 +2345,20 @@ export function norwegianLayers(): OverlayLayer[] {
                 label: 'Iron',
                 caption: 'Iron and iron-titanium ore, from bog iron country to Sydvaranger.',
               },
+              {
+                value: 'alloy',
+                label: 'Alloy metals',
+                caption:
+                  'Molybdenum, nickel, chromium, cobalt, tungsten — Knaben’s molybdenum mines ' +
+                  'and the nickel of the north.',
+              },
+              {
+                value: 'critical',
+                label: 'Rare earths & uranium',
+                caption:
+                  'Lithium, rare earths, niobium, thorium and uranium — few showings, and the Fen ' +
+                  'complex at Ulefoss above all.',
+              },
             ],
           },
         ],
@@ -2342,6 +2387,13 @@ export function norwegianLayers(): OverlayLayer[] {
             silver: { LAYERS: 'Solv' },
             base: { LAYERS: 'Basemetaller_samlet' },
             iron: { LAYERS: 'Jernmetaller_samlet' },
+            // The register's other three groups, which "All metals" already
+            // draws (z10 sweep 2026-11-29: every lit pixel of all six groups
+            // falls inside `Punkt_Metaller`) but no chip could isolate. Special
+            // and energy metals share one chip because each alone is a handful
+            // of points nationally — 275 and 70 px over ten mining districts.
+            alloy: { LAYERS: 'Jernlegeringsmetaller_samlet' },
+            critical: { LAYERS: 'Spesialmetaller_samlet,Energimetaller_samlet' },
           },
         },
         optionIdentifyLayers: {
@@ -2351,6 +2403,8 @@ export function norwegianLayers(): OverlayLayer[] {
             silver: 'Solv',
             base: 'Basemetaller_samlet',
             iron: 'Jernmetaller_samlet',
+            alloy: 'Jernlegeringsmetaller_samlet',
+            critical: 'Spesialmetaller_samlet,Energimetaller_samlet',
           },
         },
         // The union of two schemas, because the sub-layers do not agree on how
@@ -2402,6 +2456,9 @@ export function norwegianLayers(): OverlayLayer[] {
             nasjonalBetydning: 'National',
             internasjonalBetydning: 'International',
           },
+          // NGU writes the metal names in English already; these two are the
+          // spellings that are not quite English.
+          websub_etext: { Molybdenium: 'Molybdenum', 'REE-metals': 'Rare earths' },
         },
         // Single point symbols in a national register, and they cluster: from
         // sample points up to ~35 m off the true position, z12 answered 12/12
@@ -2474,6 +2531,13 @@ export function norwegianLayers(): OverlayLayer[] {
                 caption:
                   '185 recorded jøkulhlaups: the date, the volume and what happened downstream.',
               },
+              {
+                value: 'icefalls',
+                label: 'Ice avalanches',
+                caption:
+                  '35 recorded falls from glacier fronts since the 1700s, many with an ' +
+                  'eyewitness account.',
+              },
             ],
           },
         ],
@@ -2493,6 +2557,9 @@ export function norwegianLayers(): OverlayLayer[] {
             then: { LAYERS: 'Breflate_Historisk,Breflate' },
             finds: { LAYERS: 'Breflate,Arkeologiske_funn' },
             floods: { LAYERS: 'Breflate,Jokullaup' },
+            // `Isras`, the service's other event layer, found by the 2026-11
+            // register audit: 35 points, the same shape as the floods.
+            icefalls: { LAYERS: 'Breflate,Isras' },
           },
         },
         // Points before polygons, so a tap that hits both answers with the
@@ -2503,6 +2570,7 @@ export function norwegianLayers(): OverlayLayer[] {
             then: 'Breflate,Breflate_Historisk',
             finds: 'Arkeologiske_funn,Breflate',
             floods: 'Jokullaup,Breflate',
+            icefalls: 'Isras,Breflate',
           },
         },
         // The union of four feature types, most specific first — the flood's
@@ -2513,13 +2581,18 @@ export function norwegianLayers(): OverlayLayer[] {
         // `objektType` leads because it is the row that says *which* of the four
         // things the tap found; without it a historic outline and today's ice
         // are two cards with the same fields and no way to tell them apart.
+        //
+        // The ice-avalanche layer spells its type `objType`, not `objektType`
+        // (same service, another table), so it is named on its own.
         identifyFields: [
           'objektType',
+          'objType',
           'navn',
           'aar',
           'volum',
           'beskrivelse',
           'konsekvenser',
+          'totOmkommet',
           'aktivFunn',
           'BRENAVN',
           'HOVEDBRENAVN',
@@ -2532,11 +2605,13 @@ export function norwegianLayers(): OverlayLayer[] {
         ],
         identifyLabels: {
           objektType: 'What',
+          objType: 'What',
           navn: 'Name',
           aar: 'Year',
           volum: 'Volume (mill. m³)',
           beskrivelse: 'What happened',
           konsekvenser: 'Consequences',
+          totOmkommet: 'Lives lost',
           aktivFunn: 'Archaeology',
           BRENAVN: 'Glacier',
           HOVEDBRENAVN: 'Part of',
@@ -2560,6 +2635,7 @@ export function norwegianLayers(): OverlayLayer[] {
             Jokulhlaup: 'Glacier outburst flood',
             Brepunkt: 'Ice patch with archaeological finds',
           },
+          objType: { Isras: 'Ice avalanche' },
           // The register's coded glacier types, decoded by the WMS itself —
           // these are the strings it emits, not the integers behind them.
           breType: {
@@ -2628,11 +2704,20 @@ export function norwegianLayers(): OverlayLayer[] {
         version: '1.3.0',
         layers: 'GrunnGass,Diapirer',
         identifyLayers: 'GrunnGass,Diapirer',
-        identifyFields: ['GrunnGassNavn', 'MediumNavn', 'Dato'],
+        // NGU renamed two of the three fields under this row: `MediumNavn` is
+        // now `Medium` and `Dato` is `DigitalisertDato` (sweep of 48 features
+        // across MAREANO, 2026-11-29). The allow-list matches on exact names,
+        // so until then every card had quietly lost its setting and date and
+        // shown the class alone. The diapirs answer through `GrunnGassNavn`
+        // too now, which is what made "Diapirer (…)" reach the reader in
+        // Norwegian.
+        identifyFields: ['GrunnGassNavn', 'Medium', 'DigitalisertDato'],
         identifyLabels: {
           GrunnGassNavn: 'Feature',
-          MediumNavn: 'Setting',
-          Dato: 'Mapped',
+          Medium: 'Setting',
+          // When NGU digitised the interpretation, not when the seabed was
+          // surveyed — the label says which.
+          DigitalisertDato: 'Digitised',
         },
         // NGU's own class names for what the tap found. The list is the classes
         // measured on the live service; anything they add later falls through
@@ -2645,8 +2730,14 @@ export function norwegianLayers(): OverlayLayer[] {
             'Utblåsningskrater (under sjøbunnen)': 'Buried blowout crater',
             'Grunn gass i berggrunn': 'Shallow gas in bedrock',
             'Grunn gass i sedimenter': 'Shallow gas in sediments',
+            // A seismic reflector that runs parallel to the seabed: the base of
+            // a gas-hydrate layer, frozen methane held in the sediment.
+            'Bottom simulating reflector (BSR)': 'Base of gas hydrate (BSR)',
+            'Bright spots': 'Gas pocket in the sediment (bright spot)',
+            'Diapirer (på sjøbunnen)': 'Diapir, at the seabed',
+            'Diapirer (under sjøbunnen)': 'Diapir, buried',
           },
-          MediumNavn: {
+          Medium: {
             'På sjøbunnen': 'On the seabed',
             'Under sjøbunnen': 'Below the seabed',
           },
@@ -2672,8 +2763,10 @@ export function norwegianLayers(): OverlayLayer[] {
         metadataUrl: `${KARTKATALOG}granada`,
         // Point layers cut off at 1:525 000. The coarser national/regional
         // density bands above that are deliberately left out — at that scale
-        // they cover half the country in symbols and answer nothing.
-        minzoom: 11,
+        // they cover half the country in symbols and answer nothing. Like
+        // kart.ra.no, geo.ngu.no reckons scale at 72 dpi, so 1:525 000 already
+        // draws at z10 (55 kB over Romerike, blank at z9; 2026-11-29).
+        minzoom: 10,
         maxzoom: 17,
         defaultOpacity: 0.9,
         identify: true,
@@ -2737,7 +2830,7 @@ export function norwegianLayers(): OverlayLayer[] {
         url: 'https://geo.ngu.no/mapserver/GranadaWMS5',
         version: '1.3.0',
         layers: 'Grunnvannsoppkomme',
-        identifyLayers: 'Grunnvannsoppkomme',
+        identifyLayers: 'Borehull_boredyp,Grunnvannsoppkomme',
         // GRANADA publishes the well types as separate layers, so the chip is a
         // LAYERS rewrite — and QUERY_LAYERS has to move with it, or a tap in a
         // suburb answers "energy well" over a map showing only springs.
@@ -2755,13 +2848,28 @@ export function norwegianLayers(): OverlayLayer[] {
             energy: { LAYERS: 'Energibronn' },
           },
         },
+        // The tap asks `Borehull_boredyp` for every borehole, whichever chip
+        // draws the map: it is the same set of wells as `Grunnvannsborehull`
+        // (identical well numbers in two 36- and 63-well samples, 2026-11-29)
+        // and the only borehole layer whose identify carries the drilled depth
+        // and the depth to bedrock — the drawn layers answer with type and use
+        // alone. The water and energy chips therefore narrow by `brukstype`
+        // instead of by layer; `Energibronn` and `Bronn_vannforsyning` are
+        // exactly brukstype Energi and Vannforsyning (58 and 106 of 164 wells
+        // in the same sample, no difference either way). A spring has no
+        // `brukstype`, so the filter lets every spring through.
         optionIdentifyLayers: {
           kind: {
-            all: 'Grunnvannsborehull,Grunnvannsoppkomme',
-            water: 'Bronn_vannforsyning,Grunnvannsoppkomme',
+            all: 'Borehull_boredyp,Grunnvannsoppkomme',
+            water: 'Borehull_boredyp,Grunnvannsoppkomme',
             springs: 'Grunnvannsoppkomme',
-            energy: 'Energibronn',
+            energy: 'Borehull_boredyp',
           },
+        },
+        identifyStandIns: { Borehull_boredyp: 'Grunnvannsborehull' },
+        optionFilter: {
+          field: 'brukstype',
+          values: { kind: { water: ['Vannforsyning'], energy: ['Energi'] } },
         },
         // The union of the two schemas, and the whole reason this row was
         // rewritten: a spring answers `nummer`/`bruk`/`geolmedium` while a
@@ -2772,12 +2880,28 @@ export function norwegianLayers(): OverlayLayer[] {
         // it is used for, then the register number — which is also the row that
         // says *which* of the two things you tapped, since a spring is numbered
         // `nummer` and a borehole `broenn_nr`.
-        identifyFields: ['geolmedium', 'bronn_type', 'brukstype', 'bruk', 'nummer', 'broenn_nr'],
+        //
+        // The depths come as NGU's own `_text` spellings ("160 m"), which carry
+        // the unit. `boret_lengde` is the length of the hole, which for the
+        // usual vertical well is its depth; `…_til_berg` is how much loose
+        // ground the drill went through before it reached rock.
+        identifyFields: [
+          'geolmedium',
+          'bronn_type',
+          'brukstype',
+          'bruk',
+          'boret_lengde_text',
+          'boret_lengde_til_berg_text',
+          'nummer',
+          'broenn_nr',
+        ],
         identifyLabels: {
           bruk: 'Use',
           geolmedium: 'Water from',
           brukstype: 'Use',
           bronn_type: 'Type',
+          boret_lengde_text: 'Drilled depth',
+          boret_lengde_til_berg_text: 'Depth to bedrock',
           nummer: 'Spring no.',
           broenn_nr: 'Well no.',
         },
@@ -2857,13 +2981,19 @@ export function norwegianLayers(): OverlayLayer[] {
         // slope. Both were missing. `utlosningArsak` is gone the other way —
         // the layer has no such field, so it was an allow-list entry that could
         // never match anything.
+        // `utlosningArsak` — what set the slide off — is on the release and
+        // runout outlines, not on the typed points. v0.143.0 asked for it and
+        // found nothing; the 2026-11 audit found it populated (a Loen outline
+        // answers "Naturlig utlost"), with the 21-value vocabulary below. It
+        // goes ahead of `stedsnavn`, which mostly repeats the slide's name.
         identifyFields: [
           'skredType',
           'skredTidspunkt',
           'skredNavn',
-          'stedsnavn',
           'totAntPersOmkommet',
           'beskrivelse',
+          'utlosningArsak',
+          'stedsnavn',
           'objektType',
         ],
         identifyLabels: {
@@ -2873,6 +3003,7 @@ export function norwegianLayers(): OverlayLayer[] {
           stedsnavn: 'Place',
           totAntPersOmkommet: 'Lives lost',
           beskrivelse: 'Account',
+          utlosningArsak: 'Triggered by',
           objektType: 'Record',
         },
         identifyValues: {
@@ -2909,6 +3040,30 @@ export function norwegianLayers(): OverlayLayer[] {
             SkredObsHistorisk: 'Historic record',
             SkredObs: 'Field observation',
             SkredHendelse: 'Reported event',
+          },
+          // Every distinct value on both outline layers (ArcGIS distinct query,
+          // 2026-11-29). "Unknown" and "not given" drop the row.
+          utlosningArsak: {
+            Naturlig: 'Natural causes',
+            'Naturlig utlost': 'Natural causes',
+            'Naturlig utlost kunstig skraning': 'Natural causes, on a man-made slope',
+            'Kunstig utlost': 'Set off artificially',
+            'Eksplosiva (tilsiktet)': 'Explosives, deliberately',
+            'Ski eller skuterutlost': 'A skier or snowmobile',
+            'Ski eller skuterfjernutlost': 'A skier or snowmobile, from a distance',
+            'Skiløper (utilsiktet)': 'A skier, by accident',
+            'Snøbrett (utilsiktet)': 'A snowboarder, by accident',
+            'Fremkomstmiddel (utilsiktet)': 'A vehicle, by accident',
+            'Infiltrasjon av vann': 'Water soaking into the ground',
+            'Hoyt poretrykk': 'High water pressure in the soil',
+            'Tett stikkrenne': 'A blocked culvert',
+            'Feil på drenering': 'Failed drainage',
+            Erosjon: 'Erosion',
+            Graving: 'Digging',
+            Utfylling: 'Fill dumped on the slope',
+            'Rotsprenging/rotvelt': 'Roots or a toppled tree',
+            Ukjent: '',
+            'Ikke gitt': '',
           },
         },
         // ArcGIS answers `3/10/2015 7:57:00 AM`, which a Norwegian reader will
@@ -3087,9 +3242,15 @@ export function norwegianLayers(): OverlayLayer[] {
         // Darwin Core, of which the reader wants six fields: what it is, in
         // both languages, when it was found, where the finder said they were,
         // and how much to trust the dot's position.
+        // `Status` is the find's own risk category — the one fact the chips
+        // filter on and the card never said, so with two categories drawn a tap
+        // could not tell a severe-risk species from a harmless one (2026-11
+        // audit). It displaces the kingdom, which the species name already
+        // implies.
         identifyFields: [
           'NorskNavn',
           'VitNavn',
+          'Status',
           'YearCollected',
           'Locality',
           'CoordinatePrecision',
@@ -3098,6 +3259,7 @@ export function norwegianLayers(): OverlayLayer[] {
         identifyLabels: {
           NorskNavn: 'Species',
           VitNavn: 'Scientific name',
+          Status: 'Risk',
           YearCollected: 'Found',
           Locality: 'Reported location',
           CoordinatePrecision: 'Position accuracy (m)',
@@ -3107,6 +3269,15 @@ export function norwegianLayers(): OverlayLayer[] {
           // A zero year is "not recorded" in this database, and an empty
           // decoding drops the row rather than claiming the year 0.
           YearCollected: { '0': '' },
+          // The Norwegian alien-species list's own five categories, which are
+          // also this service's layer names.
+          Status: {
+            SE: 'Severe',
+            HI: 'High',
+            PH: 'Potentially high',
+            LO: 'Low',
+            NK: 'No known risk',
+          },
           Kingdom: { Plantae: 'Plant', Animalia: 'Animal', Fungi: 'Fungus', Chromista: 'Algae' },
         },
         // Single observation dots, and the dots are what a user aims at.
@@ -3201,6 +3372,10 @@ export function norwegianLayers(): OverlayLayer[] {
           'info',
           'områdebeskrivelse',
           'merknad',
+          // Who the area was mapped with — "Møte med lokale fiskar fra Værøy og
+          // Røst" — on the two fishermen-sourced datasets: the provenance a
+          // reader weighs the polygon by (2026-11 register audit).
+          'opphav',
           'stock_no',
           'kommunenavn',
         ],
@@ -3211,6 +3386,7 @@ export function norwegianLayers(): OverlayLayer[] {
           info: 'Importance',
           områdebeskrivelse: 'Survey',
           merknad: 'Local note (Norwegian)',
+          opphav: 'Mapped from (Norwegian)',
           stock_no: 'Stock',
           kommunenavn: 'Municipality',
         },

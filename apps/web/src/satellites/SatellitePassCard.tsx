@@ -11,6 +11,8 @@ import {
   type SatelliteTrain,
 } from '@atlas/satellites';
 import { useEffect, useMemo, useState } from 'react';
+import { PlaceArticle } from '../place/PlaceArticle.js';
+import { useSatelliteContent } from './useSatelliteContent.js';
 
 const SEARCH_HOURS = 72;
 const PASS_LIMIT = 8;
@@ -158,6 +160,7 @@ export function SatellitePassCard({
     };
   }, [element, observer.lat, observer.lng, observer.altitudeM, visibleOnly, minElevationDeg]);
 
+  const article = useSatelliteContent(element, observer);
   const fix = subpointAt(element, new Date(nowMs));
   const ageDays = elementAgeDays(element, nowMs);
   const stale = ageDays >= ELEMENT_STALE_DAYS;
@@ -223,6 +226,13 @@ export function SatellitePassCard({
           </dd>
         </div>
       </dl>
+
+      {/* What the object *is*, when Wikipedia says. Below the live facts, so
+        its late arrival never moves them, and simply absent for the many
+        objects with no article — or with no network. */}
+      {article.content.map((item) => (
+        <PlaceArticle key={item.url} article={item} />
+      ))}
 
       <section className="satellite-observer" aria-label="Observer location">
         <div>

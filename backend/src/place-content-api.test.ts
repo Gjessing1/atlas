@@ -494,4 +494,107 @@ describe('nearby photos', () => {
     expect(response.json().photos).toEqual([]);
     await app.close();
   });
+
+  describe('satellite content', () => {
+    /** Wikidata search → entities → one Wikipedia page, as the live chain answers. */
+    const wikimedia = (opts: { search?: string[]; failSearch?: boolean } = {}) =>
+      vi.fn<typeof fetch>(async (input) => {
+        const url = new URL(String(input));
+        const p = url.searchParams;
+        if (url.hostname === 'www.wikidata.org' && p.get('list') === 'search') {
+          if (opts.failSearch) return new Response('', { status: 503 });
+          const hit = p.get('srsearch') === 'haswbstatement:P377=25544';
+          return Response.json({
+            query: {
+              search: hit ? (opts.search ?? ['Q331785', 'Q25271']).map((title) => ({ title })) : [],
+            },
+          });
+        }
+        if (url.hostname === 'www.wikidata.org' && p.get('action') === 'wbgetentities') {
+          return Response.json({
+            entities: {
+              Q331785: { id: 'Q331785', sitelinks: { enwiki: { title: 'Zarya (ISS module)' } } },
+              Q25271: {
+                id: 'Q25271',
+                sitelinks: {
+                  enwiki: { title: 'International Space Station' },
+                  nowiki: { title: 'Den internasjonale romstasjonen' },
+                  dewiki: { title: 'Internationale Raumstation' },
+                },
+              },
+            },
+          });
+        }
+        return Response.json({
+          query: {
+            pages: [
+              {
+                title: p.get('titles'),
+                extract: `${p.get('titles')} is in orbit.`,
+                fullurl: `https://${url.hostname}/wiki/x`,
+              },
+            ],
+          },
+        });
+      });
+
+    it('finds the article through the catalogue number, never the name', async () => {
+      const fetchImpl = wikimedia();
+      const app = Fastify();
+      registerPlaceContentApi(app, { fetchImpl, userAgent: 'Atlas test' });
+      const response = await app.inject({
+        url: '/api/satellite-content?norad=25544&cospar=1998-067A&lang=nb-NO&lat=59.91&lon=10.75',
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json().content).toEqual([
+        {
+          source: 'wikipedia',
+          title: 'Den internasjonale romstasjonen',
+          extract: 'Den internasjonale romstasjonen is in orbit.',
+          url: 'https://no.wikipedia.org/wiki/x',
+          language: 'no',
+        },
+      ]);
+      const asked = fetchImpl.mock.calls.map(([input]) => new URL(String(input)));
+      expect(asked[0]!.searchParams.get('srsearch')).toBe('haswbstatement:P377=25544');
+      expect(asked.some((url) => /ISS|ZARYA/.test(url.search))).toBe(false);
+
+      // Remembered: the second tap costs Wikimedia nothing.
+      await app.inject({
+        url: '/api/satellite-content?norad=25544&cospar=1998-067A&lang=nb-NO&lat=59.91&lon=10.75',
+      });
+      expect(fetchImpl).toHaveBeenCalledTimes(3);
+      await app.close();
+    });
+
+    it('answers nothing — and remembers it — for an object with no item', async () => {
+      const fetchImpl = wikimedia();
+      const app = Fastify();
+      registerPlaceContentApi(app, { fetchImpl, userAgent: 'Atlas test' });
+      const url = '/api/satellite-content?norad=44713&cospar=2019-074A&lang=en';
+      expect((await app.inject({ url })).json()).toEqual({ content: [] });
+      await app.inject({ url });
+      // One P377 and one P247 search, once.
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      await app.close();
+    });
+
+    it('does not remember a Wikimedia failure as "no article"', async () => {
+      const fetchImpl = wikimedia({ failSearch: true });
+      const app = Fastify();
+      registerPlaceContentApi(app, { fetchImpl, userAgent: 'Atlas test' });
+      const url = '/api/satellite-content?norad=25544&lang=en';
+      expect((await app.inject({ url })).json()).toEqual({ content: [] });
+      await app.inject({ url });
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      await app.close();
+    });
+
+    it('rejects a request with no usable catalogue number', async () => {
+      const app = Fastify();
+      registerPlaceContentApi(app, { fetchImpl: wikimedia(), userAgent: 'Atlas test' });
+      expect((await app.inject({ url: '/api/satellite-content?norad=ISS' })).statusCode).toBe(400);
+      await app.close();
+    });
+  });
 });

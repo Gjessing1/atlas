@@ -615,6 +615,24 @@ test('a satellite tap opens the on-device pass predictor', async ({ page }) => {
       },
     }),
   );
+  // The "what is it" article, looked up by catalogue identity.
+  const articleRequests: URL[] = [];
+  await page.route('**/api/satellite-content**', (route) => {
+    articleRequests.push(new URL(route.request().url()));
+    return route.fulfill({
+      json: {
+        content: [
+          {
+            source: 'wikipedia',
+            title: 'Atlas Test Satellite',
+            extract: 'The Atlas test satellite is a fictional object in low Earth orbit.',
+            url: 'https://en.wikipedia.org/wiki/Atlas_Test_Satellite',
+            language: 'en',
+          },
+        ],
+      },
+    });
+  });
 
   await page.goto('/');
   await waitForMap(page);
@@ -647,6 +665,18 @@ test('a satellite tap opens the on-device pass predictor', async ({ page }) => {
   const card = page.getByTestId('satellite-pass-card');
   await expect(card).toContainText('ATLAS TEST SATELLITE');
   await expect(card).toContainText('Passes over map centre');
+  await expect(card).toContainText('a fictional object in low Earth orbit');
+  await expect(card.getByRole('link', { name: 'Read article' })).toHaveAttribute(
+    'href',
+    'https://en.wikipedia.org/wiki/Atlas_Test_Satellite',
+  );
+  // Asked by identity, never by name, and with the observer only to the degree.
+  const asked = articleRequests[0]!.searchParams;
+  expect(asked.get('norad')).toBe('99005');
+  expect(asked.get('cospar')).toBe('2026-001A');
+  expect(asked.has('name')).toBe(false);
+  expect(asked.get('lat')).toMatch(/^-?\d+$/);
+  expect(asked.get('lon')).toMatch(/^-?\d+$/);
   await expect(card.getByRole('button', { name: 'Visible' })).toHaveAttribute(
     'aria-pressed',
     'true',

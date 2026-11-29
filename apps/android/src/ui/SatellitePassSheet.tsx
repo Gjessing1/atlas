@@ -13,7 +13,9 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
+import { useSatelliteContent } from '../place/useSatelliteContent';
 import { BottomSheet } from './BottomSheet';
+import { PlaceArticle } from './PlaceArticle';
 import { theme } from './theme';
 
 const SEARCH_HOURS = 72;
@@ -88,6 +90,7 @@ export function SatellitePassSheet({
   // a dark one. Either way it is one of the dots' own colours, which is the
   // point — this chip is where that second colour gets explained.
   const dark = useColorScheme() === 'dark';
+  const articles = useSatelliteContent(element, observer);
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -177,6 +180,17 @@ export function SatellitePassSheet({
           {ageDays >= ELEMENT_STALE_DAYS ? ' · predictions may drift' : ''}
         </Text>
       </View>
+
+      {/* What the object *is*, when Wikipedia says — below the live facts so
+        its late arrival never moves them, and capped so a long lead cannot
+        push the pass list off a half-open sheet. */}
+      {articles.length > 0 ? (
+        <ScrollView style={styles.article} bounces={false} testID="satellite-article">
+          {articles.map((article) => (
+            <PlaceArticle key={article.url} article={article} />
+          ))}
+        </ScrollView>
+      ) : null}
 
       <View style={styles.observer}>
         <Text style={styles.observerTitle}>
@@ -286,6 +300,7 @@ const styles = StyleSheet.create({
   close: { color: theme.textMuted, fontSize: 18, paddingHorizontal: 4 },
   muted: { color: theme.textMuted, fontSize: 12, marginTop: 2 },
   facts: { marginTop: 10 },
+  article: { maxHeight: 140, marginTop: 10 },
   fact: { color: theme.text, fontSize: 12 },
   stale: { color: theme.warning, fontWeight: '700' },
   observer: {

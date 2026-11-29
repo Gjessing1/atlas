@@ -46,6 +46,23 @@ describe('probe coverage', () => {
     expect(Object.keys(OVERLAY_PROBES).sort()).toEqual(catalogIds);
   });
 
+  /**
+   * A `minzoom` is a measurement of the upstream's scale band, and three of
+   * them were wrong when this check arrived (contours two zooms too shallow,
+   * heritage and wells one too deep). Every layer that declares one must have
+   * its edge probed, so a new layer cannot ship an unverified floor.
+   */
+  it('checks the scale band of exactly the tile layers that declare a minzoom', () => {
+    for (const l of norwegianLayers()) {
+      const probe = OVERLAY_PROBES[l.meta.id];
+      if (probe?.kind !== 'tile') continue;
+      expect({ id: l.meta.id, band: probe.band !== undefined }).toEqual({
+        id: l.meta.id,
+        band: l.meta.minzoom !== undefined,
+      });
+    }
+  });
+
   it('probes every catalog layer plus the engine inputs in one sweep', () => {
     const specs = allProbes(norwegianLayers(), {});
     const ids = specs.map((s) => s.id);
@@ -207,11 +224,48 @@ describe('tile probes', () => {
    * scale range is indistinguishable from a healthy request without this check.
    */
   it('warns — without failing — when the upstream answers but draws nothing', async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(image(334));
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async () => image(334));
     const probe = overlayProbe(layer('land-cover'), OVERLAY_PROBES['land-cover']!, {});
     const outcome = await probe.run(fetchImpl);
     expect(outcome.ok).toBe(true);
     expect(outcome.warning).toMatch(/draws nothing/);
+  });
+
+  it('checks the band at minzoom and two zooms in, capped at maxzoom', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async () => image(20_000));
+    const zoomOf = (call: number): number => {
+      const url = new URL(String(fetchImpl.mock.calls[call]![0]));
+      // A z-level's BBOX width is the mercator extent halved z times.
+      const [minX, , maxX] = url.searchParams.get('BBOX')!.split(',').map(Number);
+      return Math.round(Math.log2((2 * 20037508.342789244) / (maxX! - minX!)));
+    };
+
+    const heritage = layer('heritage-sites');
+    const outcome = await overlayProbe(heritage, OVERLAY_PROBES['heritage-sites']!, {}).run(
+      fetchImpl,
+    );
+    expect(outcome).toMatchObject({ ok: true, warning: null });
+    expect([zoomOf(0), zoomOf(1), zoomOf(2)]).toEqual([15, 10, 12]);
+    expect(outcome.detail).toMatch(/band z10 .* z12 /);
+
+    // topo-footpaths stops at z15, one zoom past its z14 floor.
+    fetchImpl.mockClear();
+    await overlayProbe(layer('topo-footpaths'), OVERLAY_PROBES['topo-footpaths']!, {}).run(
+      fetchImpl,
+    );
+    expect([zoomOf(1), zoomOf(2)]).toEqual([14, 15]);
+  });
+
+  it('says the minzoom edge is blank when only the band check fails', async () => {
+    const sizes = [20_000, 334, 20_000];
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async () => image(sizes.shift()!));
+    const outcome = await overlayProbe(
+      layer('heritage-sites'),
+      OVERLAY_PROBES['heritage-sites']!,
+      {},
+    ).run(fetchImpl);
+    expect(outcome.ok).toBe(true);
+    expect(outcome.warning).toMatch(/draws nothing at its minzoom z10/);
   });
 
   it('fails on a ServiceException wearing a 200', async () => {

@@ -2,14 +2,20 @@ import {
   bestMediaWikiPlaceMatch,
   commonsPlacePhotos,
   hasWikivoyage,
+  isCosparId,
+  isNoradId,
   mediaWikiThumbnail,
   mergeNearbyMediaWikiPlaces,
+  pickSatelliteArticle,
+  satelliteWikidataQueries,
+  wikiLanguage,
   wikiLanguageChain,
   WIKIMEDIA_USER_AGENT,
   type MediaWikiImagePage,
   type MediaWikiPlacePage,
   type PlaceContent,
   type PlaceMatchStrength,
+  type WikidataSitelinkEntity,
 } from '@atlas/core';
 import type { FastifyInstance } from 'fastify';
 
@@ -34,6 +40,11 @@ function coordinateOf(query: { lat?: string; lon?: string }): { lat: number; lon
   if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
   return { lat, lon };
 }
+
+/** How long a satellite's article (or its absence) is remembered. */
+const SATELLITE_CACHE_MS = 24 * 60 * 60_000;
+/** Distinct objects × language chains held at once; the oldest goes first. */
+const SATELLITE_CACHE_LIMIT = 2_000;
 
 /** Bounded radius (m) for the nearby lookups; Wikimedia's own ceiling is 10 km. */
 function safeRadius(value: string | undefined, fallback: number): number {
@@ -175,6 +186,124 @@ export function registerPlaceContentApi(
     const content = (
       await Promise.all([load('wikipedia', 'wikipedia'), load('wikivoyage', 'wikivoyage')])
     ).filter((item): item is PlaceContent => item !== null);
+    return { content };
+  });
+
+  /**
+   * The article about a satellite, found by its catalogue identity (see
+   * `pickSatelliteArticle` for why never by name).
+   *
+   * Answers in the place card's own `PlaceContent` shape so both clients can
+   * reuse the article presentation. `lat`/`lon` are the observer, and only
+   * choose the local-language fallback; the object's position plays no part.
+   *
+   * Remembered in memory for a day, empty answers included: most of the
+   * catalogue has no article, a Starlink tapped twice is the normal case, and
+   * each lookup is three Wikimedia requests. Failures are not remembered, so a
+   * Wikimedia outage does not stick as "nothing to say".
+   */
+  const satelliteCache = new Map<string, { at: number; content: PlaceContent[] }>();
+  app.get<{
+    Querystring: { norad?: string; cospar?: string; lang?: string; lat?: string; lon?: string };
+  }>('/api/satellite-content', async (request, reply) => {
+    const norad = Number(request.query.norad);
+    const cospar = request.query.cospar?.trim() ?? '';
+    if (!isNoradId(norad)) return reply.code(400).send({ error: 'norad is required' });
+    const observer = coordinateOf(request.query);
+    const languages = observer
+      ? wikiLanguageChain(request.query.lang, { lat: observer.lat, lng: observer.lon })
+      : [...new Set([wikiLanguage(request.query.lang), 'en'])];
+    const key = `${norad}|${isCosparId(cospar) ? cospar : ''}|${languages.join(',')}`;
+    const cached = satelliteCache.get(key);
+    if (cached && Date.now() - cached.at < SATELLITE_CACHE_MS) {
+      reply.header('Cache-Control', 'public, max-age=86400');
+      return { content: cached.content };
+    }
+
+    const get = async <T>(url: URL): Promise<T> => {
+      const response = await fetchImpl(url, {
+        headers: { 'User-Agent': userAgent, 'Api-User-Agent': userAgent },
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!response.ok) throw new Error(`${url.hostname} responded ${response.status}`);
+      return (await response.json()) as T;
+    };
+    const api = (host: string, params: Record<string, string>): URL => {
+      const url = new URL(`https://${host}/w/api.php`);
+      for (const [name, value] of Object.entries({ format: 'json', ...params })) {
+        url.searchParams.set(name, value);
+      }
+      return url;
+    };
+
+    let content: PlaceContent[] = [];
+    try {
+      let ids: string[] = [];
+      for (const query of satelliteWikidataQueries(norad, cospar)) {
+        const found = await get<{ query?: { search?: { title?: string }[] } }>(
+          api('www.wikidata.org', {
+            action: 'query',
+            list: 'search',
+            srsearch: query,
+            srlimit: '5',
+          }),
+        );
+        ids = (found.query?.search ?? [])
+          .map((hit) => hit.title ?? '')
+          .filter((id) => /^Q\d+$/.test(id));
+        if (ids.length > 0) break;
+      }
+      if (ids.length > 0) {
+        const entities = await get<{ entities?: Record<string, WikidataSitelinkEntity> }>(
+          api('www.wikidata.org', {
+            action: 'wbgetentities',
+            ids: ids.join('|'),
+            props: 'sitelinks',
+          }),
+        );
+        const choice = pickSatelliteArticle(Object.values(entities.entities ?? {}), languages);
+        if (choice) {
+          const pages = await get<MediaWikiResponse>(
+            api(`${choice.language}.wikipedia.org`, {
+              action: 'query',
+              formatversion: '2',
+              titles: choice.title,
+              redirects: '1',
+              prop: 'extracts|info|pageimages',
+              exintro: '1',
+              explaintext: '1',
+              exchars: '700',
+              inprop: 'url',
+              piprop: 'thumbnail',
+              pithumbsize: '640',
+            }),
+          );
+          const page = pagesOf(pages)[0];
+          if (page?.title && page.extract && page.fullurl) {
+            content = [
+              {
+                source: 'wikipedia',
+                title: page.title,
+                extract: page.extract,
+                url: page.fullurl,
+                language: choice.language,
+                image: mediaWikiThumbnail(page),
+              },
+            ];
+          }
+        }
+      }
+    } catch (err) {
+      // Wikimedia unreachable: the card keeps its orbital facts and says
+      // nothing more — and this answer is not cached as if it were final.
+      request.log.warn({ err, norad }, 'satellite article lookup failed');
+      return { content: [] };
+    }
+    if (satelliteCache.size >= SATELLITE_CACHE_LIMIT) {
+      satelliteCache.delete(satelliteCache.keys().next().value!);
+    }
+    satelliteCache.set(key, { at: Date.now(), content });
+    reply.header('Cache-Control', 'public, max-age=86400');
     return { content };
   });
 

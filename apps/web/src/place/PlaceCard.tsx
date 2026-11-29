@@ -25,6 +25,7 @@ import type { PlaceRecord } from '@atlas/storage';
 import { useEffect, useRef, useState } from 'react';
 import { CameraIcon, PencilIcon, RouteIcon, ShareIcon, SunIcon, TrainIcon } from '../icons.js';
 import { PotentialExplain } from '../potential/PotentialExplain.js';
+import { PlaceArticle, WikiBadge } from './PlaceArticle.js';
 import { StandBlock } from './StandBlock.js';
 import { useNearbyPhotos, useNearbyPlaces } from './useNearbyPlaces.js';
 import { usePlaceContent } from './usePlaceContent.js';
@@ -80,14 +81,6 @@ interface PlaceCardProps {
  * so "there is something to read here" is one recognisable thing across the card
  * (and, in the nearby list, tells the described places from the rest at a glance).
  */
-function WikiBadge() {
-  return (
-    <span className="wiki-badge" aria-hidden="true">
-      W
-    </span>
-  );
-}
-
 /**
  * Photos taken *near* this spot, from Wikimedia Commons.
  *
@@ -651,18 +644,7 @@ export function PlaceCard({
         <div className="place-card-content place-card-content-loading">Looking up local guide…</div>
       ) : null}
       {placeContent.content.map((article) => (
-        <section className="place-card-content" key={`${article.source}/${article.url}`}>
-          <div className="place-card-content-head">
-            <strong>
-              <WikiBadge />
-              {article.source === 'wikipedia' ? 'Wikipedia' : 'Wikivoyage'}
-            </strong>
-            <a href={article.url} target="_blank" rel="noreferrer">
-              Read article
-            </a>
-          </div>
-          <p>{article.extract}</p>
-        </section>
+        <PlaceArticle key={`${article.source}/${article.url}`} article={article} />
       ))}
       {/* Images stay behind their own deliberate action: opening a marker card
           no longer spends bandwidth or lets a photo push its actions away. */}

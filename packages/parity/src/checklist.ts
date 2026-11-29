@@ -254,8 +254,18 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     id: 'card-encyclopaedia',
     surface: 'card',
     capability: 'Wikipedia/Wikivoyage extract for a named place',
-    web: { file: 'apps/web/src/place/PlaceCard.tsx', contains: 'Read article' },
-    android: { file: 'apps/android/src/ui/DestinationCard.tsx', contains: 'Read article' },
+    web: { file: 'apps/web/src/place/PlaceArticle.tsx', contains: 'Read article' },
+    android: { file: 'apps/android/src/ui/PlaceArticle.tsx', contains: 'Read article' },
+  },
+  {
+    id: 'card-satellite-article',
+    surface: 'card',
+    capability: 'Wikipedia lead for a tapped satellite, found by NORAD/COSPAR identity',
+    web: { file: 'apps/web/src/satellites/useSatelliteContent.ts', contains: 'satellite-content' },
+    android: {
+      file: 'apps/android/src/place/useSatelliteContent.ts',
+      contains: 'satellite-content',
+    },
   },
   {
     id: 'card-nearby-places',

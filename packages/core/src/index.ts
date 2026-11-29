@@ -33,6 +33,7 @@ export * from './pin-labels.js';
 export * from './places.js';
 export * from './poi.js';
 export * from './place-content.js';
+export * from './satellite-article.js';
 export * from './profiles.js';
 export * from './recent-searches.js';
 export * from './routelabels.js';

@@ -97,6 +97,30 @@ export type LayerProbe =
        * colour compresses down towards the empty size and would read as blank.
        */
       minBytes: number;
+      /**
+       * The lower edge of the layer's scale band, checked at `meta.minzoom`
+       * and two zooms in (capped at `meta.maxzoom`). Required for — and only
+       * for — a layer that declares a `minzoom`; `probes.test.ts` enforces both.
+       *
+       * The single probe zoom cannot tell whether `minzoom` is right. Every one
+       * is derived from a `MaxScaleDenominator`, and the servers do not agree
+       * on the arithmetic: at a 256 px tile kart.ra.no and geo.ngu.no draw
+       * their 1:450 000 and 1:525 000 layers from z10, where the OGC 0.28 mm
+       * pixel says z11, while wms.topo's contours (declared to 1:2 M) stay
+       * blank until z9 under a `minzoom` of 7 (measured 2026-11-29). A
+       * `minzoom` set too deep hides data the upstream draws; one set too
+       * shallow ships a layer that is switched on and empty — and either can
+       * appear later when a publisher edits a mapfile.
+       *
+       * The point defaults to the probe's own; a layer whose subject is sparse
+       * at one end of the band names one where both zooms have ink.
+       */
+      band?: {
+        /** Blank thresholds at `[minzoom, minzoom + 2]`, as for `minBytes`. */
+        minBytes: readonly [number, number];
+        lat?: number;
+        lng?: number;
+      };
     }
   | {
       kind: 'count';
@@ -125,7 +149,18 @@ export const OVERLAY_PROBES: Record<string, LayerProbe> = {
   // ink / empty, 2026-07-27: 34.0 kB / 0.5, 13.4 / 0.3, 130.8 / 0.3,
   // 8.9 / 0.3, 8.3 / 0.3 kB.
   hillshade: { kind: 'tile', lat: 60.05, lng: 10.7, z: 12, minBytes: 2000 },
-  'terrain-contours': { kind: 'tile', lat: 60.05, lng: 10.7, z: 13, minBytes: 2000 },
+  //
+  // The band is checked in Jotunheimen instead: N2000's 500 m curves barely
+  // cross Nordmarka, so z9 there is 0.8 kB of one line against 15.7 kB in the
+  // mountains (41.9 kB at z11, 0.3 kB empty at z8).
+  'terrain-contours': {
+    kind: 'tile',
+    lat: 60.05,
+    lng: 10.7,
+    z: 13,
+    minBytes: 2000,
+    band: { minBytes: [4000, 8000], lat: 61.6, lng: 8.3 },
+  },
   // Full Kartverket topo at Klympen: dense contours, labels and path detail
   // (85 kB measured 2026-08-14; an empty PNG from the proxy is under 1 kB).
   'topographic-map': { kind: 'tile', lat: 61.9447, lng: 8.8364, z: 14, minBytes: 10_000 },
@@ -139,29 +174,71 @@ export const OVERLAY_PROBES: Record<string, LayerProbe> = {
   'light-pollution': { kind: 'tile', lat: 59.9139, lng: 10.7522, z: 8, minBytes: 5000 },
   // N50's path-only SLD over Nordmarka (7.5 kB / 0.3 kB empty). z14 is the
   // first web level inside the source's 1:50k–1:12k scale band.
-  'topo-footpaths': { kind: 'tile', lat: 60.05, lng: 10.7, z: 14, minBytes: 1500 },
+  // Band: z14 9.7 kB, z15 3.3 kB (maxzoom caps the second check at z15).
+  'topo-footpaths': {
+    kind: 'tile',
+    lat: 60.05,
+    lng: 10.7,
+    z: 14,
+    minBytes: 1500,
+    band: { minBytes: [3000, 1500] },
+  },
   'trails-ski': { kind: 'tile', lat: 60.05, lng: 10.7, z: 13, minBytes: 2000 },
   // AR5 refuses to draw below 1:50 000, so this one must be asked at z14+
   // (17.2 kB there, 0.3 at z13 — the scale floor and a dead layer look alike,
   // which is exactly why the probe zoom is pinned).
-  'land-cover': { kind: 'tile', lat: 60.05, lng: 10.7, z: 14, minBytes: 2000 },
+  // Band: z14 17.2 kB, z16 7.8 kB.
+  'land-cover': {
+    kind: 'tile',
+    lat: 60.05,
+    lng: 10.7,
+    z: 14,
+    minBytes: 2000,
+    band: { minBytes: [4000, 3000] },
+  },
   // Steepness only inks where the ground is steep: Jotunheimen, not a forest
-  // (16.1 kB / 0.9).
-  'terrain-slope': { kind: 'tile', lat: 61.63, lng: 8.31, z: 12, minBytes: 2000 },
+  // (16.1 kB / 0.9). Band: z7 37.3 kB, z9 32.9 kB.
+  'terrain-slope': {
+    kind: 'tile',
+    lat: 61.63,
+    lng: 8.31,
+    z: 12,
+    minBytes: 2000,
+    band: { minBytes: [8000, 8000] },
+  },
   // Semsvannet — one of the 607 surveyed lakes, and the acceptance lake of the
   // Fish & Hunt engine. A bathymetry probe over an unsurveyed lake proves
   // nothing, because blank is the correct answer there: 3.5 kB here against
   // 1.3 kB over the unsurveyed Dikemark lakes 5 km away.
   'lake-depth': { kind: 'tile', lat: 59.85834, lng: 10.42062, z: 13, minBytes: 2000 },
   // Maridalen: `elvenett` is scale-staged and starts at z13 (2.7 kB / 0.9).
-  rivers: { kind: 'tile', lat: 60.0, lng: 10.79, z: 13, minBytes: 1500 },
+  //
+  // The band is checked on Akerselva through Oslo, where the channel crosses
+  // the z15 tile too (2.7 kB at z13, 1.7 kB at z15). At the Maridalen point
+  // z15 is 1.3 kB, too near the 0.9 kB floor to tell a moved band apart.
+  rivers: {
+    kind: 'tile',
+    lat: 60.0,
+    lng: 10.79,
+    z: 13,
+    minBytes: 1500,
+    band: { minBytes: [1500, 1200], lat: 59.9447, lng: 10.7682 },
+  },
   // Inner Oslofjord — sea depth needs sea (43.5 kB / 0.3 inland).
   'sea-depth': { kind: 'tile', lat: 59.7, lng: 10.55, z: 12, minBytes: 2000 },
   // Mjøsa's 369 km² weakened-ice area: the largest in the country, so this
   // stays true even if NVE re-draws the smaller ones. Asked at z11 rather than
   // a closer zoom on purpose — the whole-lake outline carries the most linework
   // (2.7 kB, against 1.9 at z13 and 0.9 empty), and area fills compress away.
-  'ice-weak': { kind: 'tile', lat: 60.97, lng: 10.607, z: 11, minBytes: 1800 },
+  // Band: z8 2.7 kB, z10 2.6 kB.
+  'ice-weak': {
+    kind: 'tile',
+    lat: 60.97,
+    lng: 10.607,
+    z: 11,
+    minBytes: 1800,
+    band: { minBytes: [1800, 1800] },
+  },
   // A surveyed moose area in Hardanger, probed with the layer's *default*
   // species filter (big game) so the probe exercises the SLD path a user gets —
   // the filter is the part of this layer that fails silently. 2.0 kB / 0.9.
@@ -171,7 +248,15 @@ export const OVERLAY_PROBES: Record<string, LayerProbe> = {
   // 3.7 kB / 0.9 kB empty on 2026-08-14.
   'protected-areas': { kind: 'tile', lat: 60.0, lng: 10.76, z: 12, minBytes: 1400 },
   // Cadastral lines need a built-up area and z14+ (89.0 kB / 0.3).
-  property: { kind: 'tile', lat: 59.9139, lng: 10.7522, z: 14, minBytes: 2000 },
+  // Band: z14 89.0 kB, z16 30.5 kB.
+  property: {
+    kind: 'tile',
+    lat: 59.9139,
+    lng: 10.7522,
+    z: 14,
+    minBytes: 2000,
+    band: { minBytes: [10_000, 10_000] },
+  },
   // Hamar, by Mjøsa. Not Oslo: `Sykkelrute` in Turrutebasen is *recreational*
   // cycling, and central Oslo has none of it — the first probe point picked
   // reported a perfectly healthy layer as blank (4.2 kB here, 0.3 in Oslo).
@@ -190,22 +275,55 @@ export const OVERLAY_PROBES: Record<string, LayerProbe> = {
   // Borre in Horten: the country's densest burial-mound landscape, asked at z15
   // because Askeladden's outlines stop at 1:25 000 and z14 comes back empty
   // (6.2 kB / 0.3).
-  'heritage-sites': { kind: 'tile', lat: 59.3806, lng: 10.4436, z: 15, minBytes: 2000 },
+  // Band: the icons draw from z10 (9.9 kB, 5.3 kB at z12; 0.3 kB at z9).
+  'heritage-sites': {
+    kind: 'tile',
+    lat: 59.3806,
+    lng: 10.4436,
+    z: 15,
+    minBytes: 2000,
+    band: { minBytes: [3000, 2000] },
+  },
   // Kongsvinger's Stollgruva and Hemgruva, the pair the caution zones were
   // first probed against. QGIS Server's empty tile is 355 B, its own floor
   // again — the zones are small polygons, so this is a thin but unambiguous
   // margin (1.3 kB / 0.36).
-  'old-mines': { kind: 'tile', lat: 60.1855, lng: 11.9153, z: 14, minBytes: 800 },
+  // Band: z10 0.7 kB, z12 1.7 kB — at z10 the two zones are a few pixels, so
+  // the margin over the 355 B floor is thin but still twofold.
+  'old-mines': {
+    kind: 'tile',
+    lat: 60.1855,
+    lng: 11.9153,
+    z: 14,
+    minBytes: 800,
+    band: { minBytes: [550, 1000] },
+  },
   // Byfjorden outside Bergen. Wrecks are single chart symbols, so even a busy
   // tile is small (1.3 kB / 0.3 inland) — the check is that symbols are drawn
   // at all, which is what a scale-band change would take away.
-  wrecks: { kind: 'tile', lat: 60.39, lng: 5.2, z: 12, minBytes: 700 },
+  // Band: z10 3.5 kB, z12 1.3 kB.
+  wrecks: {
+    kind: 'tile',
+    lat: 60.39,
+    lng: 5.2,
+    z: 12,
+    minBytes: 700,
+    band: { minBytes: [1500, 700] },
+  },
   // Røros — the wooden mining town, where SEFRAK is dense and the buildings
   // are the reason anyone goes. z14 rather than the layer's z13 floor: the
   // floor is what a scale-band change would move, and z13 already halves the
   // ink (5.6 kB against 12.0), so probing at the edge would make a healthy
   // layer's next redraw look like a failure. 0.3 kB over open sea.
-  'old-buildings': { kind: 'tile', lat: 62.5745, lng: 11.3855, z: 14, minBytes: 3000 },
+  // The band check is exactly that edge, with its own lower threshold.
+  'old-buildings': {
+    kind: 'tile',
+    lat: 62.5745,
+    lng: 11.3855,
+    z: 14,
+    minBytes: 3000,
+    band: { minBytes: [2500, 5000] },
+  },
   // Hovedøya and the Oslofjord geosites (7.7 kB).
   geoheritage: { kind: 'tile', lat: 59.91, lng: 10.75, z: 12, minBytes: 2000 },
   // Briksdalsbreen, an outlet of Jostedalsbreen and the largest block of ice in
@@ -213,7 +331,15 @@ export const OVERLAY_PROBES: Record<string, LayerProbe> = {
   // the default chip, so it exercises `Breflate` alone rather than any of the
   // event layers, which are 51 and 185 points nationally and would make a
   // healthy layer look dead anywhere but on top of one of them.
-  glaciers: { kind: 'tile', lat: 61.66, lng: 6.95, z: 10, minBytes: 2000 },
+  // Band: z7 4.1 kB, z9 4.5 kB (0.9 kB at z6).
+  glaciers: {
+    kind: 'tile',
+    lat: 61.66,
+    lng: 6.95,
+    z: 10,
+    minBytes: 2000,
+    band: { minBytes: [2000, 2000] },
+  },
   // Kongsberg: the silver, and the densest cluster in the ore register (3.8 kB
   // at z12, against 0.5 kB for a tile with a single occurrence in it and the
   // 0.3 kB empty floor). Asked with the default chip, so the probe exercises
@@ -233,7 +359,15 @@ export const OVERLAY_PROBES: Record<string, LayerProbe> = {
   // the default was springs-only and a suburban point reported the healthy
   // layer as dead, and a point that only works for the widest chip could not
   // catch that returning. 4.1 kB with springs alone, 0.3 kB empty.
-  'groundwater-wells': { kind: 'tile', lat: 60.2, lng: 10.28, z: 13, minBytes: 1500 },
+  // Band: the whole register from z10 (55.1 kB, 23.2 kB at z12; 0.3 kB at z9).
+  'groundwater-wells': {
+    kind: 'tile',
+    lat: 60.2,
+    lng: 10.28,
+    z: 13,
+    minBytes: 1500,
+    band: { minBytes: [10_000, 5000] },
+  },
   // Loen in Stryn — the Lodalen rock avalanches, the most thoroughly recorded
   // slide ground in Norway. z13 is the first zoom where the release/runout
   // outlines draw beside the typed points (2.2 kB / 0.9).
@@ -248,7 +382,15 @@ export const OVERLAY_PROBES: Record<string, LayerProbe> = {
   // is also the layer's floor: Artsdatabanken caps the point layers at
   // 1:150 000 and z11 comes back empty, so a probe one zoom coarser would
   // report the healthy layer as dead.
-  'alien-species': { kind: 'tile', lat: 59.91, lng: 10.75, z: 12, minBytes: 2000 },
+  // Band: z12 54.7 kB, z14 17.7 kB.
+  'alien-species': {
+    kind: 'tile',
+    lat: 59.91,
+    lng: 10.75,
+    z: 12,
+    minBytes: 2000,
+    band: { minBytes: [10_000, 5000] },
+  },
   // Vestfjorden off Lofoten — the cod spawning grounds, and the reason the
   // dataset exists at all (5.1 kB / 0.9 inland).
   'spawning-areas': { kind: 'tile', lat: 68.2, lng: 14.0, z: 10, minBytes: 2000 },
@@ -445,37 +587,78 @@ export function overlayProbe(
     return { ...spec, run: async () => ({ ok: false, message: 'tile probe on a vector layer' }) };
   }
 
-  const band = rasterBandAtZoom(configured, probe.z);
-  if (!band) {
+  /** The GetMap/tile URL a user's first request makes for this point and zoom. */
+  const tileUrl = (lat: number, lng: number, z: number): URL | null => {
+    const band = rasterBandAtZoom(configured, z);
+    if (!band) return null;
+    // Probe the primary, not its geographic fallback: a fallback keeps the map
+    // useful but must not hide that the preferred source has gone stale or died.
+    const up = band.primary;
+    const { x: fx, y: fy } = tileCoords(lat, lng, z);
+    const [x, y] = [Math.floor(fx), Math.floor(fy)];
+    if (up.kind === 'wms') {
+      const url = wmsBaseParams(up, z, x, y);
+      url.searchParams.set('REQUEST', 'GetMap');
+      const chosen = normalizeLayerOptions(layer.meta.options, {});
+      for (const [key, value] of Object.entries(optionGetMapParams(layer, chosen))) {
+        url.searchParams.set(key, value);
+      }
+      return url;
+    }
+    return new URL(
+      substituteEnv(up.template, env)
+        .replace('{z}', String(z))
+        .replace('{x}', String(x))
+        .replace('{y}', String(y)),
+    );
+  };
+
+  const checks: { url: URL | null; minBytes: number; z: number; at: string }[] = [
+    {
+      url: tileUrl(probe.lat, probe.lng, probe.z),
+      minBytes: probe.minBytes,
+      z: probe.z,
+      at: `z${probe.z}`,
+    },
+  ];
+  const minzoom = layer.meta.minzoom;
+  if (probe.band && minzoom !== undefined) {
+    const lat = probe.band.lat ?? probe.lat;
+    const lng = probe.band.lng ?? probe.lng;
+    const zooms = [minzoom, Math.min(minzoom + 2, layer.meta.maxzoom ?? minzoom + 2)];
+    zooms.forEach((z, i) =>
+      checks.push({
+        url: tileUrl(lat, lng, z),
+        minBytes: probe.band!.minBytes[i]!,
+        z,
+        // Names the edge, so a warning reads as the band moving rather than
+        // as the layer dying.
+        at: i === 0 ? `its minzoom z${z}` : `z${z}`,
+      }),
+    );
+  }
+  if (checks.some((c) => !c.url)) {
     return { ...spec, run: async () => ({ ok: false, message: 'no raster source at probe zoom' }) };
   }
-  // Probe the primary, not its geographic fallback: a fallback keeps the map
-  // useful but must not hide that the preferred source has gone stale or died.
-  const up = band.primary;
 
-  const { x, y } = tileCoords(probe.lat, probe.lng, probe.z);
-  const tile = { z: probe.z, x: Math.floor(x), y: Math.floor(y) };
-  const at = `z${probe.z}`;
   return {
     ...spec,
     async run(fetchImpl) {
-      let url: URL;
-      if (up.kind === 'wms') {
-        url = wmsBaseParams(up, tile.z, tile.x, tile.y);
-        url.searchParams.set('REQUEST', 'GetMap');
-        const chosen = normalizeLayerOptions(layer.meta.options, {});
-        for (const [key, value] of Object.entries(optionGetMapParams(layer, chosen))) {
-          url.searchParams.set(key, value);
-        }
-      } else {
-        url = new URL(
-          substituteEnv(up.template, env)
-            .replace('{z}', String(tile.z))
-            .replace('{x}', String(tile.x))
-            .replace('{y}', String(tile.y)),
-        );
+      const outcomes: ProbeOutcome[] = [];
+      for (const check of checks) {
+        const outcome = await imageProbe(check.url!, check.minBytes, fetchImpl, check.at);
+        // A dead upstream is one failure, not three: stop at the first.
+        if (!outcome.ok) return outcome;
+        outcomes.push(outcome);
       }
-      return imageProbe(url, probe.minBytes, fetchImpl, at);
+      if (outcomes.length === 1) return outcomes[0]!;
+      const [main, ...band] = outcomes;
+      const warnings = outcomes.flatMap((o) => (o.warning ? [o.warning] : []));
+      return {
+        ok: true,
+        detail: `${main!.detail} · band ${band.map((o, i) => `z${checks[i + 1]!.z} ${o.detail}`).join(', ')}`,
+        warning: warnings.length > 0 ? warnings.join('; ') : null,
+      };
     },
   };
 }

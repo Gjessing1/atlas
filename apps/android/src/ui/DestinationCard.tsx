@@ -29,6 +29,7 @@ import type { LocalPack } from '../regions/packs';
 import { useServerOrigin } from '../serverOrigin';
 import { BottomSheet, type BottomSheetHandle } from './BottomSheet';
 import { copyToClipboard } from './clipboard';
+import { PlaceArticle, WikiBadge } from './PlaceArticle';
 import { PotentialExplainCard } from './PotentialExplainCard';
 import { StandBlock } from './StandBlock';
 import { StopDepartures } from './StopDepartures';
@@ -87,18 +88,6 @@ export interface DestinationTarget {
    * trip must not delay the actions.
    */
   identify?: OverlayIdentifyGroup[];
-}
-
-/**
- * The Wikipedia "W" — the same mark on the article head and on every nearby
- * row, so "there is something to read here" reads as one thing across the card.
- */
-function WikiBadge() {
-  return (
-    <View style={styles.wikiBadge}>
-      <Text style={styles.wikiBadgeText}>W</Text>
-    </View>
-  );
 }
 
 /**
@@ -650,21 +639,7 @@ export function DestinationCard({
       {content.content.length > 0 ? (
         <ScrollView style={styles.content} bounces={false} testID="destination-content">
           {content.content.map((article) => (
-            <View key={`${article.source}/${article.url}`} style={styles.article}>
-              <View style={styles.articleHead}>
-                <View style={styles.articleSourceRow}>
-                  <WikiBadge />
-                  <Text style={styles.articleSource}>
-                    {article.source === 'wikipedia' ? 'Wikipedia' : 'Wikivoyage'}
-                    {article.offline ? ' · offline' : ''}
-                  </Text>
-                </View>
-                <Pressable onPress={() => void Linking.openURL(article.url)}>
-                  <Text style={styles.articleLink}>Read article</Text>
-                </Pressable>
-              </View>
-              <Text style={styles.articleText}>{article.extract}</Text>
-            </View>
+            <PlaceArticle key={`${article.source}/${article.url}`} article={article} />
           ))}
         </ScrollView>
       ) : null}
@@ -835,19 +810,6 @@ const styles = StyleSheet.create({
   identifyValue: { flex: 1, fontSize: 13, color: theme.text, fontWeight: '600' },
   contentLoading: { marginTop: 12, color: theme.textMuted, fontSize: 13 },
   content: { maxHeight: 150, marginTop: 12 },
-  article: { marginBottom: 10 },
-  articleHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  articleSourceRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  articleSource: { color: theme.textMuted, fontWeight: '800', fontSize: 12 },
-  wikiBadge: {
-    width: 15,
-    height: 15,
-    borderRadius: 3,
-    backgroundColor: theme.icon,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  wikiBadgeText: { color: theme.surface, fontSize: 10, fontWeight: '900' },
   sectionLabel: { color: theme.textMuted, fontWeight: '800', fontSize: 12 },
   photos: { marginTop: 12 },
   photoStrip: { marginTop: 6 },
@@ -900,8 +862,6 @@ const styles = StyleSheet.create({
   nearbyTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   nearbyTitle: { flexShrink: 1, color: theme.text, fontSize: 14, fontWeight: '700' },
   nearbyExtract: { color: theme.textMuted, fontSize: 11, lineHeight: 15, marginTop: 1 },
-  articleLink: { color: theme.accent, fontWeight: '700', fontSize: 12 },
-  articleText: { color: theme.text, fontSize: 13, lineHeight: 18, marginTop: 4 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 },
   navigate: {
     flexDirection: 'row',

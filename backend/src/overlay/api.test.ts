@@ -556,9 +556,14 @@ describe('layer catalog', () => {
     // ServiceException, which the proxy renders as an empty answer. The pair
     // that made this worth asserting is `metal-deposits`, whose default chip
     // has to name *two* scale bands: one of them is blank at any given zoom.
+    //
+    // A declared stand-in (`identifyStandIns`) is the one exception: the same
+    // features as a drawn layer, carrying attributes the drawn copy lacks. It
+    // passes where its counterpart is drawn, or where the chip draws something
+    // narrower and `optionFilter` narrows the tap to match.
     for (const layer of norwegianLayers()) {
       if (layer.upstream.kind !== 'wms') continue;
-      const { optionParams, optionIdentifyLayers } = layer.upstream;
+      const { optionParams, optionIdentifyLayers, identifyStandIns, optionFilter } = layer.upstream;
       if (!optionParams || !optionIdentifyLayers) continue;
       for (const [key, byChoice] of Object.entries(optionIdentifyLayers)) {
         for (const [value, queried] of Object.entries(byChoice)) {
@@ -566,8 +571,14 @@ describe('layer catalog', () => {
           if (drawn === undefined) continue; // the chip filters rather than swapping
           const drawnSet = new Set(drawn.split(','));
           for (const name of queried.split(',')) {
+            const standsInFor = identifyStandIns?.[name];
+            const ok =
+              drawnSet.has(name) ||
+              (standsInFor !== undefined &&
+                (drawnSet.has(standsInFor) ||
+                  (optionFilter?.values[key]?.[value]?.length ?? 0) > 0));
             expect(
-              drawnSet.has(name),
+              ok,
               `${layer.meta.id}: ${key}=${value} queries ${name}, which it does not draw`,
             ).toBe(true);
           }
@@ -660,6 +671,47 @@ describe('layer catalog', () => {
     // Every choice has to name its own GRANADA layers, or a chip is a no-op
     // that quietly leaves the previous variant drawn.
     for (const choice of option.choices) expect(drawn(choice.value).length).toBeGreaterThan(0);
+  });
+
+  it('answers a well tap with its drilled depth, narrowed to the chip by use', async () => {
+    // GRANADA's drawn borehole layers answer with type and use alone; the
+    // depth is only on `Borehull_boredyp`, which the tap asks instead.
+    const wells = norwegianLayers().find((l) => l.meta.id === 'groundwater-wells')!;
+    const gml = (use: string, nr: string) =>
+      `<Borehull_boredyp_feature><broenn_nr>${nr}</broenn_nr><brukstype>${use}</brukstype>` +
+      `<bronn_type>Fjellbrønn</bronn_type><boret_lengde>160</boret_lengde>` +
+      `<boret_lengde_text>160 m</boret_lengde_text>` +
+      `<boret_lengde_til_berg_text>4 m</boret_lengde_til_berg_text></Borehull_boredyp_feature>`;
+    const { app, cacheDir, requests } = await build(
+      () => ({
+        contentType: 'application/vnd.ogc.gml',
+        body:
+          `<msGMLOutput><Borehull_boredyp_layer>${gml('Energi', '1')}` +
+          `${gml('Vannforsyning', '2')}</Borehull_boredyp_layer></msGMLOutput>`,
+      }),
+      { layers: [wells] },
+    );
+    track(app, cacheDir);
+
+    const all = await app.inject({
+      url: '/api/overlay/groundwater-wells/identify?lat=59.95&lng=10.75&zoom=15',
+    });
+    const results = all.json<{ results: Record<string, string>[] }>().results;
+    expect(results).toHaveLength(2);
+    expect(results[0]).toMatchObject({
+      'Drilled depth': '160 m',
+      'Depth to bedrock': '4 m',
+      Use: 'Ground-source heat',
+    });
+    expect(requests.at(-1)!.searchParams.get('QUERY_LAYERS')).toBe(
+      'Borehull_boredyp,Grunnvannsoppkomme',
+    );
+
+    const energy = await app.inject({
+      url: '/api/overlay/groundwater-wells/identify?lat=59.95&lng=10.75&zoom=15&kind=energy',
+    });
+    const narrowed = energy.json<{ results: Record<string, string>[] }>().results;
+    expect(narrowed.map((r) => r['Well no.'])).toEqual(['1']);
   });
 
   it('keeps both ore-register scale bands in the default metals chip', () => {

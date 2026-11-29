@@ -30,38 +30,13 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ## Inbox — untriaged
 
-(empty)
-
----
-
-## B4. Curiosities — show everything the registers publish
-
-*Why together:* one profile, one catalogue, one set of probes; the satellite card reuses the
-place-card presentation this batch already has open. *Ships as:* OTA.
-
-The register profile answers "what is out here that I would never have known to look for?"
-
-- [ ] **Audit what every Curiosities register publishes versus what Atlas surfaces.** For each
-      row, compare live GetFeatureInfo/GetCapabilities fields and sub-layers with the catalog's
-      allow-list. Drilled well depth is the named missing example; also guard against union layers
-      silently omitting a subtype.
-
-- [ ] **Scale bands are a per-layer measurement, and nothing verifies them but a human.** Every
-      `minzoom` comes from the service's `MaxScaleDenominator`, but probes test only one zoom. Add
-      “draws at minzoom and minzoom+2” checks so a wrongly derived band is caught as well as one
-      that later moves.
-
-- [ ] **Tapping a satellite should say what it is, not just where it is.** A drawn pass currently
-      answers "where and when"; a space station, telescope or weather satellite is exactly the
-      object a reader wants a paragraph about, and Atlas already renders Wikipedia summaries for
-      places (`place-content-api`, `PlaceCard`). Reuse the presentation, not the lookup: the
-      existing path is a *geosearch* around a lat/lon, which is meaningless for something in
-      orbit. Resolve the article from the catalogue identity instead — `NORAD_CAT_ID` via Wikidata
-      P377, or `OBJECT_ID` (COSPAR) via P247 — never by fuzzy-matching `OBJECT_NAME`, because the
-      catalogue writes "ISS (ZARYA)" and "CSS (TIANHE)" and no such article exists. Reuse
-      `wikiLanguageChain` for language. Most tracked objects have no article at all, so *no card*
-      is the correct and common outcome: show the orbital facts alone rather than a near-miss
-      article, and keep the pass/altitude/illumination detail readable with no network.
+- Waterway flow chevrons trust OSM line direction blindly; a stream digitised upstream draws
+  backwards arrows. Terrain already decides direction for the river model (`orientDownstream`
+  on Elvenett) — check OSM waterways the same way (DTM at both ends) in the tile build, or at
+  least report the mismatches.
+- Submarine landslides: NGU MarinGeofarerWMS publishes an *Undersjøiske skred* group (slides and
+  slide scarps on and under the seabed, Ov/Reg/Det scale bands) that no catalog row draws — a
+  Curiosities row of its own, found by the 2026-11 register audit (DATA-SOURCES.md).
 
 ---
 
