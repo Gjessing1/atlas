@@ -9,7 +9,7 @@ export interface AppVersionResponse {
   versionCode: number;
   /** Human-readable version, e.g. "0.2.0". */
   versionName: string;
-  /** Server-relative URL of the APK, e.g. "/app/atlas-0.2.0.apk". */
+  /** Server-relative APK URL, e.g. "/api/app/download". */
   apkUrl: string;
   bytes: number;
   /**

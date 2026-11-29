@@ -34,32 +34,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## B1. Release safety net
-
-*Why together:* all three are backend routes and CI steps; none needs an OTA, and together they
-make every later batch cheaper to ship and harder to get silently wrong. *Ships as:* backend.
-
-- [ ] **Make a failed CI build impossible to miss.** Add a loud post-deploy smoke step that checks
-      the container's `/api/health` `gitSha` against the pushed commit and calls every route added by
-      the release on the deployed origin. Keep route dependencies in the parity checklist so a
-      renamed or deleted backend capability fails before deployment too.
-
-- [ ] **Run the real Postgres sync store in CI.** The normal quality gate skips all seven
-      `backend/src/pg.test.ts` cases, so production SQL, advisory locking, sequence cursors and
-      transaction semantics are not exercised by the memory-store suite. Add a disposable
-      PostGIS service to CI and make those integration tests required; keep memory tests for the
-      fast path.
-
-- [ ] **Give Atlas the same stable APK download URL as the other apps.** Add
-      `/api/app/download`, serving the APK named by `/data/app/version.json` with the Android APK
-      content type and download filename, and make `/api/app/version` advertise that stable URL
-      instead of `/app/atlas-<version>.apk`. Cover both routes and missing/invalid releases with
-      backend tests. After the updated backend is deployed, change the Homepage **Atlas APK** tile
-      from its version-pinned URL to `https://atlas.gjessing.io/api/app/download` and verify the
-      link downloads the currently published APK.
-
----
-
 ## B2. Drive — what a route costs your vehicle
 
 *Why together:* one vehicle profile feeds all three — the registration lookup fills dimensions and

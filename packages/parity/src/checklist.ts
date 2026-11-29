@@ -58,7 +58,7 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     capability: 'Show and identify live road closures, roadworks and incidents',
     web: { file: 'apps/web/src/map/useTrafficLayer.ts', contains: 'useTrafficLayer' },
     android: { file: 'apps/android/src/layers/useTraffic.ts', contains: 'useTraffic' },
-    route: { file: 'backend/src/traffic-api.ts', contains: "'/api/overlay/traffic/features'" },
+    routes: [{ file: 'backend/src/traffic-api.ts', contains: "'/api/overlay/traffic/features'" }],
   },
   {
     id: 'map-road-weather',
@@ -66,7 +66,9 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     capability: 'See and identify measured road temperature, condition and ice risk',
     web: { file: 'apps/web/src/map/useRoadWeatherLayer.ts', contains: 'useRoadWeatherLayer' },
     android: { file: 'apps/android/src/layers/useRoadWeather.ts', contains: 'useRoadWeather' },
-    route: { file: 'backend/src/traffic-api.ts', contains: "'/api/overlay/road-weather/features'" },
+    routes: [
+      { file: 'backend/src/traffic-api.ts', contains: "'/api/overlay/road-weather/features'" },
+    ],
     note: 'Both clients draw the same server-classified station points and use the shared identify wording. The timestamp is part of the answer; a missing marker or warning is never presented as proof of an ice-free road.',
   },
   {
@@ -81,10 +83,12 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
       file: 'apps/android/src/layers/useTransitVehicles.ts',
       contains: 'useTransitVehicles',
     },
-    route: {
-      file: 'backend/src/transit-api.ts',
-      contains: "'/api/overlay/transit-vehicles/features'",
-    },
+    routes: [
+      {
+        file: 'backend/src/transit-api.ts',
+        contains: "'/api/overlay/transit-vehicles/features'",
+      },
+    ],
     note: 'Both clients ask only for the settled viewport every 20 seconds, draw the same mode colours and line labels, and build the tap card from `@atlas/transit`. The row is a standing, off-by-default layer because watching a corridor does not require a planned journey.',
   },
   {
@@ -100,10 +104,12 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
       file: 'apps/android/src/ui/SatellitePassSheet.tsx',
       contains: 'Visible passes',
     },
-    route: {
-      file: 'backend/src/satellites-api.ts',
-      contains: "'/api/overlay/:id/elements'",
-    },
+    routes: [
+      {
+        file: 'backend/src/satellites-api.ts',
+        contains: "'/api/overlay/:id/elements'",
+      },
+    ],
     note: 'Both clients propagate the same CelesTrak OMM elements through `@atlas/satellites`, colour sunlit and eclipsed objects alike, and calculate the same 72-hour local pass list without sending the observer’s position to the server. Selecting an object also draws its horizon circle — the ground it can currently be seen from — at the same elevation floor the pass list is filtered by, so the map and the list can never disagree about a sighting; the card/sheet says in words whether the observer is inside it. A batch still flying nose to tail after launch is drawn purple in both clients — hue, so brightness can go on carrying sunlit against eclipsed — and the card/sheet names the launch and the gap between objects. Web uses a map card and Android a map-mode sheet; both keep the map interactive so its centre can become the observer.',
   },
   {
@@ -170,7 +176,7 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     hook: 'usePersistedSetting',
     web: { file: 'apps/web/src/layers/TerrainControl.tsx', contains: 'Switch to 3D terrain' },
     android: null,
-    route: { file: 'backend/src/terrain-api.ts', contains: "'/api/terrain/:z/:x/:y.webp'" },
+    routes: [{ file: 'backend/src/terrain-api.ts', contains: "'/api/terrain/:z/:x/:y.webp'" }],
     why: 'MapLibre GL JS meshes raster DEM sources, while MapLibre Native 13.2.0 only decodes them for hillshade. Android deliberately stays on its existing 2D hillshade until native terrain support lands.',
   },
 
@@ -290,7 +296,7 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     hook: 'useWeatherMaps',
     web: { file: 'apps/web/src/weather/WeatherDock.tsx', contains: 'weather-timeline-switch' },
     android: { file: 'apps/android/src/ui/WeatherDock.tsx', contains: 'weather-timeline-' },
-    route: { file: 'backend/src/weather-maps-api.ts', contains: "'/api/weather/maps'" },
+    routes: [{ file: 'backend/src/weather-maps-api.ts', contains: "'/api/weather/maps'" }],
     note: 'Both clients offer the fields as ordinary layer rows (one field at a time) and show the same dock — legend, play, Radar/Forecast, scrubber with Now — only while one is on. The backend decodes and paints MET’s data tiles, so the pixels are identical, and keeps a day of radar MET itself does not. Play steps only onto a frame whose tiles have loaded and crossfades into it (WEATHER_FRAME_FADE): the web asks MapLibre whether the source is loaded; Android, which cannot ask per source, reads the map’s render events. Wind is animated particles on the web and arrows with speeds on Android, where MapLibre Native has no custom layer to animate; temperature numbers sit under town names on the web and on a collision-placed grid on Android.',
   },
   {
@@ -305,10 +311,12 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
       file: 'apps/android/src/layers/useWeatherLayers.ts',
       contains: 'useWeatherWarnings',
     },
-    route: {
-      file: 'backend/src/weather-maps-api.ts',
-      contains: '/api/overlay/${WEATHER_WARNINGS_ID}/features',
-    },
+    routes: [
+      {
+        file: 'backend/src/weather-maps-api.ts',
+        contains: '/api/overlay/${WEATHER_WARNINGS_ID}/features',
+      },
+    ],
   },
   {
     id: 'map-locate-two-step',
@@ -330,10 +338,12 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
       file: 'apps/android/src/layers/useAvalancheDanger.ts',
       contains: 'useAvalancheDanger',
     },
-    route: {
-      file: 'backend/src/avalanche-api.ts',
-      contains: '/api/overlay/${AVALANCHE_DANGER_ID}/features',
-    },
+    routes: [
+      {
+        file: 'backend/src/avalanche-api.ts',
+        contains: '/api/overlay/${AVALANCHE_DANGER_ID}/features',
+      },
+    ],
     note: 'Both clients draw the same server-normalized regions (EAWS colours, level badge) and word a tap with the shared avalancheDangerIdentify. An unrated region is an outline whose tap says why, never a blank that reads as safe.',
   },
   {
@@ -349,10 +359,12 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
       file: 'apps/android/src/layers/useLightning.ts',
       contains: 'useLightning',
     },
-    route: {
-      file: 'backend/src/weather-maps-api.ts',
-      contains: '/api/overlay/${LIGHTNING_OBSERVATIONS_ID}/features',
-    },
+    routes: [
+      {
+        file: 'backend/src/weather-maps-api.ts',
+        contains: '/api/overlay/${LIGHTNING_OBSERVATIONS_ID}/features',
+      },
+    ],
     note: 'Both clients put the same three time-window buttons in the weather dock, and draw the same age bands (LIGHTNING_AGE_BANDS) against their own clock: a pulsing orange strike with a shockwave ring under a minute old, then magenta, dark violet, grey and a faint grey to 24 hours. The web animates at display rate, Android at ~15 fps from its own component; both hold the ring still for reduced motion.',
   },
   {
@@ -363,10 +375,12 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     hook: 'useSkyLayers',
     web: { file: 'apps/web/src/map/useOverlayLayers.ts', contains: 'refreshSeconds' },
     android: { file: 'apps/android/src/layers/useOverlays.ts', contains: 'refreshSeconds' },
-    route: {
-      file: 'backend/src/weather-maps-api.ts',
-      contains: '/api/overlay/${AURORA_FORECAST_ID}/:z/:x/:y.png',
-    },
+    routes: [
+      {
+        file: 'backend/src/weather-maps-api.ts',
+        contains: '/api/overlay/${AURORA_FORECAST_ID}/:z/:x/:y.png',
+      },
+    ],
     note: 'The green band’s brightness follows OVATION intensity while opacity applies solar darkness, MET’s low/medium/high cloud forecast and NASA VIIRS night-light radiance. The dock names all four inputs and the exact forecast-valid time.',
   },
   {
@@ -375,7 +389,7 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     capability: 'Inspect VIIRS-observed artificial night light as its own dark-sky planning layer',
     web: { file: 'apps/web/src/map/useOverlayLayers.ts', contains: 'overlayTileUrl' },
     android: { file: 'apps/android/src/layers/useOverlays.ts', contains: 'overlayTileUrl' },
-    route: { file: 'backend/src/overlay/catalog.ts', contains: "id: 'light-pollution'" },
+    routes: [{ file: 'backend/src/overlay/catalog.ts', contains: "id: 'light-pollution'" }],
     note: 'The catalog labels the 2016 annual NASA composite as emitted radiance: a useful stable proxy for light pollution, not a direct Bortle or ground-level sky-brightness measurement.',
   },
   {
@@ -385,7 +399,7 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     hook: 'useWeatherMaps',
     web: { file: 'apps/web/src/App.tsx', contains: 'weatherPointIdentify' },
     android: { file: 'apps/android/App.tsx', contains: 'weatherPointIdentify' },
-    route: { file: 'backend/src/weather-maps-api.ts', contains: "'/api/weather/maps/point'" },
+    routes: [{ file: 'backend/src/weather-maps-api.ts', contains: "'/api/weather/maps/point'" }],
   },
   {
     id: 'card-transit-departures',
@@ -821,6 +835,10 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     hook: 'useStatus',
     web: { file: 'apps/web/src/settings/SettingsPanel.tsx', contains: 'useStatus' },
     android: { file: 'apps/android/src/ui/SettingsSheet.tsx', contains: 'useStatus' },
+    routes: [
+      { file: 'backend/src/app.ts', contains: "app.get('/api/health'," },
+      { file: 'backend/src/app.ts', contains: "app.get('/api/status'," },
+    ],
   },
   {
     id: 'settings-offline-regions',
@@ -856,6 +874,11 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     capability: 'Check for and install app updates',
     web: null,
     android: { file: 'apps/android/src/ui/SettingsSheet.tsx', contains: 'Check for updates' },
+    routes: [
+      { file: 'backend/src/packs-api.ts', contains: "app.get('/api/app/version'," },
+      { file: 'backend/src/packs-api.ts', contains: "downloads.get('/api/app/download'," },
+      { file: 'backend/src/updates-api.ts', contains: "app.get('/api/app/manifest'," },
+    ],
     why: 'Android-only by nature: OTA bundles and APKs exist because an installed app cannot be redeployed under the user. A reload is the web app’s update.',
   },
 
@@ -1077,7 +1100,7 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     capability: 'Show which lane carries the approaching driving maneuver',
     web: { file: 'apps/web/src/nav/NavBanner.tsx', contains: 'LaneRow' },
     android: { file: 'apps/android/src/nav/NavBanner.tsx', contains: 'LaneRow' },
-    route: { file: 'backend/src/app.ts', contains: "'/api/route/nvdb-lanes'" },
+    routes: [{ file: 'backend/src/app.ts', contains: "'/api/route/nvdb-lanes'" }],
     note: 'Valhalla/OSM turn:lanes is the international fallback. In Norway, the same banner also receives authoritative dedicated V/H turn lanes from static NVDB data; Android reads them from its region pack before falling back to this backend route.',
   },
   {
@@ -1135,7 +1158,7 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     hook: 'useNavigationController',
     web: { file: 'apps/web/src/nav/NavBanner.tsx', contains: 'roadWeatherWarning' },
     android: { file: 'apps/android/src/nav/NavBanner.tsx', contains: 'roadWeatherWarning' },
-    route: { file: 'backend/src/traffic-api.ts', contains: "'/api/traffic/road-weather'" },
+    routes: [{ file: 'backend/src/traffic-api.ts', contains: "'/api/traffic/road-weather'" }],
     note: 'The backend selects the station forecast nearest the route arrival time. Planning shows the first risk; guidance refreshes it with the 3-minute traffic watch, displays it within 20 km and speaks it once per station within 10 km, timing each station from the distance already driven.',
   },
   {

@@ -5,7 +5,7 @@
 #   ./publish-apk.sh app-release.apk 3 0.2.0
 #
 # Copies the APK into <DATA_DIR>/app/ and writes version.json; the backend
-# announces it at /api/app/version and serves it at /app/<file>. The app shows
+# announces it at /api/app/version and serves it at /api/app/download. The app shows
 # its update button when the published versionCode is higher than its own.
 set -euo pipefail
 

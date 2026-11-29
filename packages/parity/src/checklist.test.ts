@@ -152,8 +152,8 @@ describe('parity checklist', () => {
           true,
         );
       }
-      if (cap.route) {
-        expect(cap.route.file.startsWith('backend/'), `${cap.id}: ${cap.route.file}`).toBe(true);
+      for (const route of cap.routes ?? []) {
+        expect(route.file.startsWith('backend/'), `${cap.id}: ${route.file}`).toBe(true);
       }
     }
   });
@@ -167,15 +167,16 @@ describe('parity checklist', () => {
   it('finds every route a capability depends on', () => {
     const problems: string[] = [];
     for (const cap of PARITY_CHECKLIST) {
-      if (!cap.route) continue;
-      const source = read(cap.route.file);
-      if (source === null) {
-        problems.push(`${cap.id}: route file ${cap.route.file} does not exist`);
-      } else if (!source.includes(cap.route.contains)) {
-        problems.push(
-          `${cap.id}: ${cap.route.file} no longer registers ${JSON.stringify(cap.route.contains)} — ` +
-            `the clients would show this capability against a route that answers 404`,
-        );
+      for (const route of cap.routes ?? []) {
+        const source = read(route.file);
+        if (source === null) {
+          problems.push(`${cap.id}: route file ${route.file} does not exist`);
+        } else if (!source.includes(route.contains)) {
+          problems.push(
+            `${cap.id}: ${route.file} no longer registers ${JSON.stringify(route.contains)} — ` +
+              `the clients would show this capability against a route that answers 404`,
+          );
+        }
       }
     }
     expect(problems).toEqual([]);

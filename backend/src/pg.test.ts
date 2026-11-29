@@ -10,6 +10,9 @@ import { createPgStores } from './pg.js';
  *   ATLAS_TEST_DATABASE_URL=postgres://atlas:pw@127.0.0.1:5433/atlas_test npm test -w @atlas/backend
  */
 const url = process.env.ATLAS_TEST_DATABASE_URL;
+if (process.env.ATLAS_REQUIRE_TEST_DATABASE === '1' && !url) {
+  throw new Error('ATLAS_TEST_DATABASE_URL is required for the PostGIS integration tests');
+}
 
 describe.skipIf(!url)('createPgStores', () => {
   let stores: Awaited<ReturnType<typeof createPgStores>>;

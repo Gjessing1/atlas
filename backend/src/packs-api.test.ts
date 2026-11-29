@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { AppVersionResponse, RegionsResponse } from '@atlas/core';
@@ -77,9 +77,39 @@ describe('/api/app/version', () => {
     const body = res.json<AppVersionResponse>();
     expect(body.versionCode).toBe(7);
     expect(body.versionName).toBe('0.2.0');
-    expect(body.apkUrl).toBe('/app/atlas-0.2.0.apk');
+    expect(body.apkUrl).toBe('/api/app/download');
     expect(body.bytes).toBe(9);
     expect(body.sha256).toBe(createHash('sha256').update('apk-bytes').digest('hex'));
+  });
+});
+
+describe('/api/app/download', () => {
+  it('downloads the advertised release with its filename and APK content type', async () => {
+    const version = (await app.inject({ url: '/api/app/version' })).json<AppVersionResponse>();
+    const download = await app.inject({ url: version.apkUrl });
+    expect(download.statusCode).toBe(200);
+    expect(download.headers['content-type']).toBe('application/vnd.android.package-archive');
+    expect(download.headers['content-disposition']).toMatch(
+      /^attachment; filename=("?)atlas-0\.2\.0\.apk\1$/,
+    );
+    expect(download.headers['cache-control']).toBe('no-store');
+    expect(download.headers['content-length']).toBe(String(version.bytes));
+    expect(createHash('sha256').update(download.rawPayload).digest('hex')).toBe(version.sha256);
+  });
+
+  it('supports HEAD and range requests', async () => {
+    const head = await app.inject({ method: 'HEAD', url: '/api/app/download' });
+    expect(head.statusCode).toBe(200);
+    expect(head.headers['content-length']).toBe('9');
+    expect(head.body).toBe('');
+
+    const partial = await app.inject({
+      url: '/api/app/download',
+      headers: { range: 'bytes=0-2' },
+    });
+    expect(partial.statusCode).toBe(206);
+    expect(partial.headers['content-range']).toBe('bytes 0-2/9');
+    expect(partial.body).toBe('apk');
   });
 
   it('hashes a republished APK again', async () => {
@@ -102,16 +132,58 @@ describe('/api/app/version', () => {
   });
 });
 
-describe('without packs/app directories', () => {
-  it('answers empty/404 instead of failing', async () => {
+describe('optional publication', () => {
+  it('returns 404 until a valid release is published, and follows subsequent publications', async () => {
     const bare = await mkdtemp(path.join(tmpdir(), 'atlas-bare-test-'));
     const bareApp = await buildApp({ dataDir: bare });
     try {
       const regions = await bareApp.inject({ url: '/api/regions' });
       expect(regions.statusCode).toBe(200);
       expect(regions.json<RegionsResponse>().regions).toEqual([]);
-      const version = await bareApp.inject({ url: '/api/app/version' });
-      expect(version.statusCode).toBe(404);
+      const releaseRoutes = ['/api/app/version', '/api/app/download'];
+      for (const url of releaseRoutes) {
+        expect((await bareApp.inject({ url })).statusCode).toBe(404);
+      }
+
+      const appDir = path.join(bare, 'app');
+      await mkdir(appDir);
+      const metadataPath = path.join(appDir, 'version.json');
+      const release = { versionCode: 7, versionName: '0.2.0', file: 'atlas.apk' };
+      await writeFile(path.join(appDir, release.file), 'first');
+      await writeFile(path.join(appDir, 'empty.apk'), '');
+      await mkdir(path.join(appDir, 'directory.apk'));
+      await symlink(release.file, path.join(appDir, 'symlink.apk'));
+      const invalid = [
+        '{',
+        'null',
+        JSON.stringify({ ...release, versionCode: 0 }),
+        JSON.stringify({ ...release, versionName: '' }),
+        ...[
+          '../atlas.apk',
+          'version.json',
+          'missing.apk',
+          'empty.apk',
+          'directory.apk',
+          'symlink.apk',
+        ].map((file) => JSON.stringify({ ...release, file })),
+      ];
+      for (const metadata of invalid) {
+        await writeFile(metadataPath, metadata);
+        for (const url of releaseRoutes) {
+          expect((await bareApp.inject({ url })).statusCode, `${url} with ${metadata}`).toBe(404);
+        }
+      }
+
+      await writeFile(metadataPath, JSON.stringify(release));
+      expect((await bareApp.inject({ url: '/api/app/download' })).body).toBe('first');
+      const next = { versionCode: 8, versionName: '0.3.0', file: 'atlas-next.apk' };
+      await writeFile(path.join(appDir, next.file), 'next');
+      await writeFile(metadataPath, JSON.stringify(next));
+      const version = (
+        await bareApp.inject({ url: '/api/app/version' })
+      ).json<AppVersionResponse>();
+      expect(version).toMatchObject({ versionCode: 8, apkUrl: '/api/app/download' });
+      expect((await bareApp.inject({ url: version.apkUrl })).body).toBe('next');
     } finally {
       await bareApp.close();
       await rm(bare, { recursive: true, force: true });

@@ -53,6 +53,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Test sync against PostGIS
+        env:
+          ATLAS_TEST_DOCKER_NETWORK: forgejo
+        run: |
+          npm ci --workspace backend --workspace packages --workspace apps/web --include-workspace-root --no-audit --no-fund --prefer-offline
+          npm run build -w @atlas/sync
+          bash scripts/ci-postgres.sh
+
       # Written directly instead of `docker login`: login pings the registry from the job
       # container (where localhost:3000 is unreachable), but the push runs on the host daemon
       # (where it works). Both hostnames are authed here — pushes go to localhost:3000,
@@ -107,17 +115,25 @@ jobs:
           docker compose pull
           docker compose up -d --remove-orphans
 
-      # Fail loudly if the stack came back on the old image, so a lost deploy shows up
-      # as a red run instead of a green one with a stale container.
-      - name: Verify deploy
+      - name: Verify the deployed commit and public routes
         if: github.ref == 'refs/heads/main'
         run: |
-          cd "$DEPLOY_DIR"
-          built=$(docker image inspect --format '{{.Id}}' "$IMAGE:latest")
-          running=$(docker compose ps -q | xargs -r docker inspect --format '{{.Image}}')
-          if ! printf '%s\n' "$running" | grep -qFx "$built"; then
-            echo "no running container uses the image just built ($built)" >&2
-            docker compose ps >&2
+          if ! (
+            cd "$DEPLOY_DIR"
+            docker compose exec -T backend node --input-type=module - \
+              "$GITHUB_SHA" http://127.0.0.1:3100 --health-only
+          ) < scripts/ci-smoke-deploy.mjs; then
+            (cd "$DEPLOY_DIR" && docker compose logs --tail=40 backend) >&2
             exit 1
           fi
-          echo "deployed $built"
+          built=$(docker image inspect --format '{{.Id}}' "$IMAGE:${GITHUB_SHA::7}")
+          backend=$(cd "$DEPLOY_DIR" && docker compose ps -q backend)
+          if [[ -z "$backend" || "$(docker inspect --format '{{.Image}}' "$backend")" != "$built" ]]; then
+            echo "::error::The Compose backend is not running the image just built ($built)"
+            exit 1
+          fi
+          node scripts/ci-smoke-deploy.mjs "$GITHUB_SHA" https://atlas.gjessing.io
+
+      - name: Report release failure
+        if: failure()
+        run: echo "::error title=Atlas release failed::Commit $GITHUB_SHA did not complete the release workflow. See the failed step above."

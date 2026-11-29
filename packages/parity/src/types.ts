@@ -166,7 +166,7 @@ export interface ParityCapability {
    */
   readonly crossSurface?: string;
   /**
-   * A backend route this capability cannot work without.
+   * Backend routes this capability needs.
    *
    * Added because the checklist's first real miss was not a client difference at
    * all: v0.132.0 shipped a commute board and a home-screen widget whose routes
@@ -175,7 +175,7 @@ export interface ParityCapability {
    * depends on a route it does not own has half its evidence on the server, so
    * that half is named here and resolved by the same gate.
    */
-  readonly route?: ParityEvidence;
+  readonly routes?: readonly ParityEvidence[];
 }
 
 /** Which clients have a capability. */
