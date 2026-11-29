@@ -151,17 +151,41 @@ button {
   outline-offset: 1px;
 }
 
-.searchbox-results {
+.searchbox-dropdown {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
   right: 0;
-  list-style: none;
   background: var(--surface);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   overflow: hidden;
-  max-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  max-height: 60dvh;
+}
+
+.searchbox-filters {
+  display: flex;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.searchbox-filters select {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-muted);
+  font: inherit;
+  font-size: 12px;
+}
+
+.searchbox-results {
+  list-style: none;
+  min-height: 0;
   overflow-y: auto;
 }
 
@@ -172,7 +196,37 @@ button {
   cursor: pointer;
 }
 
-.searchbox-results li.highlighted {
+.searchbox-results .searchbox-result-row {
+  flex-direction: row;
+  align-items: stretch;
+  padding: 0;
+}
+
+.searchbox-result,
+.searchbox-follow {
+  display: flex;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.searchbox-result {
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.searchbox-follow {
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  color: var(--accent);
+}
+
+.searchbox-results .highlighted {
   background: var(--surface-selected);
 }
 
@@ -1569,6 +1623,11 @@ button {
 .item-line:hover .row-actions,
 .item-line:focus-within .row-actions {
   opacity: 1;
+}
+
+.item-line .library-follow-track {
+  flex: none;
+  color: var(--accent);
 }
 
 .item-line.drop-before {
@@ -9081,14 +9140,6 @@ button.transit-notice-summary {
   scrollbar-color: color-mix(in srgb, var(--text-muted) 55%, transparent) transparent;
 }
 
-/* Quick access in the search dropdown: the place's own badge beside its name. */
-.searchbox-results li.searchbox-quick,
-.searchbox-results li:has(> .result-text) {
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-}
-
 .searchbox-results .result-text {
   display: flex;
   flex-direction: column;
@@ -9109,7 +9160,7 @@ button.transit-notice-summary {
 }
 
 .searchbox-results li.searchbox-tag + li.searchbox-tag,
-.searchbox-results li.searchbox-quick + li.searchbox-tag {
+.searchbox-results li.searchbox-result-row + li.searchbox-tag {
   margin-top: 4px;
   border-top: 1px solid var(--border);
   padding-top: 8px;
@@ -9156,9 +9207,45 @@ button.transit-notice-summary {
    layers with a count, then one row per category that opens its layers. Later
    in the sheet than the rules above, so these win where they differ. */
 .layer-switch-menu {
-  width: min(300px, calc(100vw - 24px));
-  max-width: min(300px, calc(100vw - 24px));
-  max-height: min(70vh, 560px);
+  top: 0;
+  right: calc(100% + 8px);
+  bottom: auto;
+  width: 300px;
+  max-height: min(560px, var(--layer-menu-below, 70dvh));
+  overflow: hidden;
+}
+
+.layer-switch-menu-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.layer-switch-menu > :not(.layer-switch-menu-body) {
+  flex: none;
+}
+
+@media (max-width: 640px) {
+  .layer-switch-menu {
+    top: auto;
+    right: 0;
+    bottom: calc(100% + 8px);
+    width: min(300px, calc(100vw - 24px));
+    max-height: min(560px, var(--layer-menu-above, 70dvh));
+  }
+}
+
+/* A short phone viewport leaves little room above the controls. */
+@media (max-width: 640px) and (max-height: 530px) {
+  .layer-switch-menu {
+    top: calc(64px - var(--layer-trigger-top, 64px));
+    right: calc(100% + 8px);
+    bottom: auto;
+    min-width: 0;
+    width: min(300px, calc(100vw - var(--control-size) - 32px));
+    max-height: min(360px, calc(100dvh - 84px));
+  }
 }
 
 .layer-switch-menu-head {

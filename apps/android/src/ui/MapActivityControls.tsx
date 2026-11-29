@@ -404,6 +404,7 @@ export function MapActivityControls({
             {
               bottom: menuBottom,
               right,
+              width: Math.min(280, win.width - right - side.left - 8),
               // In landscape the system inset + offline controls can consume
               // half the short edge; cap the menu to the room actually left.
               maxHeight: Math.max(
@@ -460,6 +461,7 @@ export function MapActivityControls({
           <ScrollView
             bounces={false}
             keyboardShouldPersistTaps="handled"
+            style={styles.layerMenuList}
             contentContainerStyle={styles.layerMenuContent}
           >
             {searchingLayers ? (
@@ -798,7 +800,6 @@ const styles = StyleSheet.create({
   countText: { color: theme.onAccent, fontSize: 10, fontWeight: '800' },
   layerMenu: {
     position: 'absolute',
-    width: 280,
     padding: 4,
     borderRadius: 12,
     backgroundColor: theme.surface,
@@ -825,6 +826,7 @@ const styles = StyleSheet.create({
   profileLabelOn: { color: theme.accent, fontWeight: '700' },
   profileCheck: { color: theme.accent, fontWeight: '800' },
   layerMenuContent: { paddingVertical: 2 },
+  layerMenuList: { flexGrow: 0, flexShrink: 1 },
   profileList: { flexGrow: 0 },
   menuHeading: {
     paddingHorizontal: 10,

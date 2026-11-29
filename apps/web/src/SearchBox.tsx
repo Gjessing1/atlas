@@ -1,24 +1,33 @@
-import { libraryPlaceName, useRecentSearches, useSearch, type SearchFn } from '@atlas/app-hooks';
+import {
+  FOLLOW_TRACK_LABEL,
+  libraryPlaceName,
+  SAVED_SEARCH_KINDS,
+  useRecentSearches,
+  useSearch,
+  type SavedSearchKind,
+  type SearchFn,
+} from '@atlas/app-hooks';
 import {
   isCollectionSearchResult,
   type LatLng,
   type MainSearchResult,
   type SearchableFolder,
   type SearchablePlace,
-  type SearchableTrack,
   type SearchResult,
 } from '@atlas/core';
-import type { PlaceRecord } from '@atlas/storage';
+import type { PlaceRecord, TrackRecord } from '@atlas/storage';
 import { useCallback, useMemo, useState } from 'react';
+import { PlayIcon } from './icons.js';
 
 interface SearchBoxProps {
   /** Called when the user picks a result. */
   onSelect: (result: MainSearchResult) => void;
+  onFollowTrack: (track: TrackRecord) => void;
   /** Current map center, used to bias results towards the viewport. */
   getBias: () => LatLng | null;
   /** The user's saved places, matched locally and offered above geocoder hits. */
   places: SearchablePlace[];
-  tracks: SearchableTrack[];
+  tracks: TrackRecord[];
   folders: SearchableFolder[];
   /**
    * The places pinned to Quick access, offered whenever the box is empty. They
@@ -31,7 +40,9 @@ interface SearchBoxProps {
 }
 
 /** A row the empty-box dropdown can land on: a Quick access place or a recent pick. */
-type Entry = { kind: 'quick'; place: PlaceRecord } | { kind: 'result'; result: MainSearchResult };
+type ResultEntry =
+  { kind: 'quick'; place: PlaceRecord } | { kind: 'result'; result: MainSearchResult };
+type Entry = ResultEntry | { kind: 'follow'; track: TrackRecord };
 
 /**
  * Recents are kept in `localStorage`, not in the OPFS database: they are a
@@ -43,6 +54,7 @@ const RECENT_KEY = 'atlas.search.recent';
 
 export function SearchBox({
   onSelect,
+  onFollowTrack,
   getBias,
   places,
   tracks,
@@ -86,17 +98,31 @@ export function SearchBox({
 
   // An empty (or too-short) query shows the recent picks instead of results.
   const showingRecent = search.query.trim().length < 2;
-  const quick: Entry[] = showingRecent
+  const showFilters = !showingRecent || search.kind !== null || search.sport !== null;
+  const quick: ResultEntry[] = showingRecent
     ? quickAccess.map((place) => ({ kind: 'quick', place }))
     : [];
-  const results: Entry[] = (showingRecent ? recent : search.results).map((result) => ({
-    kind: 'result',
-    result,
-  }));
-  const shown = [...quick, ...results];
+  const results = (showingRecent ? recent : search.results).map((result) => {
+    const entry: ResultEntry = { kind: 'result', result };
+    const track = search.followableTrack(result);
+    const follow: Entry | null = track ? { kind: 'follow', track } : null;
+    return { entry, follow };
+  });
+  const shown = [
+    ...quick,
+    ...results.flatMap(({ entry, follow }) => (follow ? [entry, follow] : [entry])),
+  ];
+  const activeIndex = Math.min(highlighted, shown.length - 1);
 
   const pick = (entry: Entry) => {
     setOpen(false);
+    search.setKind(null);
+    search.setSport(null);
+    if (entry.kind === 'follow') {
+      search.settle(entry.track.name);
+      onFollowTrack(entry.track);
+      return;
+    }
     if (entry.kind === 'quick') {
       search.settle(libraryPlaceName(entry.place));
       onPickPlace(entry.place);
@@ -116,6 +142,10 @@ export function SearchBox({
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      setOpen(false);
+      return;
+    }
     if (!open || shown.length === 0) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -124,14 +154,15 @@ export function SearchBox({
       e.preventDefault();
       setHighlighted((i) => Math.max(i - 1, 0));
     } else if (e.key === 'Enter') {
-      const entry = shown[highlighted];
-      if (entry) pick(entry);
-    } else if (e.key === 'Escape') {
-      setOpen(false);
+      pick(shown[activeIndex]!);
     }
   };
 
-  const renderEntry = (entry: Entry, i: number) => {
+  const renderEntry = (
+    entry: ResultEntry,
+    i: number,
+    follow?: Extract<Entry, { kind: 'follow' }> | null,
+  ) => {
     const quickPlace = entry.kind === 'quick' ? entry.place : null;
     let key: string;
     let name: string;
@@ -151,34 +182,59 @@ export function SearchBox({
     return (
       <li
         key={key}
-        role="option"
-        aria-selected={i === highlighted}
-        className={`${quickPlace ? 'searchbox-quick' : ''}${i === highlighted ? ' highlighted' : ''}`}
-        onMouseEnter={() => setHighlighted(i)}
-        onMouseDown={(e) => {
-          e.preventDefault(); // keep input focus
-          pick(entry);
-        }}
+        className={`searchbox-result-row${quickPlace ? ' searchbox-quick' : ''}`}
+        role="presentation"
       >
-        {quickPlace && (
-          <span
-            className="searchbox-quick-icon"
-            style={{ background: quickPlace.color }}
-            aria-hidden="true"
-          >
-            {quickPlace.icon}
+        <button
+          type="button"
+          role="option"
+          tabIndex={-1}
+          aria-selected={i === activeIndex}
+          className={`searchbox-result${i === activeIndex ? ' highlighted' : ''}`}
+          onMouseEnter={() => setHighlighted(i)}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => pick(entry)}
+        >
+          {quickPlace && (
+            <span
+              className="searchbox-quick-icon"
+              style={{ background: quickPlace.color }}
+              aria-hidden="true"
+            >
+              {quickPlace.icon}
+            </span>
+          )}
+          <span className="result-text">
+            <span className="result-name">{name}</span>
+            {label && <span className="result-label">{label}</span>}
           </span>
+        </button>
+        {follow && (
+          <button
+            type="button"
+            role="option"
+            aria-label={`${FOLLOW_TRACK_LABEL} · ${name}`}
+            aria-selected={i + 1 === activeIndex}
+            className={`searchbox-follow${i + 1 === activeIndex ? ' highlighted' : ''}`}
+            title={FOLLOW_TRACK_LABEL}
+            onMouseEnter={() => setHighlighted(i + 1)}
+            onFocus={() => setHighlighted(i + 1)}
+            onClick={() => pick(follow)}
+          >
+            <PlayIcon size={19} />
+          </button>
         )}
-        <span className="result-text">
-          <span className="result-name">{name}</span>
-          {label && <span className="result-label">{label}</span>}
-        </span>
       </li>
     );
   };
 
   return (
-    <div className="searchbox">
+    <div
+      className="searchbox"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <input
         type="search"
         placeholder="Search places, tracks, folders or coordinates…"
@@ -189,39 +245,74 @@ export function SearchBox({
           setOpen(true);
         }}
         onKeyDown={onKeyDown}
-        onFocus={() => (shown.length > 0 || search.statusText !== null) && setOpen(true)}
-        onBlur={() => setOpen(false)}
+        onFocus={() => (shown.length > 0 || showFilters) && setOpen(true)}
         aria-label="Search places"
       />
-      {open && (shown.length > 0 || search.statusText !== null) && (
-        <ul className="searchbox-results" role="listbox">
-          {quick.length > 0 && (
-            <li className="searchbox-tag" role="presentation">
-              <span>Quick access</span>
-            </li>
-          )}
-          {shown.slice(0, quick.length).map((entry, i) => renderEntry(entry, i))}
-          {showingRecent && recent.length > 0 && (
-            <li className="searchbox-tag" role="presentation">
-              <span>Recent</span>
-              <button
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault(); // keep input focus
-                  clearRecent();
+      {open && (shown.length > 0 || showFilters) && (
+        <div className="searchbox-dropdown">
+          {showFilters && (
+            <div className="searchbox-filters" aria-label="Saved results filters" role="group">
+              <select
+                aria-label="Saved item kind"
+                value={search.kind ?? ''}
+                onChange={(event) => {
+                  search.setKind((event.currentTarget.value || null) as SavedSearchKind | null);
+                  setHighlighted(0);
                 }}
               >
-                Clear
-              </button>
-            </li>
+                <option value="">All kinds</option>
+                {SAVED_SEARCH_KINDS.map(({ key, label }) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              {search.sports.length > 0 && (
+                <select
+                  aria-label="Saved item sport"
+                  value={search.sport ?? ''}
+                  onChange={(event) => {
+                    search.setSport(event.currentTarget.value || null);
+                    setHighlighted(0);
+                  }}
+                >
+                  <option value="">All sports</option>
+                  {search.sports.map((sport) => (
+                    <option key={sport}>{sport}</option>
+                  ))}
+                </select>
+              )}
+            </div>
           )}
-          {!showingRecent && search.statusText && (
-            <li className="searchbox-tag searchbox-status" role="presentation">
-              {search.statusText}
-            </li>
-          )}
-          {shown.slice(quick.length).map((entry, i) => renderEntry(entry, quick.length + i))}
-        </ul>
+          <ul className="searchbox-results" role="listbox">
+            {quick.length > 0 && (
+              <li className="searchbox-tag" role="presentation">
+                <span>Quick access</span>
+              </li>
+            )}
+            {quick.map((entry, i) => renderEntry(entry, i))}
+            {showingRecent && recent.length > 0 && (
+              <li className="searchbox-tag" role="presentation">
+                <span>Recent</span>
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault(); // keep input focus
+                    clearRecent();
+                  }}
+                >
+                  Clear
+                </button>
+              </li>
+            )}
+            {!showingRecent && search.statusText && (
+              <li className="searchbox-tag searchbox-status" role="presentation">
+                {search.statusText}
+              </li>
+            )}
+            {results.map(({ entry, follow }) => renderEntry(entry, shown.indexOf(entry), follow))}
+          </ul>
+        </div>
       )}
     </div>
   );

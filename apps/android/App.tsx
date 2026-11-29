@@ -1746,6 +1746,10 @@ function AppInner() {
                 }
               }}
               onClose={() => setSearchOpen(false)}
+              onFollowTrack={(track) => {
+                dest.clear();
+                void followTrack(track);
+              }}
               // Keyed so a second hand-off while search is open starts over
               // with the new text instead of being ignored.
               key={linkQuery ?? 'search'}

@@ -142,6 +142,7 @@ export {
   mergeSearchResults,
   searchStatusText,
   useSearch,
+  SAVED_SEARCH_KINDS,
   SEARCH_EMPTY,
   SEARCH_ERROR,
   SEARCH_LOADING,
@@ -153,6 +154,7 @@ export {
   type SearchQuery,
   type SearchState,
   type SearchStatus,
+  type SavedSearchKind,
 } from './useSearch.js';
 export {
   useStopSearch,
@@ -365,6 +367,8 @@ export {
   garminCourseIdOf,
   libraryPlaceActions,
   libraryTrackActions,
+  canFollowTrack,
+  FOLLOW_TRACK_LABEL,
   libraryTrackProfile,
   libraryTrackStart,
   type LibraryAction,

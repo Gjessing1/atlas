@@ -33,6 +33,8 @@ import {
   tracksForList,
   type PinLabelsController,
   type GarminState,
+  canFollowTrack,
+  FOLLOW_TRACK_LABEL,
   libraryPlaceActions,
   libraryTrackActions,
   type LibraryPlaceVerb,
@@ -75,7 +77,7 @@ import { BottomSheet, type SheetSnap } from './BottomSheet';
 import { flattenFolders } from './folders';
 import { confirmDelete, ItemEditor } from './ItemEditor';
 import { ReorderableList } from './ReorderableList';
-import { PinLabelIcon } from './icons';
+import { NavArrowIcon, PinLabelIcon } from './icons';
 import { ActionMenu, ActionSheet, FilterMenu, FilterToggle, type MenuAction } from './FilterMenu';
 import { GarminCourses } from './GarminCourses';
 import { GarminSendSheet } from './GarminSendSheet';
@@ -1203,6 +1205,20 @@ export function FavoritesSheet({
               <TagChips tags={libraryTrackTags(track)} onPick={setFilter} />
             </View>
           </Pressable>
+          {canFollowTrack(track) ? (
+            <Pressable
+              style={styles.eyeButton}
+              accessibilityRole="button"
+              accessibilityLabel={`${FOLLOW_TRACK_LABEL} · ${track.name}`}
+              testID={`track-quick-follow-${track.id}`}
+              onPress={() => {
+                onFollowTrack(track);
+                onClose();
+              }}
+            >
+              <NavArrowIcon color={theme.accent} notchColor={theme.surface} />
+            </Pressable>
+          ) : null}
           <Pressable
             style={styles.eyeButton}
             onPress={() => onPatchTrack(track.id, { visible: !track.visible })}

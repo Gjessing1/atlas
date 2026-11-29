@@ -1,17 +1,25 @@
-import { useRecentSearches, useSearch, type SearchFn } from '@atlas/app-hooks';
+import {
+  FOLLOW_TRACK_LABEL,
+  SAVED_SEARCH_KINDS,
+  useRecentSearches,
+  useSearch,
+  type SearchFn,
+} from '@atlas/app-hooks';
 import {
   RECENT_SEARCHES_SETTING,
   isCollectionSearchResult,
   type MainSearchResult,
   type SearchableFolder,
   type SearchablePlace,
-  type SearchableTrack,
 } from '@atlas/core';
+import type { TrackRecord } from '@atlas/storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { LocalPack } from '../regions/packs';
 import { BottomSheet } from '../ui/BottomSheet';
+import { FilterMenu } from '../ui/FilterMenu';
+import { NavArrowIcon } from '../ui/icons';
 import { theme } from '../ui/theme';
 import { geoSearch, type SearchBias } from './geoSearch';
 
@@ -30,6 +38,7 @@ export function SearchBar({
   folders,
   getBias,
   onPick,
+  onFollowTrack,
   onClose,
   initialQuery,
   bottomInset = 0,
@@ -39,11 +48,12 @@ export function SearchBar({
   packs: LocalPack[];
   /** The user's saved places, matched locally and offered above geocoder hits. */
   places: SearchablePlace[];
-  tracks: SearchableTrack[];
+  tracks: TrackRecord[];
   folders: SearchableFolder[];
   /** Current map centre, to bias results towards the viewport (web parity). */
   getBias: SearchBias;
   onPick: (result: MainSearchResult) => void;
+  onFollowTrack: (track: TrackRecord) => void;
   onClose: () => void;
   /** Text to open with, already searched — an address another app handed over. */
   initialQuery?: string;
@@ -104,10 +114,9 @@ export function SearchBar({
    */
   const [leaving, setLeaving] = useState(false);
   const leave = useRef<() => void>(undefined);
-  const pick = useCallback(
-    (result: MainSearchResult) => {
+  const finishAfterKeyboard = useCallback(
+    (action: () => void) => {
       if (leave.current) return;
-      if (!isCollectionSearchResult(result)) remember(result);
       setLeaving(true);
       let done = false;
       const finish = () => {
@@ -115,7 +124,7 @@ export function SearchBar({
         done = true;
         leave.current?.();
         close();
-        onPick(result);
+        action();
       };
       const hidden = Keyboard.addListener('keyboardDidHide', finish);
       const timer = setTimeout(finish, 400);
@@ -126,8 +135,12 @@ export function SearchBar({
       input.current?.blur();
       if (!Keyboard.isVisible()) finish();
     },
-    [remember, close, onPick],
+    [close],
   );
+  const pick = (result: MainSearchResult) => {
+    if (!isCollectionSearchResult(result)) remember(result);
+    finishAfterKeyboard(() => onPick(result));
+  };
 
   // The overlay can also be unmounted from outside (navigation starting, route
   // planning opening) — the soft keyboard must never outlive the input, and a
@@ -141,6 +154,7 @@ export function SearchBar({
 
   // An empty input shows the recent picks so frequent trips are two taps.
   const showingRecent = search.query.trim().length < 2;
+  const showFilters = !showingRecent || search.kind !== null || search.sport !== null;
   const shown = showingRecent ? recent : search.results;
 
   return (
@@ -172,6 +186,28 @@ export function SearchBar({
           <Text style={styles.closeText}>✕</Text>
         </Pressable>
       </View>
+      {showFilters ? (
+        <View style={styles.filters}>
+          <FilterMenu
+            label="Kind"
+            allLabel="All kinds"
+            value={search.kind}
+            options={SAVED_SEARCH_KINDS}
+            onChange={search.setKind}
+            testID="search-kind"
+          />
+          {search.sports.length > 0 ? (
+            <FilterMenu
+              label="Sport"
+              allLabel="All sports"
+              value={search.sport}
+              options={search.sports.map((sport) => ({ key: sport, label: sport }))}
+              onChange={search.setSport}
+              testID="search-sport"
+            />
+          ) : null}
+        </View>
+      ) : null}
       {shown.length > 0 || (!showingRecent && search.statusText) ? (
         <ScrollView style={styles.results} keyboardShouldPersistTaps="handled">
           {showingRecent ? (
@@ -187,23 +223,36 @@ export function SearchBar({
           ) : search.statusText ? (
             <Text style={styles.listTag}>{search.statusText}</Text>
           ) : null}
-          {shown.map((r, i) => (
-            <Pressable
-              key={`${r.name}-${i}`}
-              style={styles.result}
-              testID={`search-result-${i}`}
-              onPress={() => pick(r)}
-            >
-              <Text style={styles.resultName}>{r.name}</Text>
-              {r.label ? (
-                // Postcode + county make the label long enough to wrap; one
-                // line per row keeps the list the same shape as the web one.
-                <Text style={styles.resultLabel} numberOfLines={1}>
-                  {r.label}
-                </Text>
-              ) : null}
-            </Pressable>
-          ))}
+          {shown.map((r, i) => {
+            const track = search.followableTrack(r);
+            return (
+              <View key={`${r.name}-${i}`} style={styles.resultRow}>
+                <Pressable
+                  style={styles.result}
+                  testID={`search-result-${i}`}
+                  onPress={() => pick(r)}
+                >
+                  <Text style={styles.resultName}>{r.name}</Text>
+                  {r.label ? (
+                    <Text style={styles.resultLabel} numberOfLines={1}>
+                      {r.label}
+                    </Text>
+                  ) : null}
+                </Pressable>
+                {track ? (
+                  <Pressable
+                    style={styles.follow}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${FOLLOW_TRACK_LABEL} · ${r.name}`}
+                    testID={`search-follow-${track.id}`}
+                    onPress={() => finishAfterKeyboard(() => onFollowTrack(track))}
+                  >
+                    <NavArrowIcon color={theme.accent} notchColor={theme.surface} />
+                  </Pressable>
+                ) : null}
+              </View>
+            );
+          })}
         </ScrollView>
       ) : null}
     </BottomSheet>
@@ -226,6 +275,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   closeButton: { paddingHorizontal: 12, paddingVertical: 10 },
+  filters: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
   closeText: { fontSize: 16, color: theme.textMuted },
   results: {
     flex: 1,
@@ -243,7 +293,9 @@ const styles = StyleSheet.create({
     paddingRight: 14,
   },
   clearRecent: { fontSize: 12, color: theme.accent, fontWeight: '700', paddingTop: 4 },
-  result: { paddingHorizontal: 14, paddingVertical: 8 },
+  resultRow: { flexDirection: 'row', alignItems: 'center' },
+  result: { flex: 1, paddingHorizontal: 14, paddingVertical: 8 },
+  follow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   resultName: { fontSize: 15, color: theme.text },
   resultLabel: { fontSize: 12, color: theme.textMuted },
 });

@@ -1488,6 +1488,7 @@ export function App() {
       >
         <SearchBox
           onSelect={onSearchSelect}
+          onFollowTrack={(track) => void followTrack(track)}
           getBias={getBias}
           places={userData.places}
           tracks={userData.tracks}
@@ -1666,7 +1667,7 @@ export function App() {
               when none of them has a variant to pick. */}
           <LayerFilterSwitch filters={layerFilters} />
           <div className="map-control-primary">
-            <LayerQuickSwitch layers={layers} mapZoom={mapZoom} />
+            <LayerQuickSwitch layers={layers} mapZoom={mapZoom} dockOn={mapDockOn} />
           </div>
           {/* The profile sits at the foot of the column, beside locate and
               follow: beside the layers button it hung halfway up the map. */}

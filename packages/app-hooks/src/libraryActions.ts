@@ -32,6 +32,12 @@ export interface LibraryAction<V extends string> {
   danger?: boolean;
 }
 
+export const FOLLOW_TRACK_LABEL = 'Follow track';
+
+export function canFollowTrack(track: TrackRecord): boolean {
+  return !isAreaTrack(track);
+}
+
 export function libraryPlaceActions(
   place: Pick<PlaceRecord, 'tags'>,
 ): LibraryAction<LibraryPlaceVerb>[] {
@@ -58,12 +64,11 @@ export function libraryTrackActions(
   track: TrackRecord,
   can: { garmin: boolean },
 ): LibraryAction<LibraryTrackVerb>[] {
-  const travel = !isAreaTrack(track);
   const actions: LibraryAction<LibraryTrackVerb>[] = [];
-  if (travel) {
+  if (canFollowTrack(track)) {
     // Follow guides along the saved line itself; Navigate to start only gets
     // the traveller to where it begins; the planner reshapes it.
-    actions.push({ verb: 'follow', label: 'Follow track' });
+    actions.push({ verb: 'follow', label: FOLLOW_TRACK_LABEL });
     actions.push({ verb: 'navigate-start', label: 'Navigate to start' });
     actions.push({ verb: 'plan', label: 'Edit in planner' });
     if (can.garmin && libraryTrackProfile(track) !== 'car')

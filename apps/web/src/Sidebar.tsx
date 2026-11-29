@@ -27,6 +27,8 @@ import {
   promoteParentId,
   type PinLabelsController,
   type GarminState,
+  canFollowTrack,
+  FOLLOW_TRACK_LABEL,
   libraryPlaceActions,
   libraryTrackActions,
   type LibraryPlaceVerb,
@@ -51,6 +53,7 @@ import {
   LayersIcon,
   MapPinIcon,
   PinLabelIcon,
+  PlayIcon,
   SearchIcon,
 } from './icons.js';
 import { useLibraryMatchesLayer } from './map/useLibraryMatchesLayer.js';
@@ -814,6 +817,17 @@ export function Sidebar({
             <span className="item-title">{track.name}</span>
             <span className="item-context">{line}</span>
           </button>
+          {canFollowTrack(track) && (
+            <button
+              type="button"
+              className="icon-button library-follow-track"
+              aria-label={`${FOLLOW_TRACK_LABEL} · ${track.name}`}
+              title={FOLLOW_TRACK_LABEL}
+              onClick={() => trackVerb(track, 'follow')}
+            >
+              <PlayIcon size={18} />
+            </button>
+          )}
           <span className="row-actions">
             <CollectionMenu title={track.name}>
               {libraryTrackActions(track, { garmin: garmin.connected === true }).map((action) => (

@@ -34,40 +34,7 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## B1. Finish the library — and the layers panel follow-up
-
-*Why together:* both are the panels a user opens from the map, both are UI-only and verified by
-the same Playwright specs plus the device regression. *Ships as:* OTA.
-
-Atlas should be the place a trip is planned, kept and sent from: draw a route quickly, find it
-again months later, and put it on the watch without opening Garmin Connect. Every item is judged
-by how few taps and how little guessing a real trip takes, on a phone outdoors as much as on a
-desk. Garmin's course library, sport-filed activity import (v0.249.0), map-first waypoint editing
-and Garmin course editing (v0.254.0) are shipped.
-
-- [ ] **Desktop Layers panel sits beside the toolbar, anchored at the top.** The quick switcher
-      (v0.278.0) currently stacks above the toolbar, and its header moves while searching. Place
-      the panel beside the Layers button with its top edge fixed, so only the bottom edge grows
-      and shrinks as the list filters. Check the mobile behaviour at the same time (untested).
-
-- [~] **Browse everything saved as one library, by kind, sport and place — not only by folder.**
-      Shipped: Places / Routes & courses / Activities views on both clients, Quick access, sort
-      and sport/year filters, rows that answer the question, the list following the map
-      (v0.274.0), one shared row-action set (v0.275.0) and *Follow track* (v0.276.0,
-      ARCHITECTURE.md → *Following a saved line*). Remaining:
-
-      - **Search** keeps finding records and folders (main search already does) and gains the
-        sport/kind filters.
-      - Run the done-check: the library, not Settings, is where a Garmin course or activity is
-        found and acted on, and a user test of "find X and start navigating to it" takes ≤ 3
-        taps from the map.
-
-      Constraints: works offline from local SQLite (rule 3); no new sync entity — views are
-      derived from existing place/track/collection records and their tags.
-
----
-
-## B2. Release safety net
+## B1. Release safety net
 
 *Why together:* all three are backend routes and CI steps; none needs an OTA, and together they
 make every later batch cheaper to ship and harder to get silently wrong. *Ships as:* backend.
@@ -93,7 +60,7 @@ make every later batch cheaper to ship and harder to get silently wrong. *Ships 
 
 ---
 
-## B3. Drive — what a route costs your vehicle
+## B2. Drive — what a route costs your vehicle
 
 *Why together:* one vehicle profile feeds all three — the registration lookup fills dimensions and
 fuel type, the toll price needs the vehicle class, and bridge clearances need the height.
@@ -121,7 +88,7 @@ each API actually returns in [DATA-SOURCES.md](./DATA-SOURCES.md) once probed.
 
 ---
 
-## B4. Field cartography — and one pack rebuild for all of it
+## B3. Field cartography — and one pack rebuild for all of it
 
 *Why together:* all are appearance rules in the Hike / Fish & Hunt profiles, verified on both
 clients against the same map views. Start by checking which tags the basemap already carries:
@@ -154,11 +121,11 @@ cover the border. *Ships as:* OTA (+ basemap/pack rebuild if the schema changes)
       pinned tool digests, pre-flight validation, smoke checks, `compat`/`provenance` manifests,
       Android declining an incompatible pack). All six published Norway packs, Oslo included,
       still lack `compat` and `provenance` until they are next rebuilt — do it in this batch's
-      rebuild. (The Scotland pack is in B15.)
+      rebuild. (The Scotland pack is in B14.)
 
 ---
 
-## B5. Curiosities — show everything the registers publish
+## B4. Curiosities — show everything the registers publish
 
 *Why together:* one profile, one catalogue, one set of probes; the satellite card reuses the
 place-card presentation this batch already has open. *Ships as:* OTA.
@@ -189,11 +156,11 @@ The register profile answers "what is out here that I would never have known to 
 
 ---
 
-## B6. Upstream proxies — one client, a quota meter, alerts (N7)
+## B5. Upstream proxies — one client, a quota meter, alerts (N7)
 
 *Why together:* all three live in the backend's upstream layer and Settings' status rows: the
 audit records each provider's limits, the quota meter reads them, and the alert fires from the
-same health sweep. B7's new proxies are then built on the finished client. *Ships as:* backend +
+same health sweep. B6's new proxies are then built on the finished client. *Ships as:* backend +
 OTA. If the proxy list runs long, ship after the first half and carry the rest to the next batch.
 
 - [~] **Audit every upstream proxy for request storms, and give them one well-behaved client.**
@@ -232,10 +199,10 @@ OTA. If the proxy list runs long, ship after the first half and carry the rest t
 
 ---
 
-## B7. Drive — Vegvesen live layers
+## B6. Drive — Vegvesen live layers
 
 *Why together:* two new Drive layers from Statens vegvesen, each a new backend proxy built on
-B6's upstream client, verified with the same layer-switcher checks. *Ships as:* backend + OTA.
+B5's upstream client, verified with the same layer-switcher checks. *Ships as:* backend + OTA.
 
 - [ ] **DATEX road-camera photos as a layer.** The existing DATEX credentials already reach the
       CCTV publications that nothing uses yet (DATA-SOURCES.md → *Corridor travel times*): show
@@ -246,7 +213,7 @@ B6's upstream client, verified with the same layer-switcher checks. *Ships as:* 
 
 ---
 
-## B8. Explore — buildings in 3D, the sun across the map
+## B7. Explore — buildings in 3D, the sun across the map
 
 *Why together:* both are Explore-profile rendering on the same map style and need the same
 dense-city performance pass on both clients. *Ships as:* OTA.
@@ -257,7 +224,7 @@ dense-city performance pass on both clients. *Ships as:* OTA.
       restrained. Add an explicit 2D/3D control and camera behaviour, then verify dense-city
       performance and navigation-label occlusion on both clients. Consider a Norwegian height
       source only if OSM coverage proves insufficient. (If tagged heights need a tile-schema
-      change, fold it into B4's rebuild instead of a second one.)
+      change, fold it into B3's rebuild instead of a second one.)
 
 - [ ] **Sun illumination layer — day, night and twilight, now and over the next 24 h.** Draw the
       terminator and twilight bands computed on the client (no upstream needed), with the same
@@ -266,7 +233,7 @@ dense-city performance pass on both clients. *Ships as:* OTA.
 
 ---
 
-## B9. Fish & Hunt in the field — stands that work offline (N5)
+## B8. Fish & Hunt in the field — stands that work offline (N5)
 
 *Why together:* E7 and E8 are the same shortlist, stand selection and place card; finishing
 them together avoids reworking that surface twice. *Ships as:* OTA.
@@ -299,7 +266,7 @@ The Norway-only ranked surfaces and their visible reasoning are specified in
 
 ---
 
-## B10. Fish & Hunt by the lake (N2, N5)
+## B9. Fish & Hunt by the lake (N2, N5)
 
 *Why together:* both start from a tapped lake — its depth soundings and its ranked shore — and
 share the lake-register lookup. *Ships as:* backend + OTA (slow tests run: potential models).
@@ -317,10 +284,10 @@ share the lake-register lookup. *Ships as:* backend + OTA (slow tests run: poten
 
 ---
 
-## B11. Fish & Hunt — dates you can trust (N5)
+## B10. Fish & Hunt — dates you can trust (N5)
 
 *Why together:* the biological calendar and the legal calendar are shown side by side and must
-stay separate; doing both at once settles that split, and E9 (B12) depends on the dated-rule
+stay separate; doing both at once settles that split, and E9 (B11) depends on the dated-rule
 policy. *Ships as:* OTA (slow tests run).
 
 - [ ] **Recalibrate the roe-rut calendar for Norway.** The current Central-European baseline puts
@@ -335,7 +302,7 @@ policy. *Ships as:* OTA (slow tests run).
 
 ---
 
-## B12. Fish & Hunt — more species (N5)
+## B11. Fish & Hunt — more species (N5)
 
 *Why together:* E9 and E10 both extend the engine's target data and run the slow raster tests;
 one `--slow` gate covers both. If E10's bank-den decision drags, ship E9 alone. *Ships as:*
@@ -349,7 +316,7 @@ backend + OTA.
         needs an honest coarse-model caption.
       - Quarry: jerpe, rugde, rødrev, ringdue and villrein. Villrein must be gated to the 24
         management areas; ringdue must not imply crop knowledge AR5 does not provide.
-      - Calibrate each row with golden tests and follow the dated-rule/source-link policy (B11)
+      - Calibrate each row with golden tests and follow the dated-rule/source-link policy (B10)
         rather than duplicating legal prose in model data.
       - Marine targets remain in N6 because they require a fourth surface, bathymetry and tides.
 
@@ -371,7 +338,7 @@ backend + OTA.
 
 ---
 
-## B13. Android surfaces and accessibility
+## B12. Android surfaces and accessibility
 
 *Why together:* DR6 restructures every primary Android sheet, and the accessibility baseline
 touches the same sheets' semantics and hit areas — doing them apart means visiting each sheet
@@ -402,7 +369,7 @@ what it found must be preserved is in ARCHITECTURE.md → *What stays as it is*.
 
 ---
 
-## B14. Large imports off the UI thread (DR5)
+## B13. Large imports off the UI thread (DR5)
 
 *Why together:* one seam, its checklist is the batch. *Ships as:* OTA, or native if Android
 gets a native background path.
@@ -426,7 +393,7 @@ gets a native background path.
 
 ---
 
-## B15. The Ally-X worker takes the heavy jobs
+## B14. The Ally-X worker takes the heavy jobs
 
 *Why together:* all three put work on the same worker behind one health gate and one-session
 lock; the Great Britain basemap is the tile-job mode's first customer and finishes DR7's
@@ -479,7 +446,7 @@ Scotland pack. *Ships as:* host (+ CI workflow change).
 
 ---
 
-## B16. Marine — shoreline fishing (N6)
+## B15. Marine — shoreline fishing (N6)
 
 *Why together:* one new potential surface, scoped as a whole. Starts only once the two data
 questions below are answered. *Ships as:* backend + OTA + offline packs.

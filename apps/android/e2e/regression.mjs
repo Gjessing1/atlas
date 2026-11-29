@@ -384,8 +384,11 @@ async function verifyPoiCategoryDock() {
   // least reliable input path before it reached the categories at all.
   if (process.env.ATLAS_ANDROID_CHECK_LAYER_SEARCH === '1') {
     await tap('layer-quick-search');
-    await replaceText('layer-quick-search', 'point');
+    await replaceText('layer-quick-search', 'nothingmatches');
     await waitFor('the layer search keyboard to open', keyboardShown, (shown) => shown);
+    await waitFor('empty layer search results to remain above the keyboard', hierarchy, (xml) =>
+      windowStrings(xml).includes('No layers match.'),
+    );
     await tap('layer-quick-search-clear');
     await waitForId('layer-quick-search-clear', false);
     await waitFor('clearing layer search to hide the keyboard', keyboardShown, (shown) => !shown);
@@ -1211,6 +1214,12 @@ async function verifySavedCollectionSearch({ folderId, trackId }) {
   ]) {
     await tap('search-open');
     await replaceText('search-input', query);
+    if (rowId === `track-${trackId}`) {
+      await tap('search-kind');
+      await tap('search-kind-option-track');
+      await tap('search-sport');
+      await tap('search-sport-option-Driving');
+    }
     await waitForId('search-result-0', true, 20_000);
     await tap('search-result-0');
     await waitForId('favorites-sheet');
@@ -1222,6 +1231,15 @@ async function verifySavedCollectionSearch({ folderId, trackId }) {
     });
     await tap('favorites-close');
   }
+  // From the map: Search, Follow track beside the match, Start at the preview.
+  await tap('search-open');
+  await replaceText('search-input', 'regression track');
+  await tap(`search-follow-${trackId}`);
+  await waitForId('route-preview-sheet', true, 60_000);
+  await tap('preview-go');
+  await waitForId('stop-nav', true, 60_000);
+  await tap('stop-nav');
+  await waitForId('stop-nav', false);
 }
 
 /** Every string a window paints or announces, unescaped — see {@link xmlAttr}. */

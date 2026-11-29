@@ -9,6 +9,55 @@ async function dropPinAt(page: Page, x: number, y: number): Promise<{ lat: numbe
   return { lat: at.lat, lng: at.lng };
 }
 
+test('Layers opens beside its desktop button with a fixed header while filtering', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/');
+  await waitForMap(page);
+  const toggle = page.getByRole('button', { name: /^Map layers/ });
+  const menu = page.getByRole('group', { name: 'Map layers' });
+  const search = menu.getByRole('searchbox', { name: 'Search layers' });
+  await toggle.click();
+  await expect(menu.getByText('All layers')).toBeVisible();
+  const trigger = (await toggle.boundingBox())!;
+  await expect
+    .poll(async () => Math.abs((await menu.boundingBox())!.y - trigger.y))
+    .toBeLessThan(1);
+  const before = (await menu.boundingBox())!;
+  const searchTop = (await search.boundingBox())!.y;
+  expect(before.x + before.width).toBeLessThan(trigger.x);
+  expect(before.y + before.height).toBeLessThanOrEqual(720);
+
+  await search.fill('nothing-matches-this');
+  await expect(menu.getByText('No layers match.')).toBeVisible();
+  const filtered = (await menu.boundingBox())!;
+  expect(filtered.y).toBeCloseTo(before.y);
+  expect((await search.boundingBox())!.y).toBeCloseTo(searchTop);
+  expect(filtered.height).toBeLessThan(before.height);
+  await search.clear();
+  await expect(menu.getByText('All layers')).toBeVisible();
+  await menu.getByRole('button', { name: 'Close layers' }).click();
+  await expect(toggle).toBeFocused();
+});
+
+test('Layers remains reachable above the toolbar on a phone viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await waitForMap(page);
+  const toggle = page.getByRole('button', { name: /^Map layers/ });
+  await toggle.click();
+  const menu = page.getByRole('group', { name: 'Map layers' });
+  const bounds = (await menu.boundingBox())!;
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.y).toBeGreaterThanOrEqual(0);
+  expect(bounds.y + bounds.height).toBeLessThan((await toggle.boundingBox())!.y);
+  await menu.getByRole('searchbox', { name: 'Search layers' }).fill('nothing-matches-this');
+  await expect(menu.getByText('No layers match.')).toBeVisible();
+  await menu.getByRole('switch', { name: 'Base map' }).scrollIntoViewIfNeeded();
+  await expect(menu.getByRole('button', { name: 'Close layers' })).toBeInViewport();
+});
+
 test('Escape closes a quick switcher first, then the drawer behind it', async ({ page }) => {
   await page.goto('/');
   await waitForMap(page);

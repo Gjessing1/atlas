@@ -15,7 +15,7 @@ async function newFolder(page: Page) {
 }
 
 test('main search reveals nested saved folders and tracks in Collections', async ({ page }) => {
-  await page.route('**/api/search**', (route) => route.fulfill({ json: { results: [] } }));
+  await page.route('**/api/search**', (route) => route.abort('internetdisconnected'));
   await page.goto('/');
   await waitForMap(page);
   await page.getByRole('button', { name: 'Collections', exact: true }).click();
@@ -39,6 +39,7 @@ test('main search reveals nested saved folders and tracks in Collections', async
 
   const search = page.getByPlaceholder('Search places');
   await search.fill('Ridge plans');
+  await page.getByLabel('Saved item kind').selectOption('folder');
   await expect(page.getByRole('option', { name: /Ridge plans Saved folder/ })).toBeVisible();
   await page.getByRole('option', { name: /Ridge plans Saved folder/ }).click();
   await expect(
@@ -47,6 +48,7 @@ test('main search reveals nested saved folders and tracks in Collections', async
   await page.getByRole('button', { name: 'Close panel' }).click();
 
   await search.fill('Ridge route');
+  await page.getByLabel('Saved item kind').selectOption('track');
   await expect(page.getByRole('option', { name: /Ridge route Saved track/ })).toBeVisible();
   await page.getByRole('option', { name: /Ridge route Saved track/ }).click();
   await expect(page.locator('.sidebar .item-row.revealed .item-name')).toContainText('Ridge route');

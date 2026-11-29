@@ -80,6 +80,11 @@ Known flake: `core.spec.ts` "direction-arrow source is selectable and persists" 
 write 250 ms before reloading and can read the old value when it runs mid-suite. It passes on its
 own; re-run it alone before suspecting settings persistence.
 
+`weather.spec.ts` can miss its minimum animation sample count under host load. On 2026-11-29,
+both the candidate and deployed v0.278.0 recorded only 38 samples in nine seconds while radar
+advanced through four time steps and minimum coverage stayed above 0.88. Compare the logged
+`samples`, `frames` and `min` with the deployed build before investigating playback.
+
 Observed 2026-10-04: `nav.spec.ts` "navigate to a dropped pin" reached its route line,
 alternative ETA chip and speed limit, then timed out waiting for `.nav-camera-chip` twice,
 including a single-test rerun. The mocked camera response or its delivery to the session needs
@@ -184,6 +189,6 @@ overlays, the activity profile switcher and Settings.
 Review locator trap (2026-11-13): the search input is `type="search"`, whose implicit role is
 `searchbox`, not `textbox`. Use its accessible label (`Search places`) in review steps.
 
-The quick layer menu can extend above a short viewport. Its unfiltered capture shows the
-original layout. Filtered recipes fill the always-visible **Search layers** field, then clear it
-before checking the Active list, which a non-empty query replaces with results.
+The Layers switcher opens beside its button on desktop and above the controls on phone-sized
+portrait viewports. The menu scrolls below the title and **Search layers** field. Filtered recipes
+fill that field, then clear it before checking the Active list, which a query replaces with results.

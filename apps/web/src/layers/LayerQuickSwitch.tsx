@@ -1,5 +1,5 @@
 import { groupLayerCatalog, searchLayerGroups, type LayerGroup, type LayerMeta } from '@atlas/core';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronIcon, CloseIcon, LayerGroupIcon, LayersIcon, SearchIcon } from '../icons.js';
 import type { LayerCatalog } from './useLayerCatalog.js';
 import { useDismiss } from '../useDismiss.js';
@@ -8,6 +8,8 @@ interface LayerQuickSwitchProps {
   layers: LayerCatalog;
   /** Current map zoom — flags layers that won't draw yet at this zoom. */
   mapZoom: number;
+  /** On phones the weather dock lifts the control grid. */
+  dockOn: boolean;
 }
 
 /** The chosen variant of a layer that has one ("Severe · Plants"). */
@@ -81,12 +83,13 @@ function LayerRow({
  * overlays, but the map they are drawn on — switching the base map off is what
  * makes a scanned 1826 sheet or any raster with holes readable.
  */
-export function LayerQuickSwitch({ layers, mapZoom }: LayerQuickSwitchProps) {
+export function LayerQuickSwitch({ layers, mapZoom, dockOn }: LayerQuickSwitchProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const close = () => {
     setOpen(false);
@@ -94,6 +97,31 @@ export function LayerQuickSwitch({ layers, mapZoom }: LayerQuickSwitchProps) {
     setCategory(null);
   };
   useDismiss(open, rootRef, close);
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const toggle = toggleRef.current;
+    if (!open || !root || !toggle) return;
+    const grid = root.closest('.map-control-grid');
+    const measure = () => {
+      const { top } = toggle.getBoundingClientRect();
+      root.style.setProperty('--layer-trigger-top', `${top}px`);
+      root.style.setProperty('--layer-menu-above', `${top - 20}px`);
+      root.style.setProperty('--layer-menu-below', `${window.innerHeight - top - 12}px`);
+    };
+    const observer = new ResizeObserver(measure);
+    if (grid) observer.observe(grid);
+    window.addEventListener('resize', measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [open, dockOn]);
+
+  useLayoutEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [query, category]);
 
   const groups = useMemo(
     () => groupLayerCatalog(layers.catalog, layers.profileId),
@@ -142,106 +170,108 @@ export function LayerQuickSwitch({ layers, mapZoom }: LayerQuickSwitchProps) {
             />
           </label>
 
-          {searching ? (
-            <>
-              {results.map((group) => (
-                <div key={group.name} className="layer-switch-group">
-                  <div className="layer-switch-heading">{group.name}</div>
-                  {group.layers.map((meta) => (
-                    <LayerRow key={meta.id} layers={layers} meta={meta} mapZoom={mapZoom} />
-                  ))}
-                </div>
-              ))}
-              {results.length === 0 && <p className="layer-switch-empty">No layers match.</p>}
-            </>
-          ) : openGroup ? (
-            <div className="layer-switch-group layer-switch-category-open">
-              <button
-                type="button"
-                className="layer-switch-back"
-                onClick={() => setCategory(null)}
-                aria-label={`Back to all layers from ${openGroup.name}`}
-              >
-                <ChevronIcon className="layer-switch-back-chevron" size={16} />
-                <LayerGroupIcon group={openGroup.name} size={18} />
-                <span>{openGroup.name}</span>
-              </button>
-              {openGroup.layers.map((meta) => (
-                <LayerRow key={meta.id} layers={layers} meta={meta} mapZoom={mapZoom} />
-              ))}
-            </div>
-          ) : (
-            <>
-              <div className="layer-switch-group layer-switch-active">
-                <div className="layer-switch-heading layer-switch-heading-row">
-                  <span>Active layers</span>
-                  <span className="layer-switch-heading-count">
-                    {activeLayers.length > 0 ? `${activeLayers.length} enabled` : 'None'}
-                  </span>
-                </div>
-                {activeLayers.map((meta) => (
-                  <LayerRow
-                    key={`active-${meta.id}`}
-                    layers={layers}
-                    meta={meta}
-                    mapZoom={mapZoom}
-                  />
+          <div className="layer-switch-menu-body" ref={listRef}>
+            {searching ? (
+              <>
+                {results.map((group) => (
+                  <div key={group.name} className="layer-switch-group">
+                    <div className="layer-switch-heading">{group.name}</div>
+                    {group.layers.map((meta) => (
+                      <LayerRow key={meta.id} layers={layers} meta={meta} mapZoom={mapZoom} />
+                    ))}
+                  </div>
+                ))}
+                {results.length === 0 && <p className="layer-switch-empty">No layers match.</p>}
+              </>
+            ) : openGroup ? (
+              <div className="layer-switch-group layer-switch-category-open">
+                <button
+                  type="button"
+                  className="layer-switch-back"
+                  onClick={() => setCategory(null)}
+                  aria-label={`Back to all layers from ${openGroup.name}`}
+                >
+                  <ChevronIcon className="layer-switch-back-chevron" size={16} />
+                  <LayerGroupIcon group={openGroup.name} size={18} />
+                  <span>{openGroup.name}</span>
+                </button>
+                {openGroup.layers.map((meta) => (
+                  <LayerRow key={meta.id} layers={layers} meta={meta} mapZoom={mapZoom} />
                 ))}
               </div>
-              <div className="layer-switch-group layer-switch-categories">
-                <div className="layer-switch-heading">All layers</div>
-                {groups.map((group) => {
-                  const on = group.layers.filter((meta) => layers.isOn(meta.id)).length;
-                  return (
-                    <button
-                      key={group.name}
-                      type="button"
-                      className="layer-switch-item layer-switch-category"
-                      onClick={() => setCategory(group.name)}
-                      aria-label={on > 0 ? `${group.name}, ${on} on` : group.name}
-                    >
-                      <LayerGroupIcon group={group.name} size={18} />
-                      <span className="layer-switch-label">{group.name}</span>
-                      {on > 0 && <span className="layer-switch-category-count">{on}</span>}
-                      <ChevronIcon className="layer-switch-category-chevron" size={16} />
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          )}
+            ) : (
+              <>
+                <div className="layer-switch-group layer-switch-active">
+                  <div className="layer-switch-heading layer-switch-heading-row">
+                    <span>Active layers</span>
+                    <span className="layer-switch-heading-count">
+                      {activeLayers.length > 0 ? `${activeLayers.length} enabled` : 'None'}
+                    </span>
+                  </div>
+                  {activeLayers.map((meta) => (
+                    <LayerRow
+                      key={`active-${meta.id}`}
+                      layers={layers}
+                      meta={meta}
+                      mapZoom={mapZoom}
+                    />
+                  ))}
+                </div>
+                <div className="layer-switch-group layer-switch-categories">
+                  <div className="layer-switch-heading">All layers</div>
+                  {groups.map((group) => {
+                    const on = group.layers.filter((meta) => layers.isOn(meta.id)).length;
+                    return (
+                      <button
+                        key={group.name}
+                        type="button"
+                        className="layer-switch-item layer-switch-category"
+                        onClick={() => setCategory(group.name)}
+                        aria-label={on > 0 ? `${group.name}, ${on} on` : group.name}
+                      >
+                        <LayerGroupIcon group={group.name} size={18} />
+                        <span className="layer-switch-label">{group.name}</span>
+                        {on > 0 && <span className="layer-switch-category-count">{on}</span>}
+                        <ChevronIcon className="layer-switch-category-chevron" size={16} />
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
 
-          <div className="layer-switch-group layer-switch-base">
-            <button
-              type="button"
-              className={`layer-switch-item${layers.poiOn ? ' layer-switch-item-on' : ''}`}
-              role="switch"
-              aria-checked={layers.poiOn}
-              onClick={() => layers.setPoiOn(!layers.poiOn)}
-              title="Show points of interest and category filters"
-            >
-              <LayerGroupIcon group="points of interest" size={18} />
-              <span className="layer-switch-label">Points of interest</span>
-              <span
-                className={`layer-switch-control${layers.poiOn ? ' layer-switch-control-on' : ''}`}
-                aria-hidden="true"
-              />
-            </button>
-            <button
-              type="button"
-              className={`layer-switch-item${layers.basemapOn ? ' layer-switch-item-on' : ''}`}
-              role="switch"
-              aria-checked={layers.basemapOn}
-              onClick={() => layers.setBasemapOn(!layers.basemapOn)}
-              title="Draw the ordinary map under the overlays"
-            >
-              <LayerGroupIcon group="base map" size={18} />
-              <span className="layer-switch-label">Base map</span>
-              <span
-                className={`layer-switch-control${layers.basemapOn ? ' layer-switch-control-on' : ''}`}
-                aria-hidden="true"
-              />
-            </button>
+            <div className="layer-switch-group layer-switch-base">
+              <button
+                type="button"
+                className={`layer-switch-item${layers.poiOn ? ' layer-switch-item-on' : ''}`}
+                role="switch"
+                aria-checked={layers.poiOn}
+                onClick={() => layers.setPoiOn(!layers.poiOn)}
+                title="Show points of interest and category filters"
+              >
+                <LayerGroupIcon group="points of interest" size={18} />
+                <span className="layer-switch-label">Points of interest</span>
+                <span
+                  className={`layer-switch-control${layers.poiOn ? ' layer-switch-control-on' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+              <button
+                type="button"
+                className={`layer-switch-item${layers.basemapOn ? ' layer-switch-item-on' : ''}`}
+                role="switch"
+                aria-checked={layers.basemapOn}
+                onClick={() => layers.setBasemapOn(!layers.basemapOn)}
+                title="Draw the ordinary map under the overlays"
+              >
+                <LayerGroupIcon group="base map" size={18} />
+                <span className="layer-switch-label">Base map</span>
+                <span
+                  className={`layer-switch-control${layers.basemapOn ? ' layer-switch-control-on' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
           </div>
         </div>
       )}

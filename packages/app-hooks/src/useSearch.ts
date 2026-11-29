@@ -9,16 +9,19 @@
 
 import {
   coordinateSearchResult,
+  isCollectionSearchResult,
   parseCoordinateQuery,
   savedCollectionResults,
   savedPlaceResults,
   type MainSearchResult,
   type SearchableFolder,
   type SearchablePlace,
-  type SearchableTrack,
   type SearchResult,
 } from '@atlas/core';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import type { TrackRecord } from '@atlas/storage';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isAreaTrack, librarySports, libraryTrackKind, libraryTrackSport } from './libraryViews.js';
+import { canFollowTrack } from './libraryActions.js';
 
 export type SearchStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'offline' | 'error';
 
@@ -208,35 +211,115 @@ export function mergeSearchResults(local: SearchResult[], remote: SearchResult[]
   ];
 }
 
-export type SearchState = LocalFirstSearch<MainSearchResult>;
+export const SAVED_SEARCH_KINDS = [
+  { key: 'place', label: 'Saved places' },
+  { key: 'track', label: 'Routes & tracks' },
+  { key: 'course', label: 'Garmin courses' },
+  { key: 'activity', label: 'Activities' },
+  { key: 'folder', label: 'Folders' },
+  { key: 'area', label: 'Saved areas' },
+] as const;
+
+export type SavedSearchKind = (typeof SAVED_SEARCH_KINDS)[number]['key'];
+type SearchTrackKind = Exclude<SavedSearchKind, 'place' | 'folder'>;
+
+const TRACK_SEARCH_LABELS: Record<SearchTrackKind, string> = {
+  track: 'Saved track',
+  course: 'Garmin course',
+  activity: 'Saved activity',
+  area: 'Saved area',
+};
+
+function searchTrackKind(track: TrackRecord): SearchTrackKind {
+  return isAreaTrack(track) ? 'area' : libraryTrackKind(track);
+}
+
+const EMPTY_TRACKS: TrackRecord[] = [];
+
+export interface SearchState extends LocalFirstSearch<MainSearchResult> {
+  kind: SavedSearchKind | null;
+  sport: string | null;
+  sports: string[];
+  setKind: (kind: SavedSearchKind | null) => void;
+  setSport: (sport: string | null) => void;
+  followableTrack: (result: MainSearchResult) => TrackRecord | undefined;
+}
 
 /** Main place search: coordinates and saved data now precede every network call. */
 export function useSearch({
   search,
   places,
-  tracks = [],
+  tracks = EMPTY_TRACKS,
   folders = [],
   debounceMs = 250,
 }: {
   search: SearchFn;
   places: SearchablePlace[];
-  tracks?: SearchableTrack[];
+  tracks?: TrackRecord[];
   folders?: SearchableFolder[];
   debounceMs?: number;
 }): SearchState {
   const placesRef = useLatest(places);
-  const tracksRef = useLatest(tracks);
   const foldersRef = useLatest(folders);
-  return useLocalFirstSearch<MainSearchResult>({
+  const [kind, setKindState] = useState<SavedSearchKind | null>(null);
+  const [selectedSport, setSport] = useState<string | null>(null);
+  const trackById = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
+  const followableTrack = (result: MainSearchResult) => {
+    if (!isCollectionSearchResult(result) || result.collectionTarget.kind !== 'track') return;
+    const track = trackById.get(result.collectionTarget.id);
+    return track && canFollowTrack(track) ? track : undefined;
+  };
+  const kindTracks = useMemo(
+    () => (kind === null ? tracks : tracks.filter((track) => searchTrackKind(track) === kind)),
+    [tracks, kind],
+  );
+  const sports = useMemo(
+    () => librarySports(kindTracks.filter((track) => !isAreaTrack(track))),
+    [kindTracks],
+  );
+  const sport = selectedSport && sports.includes(selectedSport) ? selectedSport : null;
+  const setKind = (next: SavedSearchKind | null) => {
+    if (
+      sport &&
+      next !== null &&
+      !tracks.some((track) => searchTrackKind(track) === next && libraryTrackSport(track) === sport)
+    ) {
+      setSport(null);
+    }
+    setKindState(next);
+  };
+  const savedOnly = kind !== null || sport !== null;
+  const state = useLocalFirstSearch<MainSearchResult>({
     debounceMs,
+    requestKey: `${kind ?? ''}/${sport ?? ''}`,
     local: (text) => {
-      const coordinate = parseCoordinateQuery(text);
+      const coordinate = !savedOnly && parseCoordinateQuery(text);
       if (coordinate) return { results: [coordinateSearchResult(coordinate)], complete: true };
+      const matches = sport
+        ? kindTracks.filter((track) => !isAreaTrack(track) && libraryTrackSport(track) === sport)
+        : kindTracks;
+      const saved = savedCollectionResults(
+        matches,
+        !sport && (kind === null || kind === 'folder') ? foldersRef.current : [],
+        text,
+      ).map((hit) => {
+        if (hit.collectionTarget.kind !== 'track') return hit;
+        const track = trackById.get(hit.collectionTarget.id)!;
+        const trackKind = searchTrackKind(track);
+        const sportLabel = trackKind === 'area' ? null : libraryTrackSport(track);
+        return {
+          ...hit,
+          label: [TRACK_SEARCH_LABELS[trackKind], sportLabel].filter(Boolean).join(' · '),
+        };
+      });
       return {
         results: [
-          ...savedPlaceResults(placesRef.current, text),
-          ...savedCollectionResults(tracksRef.current, foldersRef.current, text),
+          ...(!sport && (kind === null || kind === 'place')
+            ? savedPlaceResults(placesRef.current, text)
+            : []),
+          ...saved,
         ],
+        complete: savedOnly,
       };
     },
     remote: search,
@@ -249,4 +332,5 @@ export function useSearch({
       return [...local, ...merged.slice(positional.length)];
     },
   });
+  return { ...state, kind, sport, sports, setKind, setSport, followableTrack };
 }

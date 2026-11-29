@@ -661,14 +661,13 @@ test('a mapped tunnel names itself in the road chip and dims the map', async ({ 
   await expect(page.locator('.tunnel-dim-on')).toHaveCount(1);
 });
 
-test('a saved track is followed along its own line, not re-planned through its points', async ({
-  page,
-}) => {
+test('a saved Garmin course starts guidance from map search in three taps', async ({ page }) => {
   await mockRouting(page);
   // No match from the engine: the line is still followed, with no turn cues.
   await page.route('**/api/route/trace', (route) =>
     route.fulfill({ status: 400, json: { message: 'No suitable edges near location' } }),
   );
+  await page.route('**/api/search?**', (route) => route.abort('internetdisconnected'));
   let routeRequests = 0;
   page.on('request', (request) => {
     if (request.url().endsWith('/api/route') && request.method() === 'POST') routeRequests++;
@@ -687,24 +686,46 @@ test('a saved track is followed along its own line, not re-planned through its p
     .getByRole('group', { name: 'Collections actions', exact: true })
     .getByRole('button', { name: 'Import', exact: true })
     .click();
+  const gpx = `<?xml version="1.0"?><gpx version="1.1" creator="Atlas"><trk><name>Zigzag trail</name><trkseg>${trail
+    .map(([lat, lon]) => `<trkpt lat="${lat}" lon="${lon}"/>`)
+    .join('')}</trkseg></trk></gpx>`;
   await page.locator('input[type=file]').setInputFiles({
-    name: 'Zigzag trail.gpx',
-    mimeType: 'application/gpx+xml',
+    name: 'Garmin library.json',
+    mimeType: 'application/json',
     buffer: Buffer.from(
-      `<?xml version="1.0"?><gpx version="1.1" creator="Atlas"><trk><name>Zigzag trail</name><trkseg>${trail
-        .map(([lat, lon]) => `<trkpt lat="${lat}" lon="${lon}"/>`)
-        .join('')}</trkseg></trk></gpx>`,
+      JSON.stringify({
+        exportedAt: 1,
+        collections: [],
+        places: [],
+        tracks: [
+          {
+            id: 'garmin-course',
+            name: 'Zigzag trail',
+            gpx,
+            tags: ['garmin-course:42', 'running'],
+            visible: false,
+            notes: '',
+            stats: {},
+            collectionId: null,
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ],
+      }),
     ),
   });
-  await expect(page.getByRole('button', { name: 'Close profile' })).toBeVisible();
-  await page.getByRole('button', { name: 'Close profile' }).click();
-
   const sidebar = page.locator('.sidebar');
-  await sidebar.getByRole('button', { name: 'More actions for Zigzag trail', exact: true }).click();
-  await page
-    .getByRole('group', { name: 'Zigzag trail actions', exact: true })
-    .getByRole('button', { name: 'Follow track' })
-    .click();
+  await sidebar.getByRole('tab', { name: 'Routes' }).click();
+  await expect(sidebar.getByRole('button', { name: 'Follow track · Zigzag trail' })).toBeVisible();
+  await sidebar.getByRole('button', { name: 'Close panel' }).click();
+
+  const search = page.getByRole('searchbox', { name: 'Search places' });
+  await search.click();
+  await search.fill('Zigzag trail');
+  await expect(
+    page.getByRole('option', { name: /Zigzag trail Garmin course · Running/ }),
+  ).toBeVisible();
+  await page.getByRole('option', { name: 'Follow track · Zigzag trail' }).click();
   await expect(page.locator('.nav-preview')).toBeVisible();
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.locator('.nav-banner')).toBeVisible();

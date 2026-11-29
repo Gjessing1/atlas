@@ -470,7 +470,7 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     hook: 'libraryTrackActions',
     web: { file: 'apps/web/src/Sidebar.tsx', contains: 'libraryTrackActions(' },
     android: { file: 'apps/android/src/ui/FavoritesSheet.tsx', contains: 'libraryTrackActions(' },
-    note: 'Same verbs in the same order from `libraryPlaceActions`/`libraryTrackActions`: web behind the row’s ⋯ (or right-click), Android behind a long-press. Move picks from an indented folder list; web’s Share sends the Atlas link (OS share sheet, else clipboard) where Android opens the same format chooser as the card.',
+    note: 'Follow track also has a button on each navigable track row. The full action list uses the same order on web (⋯ or right-click) and Android (long-press). Move picks from an indented folder list; web’s Share sends the Atlas link (OS share sheet, else clipboard) where Android opens the same format chooser as the card.',
   },
   {
     id: 'collections-new-folder',
@@ -630,6 +630,16 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     hook: 'useSearch',
     web: { file: 'apps/web/src/SearchBox.tsx', contains: 'useSearch' },
     android: { file: 'apps/android/src/search/SearchBar.tsx', contains: 'useSearch' },
+  },
+  {
+    id: 'search-saved-library-filters',
+    surface: 'search',
+    capability:
+      'Filter map search by saved item kind and sport, with a shortcut to follow a saved line',
+    hook: 'useSearch',
+    web: { file: 'apps/web/src/SearchBox.tsx', contains: 'SAVED_SEARCH_KINDS' },
+    android: { file: 'apps/android/src/search/SearchBar.tsx', contains: 'SAVED_SEARCH_KINDS' },
+    note: 'Filters search local records. Picking a folder or track opens it in Collections. Follow track beside the match opens the navigation preview.',
   },
   {
     id: 'search-recents',

@@ -1,4 +1,5 @@
 import type { SearchablePlace, SearchResult } from '@atlas/core';
+import type { TrackRecord } from '@atlas/storage';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,6 +12,18 @@ const hit = (name: string, lat = 59.91): SearchResult => ({
   position: { lat, lng: 10.75 },
 });
 const answer = (results: SearchResult[], offline = false): SearchHits => ({ results, offline });
+const track = (id: string, name: string, tags: string[] = []): TrackRecord => ({
+  id,
+  name,
+  tags,
+  notes: '',
+  stats: {},
+  collectionId: null,
+  area: null,
+  visible: false,
+  createdAt: 0,
+  updatedAt: 0,
+});
 
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
 afterEach(() => vi.useRealTimers());
@@ -26,7 +39,7 @@ describe('useSearch', () => {
       useSearch({
         search,
         places: [],
-        tracks: [{ id: 'track-1', name: 'Autumn ridge' }],
+        tracks: [track('track-1', 'Autumn ridge')],
         folders: [{ id: 'folder-1', name: 'Autumn hikes' }],
       }),
     );
@@ -37,6 +50,42 @@ describe('useSearch', () => {
     await waitFor(() => expect(result.current.status).toBe('error'));
     expect(result.current.results).toHaveLength(2);
     expect(result.current.statusText).toBe('Saved results · online search unavailable');
+  });
+
+  it('intersects the kind and sport filters before limiting hits and searches only saved data', async () => {
+    const search = vi.fn<SearchFn>().mockResolvedValue(answer([hit('Ridge café')]));
+    const tracks = [
+      ...Array.from({ length: 5 }, (_, i) => track(`track-${i}`, `Ridge track ${i}`)),
+      track('running-course', 'Ridge run course', ['garmin-course:7', 'running']),
+      track('bike-course', 'Ridge bike course', ['garmin-course:8', 'cycling']),
+      track('activity', 'Ridge run recording', ['garmin:9', 'running']),
+      track('area', 'Ridge permit', ['iNatur permit']),
+    ];
+    const { result } = renderHook(() =>
+      useSearch({
+        search,
+        places: [HOME],
+        tracks,
+        folders: [{ id: 'folder', name: 'Ridge trips' }],
+      }),
+    );
+    act(() => result.current.setQuery('Ridge'));
+    act(() => result.current.setKind('course'));
+    act(() => result.current.setSport('Running'));
+    await debounce();
+    expect(search).not.toHaveBeenCalled();
+    expect(result.current.results.map((row) => row.name)).toEqual(['Ridge run course']);
+    expect(result.current.results[0]?.label).toBe('Garmin course · Running');
+    expect(result.current.followableTrack(result.current.results[0]!)?.id).toBe('running-course');
+
+    act(() => result.current.setKind('activity'));
+    expect(result.current.sport).toBe('Running');
+    expect(result.current.results.map((row) => row.name)).toEqual(['Ridge run recording']);
+    act(() => result.current.setKind('folder'));
+    expect(result.current.sport).toBeNull();
+    expect(result.current.results.map((row) => row.name)).toEqual(['Ridge trips']);
+    act(() => result.current.setKind('area'));
+    expect(result.current.followableTrack(result.current.results[0]!)).toBeUndefined();
   });
 
   it('shows saved matches immediately while the remote answer is loading', async () => {
