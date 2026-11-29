@@ -30,6 +30,13 @@ import {
   type SystemStatus,
   type UpstreamStatus,
 } from '@atlas/core';
+import {
+  lookupVehicleRegistry,
+  normalizePlate,
+  registryAppliedNote,
+  registrySummary,
+  vehicleFromRegistry,
+} from '@atlas/routing';
 import { useState } from 'react';
 import { ArrowDownIcon, ArrowUpIcon, mapProfileIcon } from '../icons.js';
 import { LayersPanel } from '../layers/LayersPanel.js';
@@ -522,14 +529,26 @@ function StatusSection({ data, status }: { data: SystemStatus; status: StatusSta
 
 /**
  * The described vehicle. Height is the field with consequences, so it leads and
- * says what it does — and, just as importantly, what it does not do: the OSM
- * data behind routing carries usable numbers for roughly 2 800 of the 4 800
- * height restrictions Norway signs, so a route is avoidance help and never
- * proof that every bridge on it was checked.
+ * says what it does — and, just as importantly, what it does not do: NVDB
+ * records 4 850 height restrictions (1 945 with a signed height) where the OSM
+ * data behind routing has roughly 2 800 usable numbers, so a route is
+ * avoidance help and never proof that every bridge on it was checked.
+ *
+ * A registration lookup fills both halves from Statens vegvesen's register:
+ * the routing profile (only for something taller than a car — an ordinary car
+ * must not be given a speed cap) and the toll vehicle, which every car has.
  */
 function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
   const current = vehicle.vehicle;
+  const toll = vehicle.tollVehicle;
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
+  const [plate, setPlate] = useState('');
+  const [lookup, setLookup] = useState<
+    | { state: 'busy' }
+    | { state: 'done'; text: string; note: string }
+    | { state: 'failed'; text: string }
+    | null
+  >(null);
   const value = (key: 'heightM' | 'widthM' | 'topSpeedKph', fallback: number): string =>
     draft?.[key] ?? String(current?.[key] ?? fallback);
 
@@ -546,33 +565,108 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
     });
   };
 
+  const runLookup = async () => {
+    const clean = normalizePlate(plate);
+    if (!clean) {
+      setLookup({ state: 'failed', text: 'That isn’t a Norwegian registration number.' });
+      return;
+    }
+    setLookup({ state: 'busy' });
+    const result = await lookupVehicleRegistry(clean);
+    if (!result.ok) {
+      setLookup({ state: 'failed', text: result.message });
+      return;
+    }
+    const record = result.vehicle;
+    // The agreement is the user's, not the vehicle's: keep what they set.
+    vehicle.setTollVehicle({ ...record.toll, autopass: toll.autopass });
+    const routing = vehicleFromRegistry(record, current);
+    if (routing) vehicle.setVehicle(routing);
+    setDraft(null);
+    setLookup({
+      state: 'done',
+      text: registrySummary(record),
+      note: registryAppliedNote(record, routing),
+    });
+  };
+
+  const radio = <T extends string | boolean>(
+    label: string,
+    options: readonly (readonly [T, string])[],
+    selected: T,
+    pick: (value: T) => void,
+  ) => (
+    <div className="theme-options" role="radiogroup" aria-label={label}>
+      {options.map(([option, text]) => (
+        <button
+          type="button"
+          role="radio"
+          aria-checked={selected === option}
+          className={selected === option ? 'theme-option theme-option-on' : 'theme-option'}
+          onClick={() => pick(option)}
+          key={String(option)}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <>
       <h3>Vehicle</h3>
-      <div className="theme-options" role="radiogroup" aria-label="Vehicle type">
-        {(
-          [
-            [false, 'Ordinary car'],
-            [true, 'Taller or slower'],
-          ] as const
-        ).map(([described, label]) => (
-          <button
-            type="button"
-            role="radio"
-            aria-checked={Boolean(current) === described}
-            className={
-              Boolean(current) === described ? 'theme-option theme-option-on' : 'theme-option'
-            }
-            onClick={() => {
-              setDraft(null);
-              vehicle.setVehicle(described ? { heightM: 2.8, widthM: 2.2, topSpeedKph: 80 } : null);
-            }}
-            key={label}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <form
+        className="vehicle-lookup"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void runLookup();
+        }}
+      >
+        <label className="vehicle-field">
+          <span>Registration number (Norway)</span>
+          <input
+            value={plate}
+            onChange={(e) => setPlate(e.target.value)}
+            placeholder="AB 12345"
+            autoCapitalize="characters"
+            autoComplete="off"
+            spellCheck={false}
+            data-testid="vehicle-plate"
+          />
+        </label>
+        <button
+          type="submit"
+          className="theme-option"
+          disabled={lookup?.state === 'busy' || !plate.trim()}
+          data-testid="vehicle-lookup"
+        >
+          {lookup?.state === 'busy' ? 'Looking up…' : 'Look up'}
+        </button>
+      </form>
+      {lookup?.state === 'done' && (
+        <p className="settings-note" data-testid="vehicle-lookup-result">
+          <strong>{lookup.text}</strong>
+          <br />
+          {lookup.note}
+        </p>
+      )}
+      {lookup?.state === 'failed' && (
+        <p className="settings-note settings-error" role="alert">
+          {lookup.text}
+        </p>
+      )}
+      {radio(
+        'Vehicle type',
+        [
+          [false, 'Ordinary car'],
+          [true, 'Taller or slower'],
+        ] as const,
+        Boolean(current),
+        (described) => {
+          setDraft(null);
+          vehicle.setVehicle(described ? { heightM: 2.8, widthM: 2.2, topSpeedKph: 80 } : null);
+        },
+      )}
       {current && (
         <div className="vehicle-fields">
           {(
@@ -613,8 +707,45 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
           ? 'Routes avoid the height restrictions in the map data and are timed at your cruising' +
             ' speed — which can change the road chosen, not just the arrival time. Measure the' +
             ' height including roof fittings, and treat this as help avoiding low bridges rather' +
-            ' than a guarantee that every one on the route has been checked.'
+            ' than a guarantee that every one on the route has been checked. The Height' +
+            ' restrictions layer in Drive shows the clearances the road authority records.'
           : 'Set a height and cruising speed if you drive something taller or slower than a car.'}
+      </p>
+      <h4>Tolls</h4>
+      {radio(
+        'Toll class',
+        [
+          ['small', 'Up to 3.5 t'],
+          ['large', 'Over 3.5 t'],
+        ] as const,
+        toll.size,
+        (size) => vehicle.setTollVehicle({ ...toll, size, heavyM1: false }),
+      )}
+      {radio(
+        'Fuel',
+        [
+          ['fossil', 'Petrol / diesel / hybrid'],
+          ['electric', 'Electric / hydrogen'],
+        ] as const,
+        toll.fuel,
+        (fuel) => vehicle.setTollVehicle({ ...toll, fuel }),
+      )}
+      <label className="settings-check">
+        <input
+          type="checkbox"
+          checked={toll.autopass}
+          onChange={(e) => vehicle.setTollVehicle({ ...toll, autopass: e.target.checked })}
+        />
+        AutoPASS agreement and tag
+      </label>
+      <p className="settings-note">
+        Driving routes show an estimated toll total from the road authority’s published rates, timed
+        for leaving now. With an agreement a small vehicle pays 20 % less; electric cars usually pay
+        less again, but most schemes do not publish that rate, so the estimate says when it used the
+        petrol price instead.
+        {toll.heavyM1 &&
+          ' This vehicle is over 3.5 t but registered as a passenger car (M1), which pays the' +
+            ' small-vehicle rate only with an agreement.'}
       </p>
     </>
   );

@@ -2,6 +2,7 @@ import type { BBox, LatLng } from '@atlas/core';
 import type { TrackData, TrackPoint } from '@atlas/gpx';
 
 import type { VariableSpeedRule } from './nvdbVariable.js';
+import type { RouteTollPassage } from './tolls.js';
 
 /** Routing profiles, mapped to Valhalla costing models in the adapter. */
 export type RoutingProfile = 'car' | 'bike' | 'foot' | 'hike' | 'run';
@@ -72,11 +73,12 @@ export interface VehicleProfile {
    * engine actually enforces — it is what keeps a route out of a tunnel or
    * under-bridge the vehicle does not clear.
    *
-   * **Avoidance help, not a guarantee.** Measured 2026-08-21: NVDB publishes
-   * 4841 signed height restrictions for Norway, while the OSM extract the tiles
-   * are built from carries 3640 `maxheight` tags of which 2772 are usable
-   * numbers. So a route being offered is not proof that every bridge on it was
-   * checked, and no caller may present it as one.
+   * **Avoidance help, not a guarantee.** NVDB records 4850 height
+   * restrictions for Norway (1945 with a signed height, re-counted
+   * 2026-11-29), while the OSM extract the tiles are built from carries 3640
+   * `maxheight` tags of which 2772 are usable numbers (2026-08-21). So a route
+   * being offered is not proof that every bridge on it was checked, and no
+   * caller may present it as one; the `height-restrictions` layer shows NVDB's.
    */
   heightM: number;
   /** Overall width in metres, mirrors excluded. */
@@ -363,6 +365,13 @@ export interface RoutePath {
   enrichment?: RouteEnrichment;
   /** Route-matched NPRA road observations/forecasts that indicate ice risk. */
   roadWeather?: RoadWeatherRoute;
+  /**
+   * NVDB toll stations this path drives through in their charged direction.
+   * Absent means not checked (another profile, no dataset, offline); an empty
+   * list means checked and toll-free. Priced per vehicle and departure by
+   * `estimateTolls`, so a vehicle change never needs a reroute.
+   */
+  tolls?: RouteTollPassage[];
 }
 
 /** One risky road-weather point at the time this route is expected to reach it. */

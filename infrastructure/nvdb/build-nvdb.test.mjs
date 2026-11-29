@@ -5,6 +5,7 @@ import {
   parseLineParts,
   parseLineString,
   parseMultiLineString,
+  tollStationFromObject,
   travelDirection,
 } from './build-nvdb.mjs';
 
@@ -75,4 +76,72 @@ test('rejects disconnected MULTILINESTRING parts', () => {
     parseMultiLineString('MULTILINESTRING ((59.1 10.1, 59.2 10.2), (60.2 11.2, 60.3 11.3))'),
     null,
   );
+});
+
+/** A Bomstasjon as the v4 API returns it, with egenskaper by id. */
+const bom = (props, wkt = 'POINT Z (59.920564 10.672335 5)') => ({
+  id: 86574502,
+  geometri: { wkt },
+  egenskaper: Object.entries(props).map(([id, verdi]) => ({ id: Number(id), verdi })),
+});
+
+test('reads a one-way Oslo toll station with rush hours and the hour rule', () => {
+  const station = tollStationFromObject(
+    bom({
+      9390: 'AutoPASS bomstasjon',
+      1078: 'E18 Maritim',
+      10714: 'Fjellinjen AS',
+      9414: 'Med metrering',
+      1820: 42,
+      1819: 161,
+      9410: 50,
+      9411: 223,
+      9407: '06:30',
+      9408: '08:59',
+      9405: '15:00',
+      9406: '16:59',
+      9412: 'Første passering gjelder',
+      10952: 60,
+      10951: 230301,
+    }),
+    80,
+    'MED',
+  );
+  assert.equal(station.name, 'E18 Maritim');
+  assert.equal(station.lat, 59.920564);
+  assert.equal(station.bearingDeg, 80);
+  assert.equal(station.axisDeg, 80);
+  assert.deepEqual(station.rush, [
+    { from: '06:30', to: '08:59' },
+    { from: '15:00', to: '16:59' },
+  ]);
+  assert.equal(station.hourRule, 'first');
+  assert.equal(station.group, 230301);
+  assert.equal(station.rates.rushLarge, 223);
+});
+
+test('flips the charged bearing by the camera XOR rule', () => {
+  const props = { 9390: 'AutoPASS bomstasjon', 1820: 20, 9414: 'Mot metrering' };
+  assert.equal(tollStationFromObject(bom(props), 80, 'MED').bearingDeg, 260);
+  assert.equal(tollStationFromObject(bom(props), 80, 'MOT').bearingDeg, 80);
+  const both = { ...props, 9414: 'Begge retninger' };
+  assert.equal(tollStationFromObject(bom(both), 80, 'MED').bearingDeg, null);
+});
+
+test('skips ferry points, closed stations and stations without a rate', () => {
+  assert.equal(
+    tollStationFromObject(bom({ 9390: 'Ferjeinnkrevingspunkt', 1820: 50 }), 0, 'MED'),
+    null,
+  );
+  assert.equal(
+    tollStationFromObject(bom({ 13465: 'Innkreving avsluttet', 1820: 50 }), 0, 'MED'),
+    null,
+  );
+  assert.equal(tollStationFromObject(bom({ 9390: 'AutoPASS bomstasjon' }), 0, 'MED'), null);
+});
+
+test('drops an empty rush window', () => {
+  const s = tollStationFromObject(bom({ 1820: 20, 9407: '00:00', 9408: '00:00' }), null, 'MED');
+  assert.deepEqual(s.rush, []);
+  assert.equal(s.bearingDeg, null);
 });

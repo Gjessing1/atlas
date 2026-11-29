@@ -35,10 +35,18 @@ import {
 } from '@atlas/app-hooks';
 import type { UpstreamHealth } from '@atlas/core';
 import { formatLogDuration } from '@atlas/navigation';
+import {
+  lookupVehicleRegistry,
+  normalizePlate,
+  registryAppliedNote,
+  registrySummary,
+  vehicleFromRegistry,
+} from '@atlas/routing';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -1618,12 +1626,25 @@ function NavigationDiagnosticsSection({
  * The described vehicle, in the same words web uses — two hand-maintained
  * copies of this explanation is how the clients drift. Height
  * leads because it is the field with consequences, and the note is careful not
- * to promise a fit: routing knows roughly 2 800 of the 4 800 height
- * restrictions Norway signs.
+ * to promise a fit: NVDB records 4 850 height restrictions where routing's OSM
+ * data has roughly 2 800 usable numbers.
+ *
+ * The registration lookup fills the routing profile (only for something taller
+ * than a car) and the toll vehicle, which every car has. Web's twin is
+ * apps/web/src/settings/SettingsPanel.tsx.
  */
 function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
   const current = vehicle.vehicle;
+  const toll = vehicle.tollVehicle;
+  const origin = useServerOrigin();
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
+  const [plate, setPlate] = useState('');
+  const [lookup, setLookup] = useState<
+    | { state: 'busy' }
+    | { state: 'done'; text: string; note: string }
+    | { state: 'failed'; text: string }
+    | null
+  >(null);
   const value = (key: 'heightM' | 'widthM' | 'topSpeedKph', fallback: number): string =>
     draft?.[key] ?? String(current?.[key] ?? fallback);
 
@@ -1641,37 +1662,102 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
     setDraft(null);
   };
 
+  const runLookup = async () => {
+    const clean = normalizePlate(plate);
+    if (!clean) {
+      setLookup({ state: 'failed', text: 'That isn’t a Norwegian registration number.' });
+      return;
+    }
+    Keyboard.dismiss();
+    setLookup({ state: 'busy' });
+    const result = await lookupVehicleRegistry(clean, { baseUrl: origin });
+    if (!result.ok) {
+      setLookup({ state: 'failed', text: result.message });
+      return;
+    }
+    const record = result.vehicle;
+    // The agreement is the user's, not the vehicle's: keep what they set.
+    vehicle.setTollVehicle({ ...record.toll, autopass: toll.autopass });
+    const routing = vehicleFromRegistry(record, current);
+    if (routing) vehicle.setVehicle(routing);
+    setDraft(null);
+    setLookup({
+      state: 'done',
+      text: registrySummary(record),
+      note: registryAppliedNote(record, routing),
+    });
+  };
+
+  const radio = <T extends string | boolean>(
+    label: string,
+    options: readonly (readonly [T, string])[],
+    selected: T,
+    pick: (value: T) => void,
+  ) => (
+    <View style={styles.themeRow} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {options.map(([option, text]) => (
+        <Pressable
+          key={String(option)}
+          style={[styles.themeOption, selected === option && styles.themeOptionOn]}
+          onPress={() => pick(option)}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: selected === option }}
+        >
+          <Text style={[styles.themeOptionText, selected === option && styles.themeOptionTextOn]}>
+            {text}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+
   return (
     <>
       <Text style={styles.heading}>Vehicle</Text>
-      <View style={styles.themeRow} accessibilityRole="radiogroup">
-        {(
-          [
-            [false, 'Ordinary car'],
-            [true, 'Taller or slower'],
-          ] as const
-        ).map(([described, label]) => (
-          <Pressable
-            key={label}
-            style={[styles.themeOption, Boolean(current) === described && styles.themeOptionOn]}
-            onPress={() => {
-              setDraft(null);
-              vehicle.setVehicle(described ? { heightM: 2.8, widthM: 2.2, topSpeedKph: 80 } : null);
-            }}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: Boolean(current) === described }}
-          >
-            <Text
-              style={[
-                styles.themeOptionText,
-                Boolean(current) === described && styles.themeOptionTextOn,
-              ]}
-            >
-              {label}
-            </Text>
-          </Pressable>
-        ))}
+      <Text style={styles.muted}>Registration number (Norway)</Text>
+      <View style={styles.buttonRow}>
+        <TextInput
+          style={[styles.input, styles.plateInput]}
+          value={plate}
+          onChangeText={setPlate}
+          placeholder="AB 12345"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          returnKeyType="search"
+          onSubmitEditing={() => void runLookup()}
+          accessibilityLabel="Registration number"
+          testID="vehicle-plate"
+        />
+        <Pressable
+          style={[styles.button, (lookup?.state === 'busy' || !plate.trim()) && styles.buttonQuiet]}
+          disabled={lookup?.state === 'busy' || !plate.trim()}
+          onPress={() => void runLookup()}
+          testID="vehicle-lookup"
+        >
+          <Text style={styles.buttonText}>
+            {lookup?.state === 'busy' ? 'Looking up…' : 'Look up'}
+          </Text>
+        </Pressable>
       </View>
+      {lookup?.state === 'done' ? (
+        <View testID="vehicle-lookup-result">
+          <Text style={styles.rowText}>{lookup.text}</Text>
+          <Text style={styles.muted}>{lookup.note}</Text>
+        </View>
+      ) : null}
+      {lookup?.state === 'failed' ? <Text style={styles.error}>{lookup.text}</Text> : null}
+      {radio(
+        'Vehicle type',
+        [
+          [false, 'Ordinary car'],
+          [true, 'Taller or slower'],
+        ] as const,
+        Boolean(current),
+        (described) => {
+          setDraft(null);
+          vehicle.setVehicle(described ? { heightM: 2.8, widthM: 2.2, topSpeedKph: 80 } : null);
+        },
+      )}
       {current ? (
         <View style={styles.vehicleFields}>
           {(
@@ -1709,8 +1795,46 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
           ? 'Routes avoid the height restrictions in the map data and are timed at your cruising' +
             ' speed — which can change the road chosen, not just the arrival time. Measure the' +
             ' height including roof fittings, and treat this as help avoiding low bridges rather' +
-            ' than a guarantee that every one on the route has been checked.'
+            ' than a guarantee that every one on the route has been checked. The Height' +
+            ' restrictions layer in Drive shows the clearances the road authority records.'
           : 'Set a height and cruising speed if you drive something taller or slower than a car.'}
+      </Text>
+      <Text style={styles.subheading}>Tolls</Text>
+      {radio(
+        'Toll class',
+        [
+          ['small', 'Up to 3.5 t'],
+          ['large', 'Over 3.5 t'],
+        ] as const,
+        toll.size,
+        (size) => vehicle.setTollVehicle({ ...toll, size, heavyM1: false }),
+      )}
+      {radio(
+        'Fuel',
+        [
+          ['fossil', 'Petrol / diesel'],
+          ['electric', 'Electric'],
+        ] as const,
+        toll.fuel,
+        (fuel) => vehicle.setTollVehicle({ ...toll, fuel }),
+      )}
+      <View style={styles.switchRow}>
+        <Text style={styles.rowText}>AutoPASS agreement and tag</Text>
+        <Switch
+          value={toll.autopass}
+          onValueChange={(autopass) => vehicle.setTollVehicle({ ...toll, autopass })}
+          testID="vehicle-autopass"
+        />
+      </View>
+      <Text style={styles.muted}>
+        Driving routes show an estimated toll total from the road authority’s published rates, timed
+        for leaving now. With an agreement a small vehicle pays 20 % less; electric cars usually pay
+        less again, but most schemes do not publish that rate, so the estimate says when it used the
+        petrol price instead. Hybrids pay as petrol; hydrogen as electric.
+        {toll.heavyM1
+          ? ' This vehicle is over 3.5 t but registered as a passenger car (M1), which pays the' +
+            ' small-vehicle rate only with an agreement.'
+          : ''}
       </Text>
     </>
   );
@@ -2327,6 +2451,7 @@ const styles = StyleSheet.create({
   rowText: { fontSize: 16, color: theme.text },
   muted: { fontSize: 13, color: theme.textMuted, marginTop: 2 },
   error: { fontSize: 13, color: theme.danger, marginTop: 6 },
+  plateInput: { flex: 1, marginBottom: 0 },
   input: {
     borderWidth: 1,
     borderColor: theme.border,

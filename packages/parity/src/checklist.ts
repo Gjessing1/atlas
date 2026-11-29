@@ -53,6 +53,17 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     note: 'Reached from "Customise profiles" at the foot of the map switcher on both clients. A custom profile borrows its base’s map, layer catalog and travel mode; the order, hidden set and custom list sync with the account.',
   },
   {
+    id: 'map-height-restrictions',
+    surface: 'map',
+    capability: 'Show bridge and tunnel clearances in Drive, and identify one',
+    web: {
+      file: 'apps/web/src/map/useHeightRestrictionsLayer.ts',
+      contains: 'HEIGHT_RESTRICTIONS_ID',
+    },
+    android: { file: 'apps/android/src/map/MapScene.tsx', contains: 'atlas-height-restrictions' },
+    note: 'NVDB 591 through the `point-feed` overlay; normalised and described by heightRestrictions.ts in @atlas/core. Red ring = signed clearance, grey ring and ≈ = measured only.',
+  },
+  {
     id: 'map-live-traffic',
     surface: 'map',
     capability: 'Show and identify live road closures, roadworks and incidents',
@@ -757,6 +768,15 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     note: 'Sent as `auto` costing options (height/width/top_speed), never `truck` — truck costing honours hgv access tags that do not bind a car-registered motorhome. The vehicle rides inside the driving RoutePreferences, which is what both clients already hand to navigation, so the planned and driven trips cannot disagree.',
   },
   {
+    id: 'settings-vehicle-lookup',
+    surface: 'settings',
+    capability: 'Fill the vehicle and its toll class from a Norwegian registration number',
+    hook: 'useVehicleProfile',
+    web: { file: 'apps/web/src/settings/SettingsPanel.tsx', contains: 'lookupVehicleRegistry' },
+    android: { file: 'apps/android/src/ui/SettingsSheet.tsx', contains: 'lookupVehicleRegistry' },
+    note: 'Both call `/api/vehicle/lookup` (Vegvesen key stays on the backend) and apply the record through `vehicleFromRegistry`, which leaves an ordinary car without a routing profile.',
+  },
+  {
     id: 'settings-theme',
     surface: 'settings',
     capability: 'Light/dark/system theme',
@@ -950,6 +970,15 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     web: { file: 'apps/web/src/routing/RoutePanel.tsx', contains: 'onOpenVehicleSettings' },
     android: { file: 'apps/android/src/ui/RoutePanel.tsx', contains: 'onOpenVehicleSettings' },
     note: 'The chip reads `preferences.vehicle` — what is actually sent to the engine — and deep-links into Settings → Navigation, which owns the fields. Added in v0.173.0 because v0.172.0 shipped the profile with no route to it from the surface that uses it: the planner said nothing about the height it was routing for.',
+  },
+  {
+    id: 'planner-tolls',
+    surface: 'planner',
+    capability: 'See what the toll stations on a driving route cost the saved vehicle, and why',
+    hook: 'useTollEstimate',
+    web: { file: 'apps/web/src/routing/RoutePanel.tsx', contains: 'useTollEstimate' },
+    android: { file: 'apps/android/src/ui/RoutePanel.tsx', contains: 'useTollEstimate' },
+    note: 'Stations are matched server-side (`/api/route/tolls`, NVDB 45 in nvdb.sqlite); pricing is `estimateTolls` in @atlas/routing on the client, so a vehicle change re-prices without re-routing. The summary, assumptions sentence and per-station rows are shared labels, so the two clients cannot word one estimate differently.',
   },
   {
     id: 'planner-result-and-start',

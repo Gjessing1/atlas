@@ -37,7 +37,7 @@ export interface VariableSpeedRule {
  */
 export type VariableLimitStatus = 'active' | 'inactive' | 'unsure';
 
-interface OsloClock {
+export interface OsloClock {
   date: string;
   time: string;
   weekday: string;
@@ -46,7 +46,7 @@ interface OsloClock {
 let osloFormat: Intl.DateTimeFormat | null = null;
 
 /** The wall clock in Norway, whatever zone the device happens to be set to. */
-function osloClock(atMs: number): OsloClock {
+export function osloClock(atMs: number): OsloClock {
   osloFormat ??= new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Oslo',
     weekday: 'short',

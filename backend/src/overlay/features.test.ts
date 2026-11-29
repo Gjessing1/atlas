@@ -4,7 +4,8 @@ import path from 'node:path';
 import Fastify from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { norwegianLayers, type PointFeedUpstream } from './catalog.js';
-import { fetchPointFeed, nvdbPoint, type ContentDates } from './features.js';
+import { heightRestrictionFromNvdb } from '@atlas/core';
+import { fetchPointFeed, nvdbLineMarkers, nvdbPoint, type ContentDates } from './features.js';
 import { registerOverlayApi, type OverlayLayer } from './index.js';
 
 /** One arcgis-vector layer plus one WMS layer (to prove /features 404s on it). */
@@ -378,5 +379,79 @@ describe('point-feed features route (public toilets)', () => {
     expect(nvdbPoint('POINT Z (10.7 59.9 12)')).toBeNull();
     expect(nvdbPoint('LINESTRING (1 2, 3 4)')).toBeNull();
     expect(nvdbPoint(undefined)).toBeNull();
+  });
+});
+
+describe('NVDB line objects (height restrictions)', () => {
+  /** A Høydebegrensning as v4 returns it: a line, lat first. */
+  const restriction = (id: number, wkt: string, signed?: number) => ({
+    id,
+    egenskaper: [
+      { navn: 'Type hinder', verdi: 'Undergang/Bru' },
+      ...(signed !== undefined ? [{ navn: 'Skilta høyde', verdi: signed }] : []),
+      { navn: 'Beregnet høyde', verdi: 4.4 },
+    ],
+    geometri: { wkt },
+    lokasjon: { vegsystemreferanser: [{ vegsystem: { vegkategori: 'E', nummer: 18 } }] },
+  });
+
+  it('puts a short stretch at its middle and a long one at both ends', () => {
+    // ~11 m bridge
+    expect(nvdbLineMarkers('LINESTRING Z (59.9 10.7 5, 59.9001 10.7 5)')).toEqual([
+      [10.7, expect.closeTo(59.90005, 6)],
+    ]);
+    // ~1.1 km tunnel
+    expect(nvdbLineMarkers('LINESTRING (59.9 10.7, 59.91 10.7)')).toEqual([
+      [10.7, 59.9],
+      [10.7, 59.91],
+    ]);
+    expect(
+      nvdbLineMarkers(
+        'MULTILINESTRING Z ((59.9 10.7 1, 59.905 10.7 1), (59.905 10.7 1, 59.91 10.7 1))',
+      ),
+    ).toHaveLength(2);
+    expect(nvdbLineMarkers('POINT (59.9 10.7)')).toEqual([]);
+    expect(nvdbLineMarkers(undefined)).toEqual([]);
+  });
+
+  it('pages past NVDB’s 800-object cap and translates every page', async () => {
+    const page = (from: number, n: number) =>
+      Array.from({ length: n }, (_, i) =>
+        restriction(
+          from + i,
+          `LINESTRING Z (59.9 10.7 5, 59.9001 10.7 5)`,
+          i % 2 ? 3.2 : undefined,
+        ),
+      );
+    const calls: URL[] = [];
+    const fetchImpl = (async (input: URL | RequestInfo) => {
+      const url = new URL(String(input));
+      calls.push(url);
+      const second = url.searchParams.get('start') === 'p2';
+      return Response.json({
+        objekter: second ? page(800, 50) : page(0, 800),
+        metadata: {
+          returnert: second ? 50 : 800,
+          sidestørrelse: 800,
+          neste: { start: second ? 'p3' : 'p2' },
+        },
+      });
+    }) as typeof fetch;
+    const { collection } = await fetchPointFeed(
+      {
+        kind: 'point-feed',
+        sources: [
+          {
+            from: { kind: 'nvdb', typeId: 591, lines: 'ends' },
+            properties: heightRestrictionFromNvdb,
+          },
+        ],
+      },
+      fetchImpl,
+    );
+    expect(calls).toHaveLength(2);
+    expect(collection.features).toHaveLength(850);
+    const labels = new Set(collection.features.map((f) => f.properties?.['label']));
+    expect(labels).toEqual(new Set(['3.2 m', '≈4.4 m']));
   });
 });

@@ -12,7 +12,12 @@ import {
   type PhotonFeature,
   type SystemStatus,
 } from '@atlas/core';
-import { conflateCameras, nvdbLaneOverrides, nvdbSpeedOverrides } from '@atlas/routing';
+import {
+  conflateCameras,
+  matchTollStations,
+  nvdbLaneOverrides,
+  nvdbSpeedOverrides,
+} from '@atlas/routing';
 import type { RouteInstruction } from '@atlas/routing';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { registerAppLinks } from './applinks.js';
@@ -64,6 +69,7 @@ import {
   type TransitApiOptions,
 } from './transit-api.js';
 import { registerTrafficApi, type TrafficApiOptions } from './traffic-api.js';
+import { registerVehicleApi, type VehicleApiOptions } from './vehicle-api.js';
 import { registerWeatherApi, type WeatherApiOptions } from './weather-api.js';
 import { createWeatherArchive } from './weather-archive.js';
 import {
@@ -132,6 +138,8 @@ export interface AppOptions {
   transitApi?: TransitApiOptions;
   /** Test seams for the authenticated NPRA DATEX traffic proxy. */
   trafficApi?: TrafficApiOptions;
+  /** Test seams for the Vegvesen vehicle-register lookup (key: VEGVESEN_VEHICLE_API_KEY). */
+  vehicleApi?: VehicleApiOptions;
   /** Test seams for the iNatur permit-boundary resolver. */
   inaturApi?: InaturApiOptions;
   /** Test seams for the public NVE Regobs ice-observation feed. */
@@ -627,6 +635,17 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     return reply.send({ cameras });
   });
 
+  // NVDB 45 toll stations the route drives through in their charged
+  // direction. Matching only: the price depends on the vehicle and the clock,
+  // which the client owns, so changing either never needs a server round trip.
+  // Empty without the toll table (an older build) or outside Norway.
+  app.post<{ Body: { points?: unknown } }>('/api/route/tolls', (request, reply) => {
+    const points = routeShape(request.body?.points);
+    if (!nvdb?.hasTollData || points.length < 2) return reply.send({ passages: [] });
+    const { sw, ne } = shapeBounds(points);
+    return reply.send({ passages: matchTollStations(points, nvdb.queryTollStations(sw, ne)) });
+  });
+
   // The same cameras as a map layer (LayerMeta.vector, catalog id
   // `speed-cameras`): the whole country in one GeoJSON response — 446 points
   // and 73 sections, small enough that viewport tiling would only add moving
@@ -732,6 +751,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
   // NVE Varsom's daily avalanche danger per region: one country-sized feed.
   registerAvalancheApi(app, { status, ...opts.avalancheApi });
+  registerVehicleApi(app, { status, ...opts.vehicleApi });
 
   // Orbital elements, cached on this instance's behalf. The only layer whose
   // positions the *client* computes: the backend is a compliant proxy in front

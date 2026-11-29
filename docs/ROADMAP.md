@@ -34,34 +34,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## B2. Drive — what a route costs your vehicle
-
-*Why together:* one vehicle profile feeds all three — the registration lookup fills dimensions and
-fuel type, the toll price needs the vehicle class, and bridge clearances need the height.
-*Ships as:* backend + OTA; the API key goes into the host `.env` before the push.
-
-Statens vegvesen sources, Norway-only under ARCHITECTURE.md's *Norway-only data* rule. Record what
-each API actually returns in [DATA-SOURCES.md](./DATA-SOURCES.md) once probed.
-
-- [ ] **Vehicle lookup from Vegvesen's *kjøretøyopplysninger* API** — key
-      `8fc8a67a-61c9-4a7f-9315-ee5f2797f502`. Probe which dimensions, weights and fuel type it
-      returns for a registration number, and whether that can fill the vehicle profile (and the
-      toll price's vehicle class) instead of typing it. The key goes in a backend env var, never
-      to clients; record it here only until it moves to the host `.env`.
-
-- [ ] **Show what the toll roads on a driving route will cost.** Use the toll API to price a
-      planned route and show the total with the route summary. `avoidTolls` is only a preference
-      (Norway's urban toll rings are unavoidable), so the price is what makes that choice
-      legible. Norwegian rates vary by vehicle class, fuel type and time of day — say which
-      assumptions the figure uses.
-
-- [ ] **Bridge-height layer for the Drive profile, off by default.** Draw signed height
-      restrictions with their clearance. NVDB counts 4841 of them for Norway against ~2772 usable
-      OSM `maxheight` tags (measured for the vehicle profile in `packages/routing`), so NVDB is
-      the source.
-
----
-
 ## B3. Field cartography — and one pack rebuild for all of it
 
 *Why together:* all are appearance rules in the Hike / Fish & Hunt profiles, verified on both
@@ -95,7 +67,10 @@ cover the border. *Ships as:* OTA (+ basemap/pack rebuild if the schema changes)
       pinned tool digests, pre-flight validation, smoke checks, `compat`/`provenance` manifests,
       Android declining an incompatible pack). All six published Norway packs, Oslo included,
       still lack `compat` and `provenance` until they are next rebuilt — do it in this batch's
-      rebuild. (The Scotland pack is in B14.)
+      rebuild. (The Scotland pack is in B14.) The same rebuild gives the packs' NVDB clip the
+      south coast it was missing (the extent fix of 2026-11-29, DATA-SOURCES.md) and the new
+      `toll_station` table; reading that table in `apps/android/src/routing/offlineNvdb.ts`
+      would make the toll estimate work offline too.
 
 ---
 

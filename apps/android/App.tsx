@@ -43,6 +43,7 @@ import {
   locateTapZoom,
   mapProfile,
   poiTilesUrl,
+  HEIGHT_RESTRICTIONS_ID,
   PUBLIC_TOILETS_ID,
   resolveInaturOffer,
   SATELLITES_ID,
@@ -615,6 +616,7 @@ function AppInner() {
   }, [overlaysCtl.derived, camera.mapViewport, keeping, keptOffline]);
   const huntingFields = useHuntingFields(overlays, serverOrigin);
   const publicToilets = useVectorOverlay(overlays, serverOrigin, PUBLIC_TOILETS_ID);
+  const heightRestrictions = useVectorOverlay(overlays, serverOrigin, HEIGHT_RESTRICTIONS_ID);
   const iceObservations = useIceObservations(overlays, serverOrigin, camera.mapViewport);
   const lightningOn = overlays.some((overlay) => overlay.meta.id === LIGHTNING_OBSERVATIONS_ID);
   const auroraOn = overlays.some((overlay) => overlay.meta.id === AURORA_FORECAST_ID);
@@ -1611,6 +1613,7 @@ function AppInner() {
         overlayLabels={overlayLabels}
         huntingFields={huntingFields}
         publicToilets={publicToilets}
+        heightRestrictions={heightRestrictions}
         iceObservations={iceObservations}
         lightning={lightning}
         satellites={satellites}
@@ -2305,6 +2308,7 @@ function AppInner() {
               }
               onNavigate={startNavigation}
               onOpenVehicleSettings={openVehicleSettings}
+              tollVehicle={vehicle.tollVehicle}
               garmin={garmin}
               onOpenGarminSettings={() => openSettings('account')}
               onShowTransitTrip={showTransitTrip}

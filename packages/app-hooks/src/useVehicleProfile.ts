@@ -1,4 +1,9 @@
-import { normalizeVehicle, type VehicleProfile } from '@atlas/routing';
+import {
+  normalizeTollVehicle,
+  normalizeVehicle,
+  type TollVehicle,
+  type VehicleProfile,
+} from '@atlas/routing';
 import { useCallback, useEffect, useState } from 'react';
 
 /**
@@ -10,6 +15,13 @@ import { useCallback, useEffect, useState } from 'react';
  * assumptions the one being driven does, or the plan is worthless.
  */
 const VEHICLE_SETTING = 'route.vehicle';
+/**
+ * What toll stations charge: size class, fuel, AutoPASS agreement. A key of
+ * its own because every car has one, while only a tall or slow vehicle has a
+ * routing profile — an ordinary electric car must not be given a speed cap to
+ * get an EV toll price. Synced for the same reason as the vehicle.
+ */
+const TOLL_VEHICLE_SETTING = 'route.tollVehicle';
 
 export interface VehicleProfileSettings {
   status: string;
@@ -22,6 +34,9 @@ export interface VehicleProfileController {
   vehicle: VehicleProfile | null;
   /** Save a vehicle, or clear it back to "an ordinary car" with null. */
   setVehicle: (vehicle: VehicleProfile | null) => void;
+  /** How toll stations will charge this vehicle; a tagged petrol car until set. */
+  tollVehicle: TollVehicle;
+  setTollVehicle: (vehicle: TollVehicle) => void;
   /** False until the stored value has been read, so the UI can wait to render. */
   loaded: boolean;
 }
@@ -36,19 +51,35 @@ function parseStored(raw: string | null): VehicleProfile | null {
   }
 }
 
+function parseToll(raw: string | null): TollVehicle {
+  if (!raw) return normalizeTollVehicle(null);
+  try {
+    return normalizeTollVehicle(JSON.parse(raw) as unknown);
+  } catch {
+    return normalizeTollVehicle(null);
+  }
+}
+
 /** Loads and persists the described vehicle used for driving routes. */
 export function useVehicleProfile(settings: VehicleProfileSettings): VehicleProfileController {
   const { status, getSetting, setSetting } = settings;
   const [vehicle, setVehicleState] = useState<VehicleProfile | null>(null);
+  const [tollVehicle, setTollVehicleState] = useState<TollVehicle>(() =>
+    normalizeTollVehicle(null),
+  );
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (status !== 'ready') return;
     let cancelled = false;
     void (async () => {
-      const raw = await getSetting(VEHICLE_SETTING);
+      const [raw, rawToll] = await Promise.all([
+        getSetting(VEHICLE_SETTING),
+        getSetting(TOLL_VEHICLE_SETTING),
+      ]);
       if (cancelled) return;
       setVehicleState(parseStored(raw));
+      setTollVehicleState(parseToll(rawToll));
       setLoaded(true);
     })();
     return () => {
@@ -67,5 +98,14 @@ export function useVehicleProfile(settings: VehicleProfileSettings): VehicleProf
     [setSetting],
   );
 
-  return { vehicle, setVehicle, loaded };
+  const setTollVehicle = useCallback(
+    (next: TollVehicle) => {
+      const clean = normalizeTollVehicle(next);
+      setTollVehicleState(clean);
+      setSetting(TOLL_VEHICLE_SETTING, JSON.stringify(clean));
+    },
+    [setSetting],
+  );
+
+  return { vehicle, setVehicle, tollVehicle, setTollVehicle, loaded };
 }

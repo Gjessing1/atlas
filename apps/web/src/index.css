@@ -2580,6 +2580,47 @@ button {
   font-size: 12px;
 }
 
+/* The toll total: a route stat like the ferry note, with the assumptions and
+   the station-by-station charges folded under it. */
+.route-tolls,
+.route-tolls-none {
+  margin-top: 4px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: var(--surface-selected);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.route-tolls summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.route-tolls-assumptions {
+  margin: 4px 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.route-tolls ul {
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.route-tolls li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 1px 0;
+}
+
+.route-tolls li span:last-child {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
 /* Directly under the result since the summary block landed: an alternative is
    a choice about the answer, so it belongs where the answer is read. */
 .route-alternatives {
@@ -7241,6 +7282,30 @@ button.transit-notice-summary {
   background: var(--surface);
   color: var(--text);
   font-size: 14px;
+}
+
+/* Plate field and its button on one line; the button keeps the field's height. */
+.vehicle-lookup {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.vehicle-lookup .vehicle-field {
+  flex: 1;
+}
+
+.vehicle-lookup button {
+  min-height: 44px;
+}
+
+.settings-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
 }
 
 .settings-note-leading {

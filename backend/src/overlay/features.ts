@@ -124,6 +124,43 @@ export function nvdbPoint(wkt: string | undefined): [number, number] | null {
   return [lng, lat];
 }
 
+/** A stretch longer than this gets a marker at each end instead of one in the middle. */
+const LINE_ENDS_MIN_M = 150;
+
+/**
+ * Markers for an NVDB line object, `[lng, lat]`: the middle of a short one,
+ * both ends of a long one. srid=4326 WKT is lat first, like the points; the
+ * parts of a MULTILINESTRING are joined, since only the ends and length matter.
+ */
+export function nvdbLineMarkers(wkt: string | undefined): [number, number][] {
+  const m = /^(?:MULTI)?LINESTRING(?: Z)?\s*\((.*)\)\s*$/s.exec(wkt?.trim() ?? '');
+  if (!m) return [];
+  const pts: [number, number][] = [];
+  for (const pair of m[1]!.replace(/[()]/g, '').split(',')) {
+    const [lat, lng] = pair.trim().split(/\s+/).map(Number);
+    if (lat! >= 57 && lat! <= 81.5 && lng! >= 3 && lng! <= 34) pts.push([lng!, lat!]);
+  }
+  if (pts.length === 0) return [];
+  const segM = (a: [number, number], b: [number, number]) =>
+    Math.hypot((b[1] - a[1]) * 111_320, (b[0] - a[0]) * 111_320 * Math.cos((a[1] * Math.PI) / 180));
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += segM(pts[i - 1]!, pts[i]!);
+  if (total > LINE_ENDS_MIN_M) return [pts[0]!, pts[pts.length - 1]!];
+  // The middle by length, not the middle vertex: a bridge's vertices bunch.
+  let walked = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!;
+    const b = pts[i]!;
+    const len = segM(a, b);
+    if (walked + len >= total / 2 && len > 0) {
+      const t = (total / 2 - walked) / len;
+      return [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]];
+    }
+    walked += len;
+  }
+  return [pts[0]!];
+}
+
 /** "E6", "Fv5724", "Rv3" — the vegkategori letter is E/R/F/K/P/S. */
 function roadRef(obj: NvdbObject): string | undefined {
   const vs = obj.lokasjon?.vegsystemreferanser?.[0]?.vegsystem;
@@ -166,17 +203,28 @@ async function fetchNvdbPoints(
     if (!res.ok) throw new Error(`nvdb upstream ${res.status}`);
     const body = (await res.json()) as {
       objekter?: NvdbObject[];
-      metadata?: { returnert?: number; neste?: { start?: string } };
+      metadata?: { returnert?: number; sidestørrelse?: number; neste?: { start?: string } };
     };
     if (!Array.isArray(body.objekter)) throw new Error('nvdb: unexpected payload');
     for (const obj of body.objekter) {
       const at = nvdbPoint(obj.geometri?.wkt) ?? nvdbPoint(obj.lokasjon?.geometri?.wkt);
-      if (at) out.push({ at, record: nvdbRecord(obj) });
+      if (at) {
+        out.push({ at, record: nvdbRecord(obj) });
+      } else if (src.lines === 'ends') {
+        const record = nvdbRecord(obj);
+        for (const end of nvdbLineMarkers(obj.geometri?.wkt ?? obj.lokasjon?.geometri?.wkt)) {
+          out.push({ at: end, record });
+        }
+      }
     }
     // NVDB always offers a `neste` cursor, even past the end; a short page is
-    // what actually says there is no more.
-    start = body.metadata?.neste?.start;
-    if (!start || body.objekter.length < NVDB_PAGE_SIZE) break;
+    // what actually says there is no more. Short of the page size the API
+    // *used* (`sidestørrelse`), not the one asked for: it caps `antall` at 800,
+    // so testing against 1000 ended every pull after one page.
+    const pageSize = body.metadata?.['sidestørrelse'] ?? NVDB_PAGE_SIZE;
+    const next = body.metadata?.neste?.start;
+    if (!next || next === start || body.objekter.length < pageSize) break;
+    start = next;
   }
   return out;
 }

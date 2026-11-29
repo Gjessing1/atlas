@@ -3,6 +3,7 @@ import {
   enrichPlannedResult,
   httpElevationProfile,
   httpRouteProvider,
+  httpRouteTolls,
   httpTraceTransport,
   type VehicleProfile,
 } from '@atlas/routing';
@@ -13,6 +14,7 @@ export type { RoutePlanner, RouteWaypoint } from '@atlas/app-hooks';
 /** Web routing and its planner detail go through same-origin backend proxies. */
 const trace = httpTraceTransport();
 const elevation = httpElevationProfile();
+const tolls = httpRouteTolls();
 const provider = trafficAwareRouteProvider(
   httpRouteProvider(),
   httpTrafficClosures(),
@@ -20,7 +22,9 @@ const provider = trafficAwareRouteProvider(
 );
 const route: RouteFn = async (query, signal) => {
   const result = await provider.route(query, signal);
-  return query.details ? enrichPlannedResult(result, query, trace, elevation, signal) : result;
+  return query.details
+    ? enrichPlannedResult(result, query, trace, elevation, signal, tolls)
+    : result;
 };
 
 export function useRoute(vehicle?: VehicleProfile | null): RoutePlanner {

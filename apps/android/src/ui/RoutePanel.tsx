@@ -17,6 +17,7 @@ import {
   routeStopCategories,
   useRouteStops,
   useStopSearch,
+  useTollEstimate,
   type FetchNearbyFn,
   type StopGeocodeFn,
 } from '@atlas/app-hooks';
@@ -33,6 +34,10 @@ import {
   routePathToTrackData,
   routeSurfaceBreakdown,
   type RoutePath,
+  tollAssumptionsLabel,
+  tollChargeLabel,
+  tollSummaryLabel,
+  type TollVehicle,
   vehicleChipLabel,
 } from '@atlas/routing';
 import type { CollectionRecord, PlaceRecord } from '@atlas/storage';
@@ -279,6 +284,7 @@ export function RoutePanel({
   getMyLocation,
   locatingOrigin = false,
   bottomInset = 0,
+  tollVehicle,
 }: {
   route: RoutePlanner;
   /** Public transport for this plan — a travel mode beside the road profiles. */
@@ -318,6 +324,8 @@ export function RoutePanel({
   /** Start a destination-free live map in the selected travel mode. */
   /** Open Settings → Navigation, where the vehicle is described. */
   onOpenVehicleSettings: () => void;
+  /** How toll stations charge the saved vehicle — prices the selected path. */
+  tollVehicle: TollVehicle;
   /** Collapse the planner and frame this selected journey on the map. */
   onShowTransitTrip: (trip: TransitTrip) => void;
   /** Start the timetable-driven passenger companion for one selected journey. */
@@ -341,6 +349,8 @@ export function RoutePanel({
     () => routeSurfaceBreakdown(path?.enrichment, path?.distanceM ?? 0),
     [path],
   );
+  const tolls = useTollEstimate(path, route.profile, tollVehicle);
+  const tollLabel = tollSummaryLabel(tolls);
   // Trip times sit under the mode icons only for a point-to-point plan, where
   // comparing modes makes sense; a loop or a single stop has nothing to compare.
   const showModeTimes = !route.roundTrip && route.waypoints.length >= 2;
@@ -389,6 +399,7 @@ export function RoutePanel({
   // preferences rather than the setting, so the chip can only ever say what was
   // sent to the engine.
   const vehicleLabel = vehicleChipLabel(route.profile, route.preferences.vehicle);
+  const [tollsOpen, setTollsOpen] = useState(false);
   // What the collapsed options button says — shared with web, so one plan
   // cannot be described two ways.
   const optionsSummary = routeOptionsSummary(route.profile, route.preferences, route.roundTrip);
@@ -1115,6 +1126,42 @@ export function RoutePanel({
                 <Text style={styles.chipText}>Profile</Text>
               </Pressable>
             ) : null}
+            {/* The toll total for the saved vehicle (web's route-tolls twin):
+              the figure leads, and a tap unfolds what it assumes and what each
+              station charges — a number that cannot be checked should not be
+              trusted. */}
+            {tolls && tollLabel ? (
+              <View style={styles.tolls} testID="route-tolls">
+                <Pressable
+                  onPress={() => setTollsOpen((open) => !open)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: tollsOpen }}
+                >
+                  <Text style={styles.tollsTitle}>
+                    {tollLabel} {tollsOpen ? '▴' : '▾'}
+                  </Text>
+                </Pressable>
+                {tollsOpen ? (
+                  <>
+                    <Text style={styles.tollsNote}>{tollAssumptionsLabel(tolls)}</Text>
+                    {tolls.charges.map((charge, i) => (
+                      <View key={`${charge.atM}-${i}`} style={styles.tollRow}>
+                        <Text style={styles.tollName} numberOfLines={1}>
+                          {charge.name}
+                        </Text>
+                        <Text style={styles.tollsNote}>{tollChargeLabel(charge)}</Text>
+                      </View>
+                    ))}
+                    <Pressable onPress={onOpenVehicleSettings} accessibilityRole="button">
+                      <Text style={styles.tollsLink}>Change vehicle</Text>
+                    </Pressable>
+                  </>
+                ) : null}
+              </View>
+            ) : null}
+            {tolls && !tollLabel && route.preferences.avoidTolls ? (
+              <Text style={[styles.tolls, styles.tollsNote]}>No toll stations on this route.</Text>
+            ) : null}
             {surfaces.length > 0 ? (
               <View style={styles.surfaceRow}>
                 <Text style={styles.surfaceTitle}>Surface</Text>
@@ -1585,6 +1632,19 @@ const styles = StyleSheet.create({
   error: { fontSize: 13, color: theme.danger },
   linkAction: { fontSize: 14, color: theme.accent, fontWeight: '600' },
   surfaceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 4 },
+  tolls: {
+    marginTop: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 6,
+    backgroundColor: theme.surfaceMuted,
+    gap: 3,
+  },
+  tollsTitle: { fontSize: 13, color: theme.text, fontWeight: '700' },
+  tollsNote: { fontSize: 12, color: theme.textMuted },
+  tollRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  tollName: { flexShrink: 1, fontSize: 12, color: theme.text },
+  tollsLink: { fontSize: 13, color: theme.accent, fontWeight: '600', paddingVertical: 4 },
   surfaceTitle: { fontSize: 12, color: theme.text, fontWeight: '700' },
   surfaceText: { fontSize: 12, color: theme.textMuted },
   stopSearch: { flexGrow: 1 },

@@ -1,4 +1,6 @@
 import {
+  HEIGHT_RESTRICTIONS_ID,
+  heightRestrictionFromNvdb,
   toiletFromBergen,
   toiletFromNvdb,
   toiletFromOslo,
@@ -277,6 +279,13 @@ export interface NvdbPointSource {
   kind: 'nvdb';
   /** Vegobjekttype id, e.g. 243 Toalettanlegg. */
   typeId: number;
+  /**
+   * How an object stored as a line becomes points. Without it, only point
+   * objects are kept. `ends`: a short stretch (≤ 150 m, a bridge) is one
+   * marker at its middle; a longer one (a tunnel) gets one at each end, which
+   * is where a driver meets it.
+   */
+  lines?: 'ends';
 }
 
 /** A plain GeoJSON FeatureCollection file in WGS84 — a city's open-data download. */
@@ -3377,6 +3386,42 @@ export function norwegianLayers(): OverlayLayer[] {
               kind: 'ckan-resource',
               url: 'https://opencom.no/api/3/action/resource_show?id=e94d2f1b-5cfe-4367-97f8-3694d41d43fa',
             },
+          },
+        ],
+      },
+    },
+    {
+      // Bridge and tunnel clearances for the Drive profile, off by default.
+      // NVDB rather than OSM: it records 4850 height restrictions, 1945 of
+      // them with the signed height, where the OSM data the router reads has
+      // about 2772 usable `maxheight` tags — so this is what shows the low
+      // bridges a route can still miss. The whole country is ~5000 markers,
+      // one GeoJSON pull a day (see heightRestrictions.ts in @atlas/core).
+      meta: {
+        id: HEIGHT_RESTRICTIONS_ID,
+        rev: 1,
+        title: 'Height restrictions',
+        description:
+          'Bridges, tunnels and gantries with their clearance: the signed height, or ≈ a ' +
+          'measured one where no sign is recorded. Tap for the obstacle and the road.',
+        group: 'Driving',
+        attribution: '© Statens vegvesen (NVDB)',
+        metadataUrl: 'https://vegkart.atlas.vegvesen.no/',
+        maxzoom: 18,
+        defaultOpacity: 1,
+        identify: false,
+        coverageNote:
+          'Norwegian public roads only. A ≈ figure is the measured clearance, not a posted ' +
+          'limit, and the register is not complete — a missing marker is not proof of headroom.',
+        profiles: ['driving'],
+        vector: true,
+      },
+      upstream: {
+        kind: 'point-feed',
+        sources: [
+          {
+            from: { kind: 'nvdb', typeId: 591, lines: 'ends' },
+            properties: heightRestrictionFromNvdb,
           },
         ],
       },

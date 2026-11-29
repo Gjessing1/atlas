@@ -52,6 +52,8 @@
 //   lane_rtree(id, min_lng, max_lng, min_lat, max_lat)          bbox index
 //   camera_point(id, name, bearing_deg, lat, lng)               + camera_point_rtree
 //   camera_section(id, name, geom)  geom in travel order        + camera_section_rtree
+//   toll_station(id = NVDB id, lat, lng, data)  data = JSON TollStation (@atlas/routing)
+//                                                               + toll_station_rtree
 
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -82,6 +84,32 @@ const EGENSKAP_ATK_RETNING = 9527;
 // Streknings-ATK (823): 9520 = name, 9519 = Kontrollretning.
 const EGENSKAP_SATK_NAVN = 9520;
 const EGENSKAP_SATK_RETNING = 9519;
+// Bomstasjon (45): rates, rush windows, the hour rule and the charged direction.
+// Checked 2026-11-29: 460 objects, 435 AutoPASS (425 with a small-car rate,
+// only 5 with an EV rate), 7 ferry collection points (skipped — a ferry fare is
+// not a road toll) and 18 on private roads. `Status` is blank on all but 7, so
+// only an explicit "Innkreving avsluttet" drops a station.
+const EGENSKAP_BOM = {
+  type: 9390,
+  name: 1078,
+  scheme: 10714,
+  status: 13465,
+  direction: 9414,
+  small: 1820,
+  smallEv: 13463,
+  large: 1819,
+  rushSmall: 9410,
+  rushLarge: 9411,
+  rushSmallEv: 13464,
+  morningFrom: 9407,
+  morningTo: 9408,
+  eveningFrom: 9405,
+  eveningTo: 9406,
+  hourRule: 9412,
+  hourRuleMinutes: 10952,
+  group: 10951,
+};
+
 // Fartsgrense, variabel (721): the limit and the window it applies in.
 const EGENSKAP_VARIABEL = {
   limit: 7023,
@@ -100,14 +128,26 @@ const VARIABEL_KIND = {
   Vinterfartsgrense: 'winter',
 };
 
-// Default extent: mainland Norway plus the coastal margin. Svalbard is out of
+// Default extent: mainland Norway plus a wide margin. Svalbard is out of
 // scope (no NVDB road network there worth shipping).
-const NORWAY_BBOX = '4.0,57.9,31.6,71.3';
+//
+// The margin is wider than the coastline needs on purpose: NVDB applies a
+// srid=4326 `kartutsnitt` as a rectangle in its own UTM33 grid, built from the
+// two corners, and grid convergence lifts the south-west corner's northing
+// above the coast. With the old 4.0,57.9 corner every object south of central
+// Kristiansand, Mandal and Lindesnes was silently outside (found 2026-11-29: 0
+// speed limits there, 13 of 467 cameras and 20 of 460 toll stations missing).
+// 2.0,57.0 returns all of them.
+const NORWAY_BBOX = '2.0,57.0,33.0,71.5';
 
 // --cameras-only: import just the ATK cameras into an existing DB, leaving the
 // (expensive) speed_segment table untouched. Used to resume after the camera
 // stage dies without re-fetching the whole national speed dataset.
 const camerasOnly = process.argv.includes('--cameras-only');
+// --tolls-only: (re)import just the toll stations into an existing DB — a
+// copy of the installed file, validated and renamed into place like any build.
+// 460 stations take about a minute, against ~40 for the whole dataset.
+const tollsOnly = process.argv.includes('--tolls-only');
 const positional = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const outPath = positional[0];
 const bbox = positional[1] ?? NORWAY_BBOX;
@@ -305,12 +345,23 @@ async function linkBearingAt(veglenkesekvensid, relativPosisjon) {
   return bearingDeg(points[i], points[i + 1]);
 }
 
+const TOLL_SCHEMA = `
+    DROP TABLE IF EXISTS toll_station;
+    DROP TABLE IF EXISTS toll_station_rtree;
+    CREATE TABLE toll_station (id INTEGER PRIMARY KEY, lat REAL NOT NULL, lng REAL NOT NULL, data TEXT NOT NULL);
+    CREATE VIRTUAL TABLE toll_station_rtree USING rtree(id, min_lng, max_lng, min_lat, max_lat);`;
+
 // In cameras-only mode the speed tables are left as-is; only the camera tables
 // are dropped and recreated, so the run is idempotent without touching the
-// completed speed dataset.
-function openDb(file, { camerasOnly = false } = {}) {
+// completed speed dataset. Tolls-only touches the toll tables alone.
+function openDb(file, { camerasOnly = false, tollsOnly = false } = {}) {
   mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
   const db = new DatabaseSync(file);
+  if (tollsOnly) {
+    db.exec(TOLL_SCHEMA);
+    return db;
+  }
+  if (!camerasOnly) db.exec(TOLL_SCHEMA);
   db.exec(`
     ${
       camerasOnly
@@ -580,10 +631,122 @@ async function importSectionCameras(db) {
   console.log(`    done: ${id} average-speed sections (${skipped} skipped)`);
 }
 
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const hhmm = (v) => (typeof v === 'string' && /^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : null);
+
+/** Rush windows as `{from, to}`; an empty window (`00:00`–`00:00`) is no window. */
+function rushWindows(obj) {
+  const out = [];
+  for (const [fromId, toId] of [
+    [EGENSKAP_BOM.morningFrom, EGENSKAP_BOM.morningTo],
+    [EGENSKAP_BOM.eveningFrom, EGENSKAP_BOM.eveningTo],
+  ]) {
+    const from = hhmm(egenskap(obj, fromId));
+    const to = hhmm(egenskap(obj, toId));
+    if (from && to && from !== to) out.push({ from, to });
+  }
+  return out;
+}
+
+/**
+ * One NVDB Bomstasjon as the `TollStation` @atlas/routing prices, or null for
+ * a station that charges nothing a road trip pays (a ferry point, a closed
+ * station, one with no rate at all).
+ */
+export function tollStationFromObject(obj, axisDeg, retning) {
+  const point = parsePoint(obj.geometri?.wkt) ?? parsePoint(obj.lokasjon?.geometri?.wkt);
+  if (!point) return null;
+  if (egenskap(obj, EGENSKAP_BOM.type) === 'Ferjeinnkrevingspunkt') return null;
+  if (egenskap(obj, EGENSKAP_BOM.status) === 'Innkreving avsluttet') return null;
+  const rates = {
+    small: num(egenskap(obj, EGENSKAP_BOM.small)),
+    smallEv: num(egenskap(obj, EGENSKAP_BOM.smallEv)),
+    large: num(egenskap(obj, EGENSKAP_BOM.large)),
+    rushSmall: num(egenskap(obj, EGENSKAP_BOM.rushSmall)),
+    rushSmallEv: num(egenskap(obj, EGENSKAP_BOM.rushSmallEv)),
+    rushLarge: num(egenskap(obj, EGENSKAP_BOM.rushLarge)),
+  };
+  if (rates.small === null && rates.large === null) return null;
+  const rule = egenskap(obj, EGENSKAP_BOM.hourRule);
+  const hourRule = /^første/i.test(rule ?? '')
+    ? 'first'
+    : /^dyreste/i.test(rule ?? '')
+      ? 'highest'
+      : null;
+  const direction = egenskap(obj, EGENSKAP_BOM.direction);
+  // Same XOR rule as the cameras (see the header): travel follows the link's
+  // geometry iff the stedfesting's retning and the charged direction agree.
+  let bearingDeg = null;
+  if (axisDeg !== null && typeof direction === 'string' && !/^begge/i.test(direction)) {
+    const flip = (retning === 'MOT') !== isMotMetrering(direction);
+    bearingDeg = (axisDeg + (flip ? 180 : 0)) % 360;
+  }
+  const name = egenskap(obj, EGENSKAP_BOM.name);
+  const scheme = egenskap(obj, EGENSKAP_BOM.scheme);
+  return {
+    id: obj.id,
+    name: typeof name === 'string' && name.trim() ? name.trim() : 'Toll station',
+    scheme: typeof scheme === 'string' && scheme.trim() ? scheme.trim() : null,
+    lat: point[0],
+    lng: point[1],
+    bearingDeg,
+    axisDeg,
+    rates,
+    rush: rushWindows(obj),
+    hourRule,
+    hourRuleMinutes: hourRule ? (num(egenskap(obj, EGENSKAP_BOM.hourRuleMinutes)) ?? 60) : null,
+    group: num(egenskap(obj, EGENSKAP_BOM.group)),
+  };
+}
+
+async function importTollStations(db) {
+  console.log('==> Bomstasjon (45)');
+  const objects = await fetchAll(45, { inkluder: 'egenskaper,lokasjon,geometri' });
+  const ins = db.prepare('INSERT INTO toll_station (id, lat, lng, data) VALUES (?, ?, ?, ?)');
+  const insBox = db.prepare(
+    'INSERT INTO toll_station_rtree (id, min_lng, max_lng, min_lat, max_lat) VALUES (?, ?, ?, ?, ?)',
+  );
+  let kept = 0;
+  let skipped = 0;
+  let noAxis = 0;
+  for (const obj of objects) {
+    const sted = obj.lokasjon?.stedfestinger?.[0];
+    let axisDeg = null;
+    if (sted?.veglenkesekvensid != null) {
+      try {
+        axisDeg = await linkBearingAt(sted.veglenkesekvensid, sted.relativPosisjon ?? 0);
+      } catch {
+        // Best-effort: without the road's bearing the station charges both
+        // ways and cannot reject a crossing road — a higher figure, not a gap.
+      }
+    }
+    const station = tollStationFromObject(obj, axisDeg, sted?.retning);
+    if (!station) {
+      skipped++;
+      continue;
+    }
+    if (axisDeg === null) noAxis++;
+    kept++;
+    ins.run(station.id, station.lat, station.lng, JSON.stringify(station));
+    insBox.run(station.id, station.lng, station.lng, station.lat, station.lat);
+  }
+  console.log(
+    `    done: ${kept} toll stations (${skipped} skipped, ${noAxis} without road bearing)`,
+  );
+}
+
 async function main() {
-  console.log(`==> NVDB → ${outPath}${camerasOnly ? ' (cameras only)' : ''}`);
+  const mode = camerasOnly ? ' (cameras only)' : tollsOnly ? ' (tolls only)' : '';
+  console.log(`==> NVDB → ${outPath}${mode}`);
   console.log(`    extent: ${bbox}`);
-  const db = openDb(outPath, { camerasOnly });
+  const db = openDb(outPath, { camerasOnly, tollsOnly });
+  if (tollsOnly) {
+    await importTollStations(db);
+    db.exec('PRAGMA optimize;');
+    db.close();
+    console.log('==> done');
+    return;
+  }
   if (!camerasOnly) {
     await importSpeedLimits(db);
     await importVariableLimits(db);
@@ -591,6 +754,7 @@ async function main() {
   }
   await importPointCameras(db);
   await importSectionCameras(db);
+  if (!camerasOnly) await importTollStations(db);
   db.exec('PRAGMA optimize; VACUUM;');
   db.close();
   console.log('==> done');
@@ -599,12 +763,12 @@ async function main() {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const unknownFlags = process.argv
     .slice(2)
-    .filter((arg) => arg.startsWith('-') && arg !== '--cameras-only');
-  if (unknownFlags.length > 0 || !outPath) {
-    console.error('usage: build-nvdb.mjs <new-out.sqlite> [bbox] [--cameras-only]');
+    .filter((arg) => arg.startsWith('-') && arg !== '--cameras-only' && arg !== '--tolls-only');
+  if (unknownFlags.length > 0 || !outPath || (camerasOnly && tollsOnly)) {
+    console.error('usage: build-nvdb.mjs <new-out.sqlite> [bbox] [--cameras-only | --tolls-only]');
     process.exit(2);
   }
-  if (!camerasOnly && existsSync(outPath)) {
+  if (!camerasOnly && !tollsOnly && existsSync(outPath)) {
     console.error(`refusing to rebuild over existing ${outPath}; write a new candidate file`);
     process.exit(2);
   }

@@ -132,6 +132,12 @@ export const HUNT_FIELDS_FILL_LAYER_ID = 'atlas-jaktfelt-fill';
 /** The public-toilets overlay's icon and disc — tapped for the toilet's card. */
 export const PUBLIC_TOILET_LAYER_IDS = ['atlas-public-toilets-icon', 'atlas-public-toilets-disc'];
 
+/** The height-restrictions overlay's label and disc — tapped for the clearance card. */
+export const HEIGHT_RESTRICTION_LAYER_IDS = [
+  'atlas-height-restrictions-label',
+  'atlas-height-restrictions-disc',
+];
+
 /**
  * Layers of the ATK speed-camera overlay a tap can land on — the dot and the
  * average-speed line (its white casing is the wider target, so it is listed
@@ -358,6 +364,8 @@ interface MapSceneProps {
   huntingFields: HuntingFields | null;
   /** Road-side + Oslo/Bergen/Stavanger public toilets (null = overlay off / not loaded). */
   publicToilets: VectorOverlayData | null;
+  /** NVDB bridge/tunnel clearances, Drive (null = overlay off / not loaded). */
+  heightRestrictions: VectorOverlayData | null;
   /** Rolling Regobs markers for the current viewport. */
   iceObservations: VectorOverlayData | null;
   /** Rolling Frost lightning strikes for the current viewport. */
@@ -466,6 +474,7 @@ export function MapScene({
   overlayLabels,
   huntingFields,
   publicToilets,
+  heightRestrictions,
   iceObservations,
   lightning,
   satellites,
@@ -1220,6 +1229,50 @@ export function MapScene({
                 'text-halo-color': '#ffffff',
                 'text-halo-width': 1.5,
                 'text-opacity': publicToilets.opacity,
+              }}
+            />
+          </GeoJSONSource>
+        ) : null}
+        {/* Height restrictions (web useHeightRestrictionsLayer's twin): white
+          discs ringed like the road sign — red for a signed clearance, grey for
+          a measured one — with the clearance beside them from z11. A tap opens
+          the shared card (useMapPress → HEIGHT_RESTRICTION_LAYER_IDS). */}
+        {!inPip && heightRestrictions ? (
+          <GeoJSONSource id="atlas-height-restrictions" data={heightRestrictions.data}>
+            <Layer
+              type="circle"
+              id="atlas-height-restrictions-disc"
+              paint={{
+                'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 2.5, 10, 5, 14, 8],
+                'circle-color': '#ffffff',
+                'circle-stroke-color': [
+                  'case',
+                  ['to-boolean', ['get', 'signed']],
+                  '#c8102e',
+                  '#6b7280',
+                ],
+                'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 6, 1.5, 12, 3],
+                'circle-opacity': heightRestrictions.opacity,
+                'circle-stroke-opacity': heightRestrictions.opacity,
+              }}
+            />
+            <Layer
+              type="symbol"
+              id="atlas-height-restrictions-label"
+              minzoom={11}
+              layout={{
+                'text-field': ['get', 'label'],
+                'text-font': ['Noto Sans Bold'],
+                'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11, 15, 13],
+                'text-anchor': 'left',
+                'text-offset': [0.9, 0],
+                'text-optional': true,
+              }}
+              paint={{
+                'text-color': ['case', ['to-boolean', ['get', 'signed']], '#111827', '#4b5563'],
+                'text-halo-color': '#ffffff',
+                'text-halo-width': 1.6,
+                'text-opacity': heightRestrictions.opacity,
               }}
             />
           </GeoJSONSource>

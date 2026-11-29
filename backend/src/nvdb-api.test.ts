@@ -221,6 +221,90 @@ describe('/api/route/nvdb-cameras', () => {
   });
 });
 
+describe('/api/route/tolls', () => {
+  const station = (id: number, idx: number, bearingDeg: number | null) => ({
+    id,
+    name: `Bom ${id}`,
+    scheme: 'Test AS',
+    lat: latAt(idx),
+    lng: 10,
+    bearingDeg,
+    axisDeg: 0,
+    rates: {
+      small: 40,
+      smallEv: null,
+      large: 100,
+      rushSmall: null,
+      rushSmallEv: null,
+      rushLarge: null,
+    },
+    rush: [],
+    hourRule: null,
+    hourRuleMinutes: null,
+    group: null,
+  });
+
+  it('answers empty for a dataset without the toll table', async () => {
+    const dataDir = await tempDataDir();
+    await mkdir(path.join(dataDir, 'nvdb'), { recursive: true });
+    const db = new DatabaseSync(path.join(dataDir, 'nvdb', 'nvdb.sqlite'));
+    createSpeedTables(db);
+    db.close();
+    const app = await bootApp(dataDir);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/route/tolls',
+      payload: routeBody(20),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ passages: [] });
+  });
+
+  it('returns the stations the route passes in their charged direction', async () => {
+    const dataDir = await tempDataDir();
+    await mkdir(path.join(dataDir, 'nvdb'), { recursive: true });
+    const db = new DatabaseSync(path.join(dataDir, 'nvdb', 'nvdb.sqlite'));
+    createSpeedTables(db);
+    db.exec(`
+      CREATE TABLE toll_station (id INTEGER PRIMARY KEY, lat REAL NOT NULL, lng REAL NOT NULL, data TEXT NOT NULL);
+      CREATE VIRTUAL TABLE toll_station_rtree USING rtree(id, min_lng, max_lng, min_lat, max_lat);
+    `);
+    // 1: both ways at vertex 5; 2: southbound only at vertex 10; 3: far away.
+    for (const s of [
+      station(1, 5, null),
+      station(2, 10, 180),
+      { ...station(3, 15, null), lng: 11 },
+    ]) {
+      db.prepare('INSERT INTO toll_station VALUES (?, ?, ?, ?)').run(
+        s.id,
+        s.lat,
+        s.lng,
+        JSON.stringify(s),
+      );
+      db.prepare('INSERT INTO toll_station_rtree VALUES (?, ?, ?, ?, ?)').run(
+        s.id,
+        s.lng,
+        s.lng,
+        s.lat,
+        s.lat,
+      );
+    }
+    db.prepare("INSERT INTO toll_station VALUES (9, ?, 10, 'not json')").run(latAt(7));
+    db.prepare('INSERT INTO toll_station_rtree VALUES (9, 10, 10, ?, ?)').run(latAt(7), latAt(7));
+    db.close();
+
+    const app = await bootApp(dataDir);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/route/tolls',
+      payload: routeBody(20),
+    });
+    const passages = res.json().passages as { atM: number; station: { id: number } }[];
+    expect(passages.map((p) => p.station.id)).toEqual([1]);
+    expect(passages[0]!.atM).toBeGreaterThan(500);
+  });
+});
+
 describe('speed-camera map layer', () => {
   it('lists the vector layer and serves the whole dataset as GeoJSON', async () => {
     const dataDir = await tempDataDir();

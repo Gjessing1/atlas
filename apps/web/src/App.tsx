@@ -114,6 +114,7 @@ import { useCameraPersistence } from './map/useCameraPersistence.js';
 import { useNavLayers } from './map/useNavLayers.js';
 import { useOverlayIdentify, useOverlayLabels, useOverlayLayers } from './map/useOverlayLayers.js';
 import { useHuntingFieldsLayer } from './map/useHuntingFieldsLayer.js';
+import { useHeightRestrictionsLayer } from './map/useHeightRestrictionsLayer.js';
 import { usePublicToiletsLayer } from './map/usePublicToiletsLayer.js';
 import { useIceObservationsLayer } from './map/useIceObservationsLayer.js';
 import { useSatellitesLayer } from './map/useSatellitesLayer.js';
@@ -634,6 +635,7 @@ export function App() {
   useHuntingFieldsLayer(map, overlays);
   useIceObservationsLayer(map, overlays);
   usePublicToiletsLayer(map, overlays);
+  useHeightRestrictionsLayer(map, overlays);
   // Curiosities' two sky layers. Separate rows so the Starlink constellation's
   // eleven thousand objects stay opt-in beside the couple of hundred that make
   // up the stations and the naked-eye set.
@@ -1897,6 +1899,7 @@ export function App() {
             fetchNearby={fetchNearbyStops}
             onNavigate={onStartNavigation}
             onOpenVehicleSettings={openVehicleSettings}
+            tollVehicle={vehicle.tollVehicle}
             garmin={garmin}
             onOpenGarminSettings={openGarminSettings}
             onStartTransitGuidance={startTransitGuidance}

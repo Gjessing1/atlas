@@ -12,6 +12,7 @@ import {
   jsonSetting,
   layerOptionSignature,
   overlayTileUrl,
+  HEIGHT_RESTRICTIONS_ID,
   PUBLIC_TOILETS_ID,
   readSetting,
   SATELLITES_ID,
@@ -33,6 +34,7 @@ import type { UserData } from '../useUserData';
 const RENDERABLE_VECTOR_IDS = new Set([
   'statskog-jaktfelt',
   PUBLIC_TOILETS_ID,
+  HEIGHT_RESTRICTIONS_ID,
   'speed-cameras',
   'ice-observations',
   'traffic',

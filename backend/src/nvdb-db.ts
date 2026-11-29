@@ -10,6 +10,7 @@ import type {
   NvdbSpeedSegment,
   NvdbTravelDirection,
   NvdbVariableSegment,
+  TollStation,
 } from '@atlas/routing';
 import { variableRuleFromRow } from '@atlas/routing';
 
@@ -33,6 +34,7 @@ import { variableRuleFromRow } from '@atlas/routing';
  *   lane_segment(id, field_codes, geom)  + lane_rtree
  *   camera_point(id, name, bearing_deg, lat, lng)        + camera_point_rtree
  *   camera_section(id, name, geom)                       + camera_section_rtree
+ *   toll_station(id, lat, lng, data)  data = JSON TollStation + toll_station_rtree
  *
  * The camera, direction and variable-limit data arrived after the speed tables,
  * so a dataset built by an older pipeline may not have them — that is a valid
@@ -48,6 +50,7 @@ export class NvdbStore {
     private readonly hasLanes: boolean,
     private readonly hasDirection: boolean,
     private readonly hasVariable: boolean,
+    private readonly hasTolls: boolean,
   ) {}
 
   /** Open the dataset under `dataDir`, or null when it isn't present. */
@@ -96,7 +99,53 @@ export class NvdbStore {
     } catch {
       hasVariable = false;
     }
-    return new NvdbStore(db, hasCameras, hasLanes, hasDirection, hasVariable);
+    let hasTolls = true;
+    try {
+      db.prepare('SELECT id, lat, lng, data FROM toll_station LIMIT 0').all();
+      db.prepare('SELECT id FROM toll_station_rtree LIMIT 0').all();
+    } catch {
+      hasTolls = false;
+    }
+    return new NvdbStore(db, hasCameras, hasLanes, hasDirection, hasVariable, hasTolls);
+  }
+
+  /** Whether this dataset build carries NVDB 45 toll stations. */
+  get hasTollData(): boolean {
+    return this.hasTolls;
+  }
+
+  /**
+   * Toll stations inside `[sw, ne]` padded by `padDeg`. A row whose JSON is
+   * not a station (a hand-edited file) is skipped, not trusted.
+   */
+  queryTollStations(sw: LatLng, ne: LatLng, padDeg = 0.001): TollStation[] {
+    if (!this.hasTolls) return [];
+    const rows = this.db
+      .prepare(
+        `SELECT t.data AS data
+           FROM toll_station_rtree r JOIN toll_station t ON t.id = r.id
+          WHERE r.min_lng <= ? AND r.max_lng >= ? AND r.min_lat <= ? AND r.max_lat >= ?`,
+      )
+      .all(ne.lng + padDeg, sw.lng - padDeg, ne.lat + padDeg, sw.lat - padDeg) as {
+      data: string;
+    }[];
+    const out: TollStation[] = [];
+    for (const row of rows) {
+      try {
+        const station = JSON.parse(row.data) as TollStation;
+        if (
+          typeof station.lat === 'number' &&
+          typeof station.lng === 'number' &&
+          station.rates &&
+          Array.isArray(station.rush)
+        ) {
+          out.push(station);
+        }
+      } catch {
+        // Skipped: a corrupt row must not take the toll estimate down.
+      }
+    }
+    return out;
   }
 
   /** Whether this dataset build carries the ATK camera tables at all. */

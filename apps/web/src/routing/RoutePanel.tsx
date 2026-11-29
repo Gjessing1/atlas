@@ -17,6 +17,7 @@ import {
   routeStopCategories,
   useRouteStops,
   useStopSearch,
+  useTollEstimate,
   type FetchNearbyFn,
   type StopGeocodeFn,
 } from '@atlas/app-hooks';
@@ -33,6 +34,10 @@ import {
   type RouteActionInfo,
   type RouteActionKey,
   type RoutePath,
+  tollAssumptionsLabel,
+  tollChargeLabel,
+  tollSummaryLabel,
+  type TollVehicle,
   vehicleChipLabel,
 } from '@atlas/routing';
 import type { CollectionRecord, PlaceRecord } from '@atlas/storage';
@@ -249,6 +254,7 @@ export function RoutePanel({
   onSaveTrack,
   garmin,
   onOpenGarminSettings,
+  tollVehicle,
 }: {
   route: RoutePlanner;
   /** Public transport for the same plan — a travel mode beside the road profiles. */
@@ -284,6 +290,8 @@ export function RoutePanel({
   ) => Promise<boolean>;
   garmin: GarminState;
   onOpenGarminSettings: () => void;
+  /** How toll stations charge the saved vehicle — prices the selected path. */
+  tollVehicle: TollVehicle;
 }) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
@@ -320,6 +328,8 @@ export function RoutePanel({
     () => routeSurfaceBreakdown(path?.enrichment, path?.distanceM ?? 0),
     [path],
   );
+  const tolls = useTollEstimate(path, route.profile, tollVehicle);
+  const tollLabel = tollSummaryLabel(tolls);
   const transitMode = transit.enabled;
   // Trip times sit under the mode icons only for a point-to-point plan, where
   // comparing modes makes sense; a loop or a single stop has nothing to compare.
@@ -1056,6 +1066,32 @@ export function RoutePanel({
                   ? '.'
                   : ' — there is no land route. Check sailing times, or try public transport.'}
               </div>
+            )}
+            {/* What the toll roads on this path cost, priced for the saved
+              vehicle. The total leads; the assumptions it rests on and the
+              station-by-station charges are one tap away, because a figure
+              that cannot be checked is a figure nobody should trust.
+              `avoidTolls` is only a preference — the urban rings cannot be
+              avoided — so this is what makes that choice legible. */}
+            {tolls && tollLabel && (
+              <details className="route-tolls" data-testid="route-tolls">
+                <summary>{tollLabel}</summary>
+                <p className="route-tolls-assumptions">{tollAssumptionsLabel(tolls)}</p>
+                <ul>
+                  {tolls.charges.map((charge, i) => (
+                    <li key={`${charge.atM}-${i}`}>
+                      <span>{charge.name}</span>
+                      <span>{tollChargeLabel(charge)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" className="link-button" onClick={onOpenVehicleSettings}>
+                  Change vehicle
+                </button>
+              </details>
+            )}
+            {tolls && !tollLabel && route.preferences.avoidTolls && (
+              <div className="route-tolls-none">No toll stations on this route.</div>
             )}
             {surfaces.length > 0 && (
               <div className="surface-breakdown" aria-label="Route surfaces">

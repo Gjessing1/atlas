@@ -262,6 +262,10 @@ export const OVERLAY_PROBES: Record<string, LayerProbe> = {
   // each register still parses into points (and warns on any that yields
   // none); a floor well under the total, since rest areas open and close.
   'public-toilets': { kind: 'count', minFeatures: 500 },
+  // NVDB 591: ~4720 restrictions with a height, more markers once long ones
+  // get one at each end (2026-11-29). The floor sits above the API's 800-row
+  // page, so a reader that stops after one page fails the probe.
+  'height-restrictions': { kind: 'count', minFeatures: 3000 },
 };
 
 /** ArcGIS answers errors with HTTP 200 and an `error` object — unwrap both. */

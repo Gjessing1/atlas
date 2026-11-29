@@ -1,6 +1,7 @@
 import type { LatLng } from '@atlas/core';
 import { computeTrackStats } from '@atlas/gpx';
 
+import type { RouteTollTransport } from './client.js';
 import { enrichRoute } from './enrich.js';
 import type { RoutePath, RouteQuery, RouteResult, RoutingProfile } from './model.js';
 import type { ValhallaTransport } from './provider.js';
@@ -58,17 +59,30 @@ export async function enrichPlannedPath(
   };
 }
 
-/** Enrich every selectable path in one detailed planner result. */
+/**
+ * Enrich every selectable path in one detailed planner result. Driving paths
+ * also learn which toll stations they pass when a toll transport is given; a
+ * failed toll lookup leaves `tolls` absent ("not checked"), never `[]`.
+ */
 export async function enrichPlannedResult(
   result: RouteResult,
   query: RouteQuery,
   trace: ValhallaTransport,
   elevations: RouteElevationTransport,
   signal?: AbortSignal,
+  tolls?: RouteTollTransport,
 ): Promise<RouteResult> {
   return {
     paths: await Promise.all(
-      result.paths.map((path) => enrichPlannedPath(path, query.profile, trace, elevations, signal)),
+      result.paths.map(async (path) => {
+        const [enriched, passages] = await Promise.all([
+          enrichPlannedPath(path, query.profile, trace, elevations, signal),
+          tolls && query.profile === 'car'
+            ? tolls(path.points, signal).catch(() => undefined)
+            : Promise.resolve(undefined),
+        ]);
+        return passages ? { ...enriched, tolls: passages } : enriched;
+      }),
     ),
   };
 }

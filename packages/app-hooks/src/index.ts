@@ -83,6 +83,7 @@ export {
   type VehicleProfileController,
   type VehicleProfileSettings,
 } from './useVehicleProfile.js';
+export { useTollEstimate } from './useTollEstimate.js';
 export {
   useNavPrefs,
   type NavFollowMode,

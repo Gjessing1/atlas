@@ -95,7 +95,7 @@ const SECTION_SAMPLE_SPACING_M = 400;
 const SECTION_MEMBER_MARGIN_M = 200;
 
 /** Cumulative distance (m) at each point (`[0]` is always 0). */
-function cumulative(points: LatLng[]): number[] {
+export function cumulative(points: LatLng[]): number[] {
   const cum = new Array<number>(points.length).fill(0);
   for (let i = 1; i < points.length; i++) {
     cum[i] = cum[i - 1]! + haversineM(points[i - 1]!, points[i]!);
@@ -111,7 +111,7 @@ function scaleAt(lat: number): { mx: number; my: number } {
 }
 
 /** Smallest signed angle (deg, −180..180]) equivalent to `d`. */
-function wrapDeg(d: number): number {
+export function wrapDeg(d: number): number {
   const w = ((d % 360) + 540) % 360;
   return w - 180 === -180 ? 180 : w - 180;
 }
@@ -124,7 +124,7 @@ function bearingDeg(a: LatLng, b: LatLng): number {
   return (Math.atan2(x, y) * (180 / Math.PI) + 360) % 360;
 }
 
-interface RouteProjection {
+export interface RouteProjection {
   /** Distance (m) along the route of the nearest point. */
   alongM: number;
   /** Distance (m) from the query point to that nearest point. */
@@ -136,7 +136,11 @@ interface RouteProjection {
  * along-route distance. Linear in route length with a cheap bbox prefilter per
  * segment — camera counts are tiny (hundreds nationally), so no grid is needed.
  */
-function projectOntoRoute(p: LatLng, points: LatLng[], cum: number[]): RouteProjection | null {
+export function projectOntoRoute(
+  p: LatLng,
+  points: LatLng[],
+  cum: number[],
+): RouteProjection | null {
   if (points.length < 2) return null;
   const { mx, my } = scaleAt(p.lat);
   // Prefilter box: anything farther than ~1 km can never be a camera match.
@@ -197,7 +201,7 @@ function pointAlong(points: LatLng[], cum: number[], m: number): LatLng {
  * The route's travel bearing at `alongM`, from a short chord centred on the
  * position — one raw segment's bearing jitters on dense polylines.
  */
-function routeBearingAt(points: LatLng[], cum: number[], alongM: number): number | null {
+export function routeBearingAt(points: LatLng[], cum: number[], alongM: number): number | null {
   const total = cum[cum.length - 1] ?? 0;
   if (total <= 0) return null;
   const half = 15;

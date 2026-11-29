@@ -41,6 +41,7 @@ export * from './share.js';
 export * from './stands.js';
 export * from './terrain.js';
 export * from './toilets.js';
+export * from './heightRestrictions.js';
 export * from './wiki-language.js';
 
 export {

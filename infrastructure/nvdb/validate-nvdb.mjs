@@ -18,6 +18,8 @@ const tables = [
   ['camera_point', 'camera_point_rtree', 100],
   ['camera_section', 'camera_section_rtree', 10],
   ['variable_speed_segment', 'variable_speed_rtree', 40],
+  // 431 priced stations on 2026-11-29; a drop below this is a broken import.
+  ['toll_station', 'toll_station_rtree', 300],
 ];
 
 const hasTable = (db, name) =>

@@ -4,6 +4,8 @@ import type { RouteCameras } from './cameras.js';
 import type { RoutePath, RouteQuery, RouteResult } from './model.js';
 import type { SpeedLimitOverride } from './nvdb.js';
 import type { LaneOverride } from './nvdbLanes.js';
+import type { RouteTollPassage } from './tolls.js';
+import type { VehicleRegistryRecord } from './vehicleRegistry.js';
 import type { ValhallaTransport } from './provider.js';
 import type { RouteElevationTransport } from './planning.js';
 import { buildValhallaRequest, parseValhallaResponse } from './valhalla.js';
@@ -86,6 +88,71 @@ export function httpNvdbCameras(opts: FetchRouteOptions = {}): NvdbCameraTranspo
     if (!res.ok) throw new RoutingError(`nvdb cameras failed (HTTP ${res.status})`);
     const json = (await res.json()) as { cameras?: RouteCameras };
     return json.cameras ?? { points: [], sections: [] };
+  };
+}
+
+/**
+ * Ask which NVDB toll stations a route drives through. Same contract as the
+ * camera transport: no dataset, or a route outside Norway, answers `[]`.
+ */
+export type RouteTollTransport = (
+  points: LatLng[],
+  signal?: AbortSignal,
+) => Promise<RouteTollPassage[]>;
+
+/** {@link RouteTollTransport} backed by the backend's `/api/route/tolls`. */
+export function httpRouteTolls(opts: FetchRouteOptions = {}): RouteTollTransport {
+  return async (points, signal) => {
+    const doFetch = opts.fetchImpl ?? fetch;
+    const res = await doFetch(`${opts.baseUrl ?? ''}/api/route/tolls`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ points: points.map(({ lat, lng }) => ({ lat, lng })) }),
+      signal: signal ?? opts.signal,
+    });
+    if (!res.ok) throw new RoutingError(`route tolls failed (HTTP ${res.status})`);
+    const json = (await res.json()) as { passages?: RouteTollPassage[] };
+    return Array.isArray(json.passages) ? json.passages : [];
+  };
+}
+
+export type VehicleLookupResult =
+  { ok: true; vehicle: VehicleRegistryRecord } | { ok: false; message: string };
+
+/**
+ * Look a Norwegian registration number up through the backend's
+ * `/api/vehicle/lookup`. Never throws: every failure comes back as a sentence
+ * the Settings form can show as it is.
+ */
+export async function lookupVehicleRegistry(
+  plate: string,
+  opts: FetchRouteOptions = {},
+): Promise<VehicleLookupResult> {
+  const doFetch = opts.fetchImpl ?? fetch;
+  let res: Response;
+  try {
+    res = await doFetch(
+      `${opts.baseUrl ?? ''}/api/vehicle/lookup?plate=${encodeURIComponent(plate)}`,
+      { signal: opts.signal },
+    );
+  } catch {
+    return { ok: false, message: 'Couldn’t reach the vehicle register. Check the connection.' };
+  }
+  if (res.ok) {
+    const json = (await res.json().catch(() => null)) as { vehicle?: VehicleRegistryRecord } | null;
+    return json?.vehicle
+      ? { ok: true, vehicle: json.vehicle }
+      : { ok: false, message: 'The vehicle register sent an answer Atlas could not read.' };
+  }
+  const message: Record<number, string> = {
+    400: 'That isn’t a Norwegian registration number.',
+    404: 'No vehicle is registered with that number.',
+    429: 'Today’s vehicle lookups are used up. Try again tomorrow, or type the figures.',
+    503: 'Vehicle lookup isn’t available right now. Type the figures instead.',
+  };
+  return {
+    ok: false,
+    message: message[res.status] ?? 'The vehicle register isn’t answering. Try again later.',
   };
 }
 

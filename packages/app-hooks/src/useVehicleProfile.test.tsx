@@ -68,4 +68,31 @@ describe('useVehicleProfile', () => {
     expect(result.current.vehicle).toBeNull();
     expect(settings.values['route.vehicle']).toBe('');
   });
+
+  it('keeps the toll vehicle separate, so an EV gets no routing profile', async () => {
+    const settings = makeSettings();
+    const { result } = renderHook(() => useVehicleProfile(settings));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.tollVehicle).toEqual({ size: 'small', fuel: 'fossil', autopass: true });
+    act(() => result.current.setTollVehicle({ size: 'small', fuel: 'electric', autopass: true }));
+    expect(result.current.vehicle).toBeNull();
+    expect(JSON.parse(settings.values['route.tollVehicle'] ?? '{}')).toEqual({
+      size: 'small',
+      fuel: 'electric',
+      autopass: true,
+    });
+  });
+
+  it('restores a saved toll vehicle and survives a corrupt one', async () => {
+    const saved = makeSettings({
+      'route.tollVehicle': '{"size":"large","fuel":"fossil","autopass":false}',
+    });
+    const { result } = renderHook(() => useVehicleProfile(saved));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.tollVehicle).toEqual({ size: 'large', fuel: 'fossil', autopass: false });
+    const corrupt = makeSettings({ 'route.tollVehicle': 'nope' });
+    const second = renderHook(() => useVehicleProfile(corrupt));
+    await waitFor(() => expect(second.result.current.loaded).toBe(true));
+    expect(second.result.current.tollVehicle.size).toBe('small');
+  });
 });
