@@ -351,6 +351,15 @@ before that destination. Also:
   nothing. The data was intact both times. `waitForSettled(id)` waits for a node's bounds to hold
   still across two reads. Use it after any handle tap that a tap inside the sheet follows.
   `openCollectionsAtRoot` also asserts the top level (`collections-back` absent).
+- **Anything the live backend fills in asynchronously must be polled, never read once.** On
+  2026-11-29 (v0.282.0) two worker runs of one APK failed before the fixture, each on a correct
+  app. First, `configureFixtureServer` tapped `server-origin` just as System's live status block
+  finished loading: the block (one degraded source) landed above the field, the tap hit **Show
+  other 75 data sources**, and the expanded list put the field out of reach. Second, the startup
+  `expectIds` read `layer-quick-toggle` once, before the overlay catalog had arrived; the
+  failure's own `window.xml` had the button. Both steps now wait (status loaded and settled; all
+  startup ids present). The warm reader's 0.4 s reads are what expose these, so a new check of
+  live-backend UI needs `waitFor`, not one `hierarchy()`.
 - **Something else can hold the fixture server's port open.** On 2026-11-01 a finished worker run
   sat in `run-regression.sh`'s cleanup for minutes: VS Code Remote's automatic port forwarding had
   a dozen connections open to 127.0.0.1:3199 (`ss -tnp | grep 3199` names the holder), and

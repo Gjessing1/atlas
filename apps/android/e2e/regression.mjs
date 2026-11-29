@@ -709,6 +709,17 @@ async function configureFixtureServer() {
   await tapAfterScroll('settings-open-system', 'settings-sheet');
   // System now starts with the frequent update action and any unhealthy
   // sources. Server is below them; scroll inside the sheet to reach its field.
+  // Let the live status finish loading first: its "Needs attention" block
+  // lands above the field, and on 2026-11-29 it arrived between the read and
+  // the tap, so the tap hit "Show other 75 data sources" and the expanded list
+  // pushed the field out of reach.
+  await waitFor(
+    'the system status to finish loading',
+    hierarchy,
+    (value) => Boolean(nodeForId(value, 'status-check')) && !value.includes('text="Loading…"'),
+    30_000,
+  );
+  await waitForSettled('status-check');
   await tapAfterScroll('server-origin', 'settings-sheet');
   await replaceText('server-origin', FIXTURE_ORIGIN);
   // The keyboard can clip Save behind the sheet's sticky Back button.
@@ -1342,8 +1353,18 @@ async function main() {
   command(['emu', 'geo', 'fix', String(ORIGIN_LNG), String(ORIGIN_LAT)]);
 
   shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`);
-  let xml = await waitForAppReady();
-  expectIds(xml, ['search-open', 'map-profile-toggle', 'layer-quick-toggle', 'locate']);
+  await waitForAppReady();
+  // Polled, not read once: `layer-quick-toggle` renders only after the live
+  // overlay catalog has loaded, and the worker's warm reader (0.4 s a read)
+  // reached this line before it on 2026-11-29 — the next dump had the button.
+  const startupIds = ['search-open', 'map-profile-toggle', 'layer-quick-toggle', 'locate'];
+  let xml = await waitFor(
+    'the startup map controls, the layer catalog included',
+    hierarchy,
+    (value) => startupIds.every((id) => nodeForId(value, id)),
+    30_000,
+  );
+  expectIds(xml, startupIds);
 
   console.log('Android regression: geo: hand-off from another app');
   await verifyGeoHandOff();
