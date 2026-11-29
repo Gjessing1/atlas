@@ -185,8 +185,10 @@ echo "Android regression backend: local ($(hostname))"
 swap_used_mb="$(free -m | awk '$1 == "Swap:" { print $3 }')"
 available_mb="$(free -m | awk '$1 == "Mem:" { print $7 }')"
 if [[ "${swap_used_mb:-0}" -ge 1024 ]]; then
-  if "$adb" devices | awk 'NR > 1 && $2 == "device" { found=1 } END { exit !found }'; then
-    echo "swap is ${swap_used_mb} MB used while an Android device is running; stop it before regression" >&2
+  # Emulators only: a phone on wireless adb holds no host RAM, and counting it
+  # blocked a run on 2026-11-29 for no reason.
+  if "$adb" devices | awk 'NR > 1 && $2 == "device" && $1 ~ /^emulator-/ { found=1 } END { exit !found }'; then
+    echo "swap is ${swap_used_mb} MB used while an Android emulator is running; stop it before regression" >&2
     exit 1
   fi
   if [[ "${available_mb:-0}" -lt "$((swap_used_mb + 2048))" ]]; then
@@ -205,10 +207,39 @@ if [[ "${swap_used_mb:-0}" -ge 1024 ]]; then
   fi
 fi
 
-if ! "$adb" devices | awk 'NR > 1 && $2 == "device" { found=1 } END { exit !found }'; then
+# Every adb call from here on — this script's, regression.mjs's and the cleanup's
+# `emu kill` — goes to the atlas_test emulator by serial. Unpinned, a second
+# device fails each of them with "more than one device/emulator": on 2026-11-29
+# a phone on wireless debugging reconnected itself over mDNS 20 minutes into a
+# run, failed it at a window read, and the cleanup's `emu kill` then failed too,
+# leaving the script waiting on an emulator nobody stopped.
+atlas_serial() {
+  local serial
+  for serial in $("$adb" devices | awk 'NR > 1 && $2 == "device" && $1 ~ /^emulator-/ { print $1 }'); do
+    if [[ "$("$adb" -s "$serial" emu avd name 2>/dev/null | head -1 | tr -d '\r')" == "atlas_test" ]]; then
+      echo "$serial"
+      return 0
+    fi
+  done
+  return 1
+}
+
+serial="$(atlas_serial || true)"
+if [[ -z "$serial" ]]; then
   "$app_dir/e2e/start-emulator.sh" >"$emulator_log" 2>&1 &
   emulator_pid=$!
+  for _ in $(seq 1 180); do
+    serial="$(atlas_serial || true)"
+    [[ -n "$serial" ]] && break
+    sleep 1
+  done
 fi
+if [[ -z "$serial" ]]; then
+  echo "the atlas_test emulator did not come up on adb" >&2
+  exit 1
+fi
+export ANDROID_SERIAL="$serial"
+echo "Android regression device: $ANDROID_SERIAL"
 
 "$adb" wait-for-device
 for _ in $(seq 1 120); do

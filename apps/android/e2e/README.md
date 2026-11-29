@@ -126,6 +126,13 @@ before on the same code.
   cached `alpine:3` image in a short-lived privileged Docker container as a fallback. It does
   not pull an image during a release. If the image is absent or RAM is insufficient, it stops
   before the emulator starts and says what to fix.
+- **A phone on wireless debugging reconnects by itself, mid-run.** On 2026-11-29 an S24 that had
+  been `adb disconnect`ed came back over mDNS ~20 min into a local run. Every unpinned adb call
+  then failed with `more than one device/emulator` (the run died at a window read in
+  `createFolderAndReadPlace`, a correct app), and the cleanup's `emu kill` failed the same way, so
+  the script hung waiting on the emulator. `run-regression.sh` now finds the `atlas_test`
+  emulator's serial and exports `ANDROID_SERIAL` before boot completes, so other devices can stay
+  connected. The swap guard counts emulators only, since a phone holds no host RAM.
 - **"An Android device is running" can be another project's emulator.** On 2026-10-30 a
   `glance_s24u` AVD left up for 21 h (`adb devices` → `emulator-5554`) blocked the swap clear with
   3.7 GB of swap used and 19 GB free. Ask before stopping it (`adb -s emulator-5554 emu kill`);
