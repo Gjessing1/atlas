@@ -10,8 +10,8 @@ import { osloClock } from './nvdbVariable.js';
  * Why not Vegvesen's own route planner, which returns a toll total: it prices
  * the route *it* plans, not ours, and it adds up every station it passes —
  * Oslo→Drammen on 2026-11-29 came back as 124 kr, while two of its three
- * stations share a one-hour group and the charge is 82 kr. It also takes no
- * vehicle class or fuel. NVDB carries the same rates the planner does
+ * stations share a one-hour group, so one of them is free (84 kr on Atlas's
+ * route). It also takes no vehicle class or fuel. NVDB carries the same rates the planner does
  * (identical station ids and figures), so pricing them here costs nothing in
  * accuracy and gains the hour rule, rush hours and the vehicle.
  *
