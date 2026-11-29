@@ -20,6 +20,7 @@ export * from './geolink.js';
 export * from './inatur.js';
 export * from './layers.js';
 export * from './maphash.js';
+export * from './map-images.js';
 export * from './layer-glyphs.js';
 export * from './map-order.js';
 export * from './measure.js';

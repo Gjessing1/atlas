@@ -230,3 +230,130 @@ export function coverageIntersectsTile(
   }
   return true;
 }
+
+/**
+ * A region's coverage as rows of XYZ tiles at one zoom — the compact form an
+ * offline pack's manifest carries, so a phone can ask "does my pack actually
+ * hold this place?" without the polygon.
+ *
+ * Region packs are cut to a *rectangle*, but the masters follow the real
+ * border: inside an Østlandet pack's box, Värmland is tiles with nothing but
+ * the sea in them (or no tiles at all). Before this, a pack claimed its whole
+ * rectangle and the map drew those cells blank; with it, the phone treats them
+ * as a cache miss and streams instead whenever it can.
+ *
+ * Each row is `[y, x0, x1, x2, x3, …]`: inclusive `x` ranges, ascending, for
+ * tile row `y`. Rows are ascending by `y`; rows with no covered tile are left
+ * out. At z12 a tile is ~5 km across in southern Norway — fine enough that the
+ * border is followed, coarse enough that a whole region is a few hundred
+ * numbers.
+ */
+export interface TileCoverage {
+  z: number;
+  rows: number[][];
+}
+
+/** The zoom packs record coverage at. */
+export const PACK_COVERAGE_ZOOM = 12;
+
+/** The XYZ tile holding `point` at zoom `z`, clamped to the Web Mercator grid. */
+export function tileAt(point: LatLng, z: number): { x: number; y: number } {
+  const n = 2 ** z;
+  const lat = Math.max(-85.05112878, Math.min(85.05112878, point.lat));
+  const rad = (lat * Math.PI) / 180;
+  const x = Math.floor(((point.lng + 180) / 360) * n);
+  const y = Math.floor(((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * n);
+  return { x: Math.max(0, Math.min(n - 1, x)), y: Math.max(0, Math.min(n - 1, y)) };
+}
+
+/** The tile ranges spanned by a bbox at zoom `z` (y grows southwards). */
+function tileSpan(box: BBox, z: number): { x0: number; x1: number; y0: number; y1: number } {
+  const nw = tileAt({ lat: box.ne.lat, lng: box.sw.lng }, z);
+  const se = tileAt({ lat: box.sw.lat, lng: box.ne.lng }, z);
+  return { x0: nw.x, x1: se.x, y0: nw.y, y1: se.y };
+}
+
+/**
+ * Every tile of `box` that the region polygon touches, as {@link TileCoverage}.
+ * Uses {@link coverageIntersectsTile}, so a pack and the server's tile route
+ * agree on which border tiles are the region's.
+ */
+export function tileCoverageFromPolygon(
+  polygon: CoveragePolygon,
+  box: BBox,
+  z: number = PACK_COVERAGE_ZOOM,
+): TileCoverage {
+  const { x0, x1, y0, y1 } = tileSpan(box, z);
+  const rows: number[][] = [];
+  for (let y = y0; y <= y1; y++) {
+    const row: number[] = [y];
+    let start: number | null = null;
+    for (let x = x0; x <= x1 + 1; x++) {
+      const covered = x <= x1 && coverageIntersectsTile(polygon, z, x, y);
+      if (covered && start === null) start = x;
+      if (!covered && start !== null) {
+        row.push(start, x - 1);
+        start = null;
+      }
+    }
+    if (row.length > 1) rows.push(row);
+  }
+  return { z, rows };
+}
+
+/** Whether the coverage holds the tile under `point`. */
+export function tileCoverageContains(coverage: TileCoverage, point: LatLng): boolean {
+  const { x, y } = tileAt(point, coverage.z);
+  // Rows are few (hundreds), so a scan is simpler than a search and as fast.
+  const row = coverage.rows.find((r) => r[0] === y);
+  if (!row) return false;
+  for (let i = 1; i + 1 < row.length; i += 2) {
+    if (x >= row[i]! && x <= row[i + 1]!) return true;
+  }
+  return false;
+}
+
+/**
+ * The part of a coverage inside `box` — a custom pack re-cut from a published
+ * one keeps the published pack's knowledge of the border.
+ */
+export function clipTileCoverage(coverage: TileCoverage, box: BBox): TileCoverage {
+  const { x0, x1, y0, y1 } = tileSpan(box, coverage.z);
+  const rows: number[][] = [];
+  for (const row of coverage.rows) {
+    const y = row[0]!;
+    if (y < y0 || y > y1) continue;
+    const clipped: number[] = [y];
+    for (let i = 1; i + 1 < row.length; i += 2) {
+      const a = Math.max(row[i]!, x0);
+      const b = Math.min(row[i + 1]!, x1);
+      if (a <= b) clipped.push(a, b);
+    }
+    if (clipped.length > 1) rows.push(clipped);
+  }
+  return { z: coverage.z, rows };
+}
+
+/**
+ * Whether a value read from a manifest is a usable coverage. Anything else is
+ * treated as absent, which means "the bbox is the coverage" — the behaviour
+ * every pack had before coverage existed — never as "covers nothing".
+ */
+export function isTileCoverage(value: unknown): value is TileCoverage {
+  if (!value || typeof value !== 'object') return false;
+  const { z, rows } = value as { z?: unknown; rows?: unknown };
+  return (
+    typeof z === 'number' &&
+    Number.isInteger(z) &&
+    z >= 0 &&
+    z <= 22 &&
+    Array.isArray(rows) &&
+    rows.every(
+      (row) =>
+        Array.isArray(row) &&
+        row.length >= 3 &&
+        row.length % 2 === 1 &&
+        row.every((n) => typeof n === 'number' && Number.isInteger(n)),
+    )
+  );
+}

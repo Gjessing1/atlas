@@ -2,7 +2,13 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { RegionPackJob, RegionPackManifest } from '@atlas/core';
+import {
+  parsePolyFile,
+  tileCoverageContains,
+  tileCoverageFromPolygon,
+  type RegionPackJob,
+  type RegionPackManifest,
+} from '@atlas/core';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from './app.js';
@@ -22,12 +28,16 @@ async function fixture(): Promise<{
   await writeFile(path.join(dataDir, 'tiles', 'norway.pmtiles'), 'master');
   const baseDir = path.join(dataDir, 'packs', 'east');
   await mkdir(baseDir, { recursive: true });
+  const eastBox = { sw: { lat: 57.5, lng: 4 }, ne: { lat: 63, lng: 14 } };
+  // A border at 10.8°E, inside the custom selection: west of it is the region.
+  const region = parsePolyFile('r\n1\n 4 57.5\n 10.8 57.5\n 10.8 63\n 4 63\n 4 57.5\nEND\nEND\n')!;
   const manifest: RegionPackManifest = {
     id: 'east',
     name: 'Eastern Norway',
-    bbox: { sw: { lat: 57.5, lng: 4 }, ne: { lat: 63, lng: 14 } },
+    bbox: eastBox,
     version: 1,
     builtAt: 1,
+    coverage: tileCoverageFromPolygon(region, eastBox),
     files: {
       basemap: { path: 'basemap.pmtiles', bytes: 4 },
       search: { path: 'search.sqlite', bytes: 6 },
@@ -105,6 +115,12 @@ describe('custom offline-region jobs', () => {
     expect(job?.manifest?.downloadBase).toBe(`/region-jobs/files/${id}`);
     expect(job?.manifest?.custom).toBe(true);
     expect(job?.manifest?.files.routing?.bytes).toBe(7);
+    // The enclosing pack's border knowledge, cut to the custom box.
+    const coverage = job?.manifest?.coverage;
+    expect(coverage).toBeDefined();
+    expect(tileCoverageContains(coverage!, { lat: 59.9, lng: 10.6 })).toBe(true);
+    expect(tileCoverageContains(coverage!, { lat: 59.9, lng: 10.9 })).toBe(false);
+    expect(tileCoverageContains(coverage!, { lat: 61, lng: 6 })).toBe(false);
     // Every file carries a digest so the device can verify before swapping.
     const digestOf = (s: string) => createHash('sha256').update(s).digest('hex');
     expect(job?.manifest?.files.basemap?.sha256).toBe(digestOf('custom tiles'));

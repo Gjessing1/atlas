@@ -919,7 +919,7 @@ function TilesSection({ tiles }: { tiles: TileSource }) {
       <Text style={styles.muted}>
         {tiles.preferOnline
           ? 'Tiles come from the server; downloaded regions are used only when it is unreachable.'
-          : tiles.coveringPack
+          : tiles.coveringPack && tiles.packHasTiles
             ? `Drawing downloaded tiles from ${tiles.coveringPack.manifest.name}.`
             : 'Downloaded regions are used automatically wherever they cover the map.'}
       </Text>

@@ -16,13 +16,18 @@ import { hydrateServerOrigin, useServerOrigin } from '../serverOrigin';
  * whenever one covers the view, otherwise the server-hosted style, with the
  * public fallback style keeping the map usable bare. `preferOnline` (a Settings
  * switch, for a pack the user knows is stale) flips that round — but a pack
- * still takes over when the server can't be reached. `mapStyle` stays null (and
+ * still takes over when the server can't be reached. So does a view where the
+ * pack's rectangle reaches past its region (`packHasTiles` false): those cells
+ * are a cache miss, streamed when the server answers and drawn from the pack's
+ * blank tiles only when nothing else can draw them. `mapStyle` stays null (and
  * `originReady` false) until the persisted server override has been loaded, so
  * the first health check / style fetch already targets the configured server.
  */
 export function useMapStyle(
   storage: AtlasStorage | null,
   offlinePack: LocalPack | undefined,
+  /** Whether `offlinePack` holds the region under the view, not just its rectangle. */
+  packHasTiles: boolean,
   preferOnline: boolean,
   appearance: MapAppearance,
   /** Called once the server origin is ready and on origin changes (pack refresh). */
@@ -48,7 +53,9 @@ export function useMapStyle(
     onOriginLive();
   }, [originReady, serverOrigin, onOriginLive]);
 
-  const useOffline = Boolean((!preferOnline || serverUp === false) && offlinePack && template);
+  const useOffline = Boolean(
+    (serverUp === false || (!preferOnline && packHasTiles)) && offlinePack && template,
+  );
   const mapStyle = useMemo(() => {
     if (useOffline && offlinePack && template)
       return buildOfflineStyle(

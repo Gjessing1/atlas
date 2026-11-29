@@ -314,6 +314,78 @@ layers:
             value: drinking_water
           - key: name
 
+      # --- Shooting ranges ---------------------------------------------------
+      # Where a hunter sights in a rifle before the season, and where a walker
+      # should expect gunfire. OpenMapTiles keeps the pitch as a plain landuse
+      # fill but drops `sport`, so a range cannot be told from a football pitch
+      # on the basemap. Measured 2026-11-29 in the Norway extract: ~430 features
+      # with `sport=shooting` (on a pitch, a sports centre or alone) plus a
+      # handful of `leisure=shooting_ground`. A range is often mapped as a
+      # sports-centre outline around several shooting pitches; each draws its
+      # own icon and symbol collision keeps the cluster readable.
+      - source: osm
+        geometry: point
+        min_zoom: 12
+        include_when:
+          sport: [shooting, shooting_range]
+          leisure: [shooting_ground]
+        attributes:
+          - key: class
+            value: shooting_range
+          - key: name
+      - source: osm
+        geometry: polygon_centroid
+        min_zoom: 12
+        include_when:
+          sport: [shooting, shooting_range]
+          leisure: [shooting_ground]
+        attributes:
+          - key: class
+            value: shooting_range
+          - key: name
+
+      # --- Field cartography areas -------------------------------------------
+      # Polygons, unlike everything above. They share the `outdoor` layer, so
+      # every point layer a client draws from it filters on geometry type, and
+      # every area layer on `class`.
+      #
+      # Clear-cuts. Open ground inside the forest is where game feeds and where
+      # a shot has a sightline, and the edge of a clear-cut is where animals
+      # move — none of which the basemap can show, because OpenMapTiles has no
+      # landcover class for felling. Norway tags it three ways; measured
+      # 2026-11-29: `man_made=clearcut` ~1 800 (ways + relations),
+      # `landuse=logging` ~340, `natural=clearcut` none yet but a documented
+      # spelling.
+      - source: osm
+        geometry: polygon
+        min_zoom: 12
+        include_when:
+          man_made: [clearcut]
+          landuse: [logging]
+          natural: [clearcut]
+        attributes:
+          - key: class
+            value: clearcut
+
+      # Forest by leaf type. The basemap's `wood` class is one undifferentiated
+      # green, but dense conifer and open deciduous forest are different places
+      # to stalk or to walk through. Only ~5 % of Norway's wood polygons carry
+      # `leaf_type` (7 077 of 152 480, measured 2026-11-29), so this is a
+      # supplement drawn over the basemap's wood where OSM knows, never a
+      # replacement: an untagged forest stays the basemap's plain green.
+      - source: osm
+        geometry: polygon
+        min_zoom: 12
+        include_when:
+          __all__:
+            - natural: [wood]
+              landuse: [forest]
+            - leaf_type: [needleleaved, broadleaved, mixed]
+        attributes:
+          - key: class
+            value: forest
+          - key: leaf_type
+
 examples:
   - name: Named hill supplements the basemap
     input:
@@ -336,4 +408,52 @@ examples:
       source: osm
       geometry: point
       tags: { amenity: bench, name: View bench }
+    output: []
+  - name: A shooting pitch is a shooting range
+    input:
+      source: osm
+      geometry: point
+      tags: { leisure: pitch, sport: shooting, name: Løvenskiold skytebane }
+    output:
+      - layer: outdoor
+        geometry: point
+        min_zoom: 12
+        tags: { class: shooting_range, name: Løvenskiold skytebane }
+  - name: A football pitch is not a shooting range
+    input:
+      source: osm
+      geometry: point
+      tags: { leisure: pitch, sport: soccer }
+    output: []
+  - name: A clear-cut is an area
+    input:
+      source: osm
+      geometry: polygon
+      tags: { man_made: clearcut }
+    output:
+      - layer: outdoor
+        geometry: polygon
+        min_zoom: 12
+        tags: { class: clearcut }
+  - name: A conifer forest keeps its leaf type
+    input:
+      source: osm
+      geometry: polygon
+      tags: { natural: wood, leaf_type: needleleaved }
+    output:
+      - layer: outdoor
+        geometry: polygon
+        min_zoom: 12
+        tags: { class: forest, leaf_type: needleleaved }
+  - name: A forest without a leaf type stays the basemap's
+    input:
+      source: osm
+      geometry: polygon
+      tags: { landuse: forest }
+    output: []
+  - name: A leaf type on something that is not a forest is ignored
+    input:
+      source: osm
+      geometry: point
+      tags: { natural: tree, leaf_type: broadleaved }
     output: []

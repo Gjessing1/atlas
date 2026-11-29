@@ -1,3 +1,4 @@
+import { ATLAS_IMAGES } from './map-images.js';
 import type { PoiCategoryId } from './poi.js';
 import { baseProfileId, canonicalProfileId } from './profiles.js';
 
@@ -604,6 +605,16 @@ const OUTDOOR_POI_CLASSES = [
 ];
 
 /**
+ * Overlay classes only the field profiles (Hike, Fish & Hunt) draw. A shooting
+ * range is where a hunter sights in a rifle before the season and where a
+ * walker should expect gunfire — and noise on a map of caves and wrecks, which
+ * is why Curiosities, the third outdoor-POI profile, leaves it out. Not part of
+ * any POI category: narrowing the map to "cabins" or "parking" hides it, like
+ * every other unlisted class.
+ */
+const FIELD_POI_CLASSES = ['shooting_range'];
+
+/**
  * A cabin you must bring your own food to, versus one with a warden.
  *
  * This is the distinction the cabin styling could not draw at all while `wilderness_hut` was
@@ -651,6 +662,9 @@ const OUTDOOR_ICON_IMAGE = [
   // the outdoor archive reveals it while the route is still being planned.
   'parking',
   'parking',
+  // The sheet has no target; this one is drawn by Atlas (map-images.ts).
+  'shooting_range',
+  ATLAS_IMAGES.shootingRange,
   // Unreachable — the layer filter admits only the classes above — but MapLibre
   // requires a default, and a real sprite name keeps it from ever warning.
   'attraction',
@@ -1113,6 +1127,8 @@ function outdoorPoiLayer(
   dark: boolean,
   outdoor: boolean,
   categories: readonly PoiCategoryId[],
+  /** Hike and Fish & Hunt also draw shooting ranges (`FIELD_POI_CLASSES`). */
+  field = false,
 ): StyleLayer {
   const layer = JSON.parse(JSON.stringify(template)) as StyleLayer;
   layer.id = OUTDOOR_POI_LAYER_ID;
@@ -1146,7 +1162,10 @@ function outdoorPoiLayer(
     // `subclass`, because its classes are far too broad (`lodging` is mostly
     // hotels, `attraction` mostly not a viewpoint).
     outdoor
-      ? matchesAny('class', OUTDOOR_POI_CLASSES)
+      ? matchesAny(
+          'class',
+          field ? [...OUTDOOR_POI_CLASSES, ...FIELD_POI_CLASSES] : OUTDOOR_POI_CLASSES,
+        )
       : matchesAny('subclass', OUTDOOR_POI_SUBCLASSES),
     ...(category ? [category] : []),
   ];
@@ -1156,6 +1175,169 @@ function outdoorPoiLayer(
   paint(layer, 'text-opacity', 1);
   paint(layer, 'icon-opacity', 1);
   return layer;
+}
+
+/**
+ * Myr — bog and marsh — as a tuft pattern over a wet-ground colour, in the
+ * field profiles.
+ *
+ * Wet ground decides a route on foot as surely as a river does, and a colour
+ * alone does not say "wet": at a glance it is one more pale green. Liberty's
+ * own answer is an opaque beige sprite tile that ignores Atlas's palette and
+ * has to be stripped in the dark theme, so here the base layer becomes a flat
+ * colour (revealed from z10, where planning happens) and a transparent tuft
+ * pattern drawn by Atlas (map-images.ts) is laid over it from z12, fading in
+ * as the tufts become legible. Norway's tagged wetland is ~99 % `wetland=bog`; the
+ * basemap folds every kind into one class, and one sign covers them all.
+ */
+function tuneMarsh(
+  layer: StyleLayer,
+  dark: boolean,
+  clones: { layer: StyleLayer; baseId: string }[],
+): void {
+  delete layer.paint?.['fill-pattern'];
+  paint(layer, 'fill-color', dark ? '#293b3d' : '#d3e2dc');
+  paint(layer, 'fill-opacity', dark ? 0.72 : 0.75);
+  layer.minzoom = Math.min(layer.minzoom ?? 10, 10);
+  const tufts: StyleLayer = {
+    id: `atlas-${layer.id}-tufts`,
+    type: 'fill',
+    source: layer.source,
+    'source-layer': layer['source-layer'],
+    ...(layer.filter === undefined ? {} : { filter: layer.filter }),
+    minzoom: 12,
+    paint: {
+      'fill-pattern': dark ? ATLAS_IMAGES.marshDark : ATLAS_IMAGES.marshLight,
+      'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.55, 14, 1],
+    },
+  };
+  clones.push({ layer: tufts, baseId: layer.id });
+}
+
+/**
+ * Forest structure for the field profiles, bottom to top: OSM leaf type where
+ * mapped, the forest edge, and clear-cuts with their own edge.
+ *
+ * Edges are what dictate animal movement and a shot's sightline, so they get a
+ * line of their own from z13 — off the basemap's `wood` polygons, which every
+ * client already has. Leaf type and clear-cuts come from the outdoor overlay
+ * (OpenMapTiles carries neither), so they appear only where it is bound; with
+ * no archive the edge alone still draws. Leaf type is a tint *over* the
+ * basemap's wood, never a replacement: only ~5 % of Norway's forest polygons
+ * carry it, and an untagged forest must keep looking like forest.
+ */
+function forestLayers(wood: StyleLayer, dark: boolean, outdoor: boolean): StyleLayer[] {
+  const overlayArea = (cls: string) => [
+    'all',
+    ['match', ['geometry-type'], ['Polygon', 'MultiPolygon'], true, false],
+    ['==', ['get', 'class'], cls],
+  ];
+  const edge: StyleLayer = {
+    id: 'atlas-forest-edge',
+    type: 'line',
+    source: wood.source,
+    'source-layer': wood['source-layer'],
+    ...(wood.filter === undefined ? {} : { filter: wood.filter }),
+    minzoom: 13,
+    layout: { 'line-join': 'round' },
+    paint: {
+      'line-color': dark ? '#55775a' : '#7c9d70',
+      'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.5, 16, 1.1, 18, 1.6],
+      'line-opacity': 0.75,
+    },
+  };
+  if (!outdoor) return [edge];
+  const leafType: StyleLayer = {
+    id: 'atlas-forest-leaf-type',
+    type: 'fill',
+    source: OUTDOOR_SOURCE_ID,
+    'source-layer': OUTDOOR_SOURCE_LAYER,
+    filter: overlayArea('forest'),
+    minzoom: 12,
+    paint: {
+      'fill-antialias': false,
+      // Conifer darker and cooler (dense, dark under the canopy), deciduous
+      // lighter and warmer (open, light gets through), mixed between them.
+      'fill-color': [
+        'match',
+        ['get', 'leaf_type'],
+        'needleleaved',
+        dark ? '#203a2a' : '#8fb38c',
+        'broadleaved',
+        dark ? '#3a4d30' : '#d6e8b4',
+        dark ? '#2d4430' : '#b5d0a2',
+      ],
+      'fill-opacity': dark ? 0.6 : 0.5,
+    },
+  };
+  const clearcut: StyleLayer = {
+    id: 'atlas-clearcut',
+    type: 'fill',
+    source: OUTDOOR_SOURCE_ID,
+    'source-layer': OUTDOOR_SOURCE_LAYER,
+    filter: overlayArea('clearcut'),
+    minzoom: 12,
+    paint: {
+      // Open, pale ground inside the green: the opposite of the forest round it.
+      'fill-color': dark ? '#3b3a2b' : '#ece5c8',
+      'fill-opacity': 0.9,
+    },
+  };
+  const clearcutEdge: StyleLayer = {
+    id: 'atlas-clearcut-edge',
+    type: 'line',
+    source: OUTDOOR_SOURCE_ID,
+    'source-layer': OUTDOOR_SOURCE_LAYER,
+    filter: overlayArea('clearcut'),
+    minzoom: 13,
+    layout: { 'line-join': 'round' },
+    paint: {
+      'line-color': dark ? '#a8946a' : '#93804f',
+      'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.6, 16, 1.2],
+      'line-dasharray': [2.5, 1.5],
+      'line-opacity': 0.85,
+    },
+  };
+  return [leafType, edge, clearcut, clearcutEdge];
+}
+
+/**
+ * Which way the water runs: chevrons along rivers (z13) and streams (z14).
+ *
+ * The NVE river network cannot draw this (its WMS renders a `GraphicStroke`
+ * as a plain line), but OSM draws every waterway downstream and the basemap's
+ * `waterway` lines keep that direction — checked on Akerselva, Alna and
+ * Ljanselva, whose z14 segments all chain head-to-tail toward the fjord. A
+ * line-placed icon is aligned with the geometry's direction, and with
+ * `icon-keep-upright` off it is never flipped to read left-to-right, so the
+ * chevron points with the current. Drawn above the water fill, because a wide
+ * river's centreline runs under its own area polygon. Canals and ditches are
+ * left out: their flow is not what the line direction means.
+ */
+function flowArrowLayers(source: unknown, dark: boolean): StyleLayer[] {
+  const line = ['match', ['geometry-type'], ['LineString', 'MultiLineString'], true, false];
+  const notTunnel = ['!=', ['get', 'brunnel'], 'tunnel'];
+  const layer = (cls: string, minzoom: number, spacing: number): StyleLayer => ({
+    id: `atlas-waterway-flow-${cls}`,
+    type: 'symbol',
+    source,
+    'source-layer': 'waterway',
+    filter: ['all', line, ['==', ['get', 'class'], cls], notTunnel],
+    minzoom,
+    layout: {
+      'symbol-placement': 'line',
+      'symbol-spacing': spacing,
+      'icon-image': dark ? ATLAS_IMAGES.flowDark : ATLAS_IMAGES.flowLight,
+      'icon-rotation-alignment': 'map',
+      'icon-keep-upright': false,
+      // An arrow never displaces a label, and never hides because of one.
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+      'icon-size': ['interpolate', ['linear'], ['zoom'], minzoom, 0.75, 17, 1.1],
+    },
+    paint: { 'icon-opacity': 0.9 },
+  });
+  return [layer('river', 13, 140), layer('stream', 14, 180)];
 }
 
 /**
@@ -1313,12 +1495,34 @@ export function applyMapAppearance(template: string, appearance: MapAppearance):
   const transportationNameTemplate = style.layers.find(
     (l) => l['source-layer'] === 'transportation_name',
   );
+  // Flow arrows read the basemap's waterway lines but sit above the water
+  // fill (a wide river's centreline runs beneath its own area polygon).
+  const waterwayTemplate = style.layers.find(
+    (l) => l.type === 'line' && l['source-layer'] === 'waterway',
+  );
+  const flowAnchorId =
+    [...style.layers].reverse().find((l) => l.type === 'fill' && l['source-layer'] === 'water')
+      ?.id ??
+    [...style.layers].reverse().find((l) => l.type === 'line' && l['source-layer'] === 'waterway')
+      ?.id;
   const lastTransportationNameId = [...style.layers]
     .reverse()
     .find((l) => l['source-layer'] === 'transportation_name')?.id;
   for (const layer of style.layers) {
     tuneLightLayer(layer);
     if (dark) tuneDarkLayer(layer);
+
+    // Field cartography: wet ground, forest structure. Spliced in right above
+    // the basemap layer each one refines, so roads and labels stay on top.
+    if (wantsHikeCartography && layer.id === 'landcover_wetland') {
+      tuneMarsh(layer, dark, insertAfterBase);
+    }
+    if (wantsHikeCartography && layer.id === 'landcover_wood') {
+      // Reverse push: each splice lands directly above the same anchor.
+      for (const extra of forestLayers(layer, dark, useOutdoor).reverse()) {
+        insertAfterBase.push({ layer: extra, baseId: layer.id });
+      }
+    }
 
     // Liberty combines path+pedestrian and service+track. Colour expressions
     // keep the useful classes distinct without requiring a different tile schema.
@@ -1528,7 +1732,7 @@ export function applyMapAppearance(template: string, appearance: MapAppearance):
     }
     if (wantsOutdoorPoi) {
       insertAfterBase.push({
-        layer: outdoorPoiLayer(poiTemplate, dark, useOutdoor, poiCategories),
+        layer: outdoorPoiLayer(poiTemplate, dark, useOutdoor, poiCategories, wantsHikeCartography),
         baseId: lastPoiId,
       });
       // Between the icons and the barriers: the ring belongs to the cabin it
@@ -1543,6 +1747,12 @@ export function applyMapAppearance(template: string, appearance: MapAppearance):
         baseId: lastPoiId,
       });
     }
+  }
+
+  if (wantsHikeCartography && waterwayTemplate && flowAnchorId) {
+    const [river, stream] = flowArrowLayers(waterwayTemplate.source, dark);
+    insertAfterBase.push({ layer: stream!, baseId: flowAnchorId });
+    insertAfterBase.push({ layer: river!, baseId: flowAnchorId });
   }
 
   if (wantsHikeCartography && transportationNameTemplate && lastTransportationNameId) {

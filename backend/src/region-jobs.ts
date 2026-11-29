@@ -9,6 +9,7 @@ import type {
   RegionPackJob,
   RegionPackManifest,
 } from '@atlas/core';
+import { clipTileCoverage, isTileCoverage } from '@atlas/core';
 import type { FastifyBaseLogger } from 'fastify';
 
 const MAX_AREA_KM2 = 30_000;
@@ -422,6 +423,11 @@ export class RegionJobManager {
                 derivedFrom: enclosing.manifest.id,
               },
             }
+          : {}),
+        // The enclosing pack's knowledge of the border, cut to this box: the
+        // basemap above was extracted from the same polygon-clipped master.
+        ...(isTileCoverage(enclosing.manifest.coverage)
+          ? { coverage: clipTileCoverage(enclosing.manifest.coverage, job.bbox) }
           : {}),
         downloadBase: `/region-jobs/files/${job.id}`,
         custom: true,

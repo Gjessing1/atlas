@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { coverageIntersectsTile, parsePolyFile, tileBBox } from './coverage.js';
+import {
+  clipTileCoverage,
+  coverageIntersectsTile,
+  isTileCoverage,
+  parsePolyFile,
+  tileAt,
+  tileBBox,
+  tileCoverageContains,
+  tileCoverageFromPolygon,
+} from './coverage.js';
 
 /** The tile containing a point, so cases read as places rather than indices. */
 function tileOf(lat: number, lng: number, z: number): [number, number, number] {
@@ -102,5 +111,54 @@ describe('coverageIntersectsTile', () => {
     const holed = parsePolyFile(`region\n${square(0, 0, 10, 10)}\n${square(4, 4, 6, 6, true)}\n`)!;
     expect(coverageIntersectsTile(holed, ...tileOf(5, 5, 12))).toBe(false);
     expect(coverageIntersectsTile(holed, ...tileOf(5, 5, 4))).toBe(true);
+  });
+});
+
+describe('tile coverage (pack manifests)', () => {
+  // A region whose border runs north–south at 12°E, inside a pack box that
+  // overhangs it to 13°E — Østlandet against Värmland, in miniature.
+  const region = parsePolyFile(`norway\n${square(7, 58.5, 12, 62.75)}\nEND\n`)!;
+  const packBox = { sw: { lat: 58.5, lng: 7 }, ne: { lat: 62.75, lng: 13 } };
+  const coverage = tileCoverageFromPolygon(region, packBox, 12);
+
+  it('keeps the region and drops the part of the box beyond the border', () => {
+    expect(coverage.z).toBe(12);
+    expect(tileCoverageContains(coverage, { lat: 59.91, lng: 10.75 })).toBe(true);
+    // Inside the pack box, outside the region: a cache miss, not coverage.
+    expect(tileCoverageContains(coverage, { lat: 60.13, lng: 12.8 })).toBe(false);
+    // Outside the box entirely.
+    expect(tileCoverageContains(coverage, { lat: 55.6, lng: 12.6 })).toBe(false);
+  });
+
+  it('is generous at the border, like the server tile route', () => {
+    const edge = { lat: 60, lng: 12.0001 };
+    const { x, y } = tileAt(edge, 12);
+    expect(coverageIntersectsTile(region, 12, x, y)).toBe(true);
+    expect(tileCoverageContains(coverage, edge)).toBe(true);
+  });
+
+  it('is compact: one x range per row for a simple region', () => {
+    expect(coverage.rows.every((row) => row.length === 3)).toBe(true);
+    const ys = coverage.rows.map((row) => row[0]!);
+    expect(ys).toEqual([...ys].sort((a, b) => a - b));
+  });
+
+  it('clips to a smaller box for a custom pack, keeping the border', () => {
+    const custom = clipTileCoverage(coverage, {
+      sw: { lat: 59.5, lng: 11 },
+      ne: { lat: 60.5, lng: 12.8 },
+    });
+    expect(tileCoverageContains(custom, { lat: 60, lng: 11.5 })).toBe(true);
+    expect(tileCoverageContains(custom, { lat: 60, lng: 12.5 })).toBe(false);
+    // Outside the custom box, even though the parent pack covered it.
+    expect(tileCoverageContains(custom, { lat: 59.91, lng: 10.75 })).toBe(false);
+  });
+
+  it('validates what a manifest hands it, rather than trusting it', () => {
+    expect(isTileCoverage(coverage)).toBe(true);
+    expect(isTileCoverage({ z: 12, rows: [[100, 5]] })).toBe(false);
+    expect(isTileCoverage({ z: 12.5, rows: [] })).toBe(false);
+    expect(isTileCoverage({ rows: [] })).toBe(false);
+    expect(isTileCoverage(null)).toBe(false);
   });
 });

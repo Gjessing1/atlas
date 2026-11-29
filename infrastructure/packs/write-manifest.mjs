@@ -14,7 +14,12 @@ import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { PACK_RUNTIME_REGION, PACK_SCHEMA_VERSION } from '@atlas/core';
+import {
+  PACK_RUNTIME_REGION,
+  PACK_SCHEMA_VERSION,
+  parsePolyFile,
+  tileCoverageFromPolygon,
+} from '@atlas/core';
 
 const [planPath, packDir] = process.argv.slice(2);
 if (!planPath || !packDir) {
@@ -54,6 +59,30 @@ if (existsSync(path.join(packDir, 'nvdb.sqlite'))) files.nvdb = await entry('nvd
 if (existsSync(path.join(packDir, 'outdoor.pmtiles')))
   files.outdoor = await entry('outdoor.pmtiles');
 
+// Which tiles of the rectangle actually hold the region. The master basemap is
+// clipped to its Geofabrik polygon, published beside it as <area>.poly (see
+// infrastructure/tiles/build-basemap.sh); the pack is cut to a rectangle, so
+// without this a phone treats the whole rectangle as covered and draws the
+// cells across the border blank instead of streaming them. A master with no
+// polygon leaves the field out, and the bbox stays the coverage.
+function regionCoverage() {
+  const basemap = plan.inputs?.find((input) => input.id === 'basemap');
+  if (!basemap || !plan.dataDir) return undefined;
+  const polyPath = path.join(plan.dataDir, basemap.path.replace(/\.pmtiles$/, '.poly'));
+  if (!existsSync(polyPath)) {
+    console.log(`    no ${path.basename(polyPath)} beside the basemap — bbox is the coverage`);
+    return undefined;
+  }
+  const polygon = parsePolyFile(readFileSync(polyPath, 'utf8'));
+  if (!polygon) throw new Error(`${polyPath} has no usable ring`);
+  const coverage = tileCoverageFromPolygon(polygon, plan.region.bbox);
+  // A region with no covered tile is a spec that cut the wrong place out of the
+  // master — refuse rather than publish a pack that streams everywhere.
+  if (coverage.rows.length === 0) throw new Error(`${polyPath} does not reach the pack bbox`);
+  return coverage;
+}
+const coverage = regionCoverage();
+
 const builtAt = Date.now();
 const manifest = {
   id: plan.region.id,
@@ -75,10 +104,12 @@ const manifest = {
     inputs: plan.inputs,
     tools: plan.tools,
   },
+  ...(coverage ? { coverage } : {}),
   files,
 };
 writeFileSync(path.join(packDir, 'pack.json'), JSON.stringify(manifest, null, 2));
 console.log(
   `    ${manifest.id} v${manifest.version}: ${Object.keys(files).join(', ')} ` +
-    `from ${plan.source} (spec ${plan.spec.sha256.slice(0, 12)})`,
+    `from ${plan.source} (spec ${plan.spec.sha256.slice(0, 12)})` +
+    (coverage ? `, coverage ${coverage.rows.length} z${coverage.z} rows` : ''),
 );

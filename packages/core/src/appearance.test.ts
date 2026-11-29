@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyMapAppearance, isThemeMode, POI_ICON_IMAGE } from './appearance.js';
+import { ATLAS_IMAGE_PREFIX, ATLAS_IMAGES, isAtlasMapImageId } from './map-images.js';
 import { POI_CATEGORIES } from './poi.js';
 
 it('maps every queried POI category to an existing sprite or the explicit charging glyph', () => {
@@ -19,8 +20,37 @@ const style = JSON.stringify({
   sources: {},
   layers: [
     { id: 'background', type: 'background', paint: { 'background-color': '#fff' } },
-    { id: 'water', type: 'fill', paint: { 'fill-color': '#00f' } },
-    { id: 'landcover_wood', type: 'fill', paint: { 'fill-color': '#0f0' } },
+    {
+      id: 'landcover_wood',
+      type: 'fill',
+      source: 'openmaptiles',
+      'source-layer': 'landcover',
+      filter: ['==', ['get', 'class'], 'wood'],
+      paint: { 'fill-color': '#0f0' },
+    },
+    {
+      id: 'landcover_wetland',
+      type: 'fill',
+      source: 'openmaptiles',
+      'source-layer': 'landcover',
+      filter: ['==', ['get', 'class'], 'wetland'],
+      minzoom: 12,
+      paint: { 'fill-opacity': 0.8, 'fill-pattern': 'wetland_bg_11' },
+    },
+    {
+      id: 'waterway_river',
+      type: 'line',
+      source: 'openmaptiles',
+      'source-layer': 'waterway',
+      paint: { 'line-color': '#a0c8f0' },
+    },
+    {
+      id: 'water',
+      type: 'fill',
+      source: 'openmaptiles',
+      'source-layer': 'water',
+      paint: { 'fill-color': '#00f' },
+    },
     { id: 'landcover_grass', type: 'fill', paint: { 'fill-color': '#0f0' } },
     { id: 'park', type: 'fill', paint: { 'fill-color': '#0f0', 'fill-opacity': 0.7 } },
     {
@@ -783,6 +813,130 @@ describe('map appearance', () => {
     expect(parsed.layers.indexOf(shade!)).toBeLessThan(
       parsed.layers.findIndex((layer) => layer.id === 'road_path_pedestrian'),
     );
+  });
+});
+
+describe('field cartography', () => {
+  const OVERLAY = 'https://atlas.example/api/tiles/outdoor/{z}/{x}/{y}.pbf';
+  const ids = (result: TestLayer[]) => result.map((layer) => layer.id);
+
+  it('draws marsh as Atlas tufts over a wet-ground colour in Hike and Fish & Hunt', () => {
+    for (const profile of ['hike', 'fishhunt']) {
+      const light = layers(applyMapAppearance(style, { colorScheme: 'light', profile }));
+      const wetland = light.find((layer) => layer.id === 'landcover_wetland');
+      expect(wetland?.paint['fill-pattern']).toBeUndefined();
+      expect(wetland?.paint['fill-color']).toBe('#d3e2dc');
+      // Wet ground is read while planning, before the tufts are legible.
+      expect(wetland?.minzoom).toBe(10);
+      const tufts = light.find((layer) => layer.id === 'atlas-landcover_wetland-tufts');
+      expect(tufts?.paint['fill-pattern']).toBe(ATLAS_IMAGES.marshLight);
+      expect(tufts?.minzoom).toBe(12);
+      expect(tufts?.filter).toEqual(['==', ['get', 'class'], 'wetland']);
+      expect(ids(light).indexOf('atlas-landcover_wetland-tufts')).toBe(
+        ids(light).indexOf('landcover_wetland') + 1,
+      );
+
+      const dark = layers(applyMapAppearance(style, { colorScheme: 'dark', profile }));
+      expect(
+        dark.find((layer) => layer.id === 'atlas-landcover_wetland-tufts')?.paint['fill-pattern'],
+      ).toBe(ATLAS_IMAGES.marshDark);
+    }
+  });
+
+  it('leaves the wetland of the other profiles exactly as the base style draws it', () => {
+    for (const profile of ['drive', 'explore', 'bike', 'curiosities', 'neutral']) {
+      const result = layers(applyMapAppearance(style, { colorScheme: 'light', profile }));
+      expect(result.find((layer) => layer.id === 'landcover_wetland')?.paint['fill-pattern']).toBe(
+        'wetland_bg_11',
+      );
+      expect(ids(result)).not.toContain('atlas-landcover_wetland-tufts');
+      expect(ids(result)).not.toContain('atlas-forest-edge');
+      expect(ids(result).some((id) => id.startsWith('atlas-waterway-flow'))).toBe(false);
+    }
+  });
+
+  it('edges every forest, and tints leaf type and clear-cuts only from the overlay', () => {
+    const basemapOnly = layers(
+      applyMapAppearance(style, { colorScheme: 'light', profile: 'hike' }),
+    );
+    const edge = basemapOnly.find((layer) => layer.id === 'atlas-forest-edge');
+    expect(edge?.type).toBe('line');
+    expect(edge?.['source-layer']).toBe('landcover');
+    expect(edge?.filter).toEqual(['==', ['get', 'class'], 'wood']);
+    expect(edge?.minzoom).toBe(13);
+    // Neither class exists in OpenMapTiles: without the archive they are absent.
+    expect(ids(basemapOnly)).not.toContain('atlas-clearcut');
+    expect(ids(basemapOnly)).not.toContain('atlas-forest-leaf-type');
+
+    const withOverlay = layers(
+      applyMapAppearance(style, {
+        colorScheme: 'light',
+        profile: 'fishhunt',
+        outdoorTiles: OVERLAY,
+      }),
+    );
+    const order = ids(withOverlay);
+    const wood = order.indexOf('landcover_wood');
+    // Above the wood it refines, below everything else, in this order.
+    expect(order.slice(wood, wood + 5)).toEqual([
+      'landcover_wood',
+      'atlas-forest-leaf-type',
+      'atlas-forest-edge',
+      'atlas-clearcut',
+      'atlas-clearcut-edge',
+    ]);
+    const clearcut = withOverlay.find((layer) => layer.id === 'atlas-clearcut');
+    expect(clearcut?.source).toBe('atlas-outdoor');
+    expect(JSON.stringify(clearcut?.filter)).toContain('Polygon');
+    const leaf = withOverlay.find((layer) => layer.id === 'atlas-forest-leaf-type');
+    expect(JSON.stringify(leaf?.paint['fill-color'])).toContain('needleleaved');
+  });
+
+  it('points flow arrows downstream along rivers and streams, above the water fill', () => {
+    const result = layers(applyMapAppearance(style, { colorScheme: 'dark', profile: 'hike' }));
+    const order = ids(result);
+    const river = result.find((layer) => layer.id === 'atlas-waterway-flow-river');
+    const stream = result.find((layer) => layer.id === 'atlas-waterway-flow-stream');
+    expect(river?.['source-layer']).toBe('waterway');
+    expect(river?.source).toBe('openmaptiles');
+    expect(river?.minzoom).toBe(13);
+    expect(stream?.minzoom).toBe(14);
+    expect(river?.layout?.['icon-image']).toBe(ATLAS_IMAGES.flowDark);
+    // Aligned with the way's own direction and never flipped to read upright —
+    // that flip would point half the arrows upstream.
+    expect(river?.layout?.['symbol-placement']).toBe('line');
+    expect(river?.layout?.['icon-rotation-alignment']).toBe('map');
+    expect(river?.layout?.['icon-keep-upright']).toBe(false);
+    expect(JSON.stringify(river?.filter)).toContain('tunnel');
+    expect(order.indexOf('atlas-waterway-flow-river')).toBeGreaterThan(order.indexOf('water'));
+  });
+
+  it('adds shooting ranges to the field profiles only, with an Atlas-drawn icon', () => {
+    for (const profile of ['hike', 'fishhunt']) {
+      const outdoor = layers(
+        applyMapAppearance(style, { colorScheme: 'light', profile, outdoorTiles: OVERLAY }),
+      ).find((layer) => layer.id === 'atlas-outdoor-poi');
+      expect(JSON.stringify(outdoor?.filter)).toContain('shooting_range');
+      expect(JSON.stringify(outdoor?.layout?.['icon-image'])).toContain(ATLAS_IMAGES.shootingRange);
+    }
+    const curiosities = layers(
+      applyMapAppearance(style, {
+        colorScheme: 'light',
+        profile: 'curiosities',
+        outdoorTiles: OVERLAY,
+      }),
+    ).find((layer) => layer.id === 'atlas-outdoor-poi');
+    expect(JSON.stringify(curiosities?.filter)).not.toContain('shooting_range');
+  });
+
+  it('references only images Atlas can actually supply', () => {
+    for (const profile of ['hike', 'fishhunt', 'drive', 'curiosities']) {
+      for (const colorScheme of ['light', 'dark'] as const) {
+        const json = applyMapAppearance(style, { colorScheme, profile, outdoorTiles: OVERLAY });
+        const referenced = json.match(new RegExp(`${ATLAS_IMAGE_PREFIX}[a-z-]+`, 'g')) ?? [];
+        for (const id of referenced) expect(isAtlasMapImageId(id)).toBe(true);
+      }
+    }
   });
 });
 

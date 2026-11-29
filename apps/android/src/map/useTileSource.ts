@@ -1,4 +1,4 @@
-import { bboxContains, type LatLng } from '@atlas/core';
+import { bboxContains, isTileCoverage, tileCoverageContains, type LatLng } from '@atlas/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { LocalPack } from '../regions/packs';
@@ -21,6 +21,13 @@ export interface TileSource {
    */
   coveringPack: LocalPack | undefined;
   /**
+   * Whether `coveringPack` actually holds tiles under the view. False where
+   * the pack's rectangle overhangs its region's border (Värmland inside the
+   * Østlandet box): its tiles there are blank, so the map streams instead
+   * whenever the server answers, and uses the pack only when it does not.
+   */
+  packHasTiles: boolean;
+  /**
    * Stream tiles from the server even where a pack covers the view — the way
    * out for a pack the user knows is stale. Off by default.
    */
@@ -36,18 +43,36 @@ export interface TileSource {
 }
 
 /**
- * The first downloaded pack that can draw `center` on its own. Assets (glyphs
+ * Whether a pack's basemap holds the region at `point`, not merely its
+ * rectangle. A pack built before coverage existed has only the rectangle to
+ * go on, and keeps claiming it — the behaviour it always had.
+ */
+export function packHoldsTiles(pack: LocalPack, point: LatLng): boolean {
+  const coverage = pack.manifest.coverage;
+  if (!isTileCoverage(coverage)) return bboxContains(pack.manifest.bbox, point);
+  return tileCoverageContains(coverage, point);
+}
+
+/**
+ * The downloaded pack that can draw `center` on its own. Assets (glyphs
  * and sprites) count as much as the tiles do: without them the offline style
  * renders a map with no labels or icons, which is worse than streaming.
+ *
+ * Among the packs whose rectangle contains the view, one that actually holds
+ * tiles there wins — Oslo and Østlandet overlap, and either may be the one
+ * whose region reaches a given border cell. Failing that, the first rectangle
+ * match is still returned: offline, a pack with blank cells beside the border
+ * is better than no map at all.
  */
 export function packCoveringView(packs: LocalPack[], center: LatLng | null): LocalPack | undefined {
   if (!center) return undefined;
-  return packs.find(
+  const drawable = packs.filter(
     (pack) =>
       pack.manifest.files.basemap &&
       pack.manifest.files.assets &&
       bboxContains(pack.manifest.bbox, center),
   );
+  return drawable.find((pack) => packHoldsTiles(pack, center)) ?? drawable[0];
 }
 
 /**
@@ -98,5 +123,13 @@ export function useTileSource(
   );
 
   const coveringPack = useMemo(() => packCoveringView(packs, center), [packs, center]);
-  return { coveringPack, preferOnline, setPreferOnline, showOfflineBadge, setShowOfflineBadge };
+  const packHasTiles = Boolean(coveringPack && center && packHoldsTiles(coveringPack, center));
+  return {
+    coveringPack,
+    packHasTiles,
+    preferOnline,
+    setPreferOnline,
+    showOfflineBadge,
+    setShowOfflineBadge,
+  };
 }

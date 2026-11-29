@@ -7,7 +7,7 @@
 //        < region.geojsonseq
 //
 // Two sources, combined:
-//   1. NVDB (Norway, authoritative) — speed limits + turn lanes + ATK cameras clipped from
+//   1. NVDB (Norway, authoritative) — speed limits + turn lanes + ATK cameras + toll stations clipped from
 //      the national master dataset (built by infrastructure/nvdb/build-nvdb.mjs)
 //      to the region bounding box. Absent/empty for a region outside Norway.
 //   2. OSM `highway=speed_camera` point cameras read from the region's own OSM
@@ -86,6 +86,8 @@ function openOut(file) {
     CREATE VIRTUAL TABLE camera_point_rtree USING rtree(id, min_lng, max_lng, min_lat, max_lat);
     CREATE TABLE camera_section (id INTEGER PRIMARY KEY, name TEXT, geom TEXT NOT NULL);
     CREATE VIRTUAL TABLE camera_section_rtree USING rtree(id, min_lng, max_lng, min_lat, max_lat);
+    CREATE TABLE toll_station (id INTEGER PRIMARY KEY, lat REAL NOT NULL, lng REAL NOT NULL, data TEXT NOT NULL);
+    CREATE VIRTUAL TABLE toll_station_rtree USING rtree(id, min_lng, max_lng, min_lat, max_lat);
   `);
   return db;
 }
@@ -117,7 +119,7 @@ function importNvdbClip(db, masterFile) {
   const nvdbCameras = []; // NVDB camera positions, for OSM dedup
   if (!masterFile || !existsSync(masterFile)) {
     console.log('    no master nvdb.sqlite — OSM cameras only');
-    return { speed: 0, variable: 0, lanes: 0, points: 0, sections: 0, nvdbCameras };
+    return { speed: 0, variable: 0, lanes: 0, points: 0, sections: 0, tolls: 0, nvdbCameras };
   }
   const master = new DatabaseSync(masterFile, { readOnly: true });
   let speed = 0;
@@ -125,6 +127,7 @@ function importNvdbClip(db, masterFile) {
   let lanes = 0;
   let points = 0;
   let sections = 0;
+  let tolls = 0;
   try {
     const insSeg = db.prepare(
       'INSERT INTO speed_segment (id, limit_kph, direction, geom) VALUES (?, ?, ?, ?)',
@@ -258,6 +261,30 @@ function importNvdbClip(db, masterFile) {
       insSecBox.run(row.id, b.bMinLng, b.bMaxLng, b.bMinLat, b.bMaxLat);
       sections++;
     }
+
+    // NVDB 45 toll stations, so the route planner's toll estimate works with
+    // no network: the device matches them onto the route with the same
+    // `matchTollStations` the server's /api/route/tolls runs. `data` is the
+    // station JSON exactly as the master stores it — the price rules live in
+    // @atlas/routing, not in this table. A master built before tolls has no
+    // table, and the pack's stays empty: the device then asks the server.
+    if (hasTable(master, 'toll_station') && hasTable(master, 'toll_station_rtree')) {
+      const insToll = db.prepare(
+        'INSERT INTO toll_station (id, lat, lng, data) VALUES (?, ?, ?, ?)',
+      );
+      const insTollBox = db.prepare(
+        'INSERT INTO toll_station_rtree (id, min_lng, max_lng, min_lat, max_lat) VALUES (?, ?, ?, ?, ?)',
+      );
+      for (const row of clipTable(master, 'toll_station', 'toll_station_rtree', [
+        'lat',
+        'lng',
+        'data',
+      ])) {
+        insToll.run(row.id, row.lat, row.lng, row.data);
+        insTollBox.run(row.id, row.lng, row.lng, row.lat, row.lat);
+        tolls++;
+      }
+    }
     db.exec('COMMIT');
   } catch (err) {
     // A master without newer optional tables is not fatal — take what it does
@@ -272,9 +299,9 @@ function importNvdbClip(db, masterFile) {
     master.close();
   }
   console.log(
-    `    NVDB clip: ${speed} speed, ${variable} variable, ${lanes} lanes, ${points} point cameras, ${sections} sections`,
+    `    NVDB clip: ${speed} speed, ${variable} variable, ${lanes} lanes, ${points} point cameras, ${sections} sections, ${tolls} toll stations`,
   );
-  return { speed, variable, lanes, points, sections, nvdbCameras };
+  return { speed, variable, lanes, points, sections, tolls, nvdbCameras };
 }
 
 /** The next free camera_point id, above every id the NVDB clip used. */
@@ -344,6 +371,7 @@ async function main() {
     nvdb.lanes === 0 &&
     nvdb.points === 0 &&
     nvdb.sections === 0 &&
+    nvdb.tolls === 0 &&
     osm.added === 0;
   db.close();
   if (empty) {

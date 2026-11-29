@@ -34,46 +34,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## B3. Field cartography — and one pack rebuild for all of it
-
-*Why together:* all are appearance rules in the Hike / Fish & Hunt profiles, verified on both
-clients against the same map views. Start by checking which tags the basemap already carries:
-anything that needs a tile-schema change is collected into **one** Planetiler rebuild, which also
-republishes the Norway packs with DR7 manifests and is the moment to fix how pack rectangles
-cover the border. *Ships as:* OTA (+ basemap/pack rebuild if the schema changes).
-
-- [ ] **A tuft pattern for marshes (myr), in Hike and Fish & Hunt**, so wet ground reads at a
-      glance: a small repeating SVG `fill-pattern`. Wetland is only a colour today — the appearance
-      code strips the base style's fill patterns.
-
-- [ ] **Clear-cuts and forest edges.** Distinguish clear-cuts (`natural=clearcut` /
-      `landuse=logging` in the original sketch — OSM coverage unmeasured) from dense conifer and open
-      deciduous forest: edges dictate animal movement and shooting sightlines.
-
-- [ ] **Shooting ranges** (`leisure=pitch` + `sport=shooting`), for sighting in a rifle before the
-      hunt.
-
-- [ ] **River flow direction.** Arrows along streams and rivers. The NVE Elvenett WMS cannot draw
-      them (a `GraphicStroke` silently renders a plain line — DATA-SOURCES.md), so this needs OSM
-      waterway geometry, drawn in way direction.
-
-- [ ] **Stream tiles through uncovered parts of an installed offline area's rectangle.** Region
-      packs use square bounds while country data follows the real border; currently the pack's
-      bounding box claims those outside-border cells and they render blank. Treat a missing
-      offline tile as a cache miss and fall back to the online basemap when connected, rather
-      than letting rectangular pack coverage suppress streaming.
-
-- [~] **DR7 — Norway packs carry pre-DR7 manifests.** The code is shipped (committed specs,
-      pinned tool digests, pre-flight validation, smoke checks, `compat`/`provenance` manifests,
-      Android declining an incompatible pack). All six published Norway packs, Oslo included,
-      still lack `compat` and `provenance` until they are next rebuilt — do it in this batch's
-      rebuild. (The Scotland pack is in B14.) The same rebuild gives the packs' NVDB clip the
-      south coast it was missing (the extent fix of 2026-11-29, DATA-SOURCES.md) and the new
-      `toll_station` table; reading that table in `apps/android/src/routing/offlineNvdb.ts`
-      would make the toll estimate work offline too.
-
----
-
 ## B4. Curiosities — show everything the registers publish
 
 *Why together:* one profile, one catalogue, one set of probes; the satellite card reuses the
@@ -172,8 +132,9 @@ dense-city performance pass on both clients. *Ships as:* OTA.
       real height/storey coverage, preserve tagged OSM values, and keep unknown buildings visually
       restrained. Add an explicit 2D/3D control and camera behaviour, then verify dense-city
       performance and navigation-label occlusion on both clients. Consider a Norwegian height
-      source only if OSM coverage proves insufficient. (If tagged heights need a tile-schema
-      change, fold it into B3's rebuild instead of a second one.)
+      source only if OSM coverage proves insufficient. (B3's pack rebuild shipped in v0.282.0
+      without a basemap schema change; tagged heights that need one mean a basemap rebuild plus
+      a region-pack rebuild of their own.)
 
 - [ ] **Sun illumination layer — day, night and twilight, now and over the next 24 h.** Draw the
       terminator and twilight bands computed on the client (no upstream needed), with the same

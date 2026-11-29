@@ -1585,6 +1585,7 @@ function AppInner() {
   const { mapStyle, originReady, useOffline } = useMapStyle(
     data.storage,
     tiles.coveringPack,
+    tiles.packHasTiles,
     tiles.preferOnline,
     mapAppearance,
     refreshPacks,

@@ -6,6 +6,7 @@
  * /packs/<id>/<file> (range requests supported).
  */
 
+import type { TileCoverage } from './coverage.js';
 import type { BBox } from './geo.js';
 
 /** One downloadable file inside a region pack; `path` is relative to the pack dir. */
@@ -73,7 +74,7 @@ export interface RegionPackLayerFile extends RegionPackFile {
  * download to retry, it is a pack that app must decline — quietly keeping the
  * region it already has rather than replacing it with something unreadable.
  */
-export const PACK_SCHEMA_VERSION = 2;
+export const PACK_SCHEMA_VERSION = 3;
 
 /**
  * The runtime that first reads each kind of pack, so a producer declares the
@@ -165,6 +166,14 @@ export interface RegionPackManifest {
   compat?: RegionPackCompat;
   /** Build inputs and tools (DR7). Absent on packs built before it existed. */
   provenance?: RegionPackProvenance;
+  /**
+   * The tiles of `bbox` that actually hold the region (schema 3): the master's
+   * clipping polygon, as rows of z12 tiles. Outside them the pack's basemap is
+   * blank or absent, so a client streams there instead when it is connected.
+   * Absent on older packs and on sources without a polygon — then the bbox is
+   * the coverage, as it always was.
+   */
+  coverage?: TileCoverage;
   /** Custom packs use their job-scoped file endpoint instead of /packs/<id>. */
   downloadBase?: string;
   /** True for a user-selected region assembled by the background job queue. */

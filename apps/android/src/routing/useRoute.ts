@@ -1,13 +1,9 @@
 import { useRoute as useSharedRoute, type RouteFn, type RoutePlanner } from '@atlas/app-hooks';
-import {
-  enrichPlannedResult,
-  httpElevationProfile,
-  httpRouteTolls,
-  type VehicleProfile,
-} from '@atlas/routing';
+import { enrichPlannedResult, httpElevationProfile, type VehicleProfile } from '@atlas/routing';
 import { useMemo } from 'react';
 
 import { useServerOrigin } from '../serverOrigin';
+import { makeRouteTollTransport } from './offlineNvdb';
 import { makeRouteProvider, makeTraceTransport } from './offlineRouting';
 
 export type { RoutePlanner, RouteWaypoint } from '@atlas/app-hooks';
@@ -23,9 +19,9 @@ export function useRoute(vehicle?: VehicleProfile | null): RoutePlanner {
   const route = useMemo<RouteFn>(() => {
     const provider = makeRouteProvider(baseUrl);
     const trace = makeTraceTransport(baseUrl);
-    // Toll stations are matched on the server: no region pack carries the
-    // toll table yet, so offline the path simply has no toll estimate.
-    const tolls = httpRouteTolls({ baseUrl });
+    // Toll stations come from a covering pack's nvdb.sqlite when it has the
+    // toll table, else from the server; with neither, no toll estimate.
+    const tolls = makeRouteTollTransport(baseUrl);
     return async (query, signal) => {
       const result = await provider.route(query, signal);
       return query.details

@@ -64,6 +64,7 @@ import type { RoutePlanner } from '../routing/useRoute';
 import type { TransitPlan } from '../routing/useTransit';
 import type { DestinationTarget } from '../ui/DestinationCard';
 import { PlacePin } from '../ui/icons';
+import { atlasStyleImages } from './atlasImages';
 import { PIN_IMAGE_SCALE, PIN_TIP_PAD, pinImageId, pinImageUri, type PinLook } from './pinImages';
 import { Layer, TopLayer, useTopLayerGeneration } from './topLayers';
 import { useSideInsets } from '../ui/insets';
@@ -687,7 +688,11 @@ export function MapScene({
   // a place costs one image, not all of them again.
   const pinLookKey = [...new Set(placePins.features.map((f) => f.properties.image))].join('\n');
   const pinImages = useMemo(() => {
-    const images: Record<string, { source: { uri: string; scale: number } }> = {};
+    // Atlas's own style images (marsh tufts, flow arrows, shooting ranges)
+    // ride along: one <Images> owns every image the style and pins read.
+    const images: Record<string, { source: { uri: string; scale: number } }> = {
+      ...atlasStyleImages(),
+    };
     for (const { look } of pins) {
       images[pinImageId(look)] ??= { source: { uri: pinImageUri(look), scale: PIN_IMAGE_SCALE } };
     }

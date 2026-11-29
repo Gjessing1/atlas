@@ -1,5 +1,6 @@
 import {
   applyMapAppearance,
+  atlasMapImage,
   locateTapZoom,
   markerScaleForZoom,
   outdoorTilesUrl,
@@ -221,6 +222,21 @@ export function MapView({
     };
     map.on('zoom', applyMarkerScale);
     applyMarkerScale();
+
+    // Images the style asks for that Atlas draws itself (marsh tufts, flow
+    // arrows, the shooting-range target — @atlas/core map-images). Supplied on
+    // demand rather than up front, so a style swap that drops them costs
+    // nothing; anything else missing is a sprite gap and stays MapLibre's to
+    // warn about.
+    map.on('styleimagemissing', (e: { id: string }) => {
+      const image = atlasMapImage(e.id);
+      if (!image || map.hasImage(e.id)) return;
+      map.addImage(
+        e.id,
+        { width: image.width, height: image.height, data: image.data },
+        { pixelRatio: image.pixelRatio },
+      );
+    });
 
     // Pin placement: right-click on desktop, long-press on touch devices.
     map.on('contextmenu', (e: MapMouseEvent) => {

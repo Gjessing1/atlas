@@ -4,6 +4,8 @@ import {
   httpNvdbCameras,
   httpNvdbLanes,
   httpNvdbLimits,
+  httpRouteTolls,
+  matchTollStations,
   nvdbLaneOverrides,
   nvdbSpeedOverrides,
   variableRuleFromRow,
@@ -16,6 +18,8 @@ import {
   type NvdbTravelDirection,
   type NvdbVariableSegment,
   type NvdbLaneSegment,
+  type RouteTollTransport,
+  type TollStation,
 } from '@atlas/routing';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
@@ -23,7 +27,7 @@ import { listLocalPacks, type LocalPack } from '../regions/packs';
 
 /**
  * Offline NVDB road data, the on-device mirror of the backend's
- * NvdbStore: speed-limit overrides, turn-lane guidance and speed-camera warnings read out of a
+ * NvdbStore: speed-limit overrides, turn-lane guidance, speed-camera warnings and toll stations read out of a
  * downloaded pack's `nvdb.sqlite` — NVDB in Norway plus OSM `speed_camera`
  * points elsewhere — so a drive covered by a pack gets both with no network.
  *
@@ -249,6 +253,76 @@ async function queryCameraSections(
     }
   }
   return out;
+}
+
+/**
+ * NVDB 45 toll stations near the route, or null when this pack has no toll
+ * table — every pack built before tolls existed. Null rather than `[]`, so the
+ * caller can tell "this pack cannot answer" (ask the server) from "no toll
+ * station here" (the route is toll-free). A row whose JSON is not a station is
+ * skipped, exactly as the server's NvdbStore does.
+ */
+async function queryTollStations(
+  db: SQLiteDatabase,
+  sw: LatLng,
+  ne: LatLng,
+): Promise<TollStation[] | null> {
+  const table = await db.getFirstAsync<{ name: string }>(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'toll_station'",
+  );
+  if (!table) return null;
+  const rows = await db.getAllAsync<{ data: string }>(
+    `SELECT t.data AS data
+       FROM toll_station_rtree r JOIN toll_station t ON t.id = r.id
+      WHERE r.min_lng <= ? AND r.max_lng >= ? AND r.min_lat <= ? AND r.max_lat >= ?`,
+    ne.lng + RTREE_PAD_DEG,
+    sw.lng - RTREE_PAD_DEG,
+    ne.lat + RTREE_PAD_DEG,
+    sw.lat - RTREE_PAD_DEG,
+  );
+  const out: TollStation[] = [];
+  for (const row of rows) {
+    try {
+      const station = JSON.parse(row.data) as TollStation;
+      if (
+        typeof station.lat === 'number' &&
+        typeof station.lng === 'number' &&
+        station.rates &&
+        Array.isArray(station.rush)
+      ) {
+        out.push(station);
+      }
+    } catch {
+      // Skipped: a corrupt row must not take the toll estimate down.
+    }
+  }
+  return out;
+}
+
+/**
+ * Which toll stations a driving route passes, offline-first: a covering pack
+ * built with the toll table matches them on the device with the same
+ * `matchTollStations` the server's /api/route/tolls runs; the price itself is
+ * always computed on the client from the saved vehicle and the clock. An older
+ * pack without the table, or no pack, asks the server — which offline fails,
+ * and the planner then shows no toll figure rather than a wrong one.
+ */
+export function makeRouteTollTransport(serverOrigin: string): RouteTollTransport {
+  const online = httpRouteTolls({ baseUrl: serverOrigin });
+  return async (points, signal) => {
+    try {
+      const pack = packWithNvdb(await listLocalPacks(), points);
+      if (pack) {
+        const db = await packNvdbDb(pack);
+        const { sw, ne } = routeBounds(points);
+        const stations = await queryTollStations(db, sw, ne);
+        if (stations) return matchTollStations(points, stations);
+      }
+    } catch (error) {
+      console.warn('offline toll stations failed, falling back to server:', error);
+    }
+    return online(points, signal);
+  };
 }
 
 /**
