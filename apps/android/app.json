@@ -3,8 +3,8 @@
     "name": "Atlas",
     "slug": "atlas",
     "scheme": "atlas",
-    "version": "0.283.0",
-    "runtimeVersion": "27",
+    "version": "0.284.0",
+    "runtimeVersion": "28",
     "updates": {
       "url": "https://atlas.gjessing.io/api/app/manifest",
       "enabled": true,
@@ -16,7 +16,7 @@
     "userInterfaceStyle": "light",
     "android": {
       "package": "io.gjessing.atlas",
-      "versionCode": 39,
+      "versionCode": 40,
       "permissions": ["android.permission.POST_NOTIFICATIONS"],
       "intentFilters": [
         {
@@ -42,7 +42,7 @@
         }
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#2563eb",
+        "backgroundColor": "#405D78",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
