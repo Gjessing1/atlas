@@ -2,6 +2,7 @@ import type { WeatherForecast, WeatherPoint } from '@atlas/conditions';
 import type { FastifyInstance } from 'fastify';
 import type { StatusRegistry } from './status.js';
 import {
+  failureReason,
   LruMap,
   retryAfterSeconds,
   sendBusy,
@@ -110,15 +111,6 @@ function normalise(
 function parseExpires(header: string | null): number {
   const t = header ? Date.parse(header) : NaN;
   return Number.isNaN(t) ? Date.now() + 30 * 60 * 1000 : t;
-}
-
-/** A status-page line: fetch's own errors (network, timeout) all mean "unreachable". */
-function failureReason(err: unknown): string {
-  if (err instanceof UpstreamHttpError) return err.message;
-  if (!(err instanceof Error) || err.name === 'TypeError' || err.name === 'TimeoutError') {
-    return 'unreachable';
-  }
-  return err.message;
 }
 
 export interface WeatherApiOptions {

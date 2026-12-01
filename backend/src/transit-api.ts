@@ -62,9 +62,19 @@ import type {
   TransitWidgetV2Place,
   TransitWidgetV2Selector,
 } from '@atlas/transit';
-import type { LayerMeta } from '@atlas/core';
+import type { LayerMeta, UpstreamQuota } from '@atlas/core';
 import type { FastifyInstance } from 'fastify';
 import type { StatusRegistry } from './status.js';
+import {
+  gatedFetch,
+  retryAfterSeconds,
+  sendBusy,
+  UpstreamBusyError,
+  UpstreamGate,
+  UpstreamHttpError,
+  upstreamReporter,
+  type UpstreamGateOptions,
+} from './upstream.js';
 
 /**
  * POST /api/transit — public transport journey planning for Norway, proxied
@@ -76,6 +86,12 @@ import type { StatusRegistry } from './status.js';
  *    who omit it are throttled hard. Setting it in exactly one place means a
  *    client can't forget it — the same argument as met.no's User-Agent.
  *  - The endpoint stays behind our own rate limiter and single origin.
+ *  - Each Entur service has a gate sized to its published limits for an
+ *    identified client (DATA-SOURCES.md → *Entur*): trip queries 500/min, other
+ *    queries 1000/min. A 429, a 503 or a dead connection rests that service,
+ *    honouring Entur's `Rate-Limit-Expiry-Time` ("do not retry before");
+ *    meanwhile callers get 503 + `Retry-After` instead of another call. Any
+ *    other error status is about the one question and rests nothing.
  *
  * The route answers in the *Atlas* trip model, not Entur's GraphQL shape, so
  * the wire mapping lives in `@atlas/transit` (tested against recorded
@@ -115,6 +131,37 @@ export interface TransitApiOptions {
   fetchImpl?: typeof fetch;
   /** Health registry: Entur is one probed source. */
   status?: StatusRegistry;
+  /** Test seam: pacing and rest for the Entur gates. */
+  upstream?: UpstreamGateOptions;
+}
+
+/**
+ * When Entur says to come back: `Retry-After` if sent, else its quota header
+ * `Rate-Limit-Expiry-Time` (an instant — epoch seconds or ms, or an HTTP-date —
+ * or, small enough, seconds from now). Capped at an hour so a misread header
+ * cannot shut transit off for the day.
+ */
+/** Entur's per-minute quota from its response headers, or null when it sent none. */
+export function enturQuota(headers: Headers): UpstreamQuota | null {
+  const allowed = Number(headers.get('rate-limit-allowed'));
+  const available = Number(headers.get('rate-limit-available'));
+  if (!headers.has('rate-limit-allowed') || !Number.isFinite(allowed) || allowed <= 0) return null;
+  if (!headers.has('rate-limit-available') || !Number.isFinite(available)) return null;
+  return { used: Math.max(0, allowed - available), limit: allowed, period: 'minute' };
+}
+
+export function enturRetryAfterS(headers: Headers, now = Date.now()): number | undefined {
+  const retry = retryAfterSeconds(headers.get('retry-after'), now);
+  if (retry) return retry;
+  const expiry = headers.get('rate-limit-expiry-time')?.trim();
+  if (!expiry) return undefined;
+  const n = Number(expiry);
+  const seconds = Number.isFinite(n)
+    ? n < 1e9
+      ? n
+      : ((n > 1e12 ? n : n * 1000) - now) / 1000
+    : (Date.parse(expiry) - now) / 1000;
+  return Number.isFinite(seconds) && seconds > 0 ? Math.min(Math.ceil(seconds), 3600) : undefined;
 }
 
 /** Standing, optional map layer; every request is bounded to the visible map. */
@@ -454,6 +501,60 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
   const vehicleUrl = opts.vehicleUrl ?? process.env.ENTUR_VEHICLES_URL ?? ENTUR_VEHICLES_URL;
   const clientName = opts.clientName ?? process.env.ENTUR_CLIENT_NAME ?? CLIENT_NAME;
 
+  // Trip queries: ≤ 8 starts a second is ≤ 500 a minute sustained, Entur's
+  // quota for them. A commute board is two to eight calls at once.
+  const plannerGate = new UpstreamGate({
+    maxConcurrent: 6,
+    minGapMs: 120,
+    baseBackoffMs: 10_000,
+    maxBackoffMs: 10 * 60_000,
+    ...opts.upstream,
+  });
+  // Autocomplete and vehicles fall under "other requests", 1000 a minute.
+  const geocoderGate = new UpstreamGate({
+    maxConcurrent: 4,
+    minGapMs: 60,
+    baseBackoffMs: 10_000,
+    maxBackoffMs: 10 * 60_000,
+    ...opts.upstream,
+  });
+  const vehiclesGate = new UpstreamGate({
+    maxConcurrent: 2,
+    minGapMs: 60,
+    baseBackoffMs: 10_000,
+    maxBackoffMs: 10 * 60_000,
+    ...opts.upstream,
+  });
+  // A 500/502/504 on a trip query is usually that query (a wide search window
+  // timing out); resting the planner on it would take down the other hops of
+  // the same commute board, so only 429/503/no connection rest (`gatedFetch`).
+  const gated = (gate: UpstreamGate) => gatedFetch(fetchImpl, gate, enturRetryAfterS);
+  /**
+   * Entur reports its own count on every answer (`Rate-Limit-Allowed` /
+   * `Rate-Limit-Available`, per minute): shown on the row as used / allowed.
+   * Only the planner's and the vehicles' — autocomplete is in another bucket,
+   * and two buckets writing one row would flicker between them.
+   */
+  const metered =
+    (gate: UpstreamGate, probe: string) =>
+    async (input: string | URL, init?: RequestInit): Promise<Response> => {
+      const res = await gated(gate)(input, init);
+      const quota = enturQuota(res.headers);
+      if (quota) status?.setQuota(probe, quota);
+      return res;
+    };
+  const planner = metered(plannerGate, TRANSIT_PROBE);
+  const geocoder = gated(geocoderGate);
+  const vehicles = metered(vehiclesGate, VEHICLES_PROBE);
+  const reportPlanner = upstreamReporter(status, TRANSIT_PROBE, plannerGate);
+  const reportGeocoder = upstreamReporter(status, TRANSIT_PROBE, geocoderGate);
+  const reportVehicles = upstreamReporter(status, VEHICLES_PROBE, vehiclesGate);
+  /** A failure line that says when the planner will be asked again. */
+  const plannerFailure = (message: string) => {
+    const rest = plannerGate.retryAfterS();
+    return rest ? `${message}; backing off ${rest} s` : message;
+  };
+
   app.get('/api/overlay/transit-vehicles/features', async (request, reply) => {
     const raw = request.query as { bbox?: unknown };
     const bounds = vehicleBounds(raw.bbox);
@@ -461,7 +562,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
       return reply.code(400).send({ error: 'bbox must be west,south,east,north within 100 deg²' });
     }
     try {
-      const response = await fetchImpl(vehicleUrl, {
+      const response = await vehicles(vehicleUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -492,8 +593,11 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
         .header('cache-control', 'public, max-age=10, stale-while-revalidate=20')
         .send(features);
     } catch (error) {
+      if (error instanceof UpstreamBusyError) {
+        return sendBusy(reply, error, 'live vehicle positions are backing off');
+      }
       request.log.error({ err: error }, 'Entur live vehicles unreachable');
-      status?.record(VEHICLES_PROBE, false, 'unreachable');
+      reportVehicles(false, error);
       status?.setDetail(VEHICLES_PROBE, null);
       return reply.code(502).send({ error: 'live vehicle positions unavailable' });
     }
@@ -530,7 +634,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
     }
 
     try {
-      const response = await fetchImpl(url, {
+      const response = await geocoder(url, {
         headers: {
           Accept: 'application/json',
           'ET-Client-Name': clientName,
@@ -539,7 +643,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
       });
       if (!response.ok) {
         request.log.error({ status: response.status }, 'entur geocoder error');
-        status?.record(TRANSIT_PROBE, false, `HTTP ${response.status}`);
+        status?.record(TRANSIT_PROBE, false, plannerFailure(`HTTP ${response.status}`));
         return reply.code(502).send({ error: 'public transport stop search unavailable' });
       }
       const results = parseEnturGeocoderResponse(await response.json());
@@ -549,8 +653,11 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
       reply.header('cache-control', 'private, max-age=300');
       return { results };
     } catch (err) {
+      if (err instanceof UpstreamBusyError) {
+        return sendBusy(reply, err, 'stop search is backing off');
+      }
       request.log.error({ err }, 'entur geocoder unreachable');
-      status?.record(TRANSIT_PROBE, false, 'unreachable');
+      reportGeocoder(false, err);
       return reply.code(502).send({ error: 'public transport stop search unavailable' });
     }
   });
@@ -597,7 +704,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
     };
 
     try {
-      const response = await fetchImpl(enturUrl, {
+      const response = await planner(enturUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -609,7 +716,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
       });
       if (!response.ok) {
         request.log.error({ status: response.status }, 'entur departure board error');
-        status?.record(TRANSIT_PROBE, false, `HTTP ${response.status}`);
+        status?.record(TRANSIT_PROBE, false, plannerFailure(`HTTP ${response.status}`));
         return reply.code(502).send({ error: 'departure board unavailable' });
       }
       const result = parseEnturDeparturesResponse(await response.json());
@@ -619,8 +726,11 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
       reply.header('cache-control', 'private, max-age=15');
       return result;
     } catch (err) {
+      if (err instanceof UpstreamBusyError) {
+        return sendBusy(reply, err, 'public transport is backing off');
+      }
       request.log.error({ err }, 'entur departure board unreachable');
-      status?.record(TRANSIT_PROBE, false, 'unreachable');
+      reportPlanner(false, err);
       return reply.code(502).send({ error: 'departure board unavailable' });
     }
   });
@@ -630,7 +740,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
     if ('error' in parsed) return reply.code(400).send({ error: parsed.error });
 
     const ask = (query: TransitQuery) =>
-      fetchImpl(enturUrl, {
+      planner(enturUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -645,7 +755,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
       const res = await ask(parsed.query);
       if (!res.ok) {
         request.log.error({ status: res.status }, 'entur error');
-        status?.record(TRANSIT_PROBE, false, `HTTP ${res.status}`);
+        status?.record(TRANSIT_PROBE, false, plannerFailure(`HTTP ${res.status}`));
         return reply.code(502).send({ error: 'journey planner unavailable' });
       }
       let result = parseEnturResponse(await res.json());
@@ -679,8 +789,11 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
       reply.header('cache-control', 'private, max-age=30');
       return result;
     } catch (err) {
+      if (err instanceof UpstreamBusyError) {
+        return sendBusy(reply, err, 'public transport is backing off');
+      }
       request.log.error({ err }, 'entur unreachable');
-      status?.record(TRANSIT_PROBE, false, 'unreachable');
+      reportPlanner(false, err);
       return reply.code(502).send({ error: 'journey planner unavailable' });
     }
   });
@@ -704,7 +817,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
     | { ok: false; status: number }
   > => {
     const ask = (attempt: TransitQuery) =>
-      fetchImpl(enturUrl, {
+      planner(enturUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -715,16 +828,25 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
 
-    const first = await ask(query);
-    if (!first.ok) return { ok: false, status: first.status };
-    let upstream = parseEnturResponse(await first.json());
-    if (upstream.trips.length === 0 && query.dateTimeMs === undefined) {
-      for (const searchWindowMinutes of SEARCH_WINDOW_RETRY_MINUTES) {
-        const wider = await ask({ ...query, searchWindowMinutes });
-        if (!wider.ok) return { ok: false, status: wider.status };
-        upstream = parseEnturResponse(await wider.json());
-        if (upstream.trips.length > 0) break;
+    let upstream: TransitResult;
+    try {
+      const first = await ask(query);
+      if (!first.ok) return { ok: false, status: first.status };
+      upstream = parseEnturResponse(await first.json());
+      if (upstream.trips.length === 0 && query.dateTimeMs === undefined) {
+        for (const searchWindowMinutes of SEARCH_WINDOW_RETRY_MINUTES) {
+          const wider = await ask({ ...query, searchWindowMinutes });
+          if (!wider.ok) return { ok: false, status: wider.status };
+          upstream = parseEnturResponse(await wider.json());
+          if (upstream.trips.length > 0) break;
+        }
       }
+    } catch (err) {
+      // A 429/503 stays a failed direction, as before the gate: a dashboard
+      // drops one dead hop rather than failing whole. A resting gate is
+      // still thrown, so the route can say when to come back.
+      if (err instanceof UpstreamHttpError) return { ok: false, status: err.status };
+      throw err;
     }
     const result = filterCommuteResult(upstream, filter);
     const reason = commuteEmptyReason(result, filter, upstream.trips.length);
@@ -840,7 +962,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
       // TypeScript nothing about `b` inside the branch.
       const unavailable = (statusCode: number) => {
         request.log.error({ status: statusCode }, 'entur commute error');
-        status?.record(TRANSIT_PROBE, false, `HTTP ${statusCode}`);
+        status?.record(TRANSIT_PROBE, false, plannerFailure(`HTTP ${statusCode}`));
         return reply.code(502).send({ error: 'commute board unavailable' });
       };
       if (!outbound.ok) return unavailable(outbound.status);
@@ -888,8 +1010,11 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
           : {}),
       };
     } catch (err) {
+      if (err instanceof UpstreamBusyError) {
+        return sendBusy(reply, err, 'public transport is backing off');
+      }
       request.log.error({ err }, 'entur commute unreachable');
-      status?.record(TRANSIT_PROBE, false, 'unreachable');
+      reportPlanner(false, err);
       return reply.code(502).send({ error: 'commute board unavailable' });
     }
   });
@@ -909,7 +1034,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
       return reply.code(400).send({ error: 'stopId must be an NSR StopPlace id' });
     }
     try {
-      const response = await fetchImpl(enturUrl, {
+      const response = await planner(enturUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -921,7 +1046,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
       });
       if (!response.ok) {
         request.log.error({ status: response.status }, 'entur stop lines error');
-        status?.record(TRANSIT_PROBE, false, `HTTP ${response.status}`);
+        status?.record(TRANSIT_PROBE, false, plannerFailure(`HTTP ${response.status}`));
         return reply.code(502).send({ error: 'stop lines unavailable' });
       }
       const result = parseEnturStopLinesResponse(await response.json());
@@ -929,8 +1054,11 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
       reply.header('cache-control', 'private, max-age=21600');
       return result;
     } catch (err) {
+      if (err instanceof UpstreamBusyError) {
+        return sendBusy(reply, err, 'public transport is backing off');
+      }
       request.log.error({ err }, 'entur stop lines unreachable');
-      status?.record(TRANSIT_PROBE, false, 'unreachable');
+      reportPlanner(false, err);
       return reply.code(502).send({ error: 'stop lines unavailable' });
     }
   });
@@ -974,7 +1102,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
         : [];
       const label = typeof body.label === 'string' ? body.label.trim().slice(0, 100) : '';
       try {
-        const response = await fetchImpl(enturUrl, {
+        const response = await planner(enturUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -994,7 +1122,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
         });
         if (!response.ok) {
           request.log.error({ status: response.status }, 'entur widget stop error');
-          status?.record(TRANSIT_PROBE, false, `HTTP ${response.status}`);
+          status?.record(TRANSIT_PROBE, false, plannerFailure(`HTTP ${response.status}`));
           return reply.code(502).send({ error: 'departure board unavailable' });
         }
         const departures = parseEnturDeparturesResponse(await response.json());
@@ -1002,8 +1130,11 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
         reply.header('cache-control', 'private, max-age=15');
         return stopWidgetBoard({ departures, label, nowMs, maxRows });
       } catch (err) {
+        if (err instanceof UpstreamBusyError) {
+          return sendBusy(reply, err, 'public transport is backing off');
+        }
         request.log.error({ err }, 'entur widget stop unreachable');
-        status?.record(TRANSIT_PROBE, false, 'unreachable');
+        reportPlanner(false, err);
         return reply.code(502).send({ error: 'departure board unavailable' });
       }
     }
@@ -1060,7 +1191,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
         const failed = answers.find((entry) => !entry.answer.ok);
         if (failed && !failed.answer.ok) {
           request.log.error({ status: failed.answer.status }, 'entur widget v2 error');
-          status?.record(TRANSIT_PROBE, false, `HTTP ${failed.answer.status}`);
+          status?.record(TRANSIT_PROBE, false, plannerFailure(`HTTP ${failed.answer.status}`));
           return reply.code(502).send({ error: 'commute board unavailable' });
         }
         status?.record(TRANSIT_PROBE, true);
@@ -1102,8 +1233,11 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
           maxRows,
         });
       } catch (err) {
+        if (err instanceof UpstreamBusyError) {
+          return sendBusy(reply, err, 'public transport is backing off');
+        }
         request.log.error({ err }, 'entur widget v2 unreachable');
-        status?.record(TRANSIT_PROBE, false, 'unreachable');
+        reportPlanner(false, err);
         return reply.code(502).send({ error: 'commute board unavailable' });
       }
     }
@@ -1129,7 +1263,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
         const answer = await askDirection(hop.query, parsed.query.filter);
         if (!answer.ok) {
           request.log.error({ status: answer.status }, 'entur widget segment error');
-          status?.record(TRANSIT_PROBE, false, `HTTP ${answer.status}`);
+          status?.record(TRANSIT_PROBE, false, plannerFailure(`HTTP ${answer.status}`));
           return reply.code(502).send({ error: 'departure board unavailable' });
         }
         status?.record(TRANSIT_PROBE, true);
@@ -1143,8 +1277,11 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
           maxRows,
         });
       } catch (err) {
+        if (err instanceof UpstreamBusyError) {
+          return sendBusy(reply, err, 'public transport is backing off');
+        }
         request.log.error({ err }, 'entur widget segment unreachable');
-        status?.record(TRANSIT_PROBE, false, 'unreachable');
+        reportPlanner(false, err);
         return reply.code(502).send({ error: 'departure board unavailable' });
       }
     }
@@ -1170,7 +1307,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
       const failed = answers.find((entry) => !entry.answer.ok);
       if (failed && !failed.answer.ok) {
         request.log.error({ status: failed.answer.status }, 'entur widget commute error');
-        status?.record(TRANSIT_PROBE, false, `HTTP ${failed.answer.status}`);
+        status?.record(TRANSIT_PROBE, false, plannerFailure(`HTTP ${failed.answer.status}`));
         return reply.code(502).send({ error: 'commute board unavailable' });
       }
       status?.record(TRANSIT_PROBE, true);
@@ -1184,8 +1321,11 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
         maxRows,
       });
     } catch (err) {
+      if (err instanceof UpstreamBusyError) {
+        return sendBusy(reply, err, 'public transport is backing off');
+      }
       request.log.error({ err }, 'entur widget commute unreachable');
-      status?.record(TRANSIT_PROBE, false, 'unreachable');
+      reportPlanner(false, err);
       return reply.code(502).send({ error: 'commute board unavailable' });
     }
   });

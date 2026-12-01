@@ -37,6 +37,12 @@ describe('explore API', () => {
     expect(response.statusCode).toBe(200);
     expect(tags.sort()).toEqual(['amenity:fast_food', 'amenity:food_court', 'amenity:restaurant']);
     expect(response.json().results).toHaveLength(3);
+    // A nudge within the same ~100 m cell is answered from the cache.
+    const again = await app.inject({
+      url: '/api/explore?category=food&lat=59.9102&lon=10.7499&radius=1000',
+    });
+    expect(again.json().results).toHaveLength(3);
+    expect(tags).toHaveLength(3);
     await app.close();
   });
 

@@ -1,7 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_TRANSIT_PREFERENCES } from '@atlas/transit';
-import { registerTransitApi } from './transit-api.js';
+import { enturQuota, enturRetryAfterS, registerTransitApi } from './transit-api.js';
 import { StatusRegistry } from './status.js';
 
 const asker = { lat: 59.8337, lng: 10.4348 };
@@ -72,6 +72,8 @@ beforeEach(async () => {
   app = Fastify();
   registerTransitApi(app, {
     status: new StatusRegistry(),
+    // Unpaced; the rest after a failure stays real.
+    upstream: { minGapMs: 0 },
     fetchImpl: (async (url: string, init: RequestInit) => {
       captured = {
         url: String(url),
@@ -294,7 +296,7 @@ describe('POST /api/transit', () => {
   });
 
   it('502s when Entur errors or is unreachable', async () => {
-    respond = () => new Response('rate limited', { status: 429 });
+    respond = () => new Response('broken', { status: 500 });
     expect((await plan({ from: asker, to: nationaltheatret })).statusCode).toBe(502);
 
     respond = () => {
@@ -303,6 +305,24 @@ describe('POST /api/transit', () => {
     const down = await plan({ from: asker, to: nationaltheatret });
     expect(down.statusCode).toBe(502);
     expect((down.json() as { error: string }).error).toBe('journey planner unavailable');
+  });
+
+  it('stops asking after a 429 until Entur’s quota expires, answering 503 meanwhile', async () => {
+    respond = () =>
+      new Response('rate limited', {
+        status: 429,
+        headers: { 'rate-limit-expiry-time': String(Date.now() + 90_000) },
+      });
+    expect((await plan({ from: asker, to: nationaltheatret })).statusCode).toBe(502);
+    let asked = 0;
+    respond = () => {
+      asked++;
+      return new Response(JSON.stringify(enturReply), { status: 200 });
+    };
+    const resting = await plan({ from: asker, to: nationaltheatret });
+    expect(resting.statusCode).toBe(503);
+    expect(Number(resting.headers['retry-after'])).toBeGreaterThanOrEqual(89);
+    expect(asked).toBe(0);
   });
 
   it('502s on a GraphQL-level error rather than returning a half-parsed trip', async () => {
@@ -1445,5 +1465,31 @@ describe('POST /api/transit/widget', () => {
         })
       ).statusCode,
     ).toBe(400);
+  });
+});
+
+describe('enturRetryAfterS', () => {
+  const now = Date.parse('2026-11-29T12:00:00Z');
+  const at = (value: string) =>
+    enturRetryAfterS(new Headers({ 'rate-limit-expiry-time': value }), now);
+  it('reads Retry-After first, then the quota expiry in any of its spellings', () => {
+    expect(enturRetryAfterS(new Headers({ 'retry-after': '12' }), now)).toBe(12);
+    expect(at(String(now + 30_000))).toBe(30);
+    expect(at(String(now / 1000 + 45))).toBe(45);
+    expect(at('Sun, 29 Nov 2026 12:01:00 GMT')).toBe(60);
+    expect(at('20')).toBe(20);
+    expect(at(String(now + 86_400_000))).toBe(3600);
+    expect(at(String(now - 1000))).toBeUndefined();
+    expect(enturRetryAfterS(new Headers(), now)).toBeUndefined();
+  });
+});
+
+describe('enturQuota', () => {
+  it("reads used / allowed from Entur's own headers, and nothing without them", () => {
+    expect(
+      enturQuota(new Headers({ 'rate-limit-allowed': '500', 'rate-limit-available': '488' })),
+    ).toEqual({ used: 12, limit: 500, period: 'minute' });
+    expect(enturQuota(new Headers({ 'rate-limit-allowed': '500' }))).toBeNull();
+    expect(enturQuota(new Headers())).toBeNull();
   });
 });

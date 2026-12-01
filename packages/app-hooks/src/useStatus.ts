@@ -9,7 +9,7 @@
  * differs (a list on the web, sheet rows on Android).
  */
 
-import type { SystemStatus, UpstreamHealth, UpstreamStatus } from '@atlas/core';
+import type { SystemStatus, UpstreamHealth, UpstreamQuota, UpstreamStatus } from '@atlas/core';
 import { useCallback, useEffect, useState } from 'react';
 
 export interface StatusState {
@@ -81,6 +81,42 @@ export function statusAge(ts: number, now: number = Date.now()): string {
   return `${Math.round(hrs / 24)}d ago`;
 }
 
+const QUOTA_PERIOD: Record<UpstreamQuota['period'], string> = {
+  minute: 'this minute',
+  hour: 'this hour',
+  day: 'today',
+  week: 'this week',
+  month: 'this month',
+};
+
+/** "312 / 500 requests today" — a source's spent allowance, where it has one. */
+export function quotaLine(q: UpstreamQuota): string {
+  return `${q.used} / ${q.limit} requests ${QUOTA_PERIOD[q.period]}`;
+}
+
+/** A source that needs attention, and why (the backend's sentence). */
+export interface StatusAlert {
+  id: string;
+  label: string;
+  alert: string;
+}
+
+/**
+ * Every source raising an alert: failed twice in a row, carrying a finding, or
+ * near its quota. What the Settings badge counts and the status section lists
+ * first. `alert` is absent from a backend one release behind; that is none.
+ */
+export function statusAlerts(data: SystemStatus | null): StatusAlert[] {
+  return (data?.sources ?? []).flatMap((s) =>
+    s.alert ? [{ id: s.id, label: s.label, alert: s.alert }] : [],
+  );
+}
+
+/** "2 data sources need attention" — the badge's spoken and written form. */
+export function alertsSummary(alerts: readonly StatusAlert[]): string {
+  return `${alerts.length} data ${alerts.length === 1 ? 'source needs' : 'sources need'} attention`;
+}
+
 /**
  * The one line a source shows beside its name: healthy sources say what came
  * back and how long it took, failing ones lead with what went wrong and when —
@@ -92,10 +128,14 @@ export function upstreamDetail(s: UpstreamStatus, now: number = Date.now()): str
   // says "Statskog has published 2025 and you are serving 2024".
   if (s.warning) return s.warning;
   const latency = s.latencyMs == null ? null : `${s.latencyMs} ms`;
+  const quota = s.quota ? quotaLine(s.quota) : null;
   const join = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ');
-  if (s.health === 'ok' || s.health === 'unknown') {
-    if (s.detail) return join(s.detail, latency);
-    if (s.lastSuccess) return join(`checked ${statusAge(s.lastSuccess, now)}`, latency);
+  // Degraded by its quota alone: it answers, so describe it as a healthy row
+  // does — the quota figure is the reason, and it is in the line.
+  const quotaOnly = s.health === 'degraded' && quota !== null && !s.message;
+  if (s.health === 'ok' || s.health === 'unknown' || quotaOnly) {
+    if (s.detail) return join(s.detail, quota, latency);
+    if (s.lastSuccess) return join(`checked ${statusAge(s.lastSuccess, now)}`, quota, latency);
     // Unknown with a failure behind it is a stale outcome the server stopped
     // standing behind — say so rather than "awaiting first use", which would
     // read as "never tried".
@@ -104,7 +144,7 @@ export function upstreamDetail(s: UpstreamStatus, now: number = Date.now()): str
     }
     return 'awaiting first use';
   }
-  return join(s.message ?? 'failing', s.lastFailure ? statusAge(s.lastFailure, now) : null);
+  return join(s.message ?? 'failing', s.lastFailure ? statusAge(s.lastFailure, now) : null, quota);
 }
 
 /**
@@ -179,4 +219,37 @@ export function useStatus(origin: string, enabled: boolean): StatusState {
   }, [enabled, refresh]);
 
   return { data, loading, error, refresh, check, checking };
+}
+
+/** How often a running app re-reads /api/status for the Settings badge. */
+export const STATUS_ALERT_POLL_MS = 15 * 60_000;
+
+/**
+ * The Settings badge: re-reads GET /api/status — which never probes an
+ * upstream, so it costs the backend a snapshot and nobody else anything — on
+ * mount and every `STATUS_ALERT_POLL_MS` while `enabled`, and answers the
+ * sources raising alerts. A failed read keeps the last answer: losing the
+ * network says nothing about Kartverket.
+ */
+export function useStatusAlerts(origin: string, enabled: boolean): StatusAlert[] {
+  const [alerts, setAlerts] = useState<StatusAlert[]>([]);
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    const read = () => {
+      fetch(`${origin}/api/status`)
+        .then(async (res) => (res.ok ? ((await res.json()) as SystemStatus) : null))
+        .then((data) => {
+          if (!cancelled && data) setAlerts(statusAlerts(data));
+        })
+        .catch(() => {});
+    };
+    read();
+    const timer = setInterval(read, STATUS_ALERT_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [origin, enabled]);
+  return alerts;
 }

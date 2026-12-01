@@ -2,6 +2,15 @@ import { parseOfferId } from '@atlas/core';
 import type { InaturArea } from '@atlas/core';
 import type { FastifyInstance } from 'fastify';
 import type { StatusRegistry } from './status.js';
+import {
+  assertOk,
+  failureReason,
+  gatedFetch,
+  sendBusy,
+  UpstreamBusyError,
+  UpstreamGate,
+  type UpstreamGateOptions,
+} from './upstream.js';
 
 /**
  * GET /api/inatur/resolve?offer=<id|url> — resolve an iNatur hunting/fishing
@@ -37,6 +46,8 @@ export interface InaturApiOptions {
   fetchImpl?: typeof fetch;
   /** Health registry: Open-Inatur is one probed source. */
   status?: StatusRegistry;
+  /** Test seam: rest after a failed call. */
+  upstream?: UpstreamGateOptions;
 }
 
 interface GeoJsonFeature {
@@ -111,6 +122,16 @@ export function registerInaturApi(app: FastifyInstance, opts: InaturApiOptions =
   const fetchImpl = opts.fetchImpl ?? fetch;
   const status = opts.status;
   status?.register(PROBE, 'iNatur (permit boundaries)', 'Hunting & fishing');
+  // Hand-triggered (a pasted link), so no cache and no pacing to speak of;
+  // the gate is the rest after a 429/503/dead connection, so a user pasting
+  // again into an outage is told when to retry instead of adding to it.
+  const gate = new UpstreamGate({
+    maxConcurrent: 2,
+    baseBackoffMs: 30_000,
+    maxBackoffMs: 10 * 60_000,
+    ...opts.upstream,
+  });
+  const upstreamFetch = gatedFetch(fetchImpl, gate);
 
   const queryLayer = async (layer: number, offerId: string): Promise<GeoJsonFeature[]> => {
     const qs = new URLSearchParams({
@@ -121,11 +142,13 @@ export function registerInaturApi(app: FastifyInstance, opts: InaturApiOptions =
       outSR: '4326',
       f: 'geojson',
     });
-    const res = await fetchImpl(`${BASE}/${layer}/query?${qs.toString()}`, {
+    const res = await upstreamFetch(`${BASE}/${layer}/query?${qs.toString()}`, {
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
-    if (!res.ok) throw new Error(`Open-Inatur layer ${layer} upstream ${res.status}`);
-    const fc = (await res.json()) as { type?: string; features?: GeoJsonFeature[] };
+    const fc = (await assertOk(res, `Open-Inatur layer ${layer}`).json()) as {
+      type?: string;
+      features?: GeoJsonFeature[];
+    };
     return fc.type === 'FeatureCollection' && Array.isArray(fc.features) ? fc.features : [];
   };
 
@@ -152,8 +175,14 @@ export function registerInaturApi(app: FastifyInstance, opts: InaturApiOptions =
       // rare, hand-triggered action, so going upstream every time costs nothing.
       return reply.header('cache-control', 'no-store').send(area);
     } catch (err) {
+      if (err instanceof UpstreamBusyError) return sendBusy(reply, err, 'iNatur is backing off');
       request.log.warn({ err, offerId }, 'inatur resolve upstream failed');
-      status?.record(PROBE, false, 'unreachable');
+      const rest = gate.retryAfterS();
+      status?.record(
+        PROBE,
+        false,
+        rest ? `${failureReason(err)}; backing off ${rest} s` : failureReason(err),
+      );
       return reply.code(502).send({ error: 'iNatur is unavailable right now' });
     }
   });

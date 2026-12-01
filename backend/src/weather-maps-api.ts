@@ -49,6 +49,16 @@ import { PNG } from 'pngjs';
 
 import type { StatusRegistry } from './status.js';
 import {
+  assertOk,
+  LruMap,
+  sendBusy,
+  UpstreamBusyError,
+  UpstreamCache,
+  UpstreamGate,
+  upstreamReporter,
+  type UpstreamGateOptions,
+} from './upstream.js';
+import {
   METNO_MAPS_USER_AGENT,
   RADAR_ARCHIVE_DATASET,
   TEMPERATURE_ARCHIVE_DATASET,
@@ -73,6 +83,12 @@ import {
  *
  * What the pixels mean, and the colours, live in `@atlas/conditions`
  * (weather-maps.ts); this module fetches, caches and serves.
+ *
+ * Every upstream sits behind its own `UpstreamGate` (DATA-SOURCES.md → *MET
+ * Norway yr-maps*): yr-maps is shared with the radar archive, so the two
+ * together stay within one budget and rest together after a failure. While a
+ * gate rests, a stale copy is served where one exists and a 503 with
+ * `Retry-After` where none does; nothing reaches the upstream.
  */
 
 const YR_MAPS_URL = 'https://prod.yr-maps.met.no/api';
@@ -139,6 +155,22 @@ const MAX_GRID = 160;
 const LIGHTNING_TTL_MS = 20_000;
 const AURORA_TTL_MS = 5 * MINUTE;
 
+/**
+ * The gate for prod.yr-maps.met.no. MET's terms cap an application at
+ * 20 requests/s in total; six at once, starts 50 ms apart, stays at that even
+ * when the live maps and the radar archive (weather-archive.ts) draw on it at
+ * the same time — which they do through this one gate.
+ */
+export function yrMapsGate(options: UpstreamGateOptions = {}): UpstreamGate {
+  return new UpstreamGate({
+    maxConcurrent: 6,
+    minGapMs: 50,
+    baseBackoffMs: 10_000,
+    maxBackoffMs: 10 * MINUTE,
+    ...options,
+  });
+}
+
 export interface WeatherMapsApiOptions {
   userAgent?: string;
   fetchImpl?: typeof fetch;
@@ -148,6 +180,10 @@ export interface WeatherMapsApiOptions {
   frostClientId?: string;
   /** A day of radar kept on disk; without it the radar timeline is MET's live 90 minutes. */
   archive?: WeatherArchive;
+  /** yr-maps admission, shared with the archive; one of its own when absent. */
+  yrGate?: UpstreamGate;
+  /** Test seam: pacing and rest for the other upstreams' gates. */
+  upstream?: UpstreamGateOptions;
 }
 
 interface YrMapDataset {
@@ -333,46 +369,6 @@ export function weatherLayerMetas(frostClientId = process.env.FROST_CLIENT_ID): 
   ];
 }
 
-/** Small insertion-ordered LRU. */
-class Lru<V> {
-  private readonly map = new Map<string, V>();
-  private bytes = 0;
-  constructor(
-    private readonly maxEntries: number,
-    private readonly maxBytes = Number.POSITIVE_INFINITY,
-    private readonly size: (value: V) => number = () => 0,
-  ) {}
-  get(key: string): V | undefined {
-    const value = this.map.get(key);
-    if (value !== undefined) {
-      this.map.delete(key);
-      this.map.set(key, value);
-    }
-    return value;
-  }
-  set(key: string, value: V): void {
-    const existing = this.map.get(key);
-    if (existing !== undefined) {
-      this.bytes -= this.size(existing);
-      this.map.delete(key);
-    }
-    this.map.set(key, value);
-    this.bytes += this.size(value);
-    while (this.map.size > this.maxEntries || this.bytes > this.maxBytes) {
-      const oldest = this.map.keys().next().value;
-      if (oldest === undefined) break;
-      this.bytes -= this.size(this.map.get(oldest)!);
-      this.map.delete(oldest);
-    }
-  }
-  delete(key: string): void {
-    const existing = this.map.get(key);
-    if (existing === undefined) return;
-    this.bytes -= this.size(existing);
-    this.map.delete(key);
-  }
-}
-
 function validTile(z: number, x: number, y: number): boolean {
   return (
     Number.isInteger(z) &&
@@ -405,22 +401,59 @@ export function registerWeatherMapsApi(
   if (frostClientId) status?.register(LIGHTNING_PROBE, 'MET Norway (lightning)', 'Weather');
   status?.register(AURORA_PROBE, 'NOAA SWPC (aurora forecast)', 'Weather');
 
+  const yrGate = opts.yrGate ?? yrMapsGate();
+  const reportYr = upstreamReporter(status, MAPS_PROBE, yrGate);
+  // The rest are small feeds read once per cache lifetime. Real time, not the
+  // `now` seam: pacing waits on actual timers.
+  const metGate = new UpstreamGate({
+    baseBackoffMs: 30_000,
+    maxBackoffMs: 10 * MINUTE,
+    ...opts.upstream,
+  });
+  const frostGate = new UpstreamGate({
+    maxConcurrent: 2,
+    minGapMs: 250,
+    baseBackoffMs: 20_000,
+    maxBackoffMs: 10 * MINUTE,
+    ...opts.upstream,
+  });
+  const noaaGate = new UpstreamGate({
+    baseBackoffMs: MINUTE,
+    maxBackoffMs: 30 * MINUTE,
+    ...opts.upstream,
+  });
+  // NASA GIBS: a 2016 composite that never changes, read a tile at a time.
+  const gibsGate = new UpstreamGate({
+    maxConcurrent: 4,
+    minGapMs: 50,
+    baseBackoffMs: 10_000,
+    maxBackoffMs: 10 * MINUTE,
+    ...opts.upstream,
+  });
+
   // ------------------------------------------------------------- catalog ---
 
   let catalogCache: WeatherMapCatalog | null = null;
+  /** The last catalog was built with a dataset missing: rebuild it once the gate allows. */
+  let catalogPartial = false;
   let previousFrames = new Map<string, FrameSource>();
   let catalogInflight: Promise<WeatherMapCatalog> | null = null;
+  /** Each dataset's last good listing, standing in when one fails to load. */
+  const lastDatasets = new Map<string, YrMapDataset>();
 
-  async function fetchDataset(name: string): Promise<YrMapDataset | null> {
-    const res = await fetchImpl(`${YR_MAPS_URL}/${name}/available.json`, {
-      headers: { 'User-Agent': userAgent },
-      signal: AbortSignal.timeout(8000),
+  function fetchDataset(name: string): Promise<YrMapDataset> {
+    return yrGate.run(async () => {
+      const res = await fetchImpl(`${YR_MAPS_URL}/${name}/available.json`, {
+        headers: { 'User-Agent': userAgent },
+        signal: AbortSignal.timeout(8000),
+      });
+      const dataset = safeDataset(await assertOk(res, `yr-maps ${name}`).json());
+      if (!dataset) throw new Error(`yr-maps ${name} catalog unreadable`);
+      return dataset;
     });
-    if (!res.ok) return null;
-    return safeDataset(await res.json());
   }
 
-  async function buildCatalog(): Promise<WeatherMapCatalog> {
+  async function buildCatalog(): Promise<{ built: WeatherMapCatalog; failure?: unknown }> {
     const names = [
       ...new Set(
         Object.values(MAP_SOURCES).flatMap((timelines) =>
@@ -430,9 +463,22 @@ export function registerWeatherMapsApi(
     ];
     const settled = await Promise.allSettled(names.map((name) => fetchDataset(name)));
     const datasets = new Map<string, YrMapDataset>();
+    // A dataset that failed keeps its last good listing rather than vanishing
+    // from the catalog: a 429 is not "MET has no radar".
+    let failure: unknown;
     settled.forEach((result, index) => {
-      if (result.status === 'fulfilled' && result.value) datasets.set(names[index]!, result.value);
+      const name = names[index]!;
+      if (result.status === 'fulfilled') {
+        datasets.set(name, result.value);
+        lastDatasets.set(name, result.value);
+        return;
+      }
+      // The first real failure is the one to report; the rest were turned away by the gate.
+      if (failure === undefined || failure instanceof UpstreamBusyError) failure = result.reason;
+      const last = lastDatasets.get(name);
+      if (last) datasets.set(name, last);
     });
+    if (datasets.size === 0) throw failure;
 
     const at = now();
     const [archivedRadar, archivedTemperature] = opts.archive
@@ -573,7 +619,7 @@ export function registerWeatherMapsApi(
         };
       }),
     ];
-    return {
+    const result: WeatherMapCatalog = {
       response: {
         layers,
         attribution: ATTRIBUTION,
@@ -589,22 +635,27 @@ export function registerWeatherMapsApi(
       legacy,
       builtAt: at,
     };
+    return failure === undefined ? { built: result } : { built: result, failure };
   }
 
   async function catalog(): Promise<WeatherMapCatalog> {
-    if (catalogCache && now() - catalogCache.builtAt < CATALOG_TTL_MS) return catalogCache;
+    const ttl = catalogPartial ? 0 : CATALOG_TTL_MS;
+    if (catalogCache && now() - catalogCache.builtAt < ttl) return catalogCache;
+    // Resting after a failure: what we have is the answer until the rest ends.
+    if (catalogCache && yrGate.retryAfterS()) return catalogCache;
     if (catalogInflight) return catalogInflight;
     catalogInflight = buildCatalog()
-      .then((built) => {
+      .then(({ built, failure }) => {
         // Frames that slid out of the window stay servable for one more
         // refresh: a map may be mid-way through loading their tiles.
         if (catalogCache) previousFrames = catalogCache.frames;
         catalogCache = built;
-        status?.record(MAPS_PROBE, true);
+        catalogPartial = failure !== undefined;
+        reportYr(!catalogPartial, failure);
         return built;
       })
-      .catch((err) => {
-        status?.record(MAPS_PROBE, false, 'unreachable');
+      .catch((err: unknown) => {
+        reportYr(false, err);
         if (catalogCache) return catalogCache;
         throw err;
       })
@@ -623,7 +674,7 @@ export function registerWeatherMapsApi(
 
   // --------------------------------------------------------------- tiles ---
 
-  const decoded = new Lru<Promise<WeatherRaster | null>>(DECODED_CACHE_ENTRIES);
+  const decoded = new LruMap<string, Promise<WeatherRaster | null>>(DECODED_CACHE_ENTRIES);
 
   /** One upstream tile decoded to raw channel values; null where MET has none. */
   function decodeUpstream(
@@ -631,6 +682,7 @@ export function registerWeatherMapsApi(
     z: number,
     x: number,
     y: number,
+    gate: UpstreamGate = yrGate,
   ): Promise<WeatherRaster | null> {
     const url = template
       .replace('{z}', String(z))
@@ -649,16 +701,28 @@ export function registerWeatherMapsApi(
         const png = PNG.sync.read(bytes, { skipRescale: true });
         return { width: png.width, height: png.height, data: png.data } satisfies WeatherRaster;
       }
-      const res = await fetchImpl(url, {
-        headers: { 'User-Agent': userAgent, Accept: 'image/png' },
-        signal: AbortSignal.timeout(8000),
+      // Never aborted when the map that asked moves on: the decoded tile is
+      // cached for the frame's neighbours and the next viewer.
+      const bytes = await gate.run(async () => {
+        const res = await fetchImpl(url, {
+          headers: { 'User-Agent': userAgent, Accept: 'image/png' },
+          signal: AbortSignal.timeout(8000),
+        });
+        // No tile is MET's way of saying "no data here", not a failure.
+        if (res.status === 404 || res.status === 204) return null;
+        return Buffer.from(await assertOk(res, 'tile').arrayBuffer());
       });
-      if (res.status === 404 || res.status === 204) return null;
-      if (!res.ok) throw new Error(`yr-maps tile ${res.status}`);
+      if (!bytes) return null;
       // skipRescale keeps the 16-bit wind channels at full precision.
-      const png = PNG.sync.read(Buffer.from(await res.arrayBuffer()), { skipRescale: true });
+      const png = PNG.sync.read(bytes, { skipRescale: true });
       return { width: png.width, height: png.height, data: png.data } satisfies WeatherRaster;
     })();
+    if (gate === yrGate) {
+      task.then(
+        () => reportYr(true),
+        (error: unknown) => reportYr(false, error),
+      );
+    }
     decoded.set(url, task);
     // A failure must not stay cached: the next request retries.
     task.catch(() => decoded.delete(url));
@@ -705,7 +769,10 @@ export function registerWeatherMapsApi(
     return Math.abs(Date.parse(nearest.frame.time) - target) <= 90 * MINUTE ? nearest : null;
   }
 
-  const painted = new Lru<Buffer>(4096, PAINTED_CACHE_BYTES, (b) => b.length);
+  const painted = new LruMap<string, Buffer>(4096, {
+    maxBytes: PAINTED_CACHE_BYTES,
+    sizeOf: (b) => b.length,
+  });
   const paintInflight = new Map<string, Promise<Buffer>>();
   const EMPTY_TILE = PNG.sync.write(new PNG({ width: 256, height: 256 }));
 
@@ -759,6 +826,9 @@ export function registerWeatherMapsApi(
       reply.header('cache-control', 'public, max-age=60');
       return cat.response;
     } catch (err) {
+      if (err instanceof UpstreamBusyError) {
+        return sendBusy(reply, err, 'weather maps are backing off');
+      }
       request.log.error({ err }, 'weather maps upstream failed');
       return reply.code(502).send({ error: 'weather maps unavailable' });
     }
@@ -776,6 +846,9 @@ export function registerWeatherMapsApi(
         if (!source) return reply.code(404).send({ error: 'weather map frame not found' });
         return await sendTile(reply, source, z, x, y);
       } catch (err) {
+        if (err instanceof UpstreamBusyError) {
+          return sendBusy(reply, err, 'weather maps are backing off');
+        }
         request.log.error({ err }, 'weather map tile failed');
         return reply.code(502).send();
       }
@@ -808,6 +881,9 @@ export function registerWeatherMapsApi(
           reply.header('cache-control', 'public, max-age=300');
           return reply.send(bytes);
         } catch (err) {
+          if (err instanceof UpstreamBusyError) {
+            return sendBusy(reply, err, 'weather maps are backing off');
+          }
           request.log.error({ err }, 'weather overlay tile failed');
           return reply.code(502).send();
         }
@@ -817,34 +893,27 @@ export function registerWeatherMapsApi(
 
   // ------------------------------------------------------- aurora forecast ---
 
-  let aurora: { fetchedAt: number; grid: OvationGrid } | null = null;
-  let auroraInflight: Promise<OvationGrid> | null = null;
-  const auroraTiles = new Lru<Buffer>(64, 24 * 1024 * 1024, (value) => value.byteLength);
+  const aurora = new UpstreamCache<'grid', OvationGrid>({
+    gate: noaaGate,
+    maxEntries: 1,
+    now,
+    report: upstreamReporter(status, AURORA_PROBE, noaaGate),
+  });
+  const auroraTiles = new LruMap<string, Buffer>(64, {
+    maxBytes: 24 * 1024 * 1024,
+    sizeOf: (value) => value.byteLength,
+  });
 
-  async function currentAurora(): Promise<OvationGrid> {
-    if (aurora && now() - aurora.fetchedAt < AURORA_TTL_MS) return aurora.grid;
-    if (auroraInflight) return auroraInflight;
-    auroraInflight = (async () => {
-      try {
-        const response = await fetchImpl(OVATION_URL, {
-          headers: { 'User-Agent': userAgent, Accept: 'application/json' },
-          signal: AbortSignal.timeout(12_000),
-        });
-        if (!response.ok) throw new Error(`ovation ${response.status}`);
-        const grid = parseOvation(await response.json());
-        if (!grid) throw new Error('ovation returned an invalid grid');
-        aurora = { fetchedAt: now(), grid };
-        status?.record(AURORA_PROBE, true);
-        return grid;
-      } catch (error) {
-        status?.record(AURORA_PROBE, false, 'unreachable');
-        if (aurora) return aurora.grid;
-        throw error;
-      } finally {
-        auroraInflight = null;
-      }
-    })();
-    return auroraInflight;
+  function currentAurora(): Promise<OvationGrid> {
+    return aurora.get('grid', async () => {
+      const response = await fetchImpl(OVATION_URL, {
+        headers: { 'User-Agent': userAgent, Accept: 'application/json' },
+        signal: AbortSignal.timeout(12_000),
+      });
+      const grid = parseOvation(await assertOk(response, 'OVATION').json());
+      if (!grid) throw new Error('ovation returned an invalid grid');
+      return { value: grid, ttlMs: AURORA_TTL_MS };
+    });
   }
 
   app.get<{ Params: { z: string; x: string; y: string } }>(
@@ -883,7 +952,7 @@ export function registerWeatherMapsApi(
         if (!bytes) {
           const [clouds, lightPollution] = await Promise.all([
             cloudSource ? mosaicFor(cloudSource, z, x, y).catch(() => undefined) : undefined,
-            decodeUpstream(VIIRS_LIGHTS_TEMPLATE, z, x, y).catch(() => null),
+            decodeUpstream(VIIRS_LIGHTS_TEMPLATE, z, x, y, gibsGate).catch(() => null),
           ]);
           const png = new PNG({ width: 256, height: 256, colorType: 6 });
           png.data = Buffer.from(
@@ -900,6 +969,9 @@ export function registerWeatherMapsApi(
         reply.header('x-atlas-forecast-time', grid.forecastTime);
         return reply.send(bytes);
       } catch (error) {
+        if (error instanceof UpstreamBusyError) {
+          return sendBusy(reply, error, 'the aurora forecast is backing off');
+        }
         request.log.error({ err: error }, 'aurora forecast upstream failed');
         return reply.code(502).send();
       }
@@ -917,6 +989,9 @@ export function registerWeatherMapsApi(
       reply.header('cache-control', 'public, max-age=240');
       return reply.send(response);
     } catch (error) {
+      if (error instanceof UpstreamBusyError) {
+        return sendBusy(reply, error, 'the aurora forecast is backing off');
+      }
       request.log.error({ err: error }, 'aurora forecast metadata upstream failed');
       return reply.code(502).send({ error: 'aurora forecast unavailable' });
     }
@@ -926,11 +1001,14 @@ export function registerWeatherMapsApi(
 
   // Keyed by snapped viewport and window, so bounded: a day of strikes over a
   // wide view is megabytes, and every pan to a new cell adds a key.
-  const lightningCache = new Lru<{ fetchedAt: number; data: LightningResponse }>(
-    128,
-    48 * 1024 * 1024,
-    (entry) => 256 + entry.data.features.length * 260,
-  );
+  const lightning = new UpstreamCache<string, LightningResponse>({
+    gate: frostGate,
+    maxEntries: 128,
+    maxBytes: 48 * 1024 * 1024,
+    sizeOf: (data) => 256 + data.features.length * 260,
+    now,
+    report: upstreamReporter(status, LIGHTNING_PROBE, frostGate),
+  });
 
   const lightningBbox = (raw: string | undefined): [number, number, number, number] | null => {
     const value = (raw ?? '').split(',').map(Number);
@@ -955,8 +1033,6 @@ export function registerWeatherMapsApi(
       if (!bbox) return reply.code(400).send({ error: 'valid bounded bbox required' });
       const selectedWindow = lightningWindow(request.query.window);
       const key = `${selectedWindow.id}/${bbox.join(',')}`;
-      const cached = lightningCache.get(key);
-      if (cached && now() - cached.fetchedAt < LIGHTNING_TTL_MS) return reply.send(cached.data);
       const [w, s, e, n] = bbox;
       const query = new URLSearchParams({
         referencetime: 'latest',
@@ -964,24 +1040,28 @@ export function registerWeatherMapsApi(
         geometry: `POLYGON((${w} ${s},${e} ${s},${e} ${n},${w} ${n},${w} ${s}))`,
       });
       try {
-        const response = await fetchImpl(`${FROST_LIGHTNING_URL}?${query}`, {
-          headers: {
-            Authorization: `Basic ${Buffer.from(`${frostClientId}:`).toString('base64')}`,
-            'User-Agent': userAgent,
-            Accept: 'text/plain',
-          },
-          signal: AbortSignal.timeout(12_000),
+        const data = await lightning.get(key, async () => {
+          const response = await fetchImpl(`${FROST_LIGHTNING_URL}?${query}`, {
+            headers: {
+              Authorization: `Basic ${Buffer.from(`${frostClientId}:`).toString('base64')}`,
+              'User-Agent': userAgent,
+              Accept: 'text/plain',
+            },
+            signal: AbortSignal.timeout(12_000),
+          });
+          const text = await assertOk(response, 'Frost lightning').text();
+          return {
+            value: parseUalf(text, now(), 10_000, selectedWindow.minutes),
+            ttlMs: LIGHTNING_TTL_MS,
+          };
         });
-        if (!response.ok) throw new Error(`frost lightning ${response.status}`);
-        const data = parseUalf(await response.text(), now(), 10_000, selectedWindow.minutes);
-        lightningCache.set(key, { fetchedAt: now(), data });
-        status?.record(LIGHTNING_PROBE, true);
         reply.header('cache-control', 'public, max-age=15');
         return reply.send(data);
       } catch (error) {
-        status?.record(LIGHTNING_PROBE, false, 'unreachable');
+        if (error instanceof UpstreamBusyError) {
+          return sendBusy(reply, error, 'lightning observations are backing off');
+        }
         request.log.error({ err: error }, 'lightning observations upstream failed');
-        if (cached) return reply.send(cached.data);
         return reply.code(502).send({ error: 'lightning observations unavailable' });
       }
     },
@@ -1065,6 +1145,9 @@ export function registerWeatherMapsApi(
       reply.header('cache-control', 'public, max-age=3600');
       return body;
     } catch (err) {
+      if (err instanceof UpstreamBusyError) {
+        return sendBusy(reply, err, 'weather maps are backing off');
+      }
       request.log.error({ err }, 'weather grid failed');
       return reply.code(502).send({ error: 'weather grid unavailable' });
     }
@@ -1164,6 +1247,9 @@ export function registerWeatherMapsApi(
         reply.header('cache-control', 'public, max-age=300');
         return sample;
       } catch (err) {
+        if (err instanceof UpstreamBusyError) {
+          return sendBusy(reply, err, 'weather maps are backing off');
+        }
         request.log.error({ err }, 'weather point failed');
         return reply.code(502).send({ error: 'weather unavailable' });
       }
@@ -1172,33 +1258,23 @@ export function registerWeatherMapsApi(
 
   // ------------------------------------------------------------ warnings ---
 
-  let alerts: { fetchedAt: number; raw: unknown } | null = null;
-  let alertsInflight: Promise<unknown> | null = null;
+  // A warning that was in force a few minutes ago is still the best answer,
+  // so a failed refresh serves the last copy.
+  const alerts = new UpstreamCache<'current', unknown>({
+    gate: metGate,
+    maxEntries: 1,
+    now,
+    report: upstreamReporter(status, ALERTS_PROBE, metGate),
+  });
 
-  async function currentAlerts(): Promise<unknown> {
-    if (alerts && now() - alerts.fetchedAt < ALERTS_TTL_MS) return alerts.raw;
-    if (alertsInflight) return alertsInflight;
-    alertsInflight = (async () => {
-      try {
-        const res = await fetchImpl(METALERTS_URL, {
-          headers: { 'User-Agent': userAgent },
-          signal: AbortSignal.timeout(8000),
-        });
-        if (!res.ok) throw new Error(`metalerts ${res.status}`);
-        const raw = await res.json();
-        alerts = { fetchedAt: now(), raw };
-        status?.record(ALERTS_PROBE, true);
-        return raw;
-      } catch (err) {
-        status?.record(ALERTS_PROBE, false, 'unreachable');
-        // A warning that was in force a few minutes ago is still the best answer.
-        if (alerts) return alerts.raw;
-        throw err;
-      } finally {
-        alertsInflight = null;
-      }
-    })();
-    return alertsInflight;
+  function currentAlerts(): Promise<unknown> {
+    return alerts.get('current', async () => {
+      const res = await fetchImpl(METALERTS_URL, {
+        headers: { 'User-Agent': userAgent },
+        signal: AbortSignal.timeout(8000),
+      });
+      return { value: await assertOk(res, 'MetAlerts').json(), ttlMs: ALERTS_TTL_MS };
+    });
   }
 
   app.get(`/api/overlay/${WEATHER_WARNINGS_ID}/features`, async (request, reply) => {
@@ -1207,6 +1283,9 @@ export function registerWeatherMapsApi(
       reply.header('cache-control', 'public, max-age=120');
       return normalizeMetAlerts(raw, now());
     } catch (err) {
+      if (err instanceof UpstreamBusyError) {
+        return sendBusy(reply, err, 'weather warnings are backing off');
+      }
       request.log.error({ err }, 'weather warnings upstream failed');
       return reply.code(502).send({ error: 'weather warnings unavailable' });
     }

@@ -11,6 +11,7 @@ import {
   type LocalTileReader,
   type TilesApiOptions,
 } from './tiles-api.js';
+import { StatusRegistry } from './status.js';
 
 const LOCAL_TILE = Buffer.from('local-mvt-bytes');
 const WORLD_TILE = Buffer.from('world-mvt-bytes');
@@ -61,6 +62,37 @@ const get = (url: string, gzip = true) =>
     url,
     headers: gzip ? { 'accept-encoding': 'gzip' } : {},
   });
+
+describe('/api/tiles world upstream discipline', () => {
+  it('shares one upstream call between identical requests in flight', async () => {
+    const fetchImpl = fakeUpstream();
+    await build({ fetchImpl });
+    const [a, b] = await Promise.all([
+      get('/api/tiles/world/3/1/2.pbf'),
+      get('/api/tiles/world/3/1/2.pbf'),
+    ]);
+    expect([a.statusCode, b.statusCode]).toEqual([200, 200]);
+    const tileCalls = fetchImpl.mock.calls.filter(([input]) => String(input) !== TILEJSON_URL);
+    expect(tileCalls).toHaveLength(1);
+  });
+
+  it('rests after a failure: 503 + Retry-After, nothing upstream, local still served', async () => {
+    const status = new StatusRegistry();
+    const fetchImpl = fakeUpstream({ tile: () => new Response('down', { status: 500 }) });
+    await build({ fetchImpl, status });
+    expect((await get('/api/tiles/world/3/1/2.pbf')).statusCode).toBe(502);
+    expect(status.toStatus().find((row) => row.id === 'world-tiles')?.message).toMatch(
+      /^world tile HTTP 500; backing off \d+ s$/,
+    );
+    const asked = fetchImpl.mock.calls.length;
+    const resting = await get('/api/tiles/world/3/2/2.pbf');
+    expect(resting.statusCode).toBe(503);
+    expect(Number(resting.headers['retry-after'])).toBeGreaterThan(0);
+    // A low-zoom tile the regional archive covers still draws from it.
+    expect((await get('/api/tiles/norway/4/9/4.pbf')).statusCode).toBe(200);
+    expect(fetchImpl.mock.calls.length).toBe(asked);
+  });
+});
 
 describe('/api/tiles', () => {
   it('serves local tiles gzipped at high zoom', async () => {

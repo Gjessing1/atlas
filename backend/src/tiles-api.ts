@@ -5,6 +5,16 @@ import type { FastifyInstance } from 'fastify';
 import { PMTiles, type RangeResponse, type Source } from 'pmtiles';
 import { coverageIntersectsTile, parsePolyFile, type CoveragePolygon } from '@atlas/core';
 
+import type { StatusRegistry } from './status.js';
+import {
+  assertOk,
+  SingleFlight,
+  UpstreamBusyError,
+  UpstreamGate,
+  upstreamReporter,
+  type UpstreamGateOptions,
+} from './upstream.js';
+
 /**
  * Merged z/x/y tile endpoint: `/api/tiles/<area>/{z}/{x}/{y}.pbf`.
  *
@@ -72,7 +82,13 @@ export interface TilesApiOptions {
   localTiles?: LocalTileReader;
   /** Test seam: upstream HTTP. */
   fetchImpl?: typeof fetch;
+  /** Health registry: the world upstream is one row. */
+  status?: StatusRegistry;
+  /** Test seam: pacing and rest for the world upstream. */
+  upstream?: UpstreamGateOptions;
 }
+
+const WORLD_PROBE = 'world-tiles';
 
 /**
  * pmtiles Source over a plain file path (the lib's FileSource wants a browser File).
@@ -181,13 +197,31 @@ class TileCache {
   }
 }
 
-type UpstreamResult = { kind: 'hit'; gzipped: Buffer } | { kind: 'miss' } | { kind: 'error' };
+type UpstreamResult =
+  | { kind: 'hit'; gzipped: Buffer }
+  | { kind: 'miss' }
+  | { kind: 'error' }
+  | { kind: 'busy'; retryAfterS: number };
 
 export function registerTilesApi(app: FastifyInstance, opts: TilesApiOptions): void {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const localTiles = opts.localTiles ?? createPmtilesReader(opts.tilesDir);
   const worldTilesUrl = opts.worldTilesUrl ?? DEFAULT_WORLD_TILES_URL;
   const cache = new TileCache();
+  // OpenFreeMap publishes no request limit (DATA-SOURCES.md → *Basemaps*), but
+  // it is a donation-run service: a map pan asks for twenty tiles at once, and
+  // eight at a time is plenty to fill a screen. A failure rests it briefly;
+  // meanwhile the local archive stands in where it covers, and the rest get 503.
+  const gate = new UpstreamGate({
+    maxConcurrent: 8,
+    baseBackoffMs: 5_000,
+    maxBackoffMs: 5 * 60_000,
+    ...opts.upstream,
+  });
+  const report = upstreamReporter(opts.status, WORLD_PROBE, gate);
+  opts.status?.register(WORLD_PROBE, 'OpenFreeMap (world basemap)', 'Map data');
+  // Two maps (or one map's retry) asking for the same tile share one call.
+  const tileFlights = new SingleFlight<string, UpstreamResult>();
 
   // Coverage polygons, read once per area. A missing or unparseable file is a
   // permanent "unknown", which reads as covered — see the header.
@@ -228,14 +262,16 @@ export function registerTilesApi(app: FastifyInstance, opts: TilesApiOptions): v
     if (template && Date.now() - template.at < TILEJSON_TTL_MS) return template.value;
     templateInflight ??= (async () => {
       try {
-        const res = await fetchImpl(worldTilesUrl, { signal: AbortSignal.timeout(10_000) });
-        if (!res.ok) throw new Error(`tilejson: HTTP ${res.status}`);
-        const tilejson = (await res.json()) as { tiles?: unknown };
+        const res = await gate.run(() =>
+          fetchImpl(worldTilesUrl, { signal: AbortSignal.timeout(10_000) }),
+        );
+        const tilejson = (await assertOk(res, 'tilejson').json()) as { tiles?: unknown };
         const tiles = Array.isArray(tilejson.tiles) ? tilejson.tiles : [];
         const value = typeof tiles[0] === 'string' && tiles[0].includes('{z}') ? tiles[0] : null;
         if (!value) throw new Error('tilejson: no {z}/{x}/{y} tile template');
         template = { value, at: Date.now() };
       } catch (err) {
+        report(false, err);
         app.log.warn({ err, worldTilesUrl }, 'world tilejson unavailable');
         template = {
           value: template?.value ?? null,
@@ -255,22 +291,28 @@ export function registerTilesApi(app: FastifyInstance, opts: TilesApiOptions): v
     const url = tmpl.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y));
     const cached = cache.get(url);
     if (cached) return { kind: 'hit', gzipped: cached };
-    try {
-      const res = await fetchImpl(url, { signal: AbortSignal.timeout(15_000) });
-      if (res.status === 204 || res.status === 404) return { kind: 'miss' };
-      if (!res.ok) {
-        app.log.warn({ url, status: res.status }, 'world tile upstream error');
+    // Never aborted when the map that asked pans away: the tile is cached for
+    // the next view, and the gate keeps a fast pan from queueing unboundedly.
+    return tileFlights.run(url, async () => {
+      try {
+        const gzipped = await gate.run(async () => {
+          const res = await fetchImpl(url, { signal: AbortSignal.timeout(15_000) });
+          if (res.status === 204 || res.status === 404) return null;
+          // fetch has already undone the transfer Content-Encoding; re-gzip once
+          // and keep the compressed form (it's also what gets served).
+          return gzipSync(Buffer.from(await assertOk(res, 'world tile').arrayBuffer()));
+        });
+        report(true);
+        if (!gzipped) return { kind: 'miss' };
+        cache.set(url, gzipped);
+        return { kind: 'hit', gzipped };
+      } catch (err) {
+        if (err instanceof UpstreamBusyError) return { kind: 'busy', retryAfterS: err.retryAfterS };
+        report(false, err);
+        app.log.warn({ err, url }, 'world tile upstream failed');
         return { kind: 'error' };
       }
-      // fetch has already undone the transfer Content-Encoding; re-gzip once
-      // and keep the compressed form (it's also what gets served).
-      const gzipped = gzipSync(Buffer.from(await res.arrayBuffer()));
-      cache.set(url, gzipped);
-      return { kind: 'hit', gzipped };
-    } catch (err) {
-      app.log.warn({ err, url }, 'world tile upstream unreachable');
-      return { kind: 'error' };
-    }
+    });
   }
 
   app.get<{ Params: { area: string; z: string; x: string; y: string } }>(
@@ -309,6 +351,7 @@ export function registerTilesApi(app: FastifyInstance, opts: TilesApiOptions): v
       let plain: Uint8Array | null = null; // uncompressed MVT (local path)
       let gzipped: Buffer | null = null; // gzipped MVT (upstream path)
       let upstreamFailed = false;
+      let busyFor = 0;
 
       if (localFirst) plain = await readLocal();
       if (!plain && !overlay) {
@@ -316,6 +359,7 @@ export function registerTilesApi(app: FastifyInstance, opts: TilesApiOptions): v
         if (upstream.kind === 'hit') gzipped = upstream.gzipped;
         else {
           if (upstream.kind === 'error') upstreamFailed = true;
+          if (upstream.kind === 'busy') busyFor = upstream.retryAfterS;
           // Upstream miss/failure: the local archive may still cover this
           // tile (low-zoom tiles inside the region, or an offline upstream).
           if (!localFirst && covers) plain = await readLocal();
@@ -324,6 +368,12 @@ export function registerTilesApi(app: FastifyInstance, opts: TilesApiOptions): v
 
       if (!gzipped && plain) gzipped = gzipSync(Buffer.from(plain));
       if (!gzipped) {
+        if (busyFor) {
+          return reply
+            .code(503)
+            .header('retry-after', String(busyFor))
+            .send({ error: 'world tiles are backing off' });
+        }
         if (upstreamFailed) return reply.code(502).send({ error: 'world tiles unavailable' });
         return reply.code(204).send();
       }

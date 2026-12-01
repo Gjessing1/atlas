@@ -76,7 +76,7 @@ function labelReply(reply: FastifyReply, features: OverlayLabel[]) {
 }
 
 export function registerLabelsRoute(ctx: OverlayContext): void {
-  const { app, byId, fetchImpl } = ctx;
+  const { app, byId, upstream: fetchImpl } = ctx;
   // Per-registration, not module-level: two app instances (and two tests) must
   // not see each other's cached viewports.
   const labelCache: LabelCache = new Map();

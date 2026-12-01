@@ -40,53 +40,10 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## B5. Upstream proxies — one client, a quota meter, alerts (N7)
-
-*Why together:* all three live in the backend's upstream layer and Settings' status rows: the
-audit records each provider's limits, the quota meter reads them, and the alert fires from the
-same health sweep. B6's new proxies are then built on the finished client. *Ships as:* backend +
-OTA. If the proxy list runs long, ship after the first half and carry the rest to the next batch.
-
-- [~] **Audit every upstream proxy for request storms, and give them one well-behaved client.**
-      The POI layer's Overpass proxy (2026-09-19) sent a fresh upstream query for every settled
-      pan, keyed its cache on the exact bbox so nothing ever hit, never aborted the upstream call
-      when the client gave up, and kept firing through 429s. Overpass allows 2 slots per IP; we
-      ran 5–8 at once, got 429/504, and then overpass-api.de refused this host's IPv4 outright.
-      Done: POI (Overpass), and weather (met.no point forecast, audited 2026-09-28; findings
-      in DATA-SOURCES.md). The shared parts (`LruMap`, `SingleFlight`, `UpstreamGate` with
-      pacing, rest and fail-fast 503, `restAfterFailure`) now live in `backend/src/upstream.ts`.
-      Use them rather than copying. Remaining, in this order: weather-maps/archive, traffic,
-      transit (Entur), tiles/overlay tiles, satellites, terrain/elevation, place-content,
-      explore, iNatur, ice observations, overlay identify/features/labels, potential
-      inputs/spots, and the Photon calls in `app.ts`. For each, answer:
-      - Is the cache key a stable unit (tile, grid cell, snapped bbox, rounded coordinate), or the
-        raw request? Is the TTL right for how fast the source changes, and is memory bounded?
-      - Do identical in-flight requests share one upstream call? Is an upstream call aborted, or
-        dropped from a queue, when every client waiting on it has disconnected?
-      - Is upstream concurrency capped at what the provider allows, with pacing between calls?
-      - On 429/503/refused, do we back off (honouring `Retry-After`), fail fast to our own
-        clients with a 503 + `Retry-After` instead of queueing more, and use a fallback where one
-        exists? Is a partial or error answer ever cached as "no data"?
-      - Does the client debounce settled-view changes, keep what it shows while refetching, and
-        ask only for what it does not already hold?
-      Record each provider's published rate limit in DATA-SOURCES.md, and have the proxy's
-      status row say when it is backing off (weather writes `…; backing off N s`).
-
-- [ ] **Show how close each quota-limited source is to its limit.** Where a provider caps tile or
-      API requests per month or week (recorded by the audit above), count our upstream calls per
-      period and show used / limit on the source's status row, warning before it runs out.
-
-- [ ] **Alert rather than wait to be asked.** The sweep now finds a dead upstream within 6 h, but
-      only Settings exposes it. After two consecutive failures, send an Android notification or
-      show a persistent Settings badge. Include the `potential-cells` census warning from
-      `backend/src/potential/health.ts` in the same path, and a quota about to run out.
-
----
-
 ## B6. Drive — Vegvesen live layers
 
 *Why together:* two new Drive layers from Statens vegvesen, each a new backend proxy built on
-B5's upstream client, verified with the same layer-switcher checks. *Ships as:* backend + OTA.
+the shared upstream client (`backend/src/upstream.ts`), verified with the same layer-switcher checks. *Ships as:* backend + OTA.
 
 - [ ] **DATEX road-camera photos as a layer.** The existing DATEX credentials already reach the
       CCTV publications that nothing uses yet (DATA-SOURCES.md → *Corridor travel times*): show

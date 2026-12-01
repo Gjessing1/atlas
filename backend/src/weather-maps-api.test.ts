@@ -13,7 +13,7 @@ import { PNG } from 'pngjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { archiveStamp, type ArchivedFrame, type WeatherArchive } from './weather-archive.js';
-import { registerWeatherMapsApi, weatherLayerMetas } from './weather-maps-api.js';
+import { registerWeatherMapsApi, weatherLayerMetas, yrMapsGate } from './weather-maps-api.js';
 
 const NOW = Date.parse('2026-09-16T12:20:00Z');
 const iso = (minutes: number) => new Date(NOW + minutes * 60_000).toISOString();
@@ -47,6 +47,8 @@ interface Upstream {
   missing?: Set<string>;
   alerts?: unknown;
   fail?: boolean;
+  /** Every request answers 429, as an operator throttling us would. */
+  limited?: boolean;
 }
 
 function fakeMet(upstream: Upstream) {
@@ -64,6 +66,7 @@ function fakeMet(upstream: Upstream) {
     const url = String(input);
     requests.push(url);
     if (upstream.fail) return new Response('down', { status: 503 });
+    if (upstream.limited) return new Response('slow down', { status: 429 });
     if (url.includes('metalerts'))
       return new Response(JSON.stringify(upstream.alerts ?? { features: [] }));
     const match =
@@ -104,7 +107,14 @@ let app: FastifyInstance | null = null;
 async function start(upstream: Upstream, now = () => NOW, archive?: WeatherArchive) {
   const met = fakeMet(upstream);
   app = Fastify();
-  registerWeatherMapsApi(app, { fetchImpl: met.fetchImpl, userAgent: 'test', now, archive });
+  registerWeatherMapsApi(app, {
+    fetchImpl: met.fetchImpl,
+    userAgent: 'test',
+    now,
+    archive,
+    // Unpaced, so a test paints in milliseconds; the rest after a failure stays real.
+    yrGate: yrMapsGate({ minGapMs: 0 }),
+  });
   await app.ready();
   return { app, ...met };
 }
@@ -185,6 +195,36 @@ describe('/api/weather/maps', () => {
   it('502s with no catalog to fall back to', async () => {
     const { app } = await start({ pixels: PIXELS, fail: true });
     expect((await app.inject('/api/weather/maps')).statusCode).toBe(502);
+  });
+
+  it('keeps its listings through a 429 and asks MET once per rest, not once per request', async () => {
+    let t = NOW;
+    const upstream: Upstream = { pixels: PIXELS };
+    const { app, requests } = await start(upstream, () => t);
+    const before = (await app.inject('/api/weather/maps')).json<WeatherMapsResponse>();
+    upstream.limited = true;
+    t += 5 * 60_000; // past the catalog's lifetime
+    const asked = requests.length;
+    const first = await app.inject('/api/weather/maps');
+    expect(first.json<WeatherMapsResponse>().layers).toEqual(before.layers);
+    // Up to six listings were already in flight when the first 429 came back;
+    // the gate turned the seventh away.
+    expect(requests.length - asked).toBeLessThan(7);
+    const rested = requests.length;
+    for (let i = 0; i < 5; i++) {
+      const res = await app.inject('/api/weather/maps');
+      expect(res.statusCode).toBe(200);
+      expect(res.json<WeatherMapsResponse>().layers).toEqual(before.layers);
+    }
+    expect(requests.length).toBe(rested);
+    // A tile nothing has fetched yet is told when to come back.
+    const frame = before.layers[1]!.timelines[0]!.frames[0]!;
+    const tile = await app.inject(
+      frame.tilePath.replace('{z}', '3').replace('{x}', '4').replace('{y}', '2'),
+    );
+    expect(tile.statusCode).toBe(503);
+    expect(Number(tile.headers['retry-after'])).toBeGreaterThanOrEqual(29);
+    expect(requests.length).toBe(rested);
   });
 });
 

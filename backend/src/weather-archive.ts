@@ -4,6 +4,7 @@ import path from 'node:path';
 import { tilePixelAt } from '@atlas/conditions';
 
 import type { StatusRegistry } from './status.js';
+import { assertOk, UpstreamGate } from './upstream.js';
 
 /**
  * A day of MET radar, kept by Atlas because MET does not keep it.
@@ -90,6 +91,11 @@ export interface WeatherArchiveOptions {
   datasets?: readonly ArchiveDataset[];
   /** Upstream tile fetches at a time. MET's CDN is shared; be polite. */
   concurrency?: number;
+  /**
+   * yr-maps admission, shared with the live weather maps (`yrMapsGate` in
+   * weather-maps-api.ts) so the two stay inside one budget and rest together.
+   */
+  gate?: UpstreamGate;
 }
 
 interface YrDataset {
@@ -182,6 +188,7 @@ export function createWeatherArchive(options: WeatherArchiveOptions): WeatherArc
   const intervalMs = options.intervalMs ?? 5 * MINUTE;
   const datasets = options.datasets ?? WEATHER_ARCHIVE_DATASETS;
   const concurrency = options.concurrency ?? 4;
+  const gate = options.gate ?? new UpstreamGate({ maxConcurrent: concurrency, minGapMs: 50 });
   const PROBE = 'weather-archive';
   options.status?.register(PROBE, 'Radar history (24 h)', 'Weather');
 
@@ -221,13 +228,14 @@ export function createWeatherArchive(options: WeatherArchiveOptions): WeatherArc
     return loaded;
   }
 
-  async function fetchDataset(name: string): Promise<YrDataset | null> {
-    const res = await fetchImpl(`${YR_MAPS_URL}/${name}/available.json`, {
-      headers: { 'User-Agent': userAgent },
-      signal: AbortSignal.timeout(10_000),
+  function fetchDataset(name: string): Promise<YrDataset | null> {
+    return gate.run(async () => {
+      const res = await fetchImpl(`${YR_MAPS_URL}/${name}/available.json`, {
+        headers: { 'User-Agent': userAgent },
+        signal: AbortSignal.timeout(10_000),
+      });
+      return validDataset(await assertOk(res, `yr-maps ${name} available.json`).json());
     });
-    if (!res.ok) throw new Error(`yr-maps ${name} available.json ${res.status}`);
-    return validDataset(await res.json());
   }
 
   /** Stores one frame whole, or not at all. */
@@ -253,14 +261,16 @@ export function createWeatherArchive(options: WeatherArchiveOptions): WeatherArc
           .replace('{z}', String(z))
           .replace('{x}', String(x))
           .replace('{y}', String(y));
-        const res = await fetchImpl(url, {
-          headers: { 'User-Agent': userAgent, Accept: 'image/png' },
-          signal: AbortSignal.timeout(15_000),
+        const bytes = await gate.run(async () => {
+          const res = await fetchImpl(url, {
+            headers: { 'User-Agent': userAgent, Accept: 'image/png' },
+            signal: AbortSignal.timeout(15_000),
+          });
+          // No tile is MET's way of saying "no data here": remember it as absent.
+          if (res.status === 404 || res.status === 204) return null;
+          return Buffer.from(await assertOk(res, 'yr-maps tile').arrayBuffer());
         });
-        // No tile is MET's way of saying "no data here": remember it as absent.
-        if (res.status === 404 || res.status === 204) return;
-        if (!res.ok) throw new Error(`yr-maps tile ${res.status}`);
-        const bytes = Buffer.from(await res.arrayBuffer());
+        if (!bytes) return;
         const file = path.join(partialDir, String(z), String(x), `${y}.png`);
         await mkdir(path.dirname(file), { recursive: true });
         await writeFile(file, bytes);
@@ -311,6 +321,14 @@ export function createWeatherArchive(options: WeatherArchiveOptions): WeatherArc
 
   async function pass(): Promise<void> {
     await load();
+    // yr-maps is resting after a failure (ours or the live maps'): a pass now
+    // would only be turned away tile by tile. The next one catches up, since
+    // MET's catalog still lists the frames this one skipped.
+    const resting = gate.retryAfterS();
+    if (resting) {
+      options.log?.warn({ resting }, 'weather archive pass skipped; yr-maps is backing off');
+      return;
+    }
     const at = now();
     let bounds: [number, number, number, number] | null = null;
     const failures: string[] = [];

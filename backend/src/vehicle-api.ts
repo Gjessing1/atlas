@@ -2,6 +2,7 @@ import { normalizePlate, parseVehicleRegistry, type VehicleRegistryRecord } from
 import type { FastifyInstance } from 'fastify';
 import type { StatusRegistry } from './status.js';
 import {
+  failureReason,
   LruMap,
   SingleFlight,
   UpstreamBusyError,
@@ -91,6 +92,7 @@ export function registerVehicleApi(app: FastifyInstance, options: VehicleApiOpti
       if (today !== day) {
         day = today;
         used = 0;
+        status?.setQuota(PROBE, { used, limit: DAILY_LOOKUP_CAP, period: 'day' });
       }
       if (used >= DAILY_LOOKUP_CAP) {
         return reply.code(429).send({ error: 'daily vehicle lookup limit reached' });
@@ -99,6 +101,9 @@ export function registerVehicleApi(app: FastifyInstance, options: VehicleApiOpti
         answer = await flights.run(plate, () =>
           gate.run(async () => {
             used++;
+            // Our own cap stands in for the register's undocumented one; the
+            // row shows how much of it is gone and warns before it runs out.
+            status?.setQuota(PROBE, { used, limit: DAILY_LOOKUP_CAP, period: 'day' });
             const started = now();
             const result = await lookup(plate);
             status?.record(PROBE, true, undefined, now() - started);
@@ -109,7 +114,7 @@ export function registerVehicleApi(app: FastifyInstance, options: VehicleApiOpti
         if (error instanceof UpstreamBusyError) {
           return sendBusy(reply, error, 'vehicle register is backing off');
         }
-        status?.record(PROBE, false, 'unreachable');
+        status?.record(PROBE, false, failureReason(error));
         request.log.warn({ err: error }, 'vehicle register lookup failed');
         return reply.code(502).send({ error: 'vehicle register unavailable' });
       }

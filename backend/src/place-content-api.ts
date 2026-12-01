@@ -17,11 +17,35 @@ import {
   type PlaceMatchStrength,
   type WikidataSitelinkEntity,
 } from '@atlas/core';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
+
+import type { StatusRegistry } from './status.js';
+import {
+  failureReason,
+  gatedFetch,
+  HostGates,
+  UpstreamBusyError,
+  UpstreamHttpError,
+  type UpstreamGateOptions,
+} from './upstream.js';
 
 export interface PlaceContentApiOptions {
   fetchImpl?: typeof fetch;
   userAgent?: string;
+  status?: StatusRegistry;
+  /** Test seam: pacing and rest for each Wikimedia host. */
+  upstream?: UpstreamGateOptions;
+}
+
+const PROBE = 'wikimedia';
+
+/**
+ * A day in the browser for a real answer; a minute for one a failed lookup
+ * left empty. Before this, every route set the day up front, so a Wikipedia
+ * 429 or timeout was kept on the phone as "this place has no article".
+ */
+function cacheFor(reply: FastifyReply, failed: boolean): void {
+  reply.header('Cache-Control', failed ? 'public, max-age=60' : 'public, max-age=86400');
 }
 
 interface MediaWikiResponse {
@@ -69,8 +93,31 @@ export function registerPlaceContentApi(
   app: FastifyInstance,
   options: PlaceContentApiOptions = {},
 ): void {
-  const fetchImpl = options.fetchImpl ?? fetch;
   const userAgent = options.userAgent ?? WIKIMEDIA_USER_AGENT;
+  const status = options.status;
+  status?.register(PROBE, 'Wikimedia (place articles)', 'Search');
+  // Wikimedia publishes no hard limit for reads, but asks clients to send
+  // requests in series and backs off abusers with 429 (DATA-SOURCES.md →
+  // *Wikimedia*). Two at a time per host; a 429/503/dead connection rests
+  // that host — the card then shows what it has without asking.
+  const gates = new HostGates({
+    maxConcurrent: 2,
+    baseBackoffMs: 10_000,
+    maxBackoffMs: 10 * 60_000,
+    ...options.upstream,
+  });
+  const fetchImpl = gatedFetch(options.fetchImpl ?? fetch, gates);
+  /** One lookup's outcome on the status row; a host at rest is not a new failure. */
+  const report = (url: URL, error?: unknown) => {
+    if (!error) return status?.record(PROBE, true);
+    if (error instanceof UpstreamBusyError) return;
+    const rest = gates.for(url).retryAfterS();
+    status?.record(
+      PROBE,
+      false,
+      `${url.hostname}: ${failureReason(error)}${rest ? `; backing off ${rest} s` : ''}`,
+    );
+  };
 
   app.get<{
     Querystring: { name?: string; lat?: string; lon?: string; lang?: string };
@@ -89,7 +136,7 @@ export function registerPlaceContentApi(
     }
     const at = { lat, lng: lon };
     const languages = wikiLanguageChain(request.query.lang, at);
-    reply.header('Cache-Control', 'public, max-age=86400');
+    let failed = false;
 
     /** A candidate article plus how well its title answered the place's name. */
     interface Candidate {
@@ -131,7 +178,8 @@ export function registerPlaceContentApi(
           headers: { 'User-Agent': userAgent, 'Api-User-Agent': userAgent },
           signal: AbortSignal.timeout(5_000),
         });
-        if (!response.ok) return null;
+        if (!response.ok) throw new UpstreamHttpError(response.status, `HTTP ${response.status}`);
+        report(url);
         const match = bestMediaWikiPlaceMatch(
           name,
           at,
@@ -150,7 +198,9 @@ export function registerPlaceContentApi(
             image: mediaWikiThumbnail(page),
           },
         };
-      } catch {
+      } catch (err) {
+        report(url, err);
+        failed = true;
         return null;
       }
     };
@@ -186,6 +236,7 @@ export function registerPlaceContentApi(
     const content = (
       await Promise.all([load('wikipedia', 'wikipedia'), load('wikivoyage', 'wikivoyage')])
     ).filter((item): item is PlaceContent => item !== null);
+    cacheFor(reply, failed);
     return { content };
   });
 
@@ -221,12 +272,19 @@ export function registerPlaceContentApi(
     }
 
     const get = async <T>(url: URL): Promise<T> => {
-      const response = await fetchImpl(url, {
-        headers: { 'User-Agent': userAgent, 'Api-User-Agent': userAgent },
-        signal: AbortSignal.timeout(5_000),
-      });
-      if (!response.ok) throw new Error(`${url.hostname} responded ${response.status}`);
-      return (await response.json()) as T;
+      try {
+        const response = await fetchImpl(url, {
+          headers: { 'User-Agent': userAgent, 'Api-User-Agent': userAgent },
+          signal: AbortSignal.timeout(5_000),
+        });
+        if (!response.ok) throw new UpstreamHttpError(response.status, `HTTP ${response.status}`);
+        const body = (await response.json()) as T;
+        report(url);
+        return body;
+      } catch (err) {
+        report(url, err);
+        throw err;
+      }
     };
     const api = (host: string, params: Record<string, string>): URL => {
       const url = new URL(`https://${host}/w/api.php`);
@@ -321,7 +379,7 @@ export function registerPlaceContentApi(
     const here = { lat: at.lat, lng: at.lon };
     const radiusM = safeRadius(request.query.radius, 2_000);
     const limit = Math.min(20, Math.max(1, Number(request.query.limit) || 12));
-    reply.header('Cache-Control', 'public, max-age=86400');
+    let failed = false;
 
     const loadLanguage = async (contentLanguage: string, counterpart: string | undefined) => {
       const url = new URL(`https://${contentLanguage}.wikipedia.org/w/api.php`);
@@ -354,12 +412,15 @@ export function registerPlaceContentApi(
           headers: { 'User-Agent': userAgent, 'Api-User-Agent': userAgent },
           signal: AbortSignal.timeout(5_000),
         });
-        if (!response.ok) return { language: contentLanguage, pages: [] };
+        if (!response.ok) throw new UpstreamHttpError(response.status, `HTTP ${response.status}`);
+        report(url);
         return {
           language: contentLanguage,
           pages: pagesOf((await response.json()) as MediaWikiResponse),
         };
-      } catch {
+      } catch (err) {
+        report(url, err);
+        failed = true;
         return { language: contentLanguage, pages: [] };
       }
     };
@@ -373,6 +434,7 @@ export function registerPlaceContentApi(
         loadLanguage(contentLanguage, index === 0 ? undefined : languages[0]),
       ),
     );
+    cacheFor(reply, failed);
     return { places: mergeNearbyMediaWikiPlaces(here, groups, limit) };
   });
 
@@ -389,7 +451,6 @@ export function registerPlaceContentApi(
     if (!at) return reply.code(400).send({ error: 'lat and lon are required' });
     const radiusM = safeRadius(request.query.radius, 400);
     const limit = Math.min(12, Math.max(1, Number(request.query.limit) || 8));
-    reply.header('Cache-Control', 'public, max-age=86400');
 
     const url = new URL('https://commons.wikimedia.org/w/api.php');
     for (const [key, value] of Object.entries({
@@ -415,7 +476,9 @@ export function registerPlaceContentApi(
         headers: { 'User-Agent': userAgent, 'Api-User-Agent': userAgent },
         signal: AbortSignal.timeout(5_000),
       });
-      if (!response.ok) return { photos: [] };
+      if (!response.ok) throw new UpstreamHttpError(response.status, `HTTP ${response.status}`);
+      report(url);
+      cacheFor(reply, false);
       return {
         photos: commonsPlacePhotos(
           { lat: at.lat, lng: at.lon },
@@ -423,8 +486,11 @@ export function registerPlaceContentApi(
           limit,
         ),
       };
-    } catch {
-      // Commons unreachable: a card without photos, not a card with an error.
+    } catch (err) {
+      // Commons unreachable: a card without photos, not a card with an error —
+      // and not one remembered for a day.
+      report(url, err);
+      cacheFor(reply, true);
       return { photos: [] };
     }
   });

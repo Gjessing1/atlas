@@ -1,4 +1,4 @@
-import type { UpstreamHealth, UpstreamStatus } from '@atlas/core';
+import type { UpstreamHealth, UpstreamQuota, UpstreamStatus } from '@atlas/core';
 
 /**
  * In-process health registry. Two things write to it:
@@ -32,6 +32,28 @@ interface Probe {
   detail: string | null;
   latencyMs: number | null;
   warning: string | null;
+  /** Failures since the last success, counted at most once per batch (see `record`). */
+  failureStreak: number;
+  lastCountedFailure: number | null;
+  quota: UpstreamQuota | null;
+}
+
+/** Spent share of a quota from which its row warns: there is still time to act. */
+export const QUOTA_WARN_FRACTION = 0.8;
+
+/** Failures in a row, with no success between, after which a row raises an alert. */
+export const ALERT_AFTER_FAILURES = 2;
+
+const PERIOD_WORD: Record<UpstreamQuota['period'], string> = {
+  minute: 'this minute',
+  hour: 'this hour',
+  day: 'today',
+  week: 'this week',
+  month: 'this month',
+};
+
+function nearQuota(q: UpstreamQuota | null): boolean {
+  return q !== null && q.limit > 0 && q.used >= q.limit * QUOTA_WARN_FRACTION;
 }
 
 /**
@@ -54,6 +76,33 @@ const BATCH_GRACE_MS = 20_000;
 const FAILURE_TTL_MS = 30 * 60_000;
 
 function health(p: Probe, now: number): UpstreamHealth {
+  const verdict = baseHealth(p, now);
+  // Close to its quota is a finding like a warning: it still answers, but soon won't.
+  return verdict === 'ok' && nearQuota(p.quota) ? 'degraded' : verdict;
+}
+
+/**
+ * Why a row needs attention without being asked, or null. Two failures in a
+ * row rather than one: a single timeout is a blip the next request usually
+ * clears, and alerting on it would teach the reader to ignore the badge.
+ */
+function alert(p: Probe, verdict: UpstreamHealth): string | null {
+  if (
+    (verdict === 'down' || verdict === 'degraded') &&
+    p.failureStreak >= ALERT_AFTER_FAILURES &&
+    p.lastFailure !== null
+  ) {
+    return `Failed ${p.failureStreak} times in a row: ${p.message ?? 'unreachable'}`;
+  }
+  if (p.warning) return p.warning;
+  if (p.quota && nearQuota(p.quota)) {
+    const { used, limit, period } = p.quota;
+    return `${used} of ${limit} requests used ${PERIOD_WORD[period]}`;
+  }
+  return null;
+}
+
+function baseHealth(p: Probe, now: number): UpstreamHealth {
   if (p.lastSuccess === null && p.lastFailure === null) {
     // A warning is a finding, not an absence of one. Traffic-fed sources cannot
     // reach here with a warning set — the prober always records an outcome
@@ -118,6 +167,9 @@ export class StatusRegistry {
       detail: null,
       latencyMs: null,
       warning: null,
+      failureStreak: 0,
+      lastCountedFailure: null,
+      quota: null,
     });
   }
 
@@ -156,10 +208,28 @@ export class StatusRegistry {
     if (ok) {
       p.lastSuccess = now;
       p.message = null;
+      p.failureStreak = 0;
+      p.lastCountedFailure = null;
     } else {
       p.lastFailure = now;
       if (message) p.message = message.slice(0, 200);
+      // A map pan's twenty tiles failing together are one failure, not twenty:
+      // a further one counts only once the batch grace has passed.
+      if (p.lastCountedFailure === null || now - p.lastCountedFailure >= BATCH_GRACE_MS) {
+        p.failureStreak++;
+        p.lastCountedFailure = now;
+      }
     }
+  }
+
+  /**
+   * How much of a provider's allowance is spent this period, or null to clear
+   * it. Its owner passes the current count each time it changes; at
+   * `QUOTA_WARN_FRACTION` the row turns degraded and raises an alert.
+   */
+  setQuota(id: string, quota: UpstreamQuota | null): void {
+    const p = this.probes.get(id);
+    if (p) p.quota = quota;
   }
 
   /**
@@ -187,18 +257,23 @@ export class StatusRegistry {
     const now = this.clock();
     return [...this.probes.values()]
       .sort((a, b) => a.order - b.order)
-      .map((p) => ({
-        id: p.id,
-        label: p.label,
-        group: p.group,
-        health: health(p, now),
-        lastSuccess: p.lastSuccess,
-        lastFailure: p.lastFailure,
-        message: p.message,
-        detail: p.detail,
-        latencyMs: p.latencyMs,
-        warning: p.warning,
-      }));
+      .map((p) => {
+        const verdict = health(p, now);
+        return {
+          id: p.id,
+          label: p.label,
+          group: p.group,
+          health: verdict,
+          lastSuccess: p.lastSuccess,
+          lastFailure: p.lastFailure,
+          message: p.message,
+          detail: p.detail,
+          latencyMs: p.latencyMs,
+          warning: p.warning,
+          quota: p.quota,
+          alert: alert(p, verdict),
+        };
+      });
   }
 
   overall(): UpstreamHealth {

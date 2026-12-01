@@ -1,5 +1,6 @@
 import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
+import { StatusRegistry } from './status.js';
 import { registerPlaceContentApi } from './place-content-api.js';
 
 describe('place content API', () => {
@@ -497,12 +498,12 @@ describe('nearby photos', () => {
 
   describe('satellite content', () => {
     /** Wikidata search → entities → one Wikipedia page, as the live chain answers. */
-    const wikimedia = (opts: { search?: string[]; failSearch?: boolean } = {}) =>
+    const wikimedia = (opts: { search?: string[]; failSearch?: number } = {}) =>
       vi.fn<typeof fetch>(async (input) => {
         const url = new URL(String(input));
         const p = url.searchParams;
         if (url.hostname === 'www.wikidata.org' && p.get('list') === 'search') {
-          if (opts.failSearch) return new Response('', { status: 503 });
+          if (opts.failSearch) return new Response('', { status: opts.failSearch });
           const hit = p.get('srsearch') === 'haswbstatement:P377=25544';
           return Response.json({
             query: {
@@ -580,13 +581,28 @@ describe('nearby photos', () => {
     });
 
     it('does not remember a Wikimedia failure as "no article"', async () => {
-      const fetchImpl = wikimedia({ failSearch: true });
+      const fetchImpl = wikimedia({ failSearch: 500 });
       const app = Fastify();
       registerPlaceContentApi(app, { fetchImpl, userAgent: 'Atlas test' });
       const url = '/api/satellite-content?norad=25544&lang=en';
       expect((await app.inject({ url })).json()).toEqual({ content: [] });
       await app.inject({ url });
       expect(fetchImpl).toHaveBeenCalledTimes(2);
+      await app.close();
+    });
+
+    it('rests Wikidata after a 503 instead of asking again per tap', async () => {
+      const fetchImpl = wikimedia({ failSearch: 503 });
+      const status = new StatusRegistry();
+      const app = Fastify();
+      registerPlaceContentApi(app, { fetchImpl, userAgent: 'Atlas test', status });
+      const url = '/api/satellite-content?norad=25544&lang=en';
+      expect((await app.inject({ url })).json()).toEqual({ content: [] });
+      expect((await app.inject({ url })).json()).toEqual({ content: [] });
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      expect(status.toStatus()[0]!.message).toMatch(
+        /^www\.wikidata\.org: HTTP 503; backing off \d+ s$/,
+      );
       await app.close();
     });
 

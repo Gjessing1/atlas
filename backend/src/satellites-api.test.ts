@@ -158,6 +158,18 @@ describe('GET /api/overlay/:id/elements', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().satellites).toHaveLength(1);
     expect(res.json().fetchedAt).toBe(new Date(NOW).toISOString());
+    // And it stops: nothing more reaches CelesTrak until the rest is over,
+    // however many clients come back meanwhile.
+    const asked = (fetchImpl as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
+    clock += 60_000;
+    for (let i = 0; i < 3; i++) {
+      expect((await app.inject({ url: '/api/overlay/satellites/elements' })).statusCode).toBe(200);
+    }
+    expect((fetchImpl as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(asked);
+    // A layer with no set at all is told when to come back.
+    const starlink = await app.inject({ url: '/api/overlay/starlink/elements' });
+    expect(starlink.statusCode).toBe(503);
+    expect(Number(starlink.headers['retry-after'])).toBeGreaterThanOrEqual(30 * 60 - 1);
     await app.close();
   });
 

@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { MenuIcon, NavArrowIcon, SearchIcon } from './icons';
 import { useSideInsets } from './insets';
@@ -12,6 +12,8 @@ interface MenuClusterProps {
   onOpenSearch: () => void;
   /** Follow the live position with no destination (nav's `exploring` phase). */
   onExplore: () => void;
+  /** Data sources raising alerts: badged here, since Settings lives behind the menu. */
+  alertCount?: number;
 }
 
 /**
@@ -24,6 +26,7 @@ export function MenuCluster({
   following,
   onOpenSearch,
   onExplore,
+  alertCount = 0,
 }: MenuClusterProps) {
   // Landscape moves the system navigation bar to a side: start inside it.
   const side = useSideInsets();
@@ -33,8 +36,23 @@ export function MenuCluster({
       pointerEvents="box-none"
     >
       <View style={styles.bottomRow}>
-        <Pressable style={styles.roundButton} onPress={onToggleMenu} testID="open-menu">
+        <Pressable
+          style={styles.roundButton}
+          onPress={onToggleMenu}
+          testID="open-menu"
+          accessibilityRole="button"
+          accessibilityLabel={
+            alertCount > 0
+              ? `Menu — ${alertCount} data ${alertCount === 1 ? 'source needs' : 'sources need'} attention`
+              : 'Menu'
+          }
+        >
           <MenuIcon />
+          {alertCount > 0 ? (
+            <View style={styles.badge} testID="status-alert-badge" pointerEvents="none">
+              <Text style={styles.badgeText}>{alertCount}</Text>
+            </View>
+          ) : null}
         </Pressable>
         {!following ? (
           <Pressable style={styles.roundButton} onPress={onOpenSearch} testID="search-open">
@@ -72,4 +90,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     elevation: 4,
   },
+  badge: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: theme.warning,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 5,
+  },
+  badgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
 });

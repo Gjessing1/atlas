@@ -1,6 +1,7 @@
 import type { LayerMeta } from '@atlas/core';
 import type { FastifyInstance } from 'fastify';
 import type { StatusRegistry } from '../status.js';
+import type { FetchLike, HostGates, UpstreamGateOptions } from '../upstream.js';
 import type { OverlayLayer } from './catalog.js';
 
 export interface OverlayApiOptions {
@@ -27,6 +28,8 @@ export interface OverlayApiOptions {
    * report on a weakened-ice polygon). A rejection or timeout adds nothing.
    */
   identifyExtras?: Record<string, IdentifyExtra>;
+  /** Test seam: pacing and rest for each upstream host's gate. */
+  upstream?: UpstreamGateOptions;
 }
 
 export type IdentifyExtra = (
@@ -45,6 +48,14 @@ export interface OverlayContext {
   layers: OverlayLayer[];
   byId: Map<string, OverlayLayer>;
   fetchImpl: typeof fetch;
+  /**
+   * `fetchImpl` through the upstream host's gate (`gatedFetch`): six calls at
+   * once per host, and a rest after a 429, a 503 or a dead connection during
+   * which it throws `UpstreamBusyError` without asking. Every route that
+   * reaches an agency on a user's behalf goes through it.
+   */
+  upstream: FetchLike;
+  gates: HostGates;
   env: Record<string, string | undefined>;
   cacheDir: string;
   /** Records upstream reachability for a layer on the status page. */

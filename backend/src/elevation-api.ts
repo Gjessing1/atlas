@@ -6,6 +6,16 @@ import type {
 } from '@atlas/core';
 import type { FastifyInstance } from 'fastify';
 import type { StatusRegistry } from './status.js';
+import {
+  failureReason,
+  gatedFetch,
+  LruMap,
+  sendBusy,
+  UpstreamBusyError,
+  UpstreamGate,
+  UpstreamHttpError,
+  type UpstreamGateOptions,
+} from './upstream.js';
 
 /**
  * GET /api/elevation?lat=..&lon=.. — terrain height at a single point from
@@ -34,6 +44,8 @@ export interface ElevationApiOptions {
   userAgent?: string;
   /** Health registry: Høydedata is one probed source. */
   status?: StatusRegistry;
+  /** Test seam: pacing and rest for Høydedata. */
+  upstream?: UpstreamGateOptions;
 }
 
 /** ~1 m grid: round the query so nearby taps share a cached height. */
@@ -49,10 +61,32 @@ export function registerElevationApi(app: FastifyInstance, opts: ElevationApiOpt
     'atlas-maps/1.0 git.gjessing.io/gjessing1/atlas lars@gjessing.io';
 
   // Terrain height doesn't change: cache resolved points for the process
-  // lifetime, capped so a scripted client can't grow it without bound.
-  const cache = new Map<string, ElevationResponse>();
-  const profileCache = new Map<string, ElevationProfileSample>();
+  // lifetime, capped so a scripted client can't grow it without bound. LRU,
+  // because the old cap wiped every point at once when it filled — the
+  // moment a long route profile was most likely to be asked again.
   const CACHE_CAP = 500;
+  const cache = new LruMap<string, ElevationResponse>(CACHE_CAP);
+  const profileCache = new LruMap<string, ElevationProfileSample>(8 * CACHE_CAP);
+  // Geonorge publishes no rate limit for Høydedata (DATA-SOURCES.md →
+  // *Høydedata point API*). A 400-point profile is eight 50-point calls; four
+  // at a time, 50 ms apart, and a rest after a 429/503/dead connection.
+  const gate = new UpstreamGate({
+    maxConcurrent: 4,
+    minGapMs: 50,
+    baseBackoffMs: 10_000,
+    maxBackoffMs: 10 * 60_000,
+    ...opts.upstream,
+  });
+  const upstreamFetch = gatedFetch(fetchImpl, gate);
+  const failed = (err: unknown) => {
+    if (err instanceof UpstreamBusyError) return;
+    const rest = gate.retryAfterS();
+    status?.record(
+      PROBE,
+      false,
+      rest ? `${failureReason(err)}; backing off ${rest} s` : failureReason(err),
+    );
+  };
 
   app.get<{ Querystring: { lat?: string; lon?: string } }>(
     '/api/elevation',
@@ -75,13 +109,16 @@ export function registerElevationApi(app: FastifyInstance, opts: ElevationApiOpt
 
       let res: Response;
       try {
-        res = await fetchImpl(url, {
+        res = await upstreamFetch(url, {
           headers: { 'User-Agent': userAgent },
           signal: AbortSignal.timeout(8000),
         });
       } catch (err) {
+        if (err instanceof UpstreamBusyError) {
+          return sendBusy(reply, err, 'elevation is backing off');
+        }
         request.log.error({ err }, 'hoydedata unreachable');
-        status?.record(PROBE, false, 'unreachable');
+        failed(err);
         return reply.code(502).send({ error: 'elevation unavailable' });
       }
       if (!res.ok) {
@@ -100,10 +137,7 @@ export function registerElevationApi(app: FastifyInstance, opts: ElevationApiOpt
       };
       // Only cache real coverage — a null now may be a transient upstream gap,
       // and re-asking later is cheap.
-      if (result.elevationM !== null) {
-        if (cache.size >= CACHE_CAP) cache.clear();
-        cache.set(key, result);
-      }
+      if (result.elevationM !== null) cache.set(key, result);
       return result;
     },
   );
@@ -156,11 +190,11 @@ export function registerElevationApi(app: FastifyInstance, opts: ElevationApiOpt
             'punkter',
             JSON.stringify(chunk.map(({ point }) => [point.lng, point.lat])),
           );
-          const res = await fetchImpl(url, {
+          const res = await upstreamFetch(url, {
             headers: { 'User-Agent': userAgent },
             signal: AbortSignal.timeout(10_000),
           });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          if (!res.ok) throw new UpstreamHttpError(res.status, `HTTP ${res.status}`);
           const body = (await res.json()) as HoydedataResponse;
           chunk.forEach(({ point, index }, localIndex) => {
             const upstream = body.punkter?.[localIndex];
@@ -170,17 +204,17 @@ export function registerElevationApi(app: FastifyInstance, opts: ElevationApiOpt
             if (upstream?.datakilde) sample.source = upstream.datakilde;
             if (upstream?.terreng) sample.terrain = upstream.terreng;
             samples[index] = sample;
-            if (sample.elevationM !== null) {
-              if (profileCache.size >= CACHE_CAP) profileCache.clear();
-              profileCache.set(`${point.lat},${point.lng}`, sample);
-            }
+            if (sample.elevationM !== null) profileCache.set(`${point.lat},${point.lng}`, sample);
           });
         }),
       );
       status?.record(PROBE, true);
     } catch (err) {
+      if (err instanceof UpstreamBusyError) {
+        return sendBusy(reply, err, 'elevation is backing off');
+      }
       request.log.error({ err }, 'hoydedata profile unavailable');
-      status?.record(PROBE, false, 'profile unavailable');
+      failed(err);
       return reply.code(502).send({ error: 'elevation profile unavailable' });
     }
     const result: ElevationProfileResponse = {

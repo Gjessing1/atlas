@@ -1,5 +1,6 @@
 import { haversineM, type LatLng } from '@atlas/core';
 import type { OverlayContext } from './context.js';
+import { sendBusy, UpstreamBusyError } from '../upstream.js';
 import { optionGetMapParams, optionKeeps, optionQueryLayers, resolveOptions } from './options.js';
 import { tileCoords, wmsBaseParams } from './wms.js';
 
@@ -637,7 +638,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 export function registerIdentifyRoute(ctx: OverlayContext): void {
-  const { app, byId, fetchImpl } = ctx;
+  const { app, byId, upstream: fetchImpl } = ctx;
 
   app.get<{
     Params: { id: string };
@@ -679,6 +680,7 @@ export function registerIdentifyRoute(ctx: OverlayContext): void {
       : IDENTIFY_FORMATS;
 
     let upstreamDown = false;
+    let busy: UpstreamBusyError | null = null;
     // The dialect that answered, remembered across the narrowing retries below:
     // the format chain is a negotiation with the server, not with the point, so
     // re-running it per zoom would triple every crowded tap's upstream cost.
@@ -736,6 +738,11 @@ export function registerIdentifyRoute(ctx: OverlayContext): void {
               .filter((f) => Object.keys(f.props).length > 0),
           );
         } catch (err) {
+          // The host is resting: no other format will get through either.
+          if (err instanceof UpstreamBusyError) {
+            busy = err;
+            return null;
+          }
           request.log.warn(
             { err, layer: layer.meta.id, format: attempt.format },
             'identify upstream failed',
@@ -748,6 +755,8 @@ export function registerIdentifyRoute(ctx: OverlayContext): void {
 
     const widest = await ask(wide);
     if (widest === null) {
+      // A failure this request hit itself outranks the rest it then caused.
+      if (busy && !upstreamDown) return sendBusy(reply, busy, 'identify is backing off');
       if (upstreamDown) {
         ctx.record(layer.meta.id, false, 'identify unreachable');
         return reply.code(502).send({ error: 'identify unavailable' });

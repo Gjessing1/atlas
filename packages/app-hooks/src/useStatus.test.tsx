@@ -3,8 +3,12 @@ import type { SystemStatus, UpstreamStatus } from '@atlas/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  alertsSummary,
   groupUpstreams,
   overallSummary,
+  quotaLine,
+  statusAlerts,
+  useStatusAlerts,
   statusAge,
   sweepSummary,
   upstreamDetail,
@@ -225,5 +229,64 @@ describe('useStatus', () => {
     await waitFor(() => expect(asked).toHaveLength(2));
     expect(asked[1]).toEqual({ url: '/api/status/check', method: 'POST' });
     await waitFor(() => expect(result.current.checking).toBe(false));
+  });
+});
+
+describe('quotas and alerts', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('puts a quota on the row in words, healthy or near its limit', () => {
+    const quota = { used: 312, limit: 500, period: 'day' as const };
+    expect(quotaLine(quota)).toBe('312 / 500 requests today');
+    expect(upstreamDetail(source({ detail: 'cached by plate', quota }), NOW)).toBe(
+      'cached by plate · 312 / 500 requests today',
+    );
+    // Degraded by its quota alone: still described as a working source.
+    expect(
+      upstreamDetail(
+        source({
+          health: 'degraded',
+          lastSuccess: NOW - 60_000,
+          quota: { used: 450, limit: 500, period: 'day' },
+          alert: '450 of 500 requests used today',
+        }),
+        NOW,
+      ),
+    ).toBe('checked 1m ago · 450 / 500 requests today');
+  });
+
+  it('lists the sources raising alerts, and none from an older backend', () => {
+    const data: SystemStatus = {
+      ...status,
+      sources: [
+        source({ id: 'a', label: 'A', alert: 'Failed 2 times in a row: HTTP 503' }),
+        source({ id: 'b', label: 'B' }),
+      ],
+    };
+    expect(statusAlerts(data)).toEqual([
+      { id: 'a', label: 'A', alert: 'Failed 2 times in a row: HTTP 503' },
+    ]);
+    expect(statusAlerts(status)).toEqual([]);
+    expect(statusAlerts(null)).toEqual([]);
+    expect(alertsSummary(statusAlerts(data))).toBe('1 data source needs attention');
+  });
+
+  it('polls /api/status for the badge only while enabled', async () => {
+    const asked: string[] = [];
+    const data: SystemStatus = {
+      ...status,
+      sources: [source({ id: 'a', label: 'A', alert: 'census fell to 0 cells' })],
+    };
+    vi.stubGlobal('fetch', (url: string) => {
+      asked.push(url);
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(data) });
+    });
+    const { result, rerender } = renderHook(({ on }) => useStatusAlerts('', on), {
+      initialProps: { on: false },
+    });
+    expect(asked).toEqual([]);
+    rerender({ on: true });
+    await waitFor(() => expect(result.current).toHaveLength(1));
+    expect(asked).toEqual(['/api/status']);
   });
 });

@@ -1355,6 +1355,7 @@ button {
    they do, and four labels beside a 320 px search box crowded the map. The
    accessible name lives on aria-label, with a title for a pointer hover. */
 .sidebar-toggle {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -7887,6 +7888,58 @@ button.transit-notice-summary {
 /* A silent-failure note ("2025 data has been published") is a sentence, not a
    timestamp: it needs the room the one-line ellipsis denies it, and enough
    colour to be read rather than skimmed past. */
+.status-alerts {
+  margin: 8px 0 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(180, 83, 9, 0.45);
+  background: rgba(217, 119, 6, 0.1);
+  font-size: 12px;
+}
+
+.status-alerts-title {
+  font-weight: 700;
+  color: #b45309;
+  margin-bottom: 4px;
+}
+
+.status-alerts ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.status-alerts li + li {
+  margin-top: 2px;
+}
+
+/* The Settings button's count: a source died, and nobody had to open Status to learn it. */
+.status-alert-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #d97706;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.status-alert-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #d97706;
+  vertical-align: middle;
+}
+
 .status-detail-warning {
   color: #b45309;
   white-space: normal;

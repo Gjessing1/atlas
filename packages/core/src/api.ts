@@ -61,6 +61,27 @@ export interface UpstreamStatus {
    * trusted.
    */
   warning: string | null;
+  /**
+   * How much of a provider's request allowance this instance has spent in the
+   * current period, where one is known (the provider's own count when it
+   * reports one, ours otherwise). Optional: a backend one release behind sends
+   * none.
+   */
+  quota?: UpstreamQuota | null;
+  /**
+   * Why this source needs attention without anyone asking — it failed twice in
+   * a row, carries a finding (`warning`), or is close to its quota. The clients
+   * badge Settings while any row has one. Optional for the same reason.
+   */
+  alert?: string | null;
+}
+
+export type UpstreamQuotaPeriod = 'minute' | 'hour' | 'day' | 'week' | 'month';
+
+export interface UpstreamQuota {
+  used: number;
+  limit: number;
+  period: UpstreamQuotaPeriod;
 }
 
 /**

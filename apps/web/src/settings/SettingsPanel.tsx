@@ -1,5 +1,7 @@
 import {
+  alertsSummary,
   groupUpstreams,
+  statusAlerts,
   overallSummary,
   sweepSummary,
   UPSTREAM_HEALTH_LABEL,
@@ -53,6 +55,8 @@ interface SettingsPanelProps {
    * what is showing.
    */
   section?: SettingsSectionId;
+  /** Sources raising alerts (the Settings button's badge), shown on the System tab too. */
+  alertCount?: number;
   sync: SyncState;
   garmin: GarminState;
   /** Whether the local database is open — sign-in cannot work without it. */
@@ -482,7 +486,7 @@ function SourceRow({ s }: { s: UpstreamStatus }) {
       <span className="status-name" title={UPSTREAM_HEALTH_LABEL[s.health]}>
         {s.label}
       </span>
-      <span className={`status-detail${s.warning ? ' status-detail-warning' : ''}`}>
+      <span className={`status-detail${s.warning || s.alert ? ' status-detail-warning' : ''}`}>
         {upstreamDetail(s)}
       </span>
     </li>
@@ -490,6 +494,7 @@ function SourceRow({ s }: { s: UpstreamStatus }) {
 }
 
 function StatusSection({ data, status }: { data: SystemStatus; status: StatusState }) {
+  const alerts = statusAlerts(data);
   return (
     <>
       <div className="status-overall">
@@ -499,6 +504,18 @@ function StatusSection({ data, status }: { data: SystemStatus; status: StatusSta
           {data.gitSha === 'dev' ? 'dev build' : data.gitSha.slice(0, 8)}
         </span>
       </div>
+      {alerts.length > 0 && (
+        <div className="status-alerts" role="alert" data-testid="status-alerts">
+          <div className="status-alerts-title">{alertsSummary(alerts)}</div>
+          <ul>
+            {alerts.map((a) => (
+              <li key={a.id}>
+                <strong>{a.label}</strong> — {a.alert}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {groupUpstreams(data.sources).map(([group, sources]) => (
         <div key={group} className="status-group">
           <div className="status-group-name">{group}</div>
@@ -754,6 +771,7 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
 /** Settings grouped by task so map, profile, navigation and account controls do not mix. */
 export function SettingsPanel({
   section,
+  alertCount = 0,
   sync,
   garmin,
   storage,
@@ -805,6 +823,9 @@ export function SettingsPanel({
               key={item.id}
             >
               {item.label}
+              {item.id === 'system' && alertCount > 0 && (
+                <span className="status-alert-dot" aria-label={`${alertCount} need attention`} />
+              )}
             </button>
           ))}
         </div>

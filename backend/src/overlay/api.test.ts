@@ -343,6 +343,54 @@ function track(app: FastifyInstance, cacheDir: string) {
   });
 }
 
+describe('upstream discipline per host', () => {
+  const xyzLayer = (id: string, host: string): OverlayLayer => ({
+    meta: {
+      id,
+      rev: 1,
+      title: id,
+      description: 'test',
+      group: 'Water',
+      attribution: '© Test',
+      maxzoom: 15,
+      defaultOpacity: 1,
+      identify: false,
+    },
+    upstream: { kind: 'xyz', template: `https://${host}/{z}/{x}/{y}.png` },
+  });
+
+  it('rests only the host that throttled us, and answers it 503 + Retry-After meanwhile', async () => {
+    const status = new StatusRegistry();
+    const { app, cacheDir, requests } = await build(
+      (url) => (url.host === 'busy.example' ? { status: 429 } : { body: PNG_BYTES }),
+      { layers: [xyzLayer('a', 'busy.example'), xyzLayer('b', 'calm.example')], status },
+    );
+    track(app, cacheDir);
+    expect((await app.inject({ url: '/api/overlay/a/5/1/1.png' })).statusCode).toBe(502);
+    expect(status.toStatus().find((row) => row.id === 'overlay:a')?.message).toMatch(
+      /^HTTP 429; backing off 3\d s$/,
+    );
+    const asked = requests.length;
+    const resting = await app.inject({ url: '/api/overlay/a/5/2/1.png' });
+    expect(resting.statusCode).toBe(503);
+    expect(Number(resting.headers['retry-after'])).toBeGreaterThanOrEqual(29);
+    expect(requests.length).toBe(asked);
+    // Another agency's layer keeps drawing.
+    expect((await app.inject({ url: '/api/overlay/b/5/2/1.png' })).statusCode).toBe(200);
+  });
+
+  it('does not rest a host for one request’s 500', async () => {
+    let fail = true;
+    const { app, cacheDir } = await build(() => (fail ? { status: 500 } : { body: PNG_BYTES }), {
+      layers: [xyzLayer('a', 'flaky.example')],
+    });
+    track(app, cacheDir);
+    expect((await app.inject({ url: '/api/overlay/a/5/1/1.png' })).statusCode).toBe(502);
+    fail = false;
+    expect((await app.inject({ url: '/api/overlay/a/5/2/1.png' })).statusCode).toBe(200);
+  });
+});
+
 describe('layer catalog', () => {
   it('lists layer metadata without upstream details', async () => {
     const { app, cacheDir } = await build(() => ({ body: PNG_BYTES }));

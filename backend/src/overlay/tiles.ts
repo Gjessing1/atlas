@@ -12,6 +12,7 @@ import {
 import type { OverlayContext } from './context.js';
 import { optionGetMapParams, resolveOptions } from './options.js';
 import { substituteEnv, wmsBaseParams } from './wms.js';
+import { failureReason, sendBusy, UpstreamBusyError } from '../upstream.js';
 
 /**
  * The raster tile proxy: /api/overlay/:id/:z/:x/:y.png converts z/x/y to a WMS
@@ -135,7 +136,7 @@ async function isTransparentTile(data: Buffer): Promise<boolean> {
 const MAX_ANCESTOR_DEPTH = 8;
 
 export function registerTileRoute(ctx: OverlayContext): void {
-  const { app, byId, env, fetchImpl } = ctx;
+  const { app, byId, env, upstream: fetchUpstream } = ctx;
   const arcgisMissingEtags = new Map<string, Promise<string | null>>();
 
   const xyzUrl = (template: string, z: number, x: number, y: number) =>
@@ -158,7 +159,7 @@ export function registerTileRoute(ctx: OverlayContext): void {
     const pending = (async () => {
       const url = xyzUrl(template, -1, 0, 0);
       try {
-        const response = await fetchImpl(url, { signal: AbortSignal.timeout(15_000) });
+        const response = await fetchUpstream(url, { signal: AbortSignal.timeout(15_000) });
         return response.ok ? response.headers.get('etag') : null;
       } catch (err) {
         app.log.warn({ err, layer: id }, 'could not learn ArcGIS missing-tile ETag');
@@ -288,14 +289,14 @@ export function registerTileRoute(ctx: OverlayContext): void {
         source.kind === 'xyz' && source.missingTile === 'arcgis-etag'
           ? await arcgisMissingEtag(layer.meta.id, source.template)
           : null;
-      return fetchImpl(upstreamUrl(source, at), {
+      return fetchUpstream(upstreamUrl(source, at), {
         signal: AbortSignal.timeout(15_000),
         ...(missingEtag ? { headers: { 'if-none-match': missingEtag } } : {}),
       });
     };
 
+    let active = band.primary;
     try {
-      let active = band.primary;
       let res: Response;
       try {
         res = await fetchSource(active);
@@ -412,8 +413,18 @@ export function registerTileRoute(ctx: OverlayContext): void {
       const cacheControl = res.headers.get('cache-control') ?? 'no-store';
       return serveImage(data, servedType, cacheControl);
     } catch (err) {
+      // The host is resting after an overload: say when to come back. Not a
+      // new failure of this layer, so the status row keeps the one that was.
+      if (err instanceof UpstreamBusyError) {
+        return sendBusy(reply, err, 'overlay upstream is backing off');
+      }
       request.log.error({ err, layer: layer.meta.id }, 'overlay upstream unreachable');
-      ctx.record(layer.meta.id, false, 'unreachable');
+      const rest = ctx.gates.for(upstreamUrl(active)).retryAfterS();
+      ctx.record(
+        layer.meta.id,
+        false,
+        rest ? `${failureReason(err)}; backing off ${rest} s` : failureReason(err),
+      );
       return reply.code(502).send({ error: 'overlay unavailable' });
     }
   }

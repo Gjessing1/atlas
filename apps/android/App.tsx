@@ -1,4 +1,6 @@
 import {
+  alertsSummary,
+  useStatusAlerts,
   libraryMatchFeatures,
   type LibraryMatches,
   garminCourseProfile,
@@ -305,6 +307,10 @@ function AppInner() {
     setSettingsOpen(true);
   }, []);
   const openVehicleSettings = useCallback(() => openSettings('navigation'), [openSettings]);
+  // Data sources that failed twice in a row, carry a finding, or are near
+  // their quota — badged on the menu so nobody has to open Settings to learn
+  // a layer died. GET /api/status never probes an upstream, so polling is free.
+  const statusAlerts = useStatusAlerts(serverOrigin, true);
   const [layersOpen, setLayersOpen] = useState(false);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   // What an open, narrowed Collections list marks on the map.
@@ -1789,6 +1795,7 @@ function AppInner() {
             <MenuCluster
               bottomInset={bottomInset}
               onToggleMenu={() => setMenuOpen((o) => !o)}
+              alertCount={statusAlerts.length}
               following={following}
               onOpenSearch={() => setSearchOpen(true)}
               onExplore={startExplorer}
@@ -2039,7 +2046,9 @@ function AppInner() {
               setExploreOpen(true);
             }}
             onOpenMeasure={() => measure.setOpen(true)}
-            onOpenSettings={() => openSettings()}
+            // The badge points at the data sources: open on them while it shows.
+            onOpenSettings={() => openSettings(statusAlerts.length > 0 ? 'system' : null)}
+            alertSummary={statusAlerts.length > 0 ? alertsSummary(statusAlerts) : null}
             bottomInset={bottomInset}
           />
 

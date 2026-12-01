@@ -46,6 +46,13 @@ import { StatusRegistry } from './status.js';
 import { registerTilesApi, type TilesApiOptions } from './tiles-api.js';
 import { registerTerrainApi, type TerrainApiOptions } from './terrain-api.js';
 import { registerUpdatesApi } from './updates-api.js';
+import {
+  failureReason,
+  gatedFetch,
+  sendBusy,
+  UpstreamBusyError,
+  UpstreamGate,
+} from './upstream.js';
 import { registerInaturApi, type InaturApiOptions } from './inatur-api.js';
 import {
   avalancheDangerLayerMeta,
@@ -74,6 +81,7 @@ import { registerWeatherApi, type WeatherApiOptions } from './weather-api.js';
 import { createWeatherArchive } from './weather-archive.js';
 import {
   registerWeatherMapsApi,
+  yrMapsGate,
   weatherLayerMetas,
   type WeatherMapsApiOptions,
 } from './weather-maps-api.js';
@@ -346,8 +354,28 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   // Geocoding: thin proxy over the self-hosted Photon service so the client
   // never talks to it directly (single origin, no CORS, URL stays private).
   const photonUrl = opts.photonUrl ?? process.env.PHOTON_URL ?? 'http://127.0.0.1:2322';
-  registerExploreApi(app, photonUrl, status);
-  registerPlaceContentApi(app, opts.placeContentApi);
+  // Photon is our own container, so no provider limit applies — but explore
+  // fans out one query per OSM tag, and a restarting container would otherwise
+  // collect a queue of five-second timeouts. Eight at once; a refused
+  // connection or a 503 rests it briefly, and callers get 503 + Retry-After.
+  // Resolved per call, not captured: tests stub the global fetch after boot.
+  const photonGate = new UpstreamGate({
+    maxConcurrent: 8,
+    baseBackoffMs: 2_000,
+    maxBackoffMs: 30_000,
+  });
+  const photonFetch = gatedFetch((input, init) => fetch(input, init), photonGate);
+  const photonFailed = (error: unknown) => {
+    if (error instanceof UpstreamBusyError) return;
+    const rest = photonGate.retryAfterS();
+    status.record(
+      'photon',
+      false,
+      rest ? `${failureReason(error)}; backing off ${rest} s` : failureReason(error),
+    );
+  };
+  registerExploreApi(app, photonUrl, status, photonFetch);
+  registerPlaceContentApi(app, { status, ...opts.placeContentApi });
   app.get<{
     Querystring: { q?: string; limit?: string; lat?: string; lon?: string; bbox?: string };
   }>('/api/search', async (request, reply) => {
@@ -399,7 +427,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         const remaining = SEARCH_BUDGET_MS - (Date.now() - started);
         if (remaining < 500) break;
         url.searchParams.set('q', attempt);
-        const res = await fetch(url, { signal: AbortSignal.timeout(Math.min(5000, remaining)) });
+        const res = await photonFetch(url, {
+          signal: AbortSignal.timeout(Math.min(5000, remaining)),
+        });
         if (!res.ok) {
           request.log.error({ status: res.status }, 'photon error');
           status.record('photon', false, `HTTP ${res.status}`);
@@ -412,8 +442,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       }
       return { results: photonSearchResults(features, address) };
     } catch (err) {
+      if (err instanceof UpstreamBusyError) return sendBusy(reply, err, 'search is backing off');
       request.log.error({ err }, 'photon unreachable');
-      status.record('photon', false, 'unreachable');
+      photonFailed(err);
       return reply.code(502).send({ error: 'search unavailable' });
     }
   });
@@ -438,7 +469,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       url.searchParams.set('lon', String(lon));
       url.searchParams.set('limit', '1');
       try {
-        const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+        const res = await photonFetch(url, { signal: AbortSignal.timeout(5000) });
         if (!res.ok) {
           request.log.error({ status: res.status }, 'photon reverse error');
           status.record('photon', false, `HTTP ${res.status}`);
@@ -450,8 +481,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         // No match is a normal answer here (open sea, wilderness), not an error.
         return { result: result ?? null };
       } catch (err) {
+        if (err instanceof UpstreamBusyError) return sendBusy(reply, err, 'search is backing off');
         request.log.error({ err }, 'photon unreachable');
-        status.record('photon', false, 'unreachable');
+        photonFailed(err);
         return reply.code(502).send({ error: 'search unavailable' });
       }
     },
@@ -705,6 +737,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   registerTilesApi(app, {
     tilesDir,
     worldTilesUrl: opts.worldTilesUrl ?? process.env.WORLD_TILES_URL,
+    status,
     ...opts.tilesApi,
   });
   registerTerrainApi(app, status, opts.terrainApi);
@@ -804,6 +837,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const weatherArchiveDir =
     process.env.WEATHER_ARCHIVE_DIR ??
     (process.env.NODE_ENV === 'production' ? path.join(opts.dataDir, 'weather-archive') : null);
+  // One yr-maps budget for the live maps and the archive: they share a host.
+  const yrGate = opts.weatherMapsApi?.yrGate ?? yrMapsGate();
   const weatherArchive =
     opts.weatherMapsApi?.archive ??
     (weatherArchiveDir
@@ -811,13 +846,19 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
           dir: weatherArchiveDir,
           status,
           log: app.log,
+          gate: yrGate,
         })
       : undefined);
   if (weatherArchive && !opts.weatherMapsApi?.archive) {
     weatherArchive.start();
     app.addHook('onClose', () => weatherArchive.stop());
   }
-  registerWeatherMapsApi(app, { status, ...opts.weatherMapsApi, archive: weatherArchive });
+  registerWeatherMapsApi(app, {
+    status,
+    ...opts.weatherMapsApi,
+    archive: weatherArchive,
+    yrGate,
+  });
 
   // Public transport: Entur journey planner proxy (transit-api.ts — mandatory
   // ET-Client-Name header, Norway-only coverage check, Atlas trip model out).

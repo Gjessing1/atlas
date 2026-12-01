@@ -19,8 +19,10 @@ import {
 import type { AtlasStorage } from '@atlas/storage';
 import { describeStorageUnavailable } from '@atlas/storage';
 import {
+  alertsSummary,
   groupUpstreams,
   overallSummary,
+  statusAlerts,
   sweepSummary,
   upstreamDetail,
   useStatus,
@@ -724,7 +726,7 @@ function StatusSection({ visible }: { visible: boolean }) {
         {source.label}
       </Text>
       <Text
-        style={[styles.statusDetail, source.warning ? styles.statusWarning : null]}
+        style={[styles.statusDetail, source.warning || source.alert ? styles.statusWarning : null]}
         numberOfLines={3}
       >
         {upstreamDetail(source)}
@@ -732,8 +734,20 @@ function StatusSection({ visible }: { visible: boolean }) {
     </View>
   );
 
+  const alerts = statusAlerts(status.data);
+
   return (
     <View>
+      {alerts.length > 0 ? (
+        <View style={styles.statusAlerts} testID="status-alerts">
+          <Text style={styles.statusAlertsTitle}>{alertsSummary(alerts)}</Text>
+          {alerts.map((a) => (
+            <Text key={a.id} style={styles.statusAlertLine}>
+              <Text style={styles.statusAlertLabel}>{a.label}</Text> — {a.alert}
+            </Text>
+          ))}
+        </View>
+      ) : null}
       {affected.length > 0 ? (
         <View style={styles.statusGroup}>
           <Text style={styles.statusGroupName}>Needs attention</Text>
@@ -2618,5 +2632,16 @@ const styles = StyleSheet.create({
   statusDetail: { flex: 1, fontSize: 12, color: theme.textMuted, textAlign: 'right' },
   // A silent-failure note is a sentence to read, not a timestamp to skim.
   statusWarning: { color: '#d97706' },
+  statusAlerts: {
+    marginBottom: 10,
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(208,138,40,0.5)',
+    backgroundColor: 'rgba(208,138,40,0.12)',
+  },
+  statusAlertsTitle: { fontSize: 13, fontWeight: '700', color: theme.warning, marginBottom: 4 },
+  statusAlertLine: { fontSize: 12, color: theme.text, marginTop: 2 },
+  statusAlertLabel: { fontWeight: '700' },
   closeButton: { marginTop: 12, alignSelf: 'stretch', alignItems: 'center' },
 });

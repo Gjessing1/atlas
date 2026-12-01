@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { StatusRegistry } from './status.js';
 import {
+  assertOk,
   LruMap,
+  UpstreamCache,
+  upstreamReporter,
   restAfterFailure,
   retryAfterSeconds,
   SingleFlight,
@@ -51,6 +55,19 @@ describe('LruMap', () => {
     expect(map.get('a')).toBe(1);
     expect(map.get('c')).toBe(3);
     expect(map.size).toBe(2);
+  });
+});
+
+describe('LruMap byte budget', () => {
+  it('evicts the oldest entries until the total fits', () => {
+    const lru = new LruMap<string, string>(10, { maxBytes: 5, sizeOf: (v) => v.length });
+    lru.set('a', 'xx').set('b', 'xx');
+    lru.get('a');
+    lru.set('c', 'xx');
+    expect([lru.get('a'), lru.get('b'), lru.get('c')]).toEqual(['xx', undefined, 'xx']);
+    lru.set('a', 'x');
+    lru.set('d', 'xx');
+    expect(lru.size).toBe(3);
   });
 });
 
@@ -132,5 +149,76 @@ describe('UpstreamGate', () => {
     await gate.run(async () => 'ok');
     await fail();
     expect(gate.retryAfterS()).toBe(10);
+  });
+});
+
+describe('UpstreamCache', () => {
+  function setup() {
+    let t = 1_000_000;
+    const now = () => t;
+    const gate = new UpstreamGate({ baseBackoffMs: 10_000, now });
+    const status = new StatusRegistry(now);
+    const cache = new UpstreamCache<string, string>({
+      gate,
+      maxEntries: 10,
+      now,
+      report: upstreamReporter(status, 'src', gate),
+    });
+    return { cache, gate, status, advance: (ms: number) => (t += ms) };
+  }
+
+  it('serves a fresh copy without asking upstream, and shares one call in flight', async () => {
+    const { cache } = setup();
+    let calls = 0;
+    const load = async () => ({ value: `v${++calls}`, ttlMs: 60_000 });
+    const [a, b] = await Promise.all([cache.get('k', load), cache.get('k', load)]);
+    expect([a, b, await cache.get('k', load)]).toEqual(['v1', 'v1', 'v1']);
+    expect(calls).toBe(1);
+  });
+
+  it('asks a failing upstream once per rest, serving the stale copy meanwhile', async () => {
+    const { cache, status, advance } = setup();
+    let calls = 0;
+    await cache.get('k', async () => ({ value: 'good', ttlMs: 1000 }));
+    advance(2000);
+    const failing = async () => {
+      calls++;
+      throw new UpstreamHttpError(500, 'src HTTP 500');
+    };
+    expect(await cache.get('k', failing)).toBe('good');
+    expect(await cache.get('k', failing)).toBe('good');
+    expect(calls).toBe(1);
+    expect(status.toStatus()[0]!.message).toBe('src HTTP 500; backing off 10 s');
+    advance(10_001);
+    expect(await cache.get('k', async () => ({ value: 'new', ttlMs: 1000 }))).toBe('new');
+    expect(status.toStatus()[0]!.message).toBeNull();
+  });
+
+  it('turns callers without a copy away while resting, and caches no failure', async () => {
+    const { cache, advance } = setup();
+    await expect(
+      cache.get('a', async () => {
+        throw new Error('broken');
+      }),
+    ).rejects.toThrow('broken');
+    await expect(cache.get('b', async () => ({ value: 'x', ttlMs: 1 }))).rejects.toBeInstanceOf(
+      UpstreamBusyError,
+    );
+    advance(10_001);
+    expect(await cache.get('a', async () => ({ value: 'ok', ttlMs: 1000 }))).toBe('ok');
+  });
+});
+
+describe('assertOk', () => {
+  it('passes a 2xx through and carries Retry-After on anything else', () => {
+    const ok = new Response('x', { status: 200 });
+    expect(assertOk(ok, 'src')).toBe(ok);
+    const limited = new Response('', { status: 429, headers: { 'retry-after': '42' } });
+    expect(() => assertOk(limited, 'src')).toThrow('src HTTP 429');
+    try {
+      assertOk(limited, 'src');
+    } catch (error) {
+      expect((error as UpstreamHttpError).retryAfterS).toBe(42);
+    }
   });
 });

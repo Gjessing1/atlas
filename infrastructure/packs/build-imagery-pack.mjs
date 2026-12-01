@@ -81,6 +81,8 @@ const tools = JSON.parse(readFileSync(TOOLS_PATH, 'utf8'));
 
 /** Parallel tile requests. Kartverket answers a tile in ~0.1 s; this keeps it polite. */
 const CONCURRENCY = 8;
+/** Longest one tile waits out the backend resting its upstream (seconds, summed). */
+const MAX_REST_WAIT_S = 30 * 60;
 
 /** How many tiles may fail outright before the archive is not worth shipping. */
 const MAX_FAILED_FRACTION = 0.002;
@@ -145,6 +147,10 @@ const inBox = ({ z, x, y }) => {
 // ---- fetching --------------------------------------------------------------
 async function fetchTile({ z, x, y }, opaque) {
   const url = `${origin}/api/overlay/${layer.id}/offline/${z}/${x}/${y}.png${opaque ? '?opaque=1' : ''}`;
+  // A 503 with Retry-After is the backend resting the upstream after a 429 or
+  // an outage: waiting it out is the point, not a failed attempt, or a rest
+  // longer than the retries would leave a hole in the pack.
+  let restedS = 0;
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
@@ -153,6 +159,14 @@ async function fetchTile({ z, x, y }, opaque) {
         if (body.byteLength > 0) return body;
       } else if (res.status >= 400 && res.status < 500) {
         return null;
+      } else if (res.status === 503) {
+        const rest = Number(res.headers.get('retry-after'));
+        if (Number.isFinite(rest) && rest > 0 && restedS < MAX_REST_WAIT_S) {
+          await new Promise((resolve) => setTimeout(resolve, rest * 1000));
+          restedS += rest;
+          attempt--;
+          continue;
+        }
       }
     } catch {
       // network/timeout — worth another go

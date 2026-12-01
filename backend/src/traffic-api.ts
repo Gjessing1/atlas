@@ -15,6 +15,14 @@ import {
 import type { FastifyInstance } from 'fastify';
 
 import type { StatusRegistry } from './status.js';
+import {
+  assertOk,
+  failureReason,
+  sendBusy,
+  UpstreamBusyError,
+  UpstreamGate,
+  type UpstreamGateOptions,
+} from './upstream.js';
 
 const DATEX_BASE = 'https://datex-server-get-v3-1.atlas.vegvesen.no/datexapi';
 const SITUATION_URL = `${DATEX_BASE}/GetSituation/pullsnapshotdata`;
@@ -34,6 +42,8 @@ export interface TrafficApiOptions {
   fetchImpl?: typeof fetch;
   now?: () => Date;
   cacheTtlMs?: number;
+  /** Test seam: rest after a failed pull. */
+  upstream?: UpstreamGateOptions;
 }
 
 /** Live traffic catalog row. It only ships when both DATEX secrets are configured. */
@@ -124,7 +134,7 @@ export function registerTrafficApi(
       },
       signal: AbortSignal.timeout(90_000),
     });
-    if (!response.ok) throw new Error(`DATEX HTTP ${response.status}`);
+    assertOk(response, 'DATEX');
     const declaredBytes = Number(response.headers.get('content-length') ?? 0);
     if (declaredBytes > maxBytes) throw new Error('DATEX snapshot exceeds size limit');
     const xml = await response.text();
@@ -137,15 +147,39 @@ export function registerTrafficApi(
    * while a refresh runs, and never let two refreshes race. It matters most
    * for the 24 MB situation feed, whose parse takes seconds — a request
    * arriving mid-refresh must get the previous answer, not wait for it.
+   *
+   * Each publication has its own gate: one call at a time, and a rest after a
+   * failure during which the stale copy is served and nothing is pulled. Before
+   * the gate, every request that found the copy stale started another pull of
+   * a 24–38 MB feed while DATEX was failing. Separate gates because the feeds
+   * fail separately: the forecast outgrowing its size cap must not stop the
+   * closures a route check needs.
    */
-  const cachedFeed = <T>(id: string, ttlMs: number, load: () => Promise<T>) => {
+  const cachedFeed = <T>(
+    id: string,
+    ttlMs: number,
+    load: () => Promise<T>,
+    onFailure: (reason: string) => void,
+  ) => {
+    const gate = new UpstreamGate({
+      baseBackoffMs: 60_000,
+      maxBackoffMs: 30 * 60_000,
+      ...options.upstream,
+    });
     let cached: { value: T; fetchedAt: number } | null = null;
     let inflight: Promise<T> | null = null;
     const refresh = (): Promise<T> => {
-      inflight ??= load()
+      inflight ??= gate
+        .run(load)
         .then((value) => {
           cached = { value, fetchedAt: Date.now() };
           return value;
+        })
+        .catch((error: unknown) => {
+          if (!(error instanceof UpstreamBusyError)) {
+            onFailure(`${failureReason(error)}; backing off ${gate.retryAfterS()} s`);
+          }
+          throw error;
         })
         .finally(() => {
           inflight = null;
@@ -154,9 +188,11 @@ export function registerTrafficApi(
     };
     return {
       refresh,
+      /** Resting after a failed pull, and serving a stale copy meanwhile. */
+      failing: () => gate.retryAfterS() > 0,
       async get(): Promise<T> {
         if (!cached) return refresh();
-        if (Date.now() - cached.fetchedAt >= ttlMs) {
+        if (Date.now() - cached.fetchedAt >= ttlMs && !gate.retryAfterS()) {
           void refresh().catch((error) => app.log.warn({ err: error, id }, 'DATEX refresh failed'));
         }
         return cached.value;
@@ -164,8 +200,10 @@ export function registerTrafficApi(
     };
   };
 
-  const situations = cachedFeed('datex', cacheTtlMs, async (): Promise<DatexSnapshot> => {
-    try {
+  const situations = cachedFeed(
+    'datex',
+    cacheTtlMs,
+    async (): Promise<DatexSnapshot> => {
       const parsed = parseDatexSnapshot(await pull(SITUATION_URL), now());
       status.record('datex', true);
       // The count goes through setDetail, not record: `record` keeps its
@@ -173,74 +211,57 @@ export function registerTrafficApi(
       // nothing at all on the status page.
       status.setDetail('datex', `${parsed.situations.length} current situations`);
       return parsed;
-    } catch (error) {
-      status.record('datex', false, 'unreachable');
+    },
+    (reason) => {
+      status.record('datex', false, reason);
       status.setDetail('datex', null);
-      throw error;
-    }
-  });
+    },
+  );
 
+  const roadWeatherFailed = (what: string) => (reason: string) => {
+    status.record('datex-road-weather', false, `${what}: ${reason}`);
+    status.setDetail('datex-road-weather', null);
+  };
   const roadWeatherSites = cachedFeed(
     'datex-road-weather-sites',
     ROAD_WEATHER_SITES_TTL_MS,
-    async (): Promise<RoadWeatherSite[]> => {
-      try {
-        return parseRoadWeatherSites(await pull(ROAD_WEATHER_SITES_URL)).sites;
-      } catch (error) {
-        status.record('datex-road-weather', false, 'station table unreachable');
-        status.setDetail('datex-road-weather', null);
-        throw error;
-      }
-    },
+    async (): Promise<RoadWeatherSite[]> =>
+      parseRoadWeatherSites(await pull(ROAD_WEATHER_SITES_URL)).sites,
+    roadWeatherFailed('station table'),
   );
   const measuredRoadWeather = cachedFeed(
     'datex-road-weather-measured',
     ROAD_WEATHER_MEASURED_TTL_MS,
-    async (): Promise<RoadWeatherReading[]> => {
-      try {
-        return parseMeasuredRoadWeather(await pull(ROAD_WEATHER_MEASURED_URL)).readings;
-      } catch (error) {
-        status.record('datex-road-weather', false, 'measurements unreachable');
-        status.setDetail('datex-road-weather', null);
-        throw error;
-      }
-    },
+    async (): Promise<RoadWeatherReading[]> =>
+      parseMeasuredRoadWeather(await pull(ROAD_WEATHER_MEASURED_URL)).readings,
+    roadWeatherFailed('measurements'),
   );
   const forecastRoadWeather = cachedFeed(
     'datex-road-weather-forecast',
     ROAD_WEATHER_FORECAST_TTL_MS,
-    async (): Promise<RoadWeatherReading[]> => {
-      try {
-        // 38 MB on 2026-09-14 — stations × 25 hourly rows, already three
-        // quarters of the shared cap, and it grows with every new station.
-        return parseForecastRoadWeather(await pull(ROAD_WEATHER_FORECAST_URL, 4 * MAX_XML_BYTES))
-          .readings;
-      } catch (error) {
-        status.record('datex-road-weather', false, 'forecast unreachable');
-        status.setDetail('datex-road-weather', null);
-        throw error;
-      }
-    },
+    // 38 MB on 2026-09-14 — stations × 25 hourly rows, already three
+    // quarters of the shared cap, and it grows with every new station.
+    async (): Promise<RoadWeatherReading[]> =>
+      parseForecastRoadWeather(await pull(ROAD_WEATHER_FORECAST_URL, 4 * MAX_XML_BYTES)).readings,
+    roadWeatherFailed('forecast'),
   );
 
   const roadWeather = async () => {
-    try {
-      const [sites, measured, forecast] = await Promise.all([
-        roadWeatherSites.get(),
-        measuredRoadWeather.get(),
-        forecastRoadWeather.get(),
-      ]);
+    const [sites, measured, forecast] = await Promise.all([
+      roadWeatherSites.get(),
+      measuredRoadWeather.get(),
+      forecastRoadWeather.get(),
+    ]);
+    // A feed serving its stale copy has already said why it failed; a
+    // success here would wipe that off the status row.
+    if (![roadWeatherSites, measuredRoadWeather, forecastRoadWeather].some((f) => f.failing())) {
       status.record('datex-road-weather', true);
       status.setDetail(
         'datex-road-weather',
         `${measured.length} stations measuring; ${forecast.length} hourly forecasts`,
       );
-      return { sites, measured, forecast };
-    } catch (error) {
-      status.record('datex-road-weather', false, 'unreachable');
-      status.setDetail('datex-road-weather', null);
-      throw error;
     }
+    return { sites, measured, forecast };
   };
 
   const snapshot = () => situations.get();
@@ -252,6 +273,8 @@ export function registerTrafficApi(
         .header('cache-control', 'public, max-age=60, stale-while-revalidate=180')
         .send(trafficFeatureCollection(current.situations));
     } catch (error) {
+      if (error instanceof UpstreamBusyError)
+        return sendBusy(reply, error, 'traffic is backing off');
       request.log.error({ err: error }, 'DATEX snapshot failed');
       return reply.code(502).send({ error: 'traffic unavailable' });
     }
@@ -266,6 +289,8 @@ export function registerTrafficApi(
           roadWeatherFeatureCollection(current.sites, current.measured, current.forecast, now()),
         );
     } catch (error) {
+      if (error instanceof UpstreamBusyError)
+        return sendBusy(reply, error, 'road weather is backing off');
       request.log.error({ err: error }, 'DATEX road-weather snapshot failed');
       return reply.code(502).send({ error: 'road weather unavailable' });
     }
@@ -280,6 +305,8 @@ export function registerTrafficApi(
         const current = await snapshot();
         return reply.send({ closures: closuresNearRoute(current.closures, points) });
       } catch (error) {
+        if (error instanceof UpstreamBusyError)
+          return sendBusy(reply, error, 'traffic is backing off');
         request.log.error({ err: error }, 'DATEX closure lookup failed');
         return reply.code(502).send({ error: 'traffic unavailable' });
       }
@@ -314,6 +341,8 @@ export function registerTrafficApi(
         ),
       );
     } catch (error) {
+      if (error instanceof UpstreamBusyError)
+        return sendBusy(reply, error, 'road weather is backing off');
       request.log.error({ err: error }, 'DATEX route weather lookup failed');
       return reply.code(502).send({ error: 'road weather unavailable' });
     }

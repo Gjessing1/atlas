@@ -12,7 +12,16 @@ import {
 } from '@atlas/core';
 import type { FastifyInstance } from 'fastify';
 import type { StatusRegistry } from './status.js';
-import { LruMap, SingleFlight } from './upstream.js';
+import {
+  assertOk,
+  LruMap,
+  sendBusy,
+  SingleFlight,
+  UpstreamBusyError,
+  UpstreamGate,
+  upstreamReporter,
+  type UpstreamGateOptions,
+} from './upstream.js';
 
 /**
  * Live ice observations from NVE's public Regobs v6 search API.
@@ -36,6 +45,8 @@ export interface IceObservationsApiOptions {
   status?: StatusRegistry;
   /** Test seam for rolling windows and age colours. */
   now?: () => number;
+  /** Test seam: pacing and rest for Regobs. */
+  upstream?: UpstreamGateOptions;
 }
 
 interface RegobsLocation {
@@ -273,6 +284,18 @@ export function registerIceObservationsApi(
   const cache = new LruMap<string, Cached>(100);
   const flights = new SingleFlight<string, RegobsRegistration[]>();
   status?.register(PROBE, 'NVE Regobs (ice observations)', 'Hunting & fishing');
+  // NVE publishes no Regobs rate limit (DATA-SOURCES.md → *Regobs*). A cell
+  // is up to four pages; two at a time, 200 ms apart, and a rest after any
+  // failure during which a cell with a copy is served stale and one without
+  // gets 503 + Retry-After.
+  const gate = new UpstreamGate({
+    maxConcurrent: 2,
+    minGapMs: 200,
+    baseBackoffMs: 30_000,
+    maxBackoffMs: 15 * 60_000,
+    ...opts.upstream,
+  });
+  const report = upstreamReporter(status, PROBE, gate);
 
   const search = async (bbox: [number, number, number, number]): Promise<RegobsRegistration[]> => {
     const [w, s, e, n] = bbox;
@@ -292,14 +315,15 @@ export function registerIceObservationsApi(
           BottomRight: { Latitude: s, Longitude: e },
         },
       };
-      const res = await fetchImpl(SEARCH_URL, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(15_000),
+      const pageRecords = await gate.run(async () => {
+        const res = await fetchImpl(SEARCH_URL, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(15_000),
+        });
+        return (await assertOk(res, 'Regobs').json()) as unknown;
       });
-      if (!res.ok) throw new Error(`Regobs upstream ${res.status}`);
-      const pageRecords = (await res.json()) as unknown;
       if (!Array.isArray(pageRecords)) throw new Error('Regobs returned an invalid search body');
       records.push(...(pageRecords as RegobsRegistration[]));
       if (pageRecords.length < PAGE_SIZE) break;
@@ -318,6 +342,11 @@ export function registerIceObservationsApi(
     const key = queryBbox.join(',');
     const cached = cache.get(key);
     if (cached && now() - cached.at < CACHE_TTL_MS) return { data: cached.data, stale: false };
+    const resting = gate.retryAfterS();
+    if (resting) {
+      if (cached) return { data: cached.data, stale: true };
+      throw new UpstreamBusyError(resting);
+    }
     try {
       const registrations = await flights.run(key, () => search(queryBbox));
       const seen = new Set<number>();
@@ -332,10 +361,10 @@ export function registerIceObservationsApi(
         .sort((a, b) => Date.parse(b.properties.observedAt) - Date.parse(a.properties.observedAt));
       const data: IceObservationsResponse = { type: 'FeatureCollection', features };
       cache.set(key, { at: now(), data });
-      status?.record(PROBE, true);
+      report(true);
       return { data, stale: false };
     } catch (err) {
-      status?.record(PROBE, false, 'unreachable');
+      report(false, err);
       if (cached) return { data: cached.data, stale: true };
       throw err;
     }
@@ -361,6 +390,9 @@ export function registerIceObservationsApi(
           .header('cache-control', 'public, max-age=300, stale-if-error=86400')
           .send(data);
       } catch (err) {
+        if (err instanceof UpstreamBusyError) {
+          return sendBusy(reply, err, 'ice observations are backing off');
+        }
         request.log.warn({ err, bbox }, 'Regobs ice-observation search failed');
         return reply.code(502).send({ error: 'ice observations are unavailable right now' });
       }

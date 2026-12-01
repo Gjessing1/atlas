@@ -11,6 +11,7 @@ import type {
   SourceDating,
 } from './catalog.js';
 import type { OverlayContext } from './context.js';
+import { failureReason, sendBusy, UpstreamBusyError, type FetchLike } from '../upstream.js';
 
 /**
  * Vector overlays sourced from ArcGIS REST (`arcgis-vector`) or merged from
@@ -74,7 +75,7 @@ function pageUrl(up: ArcGisVectorUpstream, offset: number): URL {
  */
 export async function fetchArcGisVector(
   up: ArcGisVectorUpstream,
-  fetchImpl: typeof fetch,
+  fetchImpl: FetchLike,
 ): Promise<FeatureCollection> {
   const features: GeoJsonFeature[] = [];
   for (let page = 0; page < MAX_PAGES; page++) {
@@ -186,7 +187,7 @@ export function nvdbRecord(obj: NvdbObject): Record<string, unknown> {
  */
 async function fetchNvdbPoints(
   src: NvdbPointSource,
-  fetchImpl: typeof fetch,
+  fetchImpl: FetchLike,
 ): Promise<{ at: [number, number]; record: Record<string, unknown> }[]> {
   const out: { at: [number, number]; record: Record<string, unknown> }[] = [];
   let start: string | undefined;
@@ -234,7 +235,7 @@ function inNorway(lng: number, lat: number): boolean {
   return lat >= 57 && lat <= 81.5 && lng >= 3 && lng <= 34;
 }
 
-async function fetchText(url: string, fetchImpl: typeof fetch, what: string): Promise<string> {
+async function fetchText(url: string, fetchImpl: FetchLike, what: string): Promise<string> {
   const res = await fetchImpl(new URL(url), { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`${what} upstream ${res.status}`);
   return res.text();
@@ -248,7 +249,7 @@ async function fetchText(url: string, fetchImpl: typeof fetch, what: string): Pr
  */
 async function fetchKmlPoints(
   url: string,
-  fetchImpl: typeof fetch,
+  fetchImpl: FetchLike,
 ): Promise<{ coordinates: unknown; record: Record<string, unknown> }[]> {
   const placemarks = parseKmlPlacemarks(await fetchText(url, fetchImpl, 'kml'));
   const out: { coordinates: unknown; record: Record<string, unknown> }[] = [];
@@ -266,7 +267,7 @@ async function fetchKmlPoints(
 
 async function fetchGeoJsonPoints(
   url: string,
-  fetchImpl: typeof fetch,
+  fetchImpl: FetchLike,
 ): Promise<{ coordinates: unknown; record: Record<string, unknown> }[]> {
   const body = JSON.parse(await fetchText(url, fetchImpl, 'geojson')) as FeatureCollection;
   if (body.type !== 'FeatureCollection' || !Array.isArray(body.features)) {
@@ -279,7 +280,7 @@ async function fetchGeoJsonPoints(
 
 async function sourcePoints(
   source: PointFeedSource,
-  fetchImpl: typeof fetch,
+  fetchImpl: FetchLike,
 ): Promise<{ coordinates: unknown; record: Record<string, unknown> }[]> {
   const from = source.from;
   switch (from.kind) {
@@ -333,7 +334,7 @@ export function fileContentDates(file: string): ContentDates {
 }
 
 /** A CKAN resource's `last_modified` (the publisher's upload date) as `YYYY-MM-DD`. */
-async function ckanResourceDate(url: string, fetchImpl: typeof fetch): Promise<string> {
+async function ckanResourceDate(url: string, fetchImpl: FetchLike): Promise<string> {
   const body = JSON.parse(await fetchText(url, fetchImpl, 'ckan')) as {
     result?: { last_modified?: string | null; metadata_modified?: string | null };
   };
@@ -356,7 +357,7 @@ async function ckanResourceDate(url: string, fetchImpl: typeof fetch): Promise<s
  */
 export async function fetchPointFeed(
   up: PointFeedUpstream,
-  fetchImpl: typeof fetch,
+  fetchImpl: FetchLike,
   dates?: { store: ContentDates; today: string },
 ): Promise<{ collection: FeatureCollection; perSource: number[] }> {
   const state = dates ? await dates.store.read() : {};
@@ -417,7 +418,9 @@ function serve(reply: FastifyReply, body: string) {
 }
 
 export function registerFeaturesRoute(ctx: OverlayContext): void {
-  const { app, byId, fetchImpl } = ctx;
+  // Through the host's gate: while it rests, a failed refresh falls straight
+  // to the stale file below instead of re-pulling a national dataset per request.
+  const { app, byId, upstream: fetchImpl } = ctx;
   const cachePath = (id: string, rev: number) =>
     path.join(ctx.cacheDir, 'features', `${id}-v${rev}.geojson`);
   // Not per-rev: when a list last changed outlives a change to how it is drawn.
@@ -474,11 +477,15 @@ export function registerFeaturesRoute(ctx: OverlayContext): void {
       ctx.record(layer.meta.id, true);
       return serve(reply, json);
     } catch (err) {
-      request.log.warn({ err, layer: layer.meta.id }, 'overlay features upstream failed');
-      ctx.record(layer.meta.id, false, 'unreachable');
+      const busy = err instanceof UpstreamBusyError ? err : null;
+      if (!busy) {
+        request.log.warn({ err, layer: layer.meta.id }, 'overlay features upstream failed');
+        ctx.record(layer.meta.id, false, failureReason(err));
+      }
       // A stale-but-usable cache beats an error for a whole-coverage layer.
       const stale = await readFile(file, 'utf8').catch(() => null);
       if (stale) return serve(reply, stale);
+      if (busy) return sendBusy(reply, busy, 'overlay upstream is backing off');
       return reply.code(502).send({ error: 'overlay unavailable' });
     }
   });

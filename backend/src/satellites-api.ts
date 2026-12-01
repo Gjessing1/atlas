@@ -7,6 +7,14 @@ import { parseOmmRecords, type SatelliteElementSet, type SatelliteGroup } from '
 import type { FastifyInstance } from 'fastify';
 
 import type { StatusRegistry } from './status.js';
+import {
+  assertOk,
+  failureReason,
+  sendBusy,
+  UpstreamBusyError,
+  UpstreamGate,
+  type UpstreamGateOptions,
+} from './upstream.js';
 
 /**
  * Orbital elements from CelesTrak's public GP API, cached and re-served.
@@ -53,6 +61,8 @@ export interface SatellitesApiOptions {
   dataDir?: string;
   /** Test seam. */
   now?: () => number;
+  /** Test seam: the rest after a failed refresh. */
+  upstream?: UpstreamGateOptions;
 }
 
 /**
@@ -147,6 +157,16 @@ export function registerSatellitesApi(app: FastifyInstance, opts: SatellitesApiO
 
   status?.register(PROBE, 'CelesTrak orbital elements', 'Overlays');
 
+  // "Stop on any non-200": after a failure nothing reaches CelesTrak for half
+  // an hour, doubling to four. Before the gate, every request that found the
+  // set past its cycle asked again while CelesTrak was refusing us — the
+  // retry loop its policy names as the way to earn a firewall rule.
+  const gate = new UpstreamGate({
+    baseBackoffMs: 30 * 60_000,
+    maxBackoffMs: 4 * 60 * 60_000,
+    ...opts.upstream,
+  });
+
   const memory = new Map<string, CachedSet>();
   const inFlight = new Map<string, Promise<SatelliteElementSet | null>>();
 
@@ -179,15 +199,17 @@ export function registerSatellitesApi(app: FastifyInstance, opts: SatellitesApiO
 
   const fetchGroup = async (group: SatelliteGroup) => {
     const url = `${GP_URL}?GROUP=${encodeURIComponent(group)}&FORMAT=json`;
-    const res = await fetchImpl(url, {
-      headers: { accept: 'application/json' },
-      signal: AbortSignal.timeout(20_000),
-    });
     // CelesTrak's usage policy is explicit that a machine consumer must stop on
     // a non-200 and surface it, rather than retry into a firewall rule. The
-    // throw propagates to the caller, which falls back to the last good set.
-    if (!res.ok) throw new Error(`CelesTrak ${group} responded ${res.status}`);
-    return parseOmmRecords(await res.json(), group);
+    // throw rests the gate and propagates to the caller, which falls back to
+    // the last good set.
+    return gate.run(async () => {
+      const res = await fetchImpl(url, {
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(20_000),
+      });
+      return parseOmmRecords(await assertOk(res, `CelesTrak ${group}`).json(), group);
+    });
   };
 
   const refresh = async (layerId: string): Promise<SatelliteElementSet | null> => {
@@ -210,6 +232,11 @@ export function registerSatellitesApi(app: FastifyInstance, opts: SatellitesApiO
     const cached = memory.get(layerId) ?? (await readDisk(layerId));
     if (cached) memory.set(layerId, cached);
     if (cached && now() - cached.at < REFRESH_MS) return cached;
+    // Resting after a failure: the last good set is the answer until it ends.
+    if (gate.retryAfterS()) {
+      if (cached) return cached;
+      throw new UpstreamBusyError(gate.retryAfterS());
+    }
 
     // One upstream request at a time per layer, however many clients ask —
     // the difference between one fetch per cycle and one per cold client.
@@ -225,13 +252,14 @@ export function registerSatellitesApi(app: FastifyInstance, opts: SatellitesApiO
           return data;
         })
         .catch((err: unknown) => {
+          if (err instanceof UpstreamBusyError) return null;
           app.log.warn({ err, layerId }, 'CelesTrak element refresh failed');
           status?.record(
             PROBE,
             // Elements that are merely a few hours old are still fine to fly
             // on; only a long outage is worth a red row.
             Boolean(cached) && now() - cached!.at < STALE_WARN_MS,
-            'unreachable',
+            `${failureReason(err)}; backing off ${gate.retryAfterS()} s`,
           );
           return null;
         })
@@ -248,7 +276,15 @@ export function registerSatellitesApi(app: FastifyInstance, opts: SatellitesApiO
     if (!LAYER_GROUPS[layerId]) {
       return reply.code(404).send({ error: 'unknown satellite layer' });
     }
-    const cached = await load(layerId);
+    let cached: CachedSet | null;
+    try {
+      cached = await load(layerId);
+    } catch (err) {
+      if (err instanceof UpstreamBusyError) {
+        return sendBusy(reply, err, 'orbital elements are backing off');
+      }
+      throw err;
+    }
     if (!cached) {
       return reply.code(502).send({ error: 'orbital elements are unavailable right now' });
     }

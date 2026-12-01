@@ -5,6 +5,7 @@ import { registerFeaturesRoute } from './features.js';
 import { registerIdentifyRoute } from './identify.js';
 import { registerLabelsRoute } from './labels.js';
 import { registerTileRoute } from './tiles.js';
+import { gatedFetch, HostGates } from '../upstream.js';
 
 /**
  * Overlay layer registry + WMS/XYZ tile proxy + GetFeatureInfo identify proxy
@@ -44,11 +45,24 @@ export function registerOverlayApi(app: FastifyInstance, opts: OverlayApiOptions
   const probeId = (id: string) => `overlay:${id}`;
   for (const l of layers) status?.register(probeId(l.meta.id), l.meta.title, 'Overlays');
 
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  // The catalog spans a dozen agencies, most publishing no rate limit
+  // (DATA-SOURCES.md → *Atlas as a client of the overlay hosts*). Six at once
+  // per host fills a screen of tiles; the rest after an overload is per host,
+  // so one agency throttling us leaves the others drawing.
+  const gates = new HostGates({
+    maxConcurrent: 6,
+    baseBackoffMs: 10_000,
+    maxBackoffMs: 10 * 60_000,
+    ...opts.upstream,
+  });
   const ctx: OverlayContext = {
     app,
     layers,
     byId: new Map(layers.map((l) => [l.meta.id, l])),
-    fetchImpl: opts.fetchImpl ?? fetch,
+    fetchImpl,
+    upstream: gatedFetch(fetchImpl, gates),
+    gates,
     env,
     cacheDir: opts.cacheDir,
     record: (layerId, ok, detail) => status?.record(probeId(layerId), ok, detail),

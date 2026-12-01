@@ -229,7 +229,8 @@ describe('DATEX traffic API', () => {
       situations: () => new Response('nope', { status: 503 }),
     });
     const app = Fastify();
-    registerTrafficApi(app, new StatusRegistry(), {
+    const status = new StatusRegistry();
+    registerTrafficApi(app, status, {
       username: 'user',
       password: 'secret',
       fetchImpl,
@@ -251,9 +252,15 @@ describe('DATEX traffic API', () => {
         ],
       },
     });
-    // 502, not a fabricated empty list: the client decides what an unreachable
-    // feed means, and "no closures" must stay distinguishable from it.
-    expect(failed.statusCode).toBe(502);
+    // Not a fabricated empty list: the client decides what an unreachable
+    // feed means, and "no closures" must stay distinguishable from it. The
+    // warm-up pull already failed, so DATEX is resting and the answer is when
+    // to come back rather than another pull.
+    expect(failed.statusCode).toBe(503);
+    expect(Number(failed.headers['retry-after'])).toBeGreaterThan(0);
+    expect(status.toStatus().find((row) => row.id === 'datex')?.message).toMatch(
+      /^DATEX HTTP 503; backing off \d+ s$/,
+    );
     await app.close();
   });
 });

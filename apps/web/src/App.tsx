@@ -159,10 +159,12 @@ import { StorageBanner } from './storage/StorageBanner.js';
 import { type ImportOptions, type ImportResult, useUserData } from './storage/useUserData.js';
 import { useSync } from './sync/useSync.js';
 import {
+  alertsSummary,
   garminCourseProfile,
   libraryTrackProfile,
   libraryTrackStart,
   useGarmin,
+  useStatusAlerts,
 } from '@atlas/app-hooks';
 import { useWeather } from './weather/useWeather.js';
 import { useWeatherTarget } from './weather/useWeatherTarget.js';
@@ -315,12 +317,17 @@ export function App() {
     setSettingsSection('account');
     setPanel('settings');
   }, []);
+  // Sources that failed twice in a row, carry a finding, or are near their
+  // quota: badged on the Settings button, so nobody has to open Status to learn
+  // a layer died. GET /api/status never probes an upstream, so polling is free.
+  const statusAlerts = useStatusAlerts('', true);
   // The ordinary opener. Resets the tab, so a Settings opened from the sidebar
   // never inherits the section a previous deep link asked for.
   const toggleSettings = useCallback(() => {
-    setSettingsSection('appearance');
+    // The badge points at System: open on it while there is something to see.
+    setSettingsSection(statusAlerts.length > 0 ? 'system' : 'appearance');
     togglePanel('settings');
-  }, [togglePanel]);
+  }, [togglePanel, statusAlerts.length]);
   const exploreOpen = panel === 'explore';
   const [exploreResults, setExploreResults] = useState<SearchResult[]>([]);
   const [exploreSelection, setExploreSelection] = useState<string | null>(null);
@@ -1543,12 +1550,20 @@ export function App() {
         <button
           type="button"
           className="sidebar-toggle has-tip tip-below"
-          aria-label="Settings"
-          data-tip="Settings"
+          aria-label={
+            statusAlerts.length > 0 ? `Settings — ${alertsSummary(statusAlerts)}` : 'Settings'
+          }
+          data-tip={statusAlerts.length > 0 ? alertsSummary(statusAlerts) : 'Settings'}
           aria-expanded={settingsOpen}
           onClick={toggleSettings}
+          data-testid="settings-toggle"
         >
           <SettingsIcon size={18} />
+          {statusAlerts.length > 0 && (
+            <span className="status-alert-badge" data-testid="status-alert-badge">
+              {statusAlerts.length}
+            </span>
+          )}
         </button>
       </div>
       {/* Only on an idle map: a trip in progress outranks a lost one. */}
@@ -1946,6 +1961,7 @@ export function App() {
             // must still land on its section, and the panel only reads it on mount.
             key={settingsSection}
             section={settingsSection}
+            alertCount={statusAlerts.length}
             sync={sync}
             garmin={garmin}
             storage={userData}

@@ -168,3 +168,45 @@ describe('StatusRegistry', () => {
     expect(r.toStatus().map((s) => s.id)).toEqual(['photon', 'valhalla', 'metno']);
   });
 });
+
+describe('StatusRegistry alerts and quotas', () => {
+  it('alerts after two failures in a row, counting a batch once, and clears on success', () => {
+    const { r, tick } = clocked();
+    r.register('photon', 'Photon', 'Search');
+    r.record('photon', false, 'HTTP 503');
+    // The rest of the same batch: still one failure.
+    tick(1000);
+    r.record('photon', false, 'HTTP 503');
+    expect(byId(r).get('photon')!.alert).toBeNull();
+    tick(30_000);
+    r.record('photon', false, 'unreachable');
+    expect(byId(r).get('photon')!.alert).toBe('Failed 2 times in a row: unreachable');
+    r.record('photon', true);
+    expect(byId(r).get('photon')!.alert).toBeNull();
+  });
+
+  it('raises a finding as an alert, since nobody asked for it either', () => {
+    const r = new StatusRegistry();
+    r.register('cells', 'Derived potential cells', 'Map data');
+    r.record('cells', true);
+    r.warn('cells', 'census fell from 412 to 0 cells');
+    expect(byId(r).get('cells')!.alert).toBe('census fell from 412 to 0 cells');
+  });
+
+  it('shows the quota spent and warns, degraded, from four fifths of it', () => {
+    const r = new StatusRegistry();
+    r.register('reg', 'Vehicle register', 'Routing');
+    r.record('reg', true);
+    r.setQuota('reg', { used: 120, limit: 500, period: 'day' });
+    expect(byId(r).get('reg')).toMatchObject({
+      health: 'ok',
+      quota: { used: 120, limit: 500, period: 'day' },
+      alert: null,
+    });
+    r.setQuota('reg', { used: 400, limit: 500, period: 'day' });
+    expect(byId(r).get('reg')).toMatchObject({
+      health: 'degraded',
+      alert: '400 of 500 requests used today',
+    });
+  });
+});

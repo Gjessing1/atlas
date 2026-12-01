@@ -192,3 +192,32 @@ test('Customise profiles reorders, hides and adds profiles in the switcher', asy
   await expect(settings.getByRole('region', { name: 'Trail run' })).toHaveCount(0);
   await expect(trigger).toHaveAttribute('aria-label', 'Map profile: Hike & Run');
 });
+
+test('a source raising an alert badges Settings, which opens on System and lists it', async ({
+  page,
+}) => {
+  // The real status, with one source alerting as the backend would after two
+  // failures in a row.
+  await page.route('**/api/status', async (route) => {
+    const res = await route.fetch();
+    const data = await res.json();
+    data.sources[0] = {
+      ...data.sources[0],
+      health: 'down',
+      alert: 'failed twice in a row: HTTP 503',
+    };
+    await route.fulfill({ response: res, json: data });
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/');
+  await waitForMap(page);
+  const toggle = page.getByTestId('settings-toggle');
+  await expect(page.getByTestId('status-alert-badge')).toHaveText('1');
+  await expect(toggle).toHaveAccessibleName('Settings — 1 data source needs attention');
+
+  await toggle.click();
+  await expect(page.getByRole('tab', { name: /System/ })).toHaveAttribute('aria-selected', 'true');
+  const alerts = page.getByTestId('status-alerts');
+  await expect(alerts).toContainText('1 data source needs attention');
+  await expect(alerts).toContainText('failed twice in a row: HTTP 503');
+});

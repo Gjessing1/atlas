@@ -6,6 +6,8 @@ import { theme } from './theme';
 interface MenuItem {
   label: string;
   detail: string;
+  /** Detail as a warning: something here needs the reader. */
+  attention?: boolean;
   testID: string;
   onPress: () => void;
 }
@@ -21,6 +23,7 @@ export function MainMenuSheet({
   onOpenMeasure,
   onOpenSettings,
   bottomInset,
+  alertSummary,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -31,6 +34,8 @@ export function MainMenuSheet({
   onOpenMeasure: () => void;
   onOpenSettings: () => void;
   bottomInset: number;
+  /** "2 data sources need attention", or null when none do. */
+  alertSummary?: string | null;
 }) {
   const items: MenuItem[] = [
     {
@@ -69,7 +74,8 @@ export function MainMenuSheet({
     },
     {
       label: 'Settings',
-      detail: 'Account, regions and app',
+      detail: alertSummary ?? 'Account, regions and app',
+      attention: Boolean(alertSummary),
       testID: 'open-settings',
       onPress: onOpenSettings,
     },
@@ -103,7 +109,9 @@ export function MainMenuSheet({
             }}
           >
             <Text style={styles.label}>{item.label}</Text>
-            <Text style={styles.detail}>{item.detail}</Text>
+            <Text style={[styles.detail, item.attention ? styles.attention : null]}>
+              {item.detail}
+            </Text>
           </Pressable>
         ))}
       </View>
@@ -133,4 +141,5 @@ const styles = StyleSheet.create({
   },
   label: { fontSize: 15, fontWeight: '700', color: theme.text },
   detail: { marginTop: 2, fontSize: 12, color: theme.textMuted },
+  attention: { color: theme.warning, fontWeight: '600' },
 });

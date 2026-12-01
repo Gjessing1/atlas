@@ -289,6 +289,12 @@ export {
   sweepSummary,
   upstreamDetail,
   UPSTREAM_HEALTH_LABEL,
+  alertsSummary,
+  quotaLine,
+  statusAlerts,
+  useStatusAlerts,
+  STATUS_ALERT_POLL_MS,
+  type StatusAlert,
   type StatusState,
 } from './useStatus.js';
 export {
