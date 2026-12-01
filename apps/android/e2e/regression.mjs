@@ -668,6 +668,24 @@ async function openMenuItem(id) {
   await tap(id);
 }
 
+/**
+ * Open Settings on one section. While the backend raises a status alert, the
+ * menu badge points at System and Settings opens straight on it; otherwise it
+ * opens on the section list. Before the fixture this reads the live backend,
+ * whose alerts come and go, so reach the list from either and pick from there.
+ */
+async function openSettingsSection(section) {
+  await openMenuItem('open-settings');
+  const xml = await waitFor('Settings to open on its list or a section', hierarchy, (value) =>
+    Boolean(visibleNode(value, 'settings-back') || visibleNode(value, 'settings-open-appearance')),
+  );
+  if (visibleNode(xml, 'settings-back')) {
+    await tap('settings-back');
+    await waitForId('settings-back', false);
+  }
+  await tapAfterScroll(`settings-open-${section}`, 'settings-sheet');
+}
+
 // Collections remembers the folder it was left in (a run tapped from a folder
 // closes the sheet, and the next one is picked from the same place), so a step
 // that wants the top level goes there explicitly: the Places tab opens at it.
@@ -704,9 +722,7 @@ async function closeSettings() {
 }
 
 async function configureFixtureServer() {
-  await openMenuItem('open-settings');
-  await waitForId('settings-sheet');
-  await tapAfterScroll('settings-open-system', 'settings-sheet');
+  await openSettingsSection('system');
   // System now starts with the frequent update action and any unhealthy
   // sources. Server is below them; scroll inside the sheet to reach its field.
   // Let the live status finish loading first: its "Needs attention" block
@@ -1106,9 +1122,7 @@ async function expectNoWriteError(label, watchMs = 6_000) {
  * a test update server, so Settings' Restart app stands in for a staged update.
  */
 async function restartThroughUpdateRelaunch() {
-  await openMenuItem('open-settings');
-  await waitForId('settings-sheet');
-  await tapAfterScroll('settings-open-system', 'settings-sheet');
+  await openSettingsSection('system');
   await tapAfterScroll('app-restart', 'settings-sheet');
   // The new runtime starts with no sheet open; a reload that never came would
   // leave this one up.
@@ -1118,8 +1132,7 @@ async function restartThroughUpdateRelaunch() {
 }
 
 async function setDarkTheme() {
-  await openMenuItem('open-settings');
-  await tap('settings-open-appearance');
+  await openSettingsSection('appearance');
   await tap('theme-dark');
   await closeSettings();
 }
@@ -1149,8 +1162,7 @@ async function verifyPersistence({ folderId, placeId, trackId }) {
   shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`);
   await waitForAppReady();
 
-  await openMenuItem('open-settings');
-  await tap('settings-open-appearance');
+  await openSettingsSection('appearance');
   const themeXml = await waitForId('theme-dark');
   const themeNode = nodeForId(themeXml, 'theme-dark');
   if (!themeNode?.includes('checked="true"') && !themeNode?.includes('selected="true"')) {

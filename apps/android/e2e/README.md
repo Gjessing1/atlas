@@ -360,6 +360,12 @@ before that destination. Also:
   failure's own `window.xml` had the button. Both steps now wait (status loaded and settled; all
   startup ids present). The warm reader's 0.4 s reads are what expose these, so a new check of
   live-backend UI needs `waitFor`, not one `hierarchy()`.
+- **Settings can open on System instead of its section list.** Since v0.285.0 a live status alert
+  (a source failing twice, a finding such as stale POI data, a nearly spent quota) badges the menu,
+  and Settings then opens straight on System. The first v0.285.0 run failed at
+  `Could not bring settings-open-system into view` on a correct app: the live backend was raising
+  "POI data is 85 days old". Open Settings through `openSettingsSection(id)`, which steps back to the
+  list when it lands inside a section; never tap `settings-open-*` right after `open-settings`.
 - **Something else can hold the fixture server's port open.** On 2026-11-01 a finished worker run
   sat in `run-regression.sh`'s cleanup for minutes: VS Code Remote's automatic port forwarding had
   a dozen connections open to 127.0.0.1:3199 (`ss -tnp | grep 3199` names the holder), and
