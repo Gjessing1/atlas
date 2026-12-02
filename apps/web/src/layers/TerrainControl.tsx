@@ -5,18 +5,20 @@ interface TerrainControlProps {
 }
 
 /**
- * Web-only DEM terrain switch, offered in every activity; MapLibre Native
- * deliberately remains 2D.
+ * The map's 2D/3D switch, offered in every activity: 3D raises the DEM terrain
+ * and stands the buildings up from their OSM heights. Android has the same
+ * switch for buildings; MapLibre Native has no terrain mesh to raise.
  */
 export function TerrainControl({ enabled, basemap, onToggle }: TerrainControlProps) {
-  const label = enabled ? 'Switch to 2D map' : 'Switch to 3D terrain';
+  const label = enabled ? 'Switch to 2D map' : 'Switch to 3D view';
+  const tip = enabled ? label : '3D view: terrain and buildings';
   return (
     <button
       type="button"
       className={`map-terrain-control map-control has-tip${enabled ? ' on' : ''}`}
       aria-label={label}
       aria-pressed={enabled}
-      data-tip={basemap ? label : 'Turn on the base map to use 3D terrain'}
+      data-tip={basemap ? tip : 'Turn on the base map to use the 3D view'}
       disabled={!basemap}
       onClick={onToggle}
     >

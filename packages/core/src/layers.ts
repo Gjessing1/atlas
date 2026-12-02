@@ -3,7 +3,7 @@
 import { fmtClock, fmtDistanceM, fmtDuration } from './format.js';
 import type { LatLng } from './geo.js';
 import type { LngLatBbox } from './geoproject.js';
-import { jsonSetting } from './persisted.js';
+import { booleanSetting, jsonSetting } from './persisted.js';
 
 /** Live Regobs ice observations, drawn as viewport-fetched point markers. */
 export const ICE_OBSERVATIONS_ID = 'ice-observations';
@@ -27,6 +27,14 @@ export const SATELLITES_ID = 'satellites';
  * in the sky — so it earns a toggle, and the clutter stays opt-in.
  */
 export const STARLINK_ID = 'starlink';
+
+/**
+ * Day, night and twilight across the map, computed on the device from the sun's
+ * position (`@atlas/conditions` → `daylightFeatures`) — no upstream, no tiles.
+ * Like the satellites it is a catalog row only so it can be switched on per
+ * profile; the backend serves nothing for it.
+ */
+export const DAYLIGHT_ID = 'daylight';
 
 export type IceObservationKind = 'open-water' | 'danger' | 'ice' | 'observation';
 export type IceObservationAge = 'fresh' | 'recent' | 'older' | 'stale';
@@ -111,6 +119,22 @@ export function resolveStyleTemplate(template: string, origin: string): string {
 export function outdoorTilesUrl(origin: string): string {
   return `${origin}/api/tiles/outdoor/{z}/{x}/{y}.pbf`;
 }
+
+/**
+ * The map's 2D/3D view, per device. On the web 3D raises the DEM terrain and
+ * stands the buildings up; on Android (no terrain mesh in MapLibre Native) it
+ * stands the buildings up. One choice for every activity. The key predates the
+ * buildings — it was the web's terrain switch — and is kept so nobody's choice
+ * is reset.
+ */
+export const MAP_3D_VIEW_SETTING = booleanSetting({
+  key: 'local.map.terrain-3d',
+  scope: 'local',
+  defaultValue: false,
+});
+
+/** Pitch the camera tilts to when the 3D view is switched on (and back to 0 for 2D). */
+export const MAP_3D_PITCH_DEG = 55;
 
 /** Same-origin Terrarium DEM used by the web terrain mesh and its hillshade. */
 export function terrainTilesUrl(origin: string): string {

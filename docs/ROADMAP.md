@@ -40,27 +40,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## B7. Explore — buildings in 3D, the sun across the map
-
-*Why together:* both are Explore-profile rendering on the same map style and need the same
-dense-city performance pass on both clients. *Ships as:* OTA.
-
-- [ ] **Proper 3D buildings, not the generic extrusion already in Liberty.** The fetched Liberty
-      extrusion path exists, but a central-Oslo sample mostly used the stock 4 m fallback. Measure
-      real height/storey coverage, preserve tagged OSM values, and keep unknown buildings visually
-      restrained. Add an explicit 2D/3D control and camera behaviour, then verify dense-city
-      performance and navigation-label occlusion on both clients. Consider a Norwegian height
-      source only if OSM coverage proves insufficient. (B3's pack rebuild shipped in v0.282.0
-      without a basemap schema change; tagged heights that need one mean a basemap rebuild plus
-      a region-pack rebuild of their own.)
-
-- [ ] **Sun illumination layer — day, night and twilight, now and over the next 24 h.** Draw the
-      terminator and twilight bands computed on the client (no upstream needed), with the same
-      kind of timeline the animated weather has, so the shadow can be played forward around the
-      world.
-
----
-
 ## B8. Fish & Hunt in the field — stands that work offline (N5)
 
 *Why together:* E7 and E8 are the same shortlist, stand selection and place card; finishing

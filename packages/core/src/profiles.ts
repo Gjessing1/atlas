@@ -68,7 +68,9 @@ export const MAP_PROFILES: readonly MapProfile[] = [
     base: 'explore',
     icon: 'compass',
     routing: null,
-    layerTags: [],
+    // Explore sees every general-purpose layer; the tag adds the few that are
+    // its own (Day & night) without offering them to Drive or Ski.
+    layerTags: ['explore'],
   },
   {
     id: 'drive',

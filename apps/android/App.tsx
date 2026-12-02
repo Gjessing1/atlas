@@ -30,6 +30,8 @@ import {
   useStandBoard,
   useSkyLayers,
   useThemeMode,
+  useDaylight,
+  usePersistedSetting,
   type FetchNearbyFn,
   type ExploreArea,
   type StandBoardRow,
@@ -43,6 +45,8 @@ import {
   clampExploreRadiusM,
   haversineM,
   locateTapZoom,
+  DAYLIGHT_ID,
+  MAP_3D_VIEW_SETTING,
   mapProfile,
   poiTilesUrl,
   HEIGHT_RESTRICTIONS_ID,
@@ -266,6 +270,12 @@ function AppInner() {
   // After `useOverlays`, because whether the basemap draws at all is part of the
   // same per-profile overlay state — the style is rebuilt when it changes, which
   // is the whole mechanism (there is no basemap layer left to hide).
+  // The 3D view: extruded buildings (MapLibre Native has no terrain mesh).
+  // Nothing to stand up without the basemap, so it is off with it, as on web.
+  const view3dSetting = usePersistedSetting(data, MAP_3D_VIEW_SETTING);
+  const view3d = view3dSetting.value && overlaysCtl.basemapOn;
+  const setView3d = view3dSetting.setValue;
+  const toggleView3d = useCallback(() => void setView3d((current) => !current), [setView3d]);
   const mapAppearance = useMemo<MapAppearance>(
     () => ({
       colorScheme: appearance.colorScheme,
@@ -274,8 +284,10 @@ function AppInner() {
       basemap: overlaysCtl.basemapOn,
       poi: overlaysCtl.poiOn,
       poiCategories: overlaysCtl.poiCategories,
+      buildings3d: view3d,
     }),
     [
+      view3d,
       appearance.colorScheme,
       profiles.profile.id,
       mapStyleEditor.value,
@@ -686,7 +698,21 @@ function AppInner() {
   const weatherWarnings = useWeatherWarnings(overlays, serverOrigin);
   const avalancheDanger = useAvalancheDanger(overlays, serverOrigin);
   const weatherTitle = overlays.find((overlay) => overlay.meta.weather)?.meta.title ?? '';
-  const timeDockOn = Boolean(weatherLayers.maps.layerId) || lightningOn || auroraOn;
+  // Day & night: computed on the device, so there is nothing to fetch — the
+  // shared hook hands over the geometry for the instant on the timeline.
+  const daylightOverlay = overlays.find((overlay) => overlay.meta.id === DAYLIGHT_ID);
+  const daylight = useDaylight(Boolean(daylightOverlay));
+  const daylightLayer = useMemo(
+    () =>
+      daylightOverlay && daylight.features
+        ? {
+            data: daylight.features as unknown as GeoJSON.FeatureCollection,
+            opacity: daylightOverlay.opacity,
+          }
+        : null,
+    [daylightOverlay, daylight.features],
+  );
+  const timeDockOn = Boolean(weatherLayers.maps.layerId) || lightningOn || auroraOn || daylight.on;
   const mapDockOn = timeDockOn || overlaysCtl.poiOn;
   const [weatherDockHeight, setWeatherDockHeight] = useState(0);
   const weatherMapsRef = useRef(weatherLayers.maps);
@@ -1637,6 +1663,7 @@ function AppInner() {
         transitVehicles={transitVehicles}
         weather={weatherLayers}
         weatherWarnings={weatherWarnings}
+        daylight={daylightLayer}
         avalancheDanger={avalancheDanger}
         chromeLift={weatherDockLift}
         spots={spotsOpen ? bestSpots.spots : EMPTY_SPOTS}
@@ -1669,6 +1696,8 @@ function AppInner() {
         // toggle jumps the map. viewRef holds the latest settled camera.
         initialView={viewRef.current ?? initialView}
         showIdleChrome={showIdleChrome}
+        view3d={view3d}
+        onToggleView3d={toggleView3d}
         inPip={inPip}
         onMapRect={pip.setMapRect}
         onMapPress={onMapPress}
@@ -1818,6 +1847,7 @@ function AppInner() {
               sky={skyLayers}
               lightningOn={lightningOn}
               auroraOn={auroraOn}
+              daylight={daylight}
             />
           ) : null}
 

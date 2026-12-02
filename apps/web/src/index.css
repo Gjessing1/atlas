@@ -6518,6 +6518,25 @@ button.transit-notice-summary {
   }
 }
 
+/* The day/night key: one band's shade, then all four stacked (full night). */
+.daylight-key {
+  margin-left: 6px;
+}
+
+.daylight-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.daylight-swatch-twilight {
+  background: rgba(11, 23, 51, 0.2);
+}
+
+.daylight-swatch-night {
+  background: rgba(11, 23, 51, 0.55);
+}
+
 .aurora-scale {
   flex: 0 0 42px;
   height: 32px;

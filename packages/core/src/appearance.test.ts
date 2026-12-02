@@ -60,10 +60,16 @@ const style = JSON.stringify({
     },
     { id: 'landuse_pitch', type: 'fill', paint: { 'fill-color': '#0f0' } },
     { id: 'landuse_residential', type: 'fill', paint: { 'fill-color': '#eee' } },
-    { id: 'building', type: 'fill', paint: { 'fill-color': '#ddd' } },
+    {
+      id: 'building',
+      type: 'fill',
+      'source-layer': 'building',
+      paint: { 'fill-color': '#ddd' },
+    },
     {
       id: 'building-3d',
       type: 'fill-extrusion',
+      'source-layer': 'building',
       paint: { 'fill-extrusion-color': '#ddd', 'fill-extrusion-opacity': 0.8 },
     },
     {
@@ -456,17 +462,55 @@ describe('map appearance', () => {
   });
 
   it('darkens the 3D building extrusions with the flat footprints', () => {
-    const result = layers(applyMapAppearance(style, { colorScheme: 'dark', profile: 'explore' }));
+    const result = layers(
+      applyMapAppearance(style, { colorScheme: 'dark', profile: 'explore', buildings3d: true }),
+    );
     // Both layers draw the same footprints; the extrusion takes over at z15, so
     // leaving it behind lit the whole city white over a dark basemap.
     expect(result.find((layer) => layer.id === 'building')?.paint['fill-color']).toBe('#363b3e');
     expect(result.find((layer) => layer.id === 'building-3d')?.paint['fill-extrusion-color']).toBe(
       '#363b3e',
     );
-    const light = layers(applyMapAppearance(style, { colorScheme: 'light', profile: 'explore' }));
-    expect(light.find((layer) => layer.id === 'building-3d')?.paint['fill-extrusion-color']).toBe(
-      '#ddd',
+    const light = layers(
+      applyMapAppearance(style, { colorScheme: 'light', profile: 'explore', buildings3d: true }),
     );
+    expect(light.find((layer) => layer.id === 'building-3d')?.paint['fill-extrusion-color']).toBe(
+      '#ddd9d3',
+    );
+  });
+
+  it('draws flat footprints at every zoom while the map is 2D', () => {
+    const footprintsTo14 = JSON.stringify({
+      ...JSON.parse(style),
+      layers: (JSON.parse(style) as { layers: { id: string }[] }).layers.map((layer) =>
+        layer.id === 'building' ? { ...layer, maxzoom: 14 } : layer,
+      ),
+    });
+    for (const buildings3d of [undefined, false]) {
+      const result = layers(
+        applyMapAppearance(footprintsTo14, {
+          colorScheme: 'light',
+          profile: 'explore',
+          buildings3d,
+        }),
+      );
+      expect(result.some((layer) => layer.type === 'fill-extrusion')).toBe(false);
+      expect(result.find((layer) => layer.id === 'building')).not.toHaveProperty('maxzoom');
+    }
+  });
+
+  it('stands tagged heights up and keeps unmapped ones low in 3D', () => {
+    const result = layers(
+      applyMapAppearance(style, { colorScheme: 'light', profile: 'drive', buildings3d: true }),
+    );
+    const extrusion = result.find((layer) => layer.id === 'building-3d')!;
+    // A building:part outline never extrudes over its own parts.
+    expect(JSON.stringify(extrusion.filter)).toContain('hide_3d');
+    const height = extrusion.paint['fill-extrusion-height'] as unknown[];
+    expect(height.slice(0, 5)).toEqual(['interpolate', ['linear'], ['zoom'], 14, 0]);
+    // The 5 m Planetiler default (no height, no levels) draws as a 3 m slab.
+    expect(JSON.stringify(height[6])).toContain('["==",["get","render_height"],5]');
+    expect((height[6] as unknown[])[2]).toBe(3);
   });
 
   it('paints the city greens as findable green on Explore', () => {

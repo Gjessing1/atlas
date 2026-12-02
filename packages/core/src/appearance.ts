@@ -44,6 +44,13 @@ export interface MapAppearance {
   poi?: boolean;
   /** Empty/absent means every POI; otherwise draw only these practical categories. */
   poiCategories?: readonly PoiCategoryId[];
+  /**
+   * Stand buildings up as 3D blocks from their OSM height (the map's 3D view).
+   * Absent or `false` draws every footprint flat at every zoom: seen from
+   * straight above an extrusion is only a roof, and a tilted 2D map should not
+   * grow blocks the reader never asked for. See `applyBuildingMode`.
+   */
+  buildings3d?: boolean;
   /** Web-only for now: draw a DEM mesh and hillshade beneath roads and labels. */
   terrain?: boolean;
   /** Same-origin Terrarium tile template used when `terrain` is on. */
@@ -338,11 +345,6 @@ function tuneDarkLayer(layer: StyleLayer): void {
       paint(layer, 'fill-opacity', 0.72);
     if (layer.id === 'building') paint(layer, 'fill-outline-color', '#454b4f');
   }
-  // Liberty draws every footprint twice: the flat `building` fill above, and
-  // from z15 a `building-3d` extrusion on top of it. Recolouring only the fill
-  // left dark mode with near-white blocks the moment the extrusions appeared —
-  // the whole city lit up while the basemap under it stayed dark.
-  if (layer.id === 'building-3d') paint(layer, 'fill-extrusion-color', fillColors['building']!);
 
   if (layer.type === 'line') {
     if (/^waterway_/.test(layer.id)) paint(layer, 'line-color', '#477b98');
@@ -1419,6 +1421,82 @@ function blankBasemapStyle(style: MapStyleDocument, dark: boolean): string {
 }
 
 /**
+ * What Planetiler's OpenMapTiles profile writes as `render_height` for a
+ * building with neither `height` nor `building:levels`. A tagged storey count
+ * never lands on it (`ceil(levels × 3.66)` is 4, 8, 11, …), so a 5 m block on
+ * the ground is, all but always, a building whose height nobody mapped.
+ * Measured on the Norway archive (2026-12): 15–21 % of buildings in Oslo,
+ * Bærum, Tromsø and Lillehammer; the rest carry a tagged height or levels.
+ */
+const UNKNOWN_BUILDING_HEIGHT_M = 5;
+/** What an unmapped building stands at instead: a low slab, below any real storey. */
+const UNKNOWN_BUILDING_DRAWN_M = 3;
+/** Extrusions grow out of the footprints over this zoom step instead of popping up. */
+const EXTRUSION_RISE_ZOOMS: [number, number] = [14, 15];
+
+/**
+ * The map's 2D/3D choice as it applies to buildings — the same on web and
+ * Android, since MapLibre Native draws `fill-extrusion` exactly as GL JS does
+ * (it is 3D *terrain* that Native lacks).
+ *
+ * Liberty draws every footprint twice: a flat `building` fill up to z14 and a
+ * `building-3d` extrusion from there on. Both are rewritten here, after the
+ * palette passes, so the block takes the footprint's final colour in every
+ * theme and profile (a lit-white city over a dark basemap was the bug when only
+ * the fill was recoloured).
+ *
+ * - **2D:** the extrusion goes and the flat fill carries on to every zoom.
+ * - **3D:** tagged OSM heights are drawn as they are; a building whose height
+ *   was never mapped stands as a low slab rather than a confident 5 m block.
+ *   Outlines that carry `hide_3d` — a building drawn as `building:part`s,
+ *   whose parts carry the real heights — are left flat, or the outline's one
+ *   height swallows the parts (a stepped tower drawn as a single box).
+ */
+function applyBuildingMode(style: MapStyleDocument, on: boolean): void {
+  const footprint = style.layers.find(
+    (layer) => layer.type === 'fill' && layer['source-layer'] === 'building',
+  );
+  const isExtrusion = (layer: StyleLayer) =>
+    layer.type === 'fill-extrusion' && layer['source-layer'] === 'building';
+  if (!on) {
+    style.layers = style.layers.filter((layer) => !isExtrusion(layer));
+    if (footprint) delete footprint.maxzoom;
+    return;
+  }
+  const color = footprint?.paint?.['fill-color'];
+  const unknown = [
+    'all',
+    ['==', ['get', 'render_height'], UNKNOWN_BUILDING_HEIGHT_M],
+    ['==', ['coalesce', ['get', 'render_min_height'], 0], 0],
+  ];
+  const [from, to] = EXTRUSION_RISE_ZOOMS;
+  for (const layer of style.layers) {
+    if (!isExtrusion(layer)) continue;
+    const notHidden = ['!', ['to-boolean', ['get', 'hide_3d']]];
+    layer.filter = layer.filter ? ['all', layer.filter, notHidden] : notHidden;
+    if (typeof color === 'string') paint(layer, 'fill-extrusion-color', color);
+    paint(layer, 'fill-extrusion-height', [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      from,
+      0,
+      to,
+      ['case', unknown, UNKNOWN_BUILDING_DRAWN_M, ['coalesce', ['get', 'render_height'], 0]],
+    ]);
+    paint(layer, 'fill-extrusion-base', [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      from,
+      0,
+      to,
+      ['coalesce', ['get', 'render_min_height'], 0],
+    ]);
+  }
+}
+
+/**
  * Apply Atlas's restrained cartography, dark palette and activity emphasis to
  * the same source style on web and Android. The source URLs and asset paths are
  * untouched, so online templates and downloaded packs remain interchangeable.
@@ -1795,6 +1873,8 @@ export function applyMapAppearance(template: string, appearance: MapAppearance):
   if (!wantsPoi) {
     style.layers = style.layers.filter((layer) => !basePoiLayerIds.has(layer.id));
   }
+
+  applyBuildingMode(style, appearance.buildings3d === true);
 
   const terrainTiles =
     appearance.terrain === true &&

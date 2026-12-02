@@ -1,5 +1,10 @@
-import type { SkyLayersController, WeatherMapsController } from '@atlas/app-hooks';
+import type {
+  DaylightController,
+  SkyLayersController,
+  WeatherMapsController,
+} from '@atlas/app-hooks';
 import {
+  daylightCaption,
   legendRowSwatches,
   lightningLegendBands,
   timelineDayMarks,
@@ -84,6 +89,7 @@ export function WeatherDock({
   sky,
   lightningOn,
   auroraOn,
+  daylight,
 }: {
   maps: WeatherMapsController;
   title: string;
@@ -94,6 +100,8 @@ export function WeatherDock({
   sky: SkyLayersController;
   lightningOn: boolean;
   auroraOn: boolean;
+  /** The day/night layer's timeline; its row shows while that layer is on. */
+  daylight: DaylightController;
 }) {
   const side = useSideInsets();
   const [legendOpen, setLegendOpen] = useState(rememberedLegendOpen);
@@ -308,6 +316,76 @@ export function WeatherDock({
           </View>
         </View>
       ) : null}
+      {daylight.on ? <DaylightTimeline daylight={daylight} /> : null}
+    </View>
+  );
+}
+
+/**
+ * The day/night layer's timeline row — the web dock's twin: play the next day
+ * forward in quarter hours, scrub, tap the time to come back to now.
+ */
+function DaylightTimeline({ daylight }: { daylight: DaylightController }) {
+  const [trackWidth, setTrackWidth] = useState(0);
+  const last = Math.max(1, daylight.frames.length - 1);
+  const seek = (event: GestureResponderEvent) => {
+    if (trackWidth <= 0) return;
+    const at = Math.max(0, Math.min(1, event.nativeEvent.locationX / trackWidth));
+    const index = Math.round(at * last);
+    if (index !== daylight.frameIndex) daylight.selectFrame(index);
+  };
+  const label = weatherFrameLabel(daylight.timeMs, daylight.nowMs);
+  return (
+    <View style={styles.timeline} accessibilityLabel="Day and night timeline">
+      <Pressable
+        style={styles.play}
+        onPress={daylight.togglePlaying}
+        accessibilityLabel={daylight.playing ? 'Pause' : 'Play the next 24 hours'}
+        testID="daylight-play"
+      >
+        <PlayGlyph playing={daylight.playing} />
+      </Pressable>
+      <View style={styles.middle}>
+        <Text style={styles.skyTitle}>Day &amp; night</Text>
+        <View
+          style={styles.track}
+          onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
+          onStartShouldSetResponder={() => true}
+          onMoveShouldSetResponder={() => true}
+          onResponderGrant={seek}
+          onResponderMove={seek}
+          accessibilityRole="adjustable"
+          accessibilityLabel="Day and night time"
+          accessibilityValue={{ text: label }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={(event) =>
+            daylight.selectFrame(
+              daylight.frameIndex + (event.nativeEvent.actionName === 'increment' ? 1 : -1),
+            )
+          }
+          testID="daylight-track"
+        >
+          <View style={styles.rail} pointerEvents="none">
+            <View style={[styles.railFill, { width: `${(daylight.frameIndex / last) * 100}%` }]} />
+          </View>
+          <View pointerEvents="none" style={[styles.nowMark, { left: '0%' }]} />
+          <View
+            pointerEvents="none"
+            style={[styles.thumb, { left: `${(daylight.frameIndex / last) * 100}%` }]}
+          />
+        </View>
+      </View>
+      <Pressable style={styles.time} onPress={daylight.goToNow} testID="daylight-now">
+        <Text
+          style={[styles.timeLabel, daylight.followingNow ? null : styles.timeLabelAway]}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+        <Text style={styles.timeCaption} numberOfLines={1}>
+          {daylightCaption(daylight.timeMs, daylight.nowMs)}
+        </Text>
+      </Pressable>
     </View>
   );
 }

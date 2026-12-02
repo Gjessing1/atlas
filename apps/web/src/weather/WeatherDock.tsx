@@ -1,5 +1,10 @@
-import type { SkyLayersController, WeatherMapsController } from '@atlas/app-hooks';
+import type {
+  DaylightController,
+  SkyLayersController,
+  WeatherMapsController,
+} from '@atlas/app-hooks';
 import {
+  daylightCaption,
   lightningLegendBands,
   timelineDayMarks,
   weatherFrameCaption,
@@ -77,6 +82,8 @@ interface WeatherDockProps {
   sky: SkyLayersController;
   lightningOn: boolean;
   auroraOn: boolean;
+  /** The day/night layer's timeline; its control shows while that layer is on. */
+  daylight: DaylightController;
   poiOn: boolean;
   poiCategories: readonly PoiCategoryId[];
   onTogglePoiCategory: (id: PoiCategoryId) => void;
@@ -98,6 +105,7 @@ export function WeatherDock({
   sky,
   lightningOn,
   auroraOn,
+  daylight,
   poiOn,
   poiCategories,
   onTogglePoiCategory,
@@ -141,7 +149,14 @@ export function WeatherDock({
     ? Date.parse(sky.aurora.forecast.forecastTime)
     : Number.NaN;
 
-  if (weatherOn && (!frame || frames.length === 0) && !lightningOn && !auroraOn && !poiOn) {
+  if (
+    weatherOn &&
+    (!frame || frames.length === 0) &&
+    !lightningOn &&
+    !auroraOn &&
+    !daylight.on &&
+    !poiOn
+  ) {
     return (
       <div className={className}>
         <div role="status" className="weather-timeline weather-timeline-status">
@@ -311,6 +326,67 @@ export function WeatherDock({
           </div>
         </div>
       )}
+      {daylight.on && <DaylightTimeline daylight={daylight} />}
+    </div>
+  );
+}
+
+/**
+ * The day/night layer's own timeline: now, then a day ahead in quarter hours,
+ * played so the shadow sweeps round the world. Same play / scrub / back-to-now
+ * grammar as the weather timeline above it.
+ */
+function DaylightTimeline({ daylight }: { daylight: DaylightController }) {
+  const last = Math.max(1, daylight.frames.length - 1);
+  const label = weatherFrameLabel(daylight.timeMs, daylight.nowMs);
+  const caption = daylightCaption(daylight.timeMs, daylight.nowMs);
+  return (
+    <div className="weather-timeline sky-control" role="group" aria-label="Day and night timeline">
+      <button
+        type="button"
+        className="weather-play"
+        onClick={daylight.togglePlaying}
+        aria-label={daylight.playing ? 'Pause' : 'Play the next 24 hours'}
+        title={daylight.playing ? 'Pause' : 'Play the next 24 hours'}
+      >
+        {daylight.playing ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
+      </button>
+      <strong className="sky-control-title">Day &amp; night</strong>
+      <div className="weather-track">
+        <input
+          type="range"
+          min={0}
+          max={last}
+          step={1}
+          value={daylight.frameIndex}
+          onChange={(event) => daylight.selectFrame(Number(event.target.value))}
+          aria-label="Day and night time"
+          aria-valuetext={`${label}, ${caption}`}
+        />
+        <span className="weather-track-now" style={{ '--at': 0 } as React.CSSProperties}>
+          <span>Now</span>
+        </span>
+      </div>
+      <span className="sky-age-key daylight-key" aria-label="Shading key">
+        <span className="sky-age-band">
+          <i className="daylight-swatch daylight-swatch-twilight" />
+          Twilight
+        </span>
+        <span className="sky-age-band">
+          <i className="daylight-swatch daylight-swatch-night" />
+          Night
+        </span>
+      </span>
+      <button
+        type="button"
+        className={`weather-time${daylight.followingNow ? '' : ' weather-time-away'}`}
+        onClick={daylight.goToNow}
+        title="Back to now"
+        aria-label={`${label}, ${caption}. Back to now`}
+      >
+        <strong>{label}</strong>
+        <span>{caption}</span>
+      </button>
     </div>
   );
 }

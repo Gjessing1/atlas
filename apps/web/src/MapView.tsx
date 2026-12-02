@@ -2,6 +2,7 @@ import {
   applyMapAppearance,
   atlasMapImage,
   locateTapZoom,
+  MAP_3D_PITCH_DEG,
   markerScaleForZoom,
   outdoorTilesUrl,
   terrainTilesUrl,
@@ -65,6 +66,8 @@ async function loadStyle(
         outdoorTiles: outdoorTilesUrl(origin),
         terrain,
         terrainTiles: terrainTilesUrl(origin),
+        // One 3D view: the switch that raises the terrain stands the buildings up.
+        buildings3d: terrain,
       }),
     ) as StyleSpecification;
   } catch (err) {
@@ -135,7 +138,7 @@ interface MapViewProps {
   poi: boolean;
   /** Empty means all POIs; otherwise the active on-map category pills. */
   poiCategories: readonly PoiCategoryId[];
-  /** Web-only DEM mesh; Android intentionally keeps its native 2D renderer. */
+  /** The 3D view: DEM terrain mesh plus extruded buildings (Android: buildings only). */
   terrain: boolean;
   /** Incremented by the shared control grid to trigger MapLibre geolocation. */
   locateRequest: number;
@@ -368,7 +371,7 @@ export function MapView({
   useEffect(() => {
     if (!map || previousTerrainRef.current === terrain) return;
     previousTerrainRef.current = terrain;
-    map.easeTo({ pitch: terrain ? 55 : 0, duration: 700 });
+    map.easeTo({ pitch: terrain ? MAP_3D_PITCH_DEG : 0, duration: 700 });
   }, [map, terrain]);
 
   // Render the (single) dropped pin as a draggable marker. Clicking it reopens

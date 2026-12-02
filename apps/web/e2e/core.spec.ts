@@ -372,7 +372,7 @@ test('dark mode themes the UI and basemap, persists, and profiles change map emp
   ).toBe(12);
 });
 
-test('every profile can enter and leave 3D terrain', async ({ page }) => {
+test('every profile can enter and leave the 3D view', async ({ page }) => {
   await page.route('**/assets/styles/liberty.json', (route) =>
     route.fulfill({
       contentType: 'application/json',
@@ -402,7 +402,7 @@ test('every profile can enter and leave 3D terrain', async ({ page }) => {
 
   // Explore, the default — the switch used to be offered only by the outdoor
   // profiles, which read as the 3D map having disappeared.
-  const terrain = page.getByRole('button', { name: 'Switch to 3D terrain' });
+  const terrain = page.getByRole('button', { name: 'Switch to 3D view' });
   await expect(terrain).toBeVisible();
   await terrain.click();
 
@@ -437,6 +437,51 @@ test('every profile can enter and leave 3D terrain', async ({ page }) => {
   await expect
     .poll(() => page.evaluate(() => Boolean(window.__atlasMap!.getSource('atlas-terrain-dem'))))
     .toBe(false);
+});
+
+test('day and night shades the map and plays a day forward', async ({ page }) => {
+  await page.goto('/#map=2/30/10');
+  await waitForMap(page);
+  await switchQuickLayer(page, 'Day & night');
+  await page.getByRole('button', { name: /^Map layers/ }).click();
+  const dock = page.getByRole('group', { name: 'Day and night timeline' });
+  await expect(dock).toBeVisible();
+  await expect(dock.getByRole('button', { name: /Back to now/ })).toContainText('Now');
+
+  // Computed on the device: four bands, the sunset line and the sun, no fetch.
+  const kinds = () =>
+    page.evaluate(() =>
+      window
+        .__atlasMap!.querySourceFeatures('atlas-daylight')
+        .map((feature) => feature.properties?.['kind'] as string),
+    );
+  await expect.poll(async () => (await kinds()).includes('sun')).toBe(true);
+  expect(await kinds()).toContain('band');
+  const sunAt = () =>
+    page.evaluate(() => {
+      const sun = window
+        .__atlasMap!.querySourceFeatures('atlas-daylight')
+        .find((feature) => feature.properties?.['kind'] === 'sun');
+      return sun ? (sun.geometry as GeoJSON.Point).coordinates[0]! : null;
+    });
+  const before = await sunAt();
+
+  // Scrub six hours ahead: the sun moves ~90° west and the caption says so.
+  const slider = dock.getByRole('slider', { name: 'Day and night time' });
+  await slider.fill('24');
+  await expect(dock.getByRole('button', { name: /Back to now/ })).toContainText(/in [56] h/);
+  await expect
+    .poll(async () => {
+      const after = await sunAt();
+      return before === null || after === null ? 0 : (before - after + 360) % 360;
+    })
+    .toBeGreaterThan(80);
+
+  await dock.getByRole('button', { name: /Back to now/ }).click();
+  await expect(dock.getByRole('button', { name: /Back to now/ })).toContainText('Now');
+  await dock.getByRole('button', { name: 'Play the next 24 hours' }).click();
+  await expect(dock.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await expect(dock.getByRole('button', { name: /Back to now/ })).toContainText(/in \d+/);
 });
 
 test('right-click drops a pin and opens the place card', async ({ page }) => {

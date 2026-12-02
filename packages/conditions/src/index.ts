@@ -71,7 +71,18 @@ export {
   type WeatherWarningProperties,
   type WindVector,
 } from './weather-maps.js';
-export { compass16, sunDay, sunPosition, type SunDay, type SunPos } from './sun.js';
+export { compass16, subsolarPoint, sunDay, sunPosition, type SunDay, type SunPos } from './sun.js';
+export {
+  DAYLIGHT_BANDS,
+  DAYLIGHT_SPAN_MS,
+  DAYLIGHT_STEP_MS,
+  daylightCaption,
+  daylightFeatures,
+  daylightFrameTimes,
+  type DaylightBand,
+  type DaylightCollection,
+  type DaylightFeature,
+} from './daylight.js';
 export {
   AURORA_FORECAST_ID,
   auroraCloudFactor,

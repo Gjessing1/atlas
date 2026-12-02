@@ -70,6 +70,7 @@ import {
   starlinkLayerMeta,
   type SatellitesApiOptions,
 } from './satellites-api.js';
+import { daylightLayerMeta } from './daylight.js';
 import {
   registerTransitApi,
   transitVehicleLayerMeta,
@@ -781,6 +782,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       avalancheDangerLayerMeta(),
       satellitesLayerMeta(),
       starlinkLayerMeta(),
+      daylightLayerMeta(),
       ...weatherLayerMetas(opts.weatherMapsApi?.frostClientId),
       ...derivedLayerMetas(),
     ],

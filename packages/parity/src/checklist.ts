@@ -205,11 +205,21 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     note: 'Both clients offer it in two places, the map-corner switcher and the full layer list, and both store it per profile in the same overlay state as visibility (`BASEMAP_STATE_ID`). `applyMapAppearance` does the work for both: `basemap: false` returns one flat background and no basemap layer at all — the case is the 1826 amtskart overlay, whose holes today’s coloured land fills in until it reads as part of the old survey.',
   },
   {
+    id: 'map-3d-buildings',
+    surface: 'map',
+    capability:
+      'Switch between a 2D map and a tilted 3D view with buildings standing at their OSM heights',
+    hook: 'usePersistedSetting',
+    web: { file: 'apps/web/src/layers/TerrainControl.tsx', contains: 'Switch to 3D view' },
+    android: { file: 'apps/android/src/map/Map3dToggle.tsx', contains: 'map-3d-toggle' },
+    note: 'One per-device setting on both (`MAP_3D_VIEW_SETTING`) and one style pass (`applyMapAppearance` → `buildings3d`): 2D draws flat footprints at every zoom, 3D extrudes tagged heights, keeps unmapped buildings low and leaves `building:part` outlines flat. On the web the same switch also raises the terrain (next row).',
+  },
+  {
     id: 'map-terrain-3d',
     surface: 'map',
-    capability: 'Switch Hike, Ski and Fish & Hunt between a 2D map and DEM-backed 3D terrain',
+    capability: 'Raise DEM-backed 3D terrain in the 3D view',
     hook: 'usePersistedSetting',
-    web: { file: 'apps/web/src/layers/TerrainControl.tsx', contains: 'Switch to 3D terrain' },
+    web: { file: 'apps/web/src/MapView.tsx', contains: 'terrainTiles: terrainTilesUrl(origin)' },
     android: null,
     routes: [{ file: 'backend/src/terrain-api.ts', contains: "'/api/terrain/:z/:x/:y.webp'" }],
     why: 'MapLibre GL JS meshes raster DEM sources, while MapLibre Native 13.2.0 only decodes them for hillshade. Android deliberately stays on its existing 2D hillshade until native terrain support lands.',
@@ -411,6 +421,16 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
       },
     ],
     note: 'Both clients put the same three time-window buttons in the weather dock, and draw the same age bands (LIGHTNING_AGE_BANDS) against their own clock: a pulsing orange strike with a shockwave ring under a minute old, then magenta, dark violet, grey and a faint grey to 24 hours. The web animates at display rate, Android at ~15 fps from its own component; both hold the ring still for reduced motion.',
+  },
+  {
+    id: 'map-daylight',
+    surface: 'map',
+    capability:
+      'See day, night and the three twilights across the map, and play them forward 24 hours',
+    hook: 'useDaylight',
+    web: { file: 'apps/web/src/weather/WeatherDock.tsx', contains: 'Day and night timeline' },
+    android: { file: 'apps/android/src/ui/WeatherDock.tsx', contains: 'Day and night timeline' },
+    note: 'No route: both clients compute the bands on the device (`daylightFeatures`, the same ephemeris as the sun times on the place card), so the layer works offline. Same paint on both — four stacked darkness caps, a dashed amber sunset line and the subsolar sun — and the same quarter-hour timeline in the weather dock.',
   },
   {
     id: 'map-aurora-forecast',

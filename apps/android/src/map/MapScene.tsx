@@ -4,6 +4,7 @@ import {
   exploreResultsFeatureCollection,
   exploreSpiderLegsFeatureCollection,
   lineStringFeature,
+  MAP_3D_PITCH_DEG,
   MARKER_SCALE_ICON_SIZE,
   PIN_LABEL_LAYOUT,
   PIN_LABEL_MINZOOM,
@@ -68,6 +69,7 @@ import { atlasStyleImages } from './atlasImages';
 import { PIN_IMAGE_SCALE, PIN_TIP_PAD, pinImageId, pinImageUri, type PinLook } from './pinImages';
 import { Layer, TopLayer, useTopLayerGeneration } from './topLayers';
 import { useSideInsets } from '../ui/insets';
+import { Map3dToggle } from './Map3dToggle';
 import { MapCompass } from './MapCompass';
 import { ScaleBar } from './ScaleBar';
 import type { TrackGeometry } from '../useTrackGeometry';
@@ -392,6 +394,8 @@ interface MapSceneProps {
   weather: WeatherLayers;
   /** MET's warning areas while that layer is on. */
   weatherWarnings: VectorOverlayData | null;
+  /** Day & night bands for the timeline's instant (`useDaylight`); null while off. */
+  daylight: VectorOverlayData | null;
   /** NVE Varsom's avalanche danger regions while that layer is on. */
   avalancheDanger: VectorOverlayData | null;
   /** How far the weather dock lifts the scale bar and compass off the bottom edge. */
@@ -443,6 +447,9 @@ interface MapSceneProps {
    * during navigation the guidance rail owns map orientation instead.
    */
   showIdleChrome: boolean;
+  /** The map's 3D view (extruded buildings, tilted camera) — see Map3dToggle. */
+  view3d: boolean;
+  onToggleView3d: () => void;
   /**
    * True while the app is showing as a picture-in-picture window. Nothing but
    * the map itself belongs in a window that size, so the native attribution
@@ -493,6 +500,7 @@ export function MapScene({
   transitVehicles,
   weather,
   weatherWarnings,
+  daylight,
   avalancheDanger,
   chromeLift,
   spots,
@@ -518,6 +526,8 @@ export function MapScene({
   navDot,
   initialView,
   showIdleChrome,
+  view3d,
+  onToggleView3d,
   inPip,
   onMapRect,
   onMapPress,
@@ -647,9 +657,28 @@ export function MapScene({
     void (async () => {
       const center = await mapRef.current?.getCenter().catch(() => undefined);
       if (!center) return;
-      cameraRef.current?.easeTo({ center, bearing: 0, pitch: 0, duration: 400 });
+      cameraRef.current?.easeTo({
+        center,
+        bearing: 0,
+        pitch: view3d ? MAP_3D_PITCH_DEG : 0,
+        duration: 400,
+      });
     })();
-  }, [cameraRef, mapRef]);
+  }, [cameraRef, mapRef, view3d]);
+  // Switching the 3D view tilts the camera to match (the web does the same):
+  // standing buildings seen from straight above are only roofs. Not on first
+  // mount — a scene remounted for a theme change keeps the camera it had.
+  const previousView3d = useRef(view3d);
+  useEffect(() => {
+    if (previousView3d.current === view3d) return;
+    previousView3d.current = view3d;
+    if (nav.phase !== 'idle') return;
+    void (async () => {
+      const center = await mapRef.current?.getCenter().catch(() => undefined);
+      if (!center) return;
+      cameraRef.current?.easeTo({ center, pitch: view3d ? MAP_3D_PITCH_DEG : 0, duration: 600 });
+    })();
+  }, [view3d, nav.phase, cameraRef, mapRef]);
   // The marker-like layers (see the top group at the end of the map). Pins
   // scale with zoom in the style itself (MARKER_SCALE_ICON_SIZE), so zooming
   // no longer re-renders the scene to resize them.
@@ -979,6 +1008,47 @@ export function MapScene({
                 'text-color': '#1f2328',
                 'text-halo-color': '#ffffff',
                 'text-halo-width': 1.5,
+              }}
+            />
+          </GeoJSONSource>
+        ) : null}
+        {/* Day & night: the four darkness bands stack into full night, the
+          sunset line dashed in amber, the sun where it stands overhead. Same
+          paint as the web (useDaylightLayer). */}
+        {!inPip && daylight ? (
+          <GeoJSONSource id="atlas-daylight" data={daylight.data}>
+            <Layer
+              type="fill"
+              id="atlas-daylight-bands"
+              filter={['==', ['get', 'kind'], 'band']}
+              paint={{
+                'fill-color': '#0b1733',
+                'fill-opacity': 0.14 * daylight.opacity,
+                'fill-antialias': false,
+              }}
+            />
+            <Layer
+              type="line"
+              id="atlas-daylight-terminator"
+              filter={['==', ['get', 'kind'], 'terminator']}
+              paint={{
+                'line-color': '#f59e0b',
+                'line-width': 1.5,
+                'line-opacity': 0.8 * daylight.opacity,
+                'line-dasharray': [3, 2],
+              }}
+            />
+            <Layer
+              type="circle"
+              id="atlas-daylight-sun"
+              filter={['==', ['get', 'kind'], 'sun']}
+              paint={{
+                'circle-radius': 9,
+                'circle-color': '#f59e0b',
+                'circle-stroke-color': '#fff7d6',
+                'circle-stroke-width': 3,
+                'circle-opacity': daylight.opacity,
+                'circle-stroke-opacity': daylight.opacity,
               }}
             />
           </GeoJSONSource>
@@ -2785,11 +2855,20 @@ export function MapScene({
 
       {/* Directly above App's locate button (bottom + 24, height 44), sharing
           its right edge — one bottom-right stack rather than a control that
-          floats mid-map. */}
+          floats mid-map. The 3D switch is always there, so it takes the seat
+          next to locate; the compass, which comes and goes, sits above it. */}
+      {showIdleChrome ? (
+        <Map3dToggle
+          on={view3d}
+          bottom={bottomInset + 78 + chromeLift}
+          right={side.right + 12}
+          onPress={onToggleView3d}
+        />
+      ) : null}
       {showIdleChrome && bearing !== 0 ? (
         <MapCompass
           bearing={bearing}
-          bottom={bottomInset + 78 + chromeLift}
+          bottom={bottomInset + 132 + chromeLift}
           right={side.right + 12}
           onPress={faceNorth}
         />

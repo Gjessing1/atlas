@@ -9,6 +9,7 @@ import {
   WEATHER_WARNINGS_ID,
 } from '@atlas/conditions';
 import {
+  DAYLIGHT_ID,
   jsonSetting,
   layerOptionSignature,
   overlayTileUrl,
@@ -45,6 +46,7 @@ const RENDERABLE_VECTOR_IDS = new Set([
   'transit-vehicles',
   SATELLITES_ID,
   STARLINK_ID,
+  DAYLIGHT_ID,
   WEATHER_WARNINGS_ID,
   LIGHTNING_OBSERVATIONS_ID,
   AVALANCHE_DANGER_ID,

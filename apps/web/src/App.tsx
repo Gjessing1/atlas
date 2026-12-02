@@ -1,6 +1,5 @@
 import {
   atlasShareUrl,
-  booleanSetting,
   clampExploreRadiusM,
   decodeMapHash,
   fmtDistanceM,
@@ -15,6 +14,9 @@ import {
   resolveInaturOffer,
   savedPlaceAt,
   SATELLITES_ID,
+  DAYLIGHT_ID,
+  MAP_3D_PITCH_DEG,
+  MAP_3D_VIEW_SETTING,
   STARLINK_ID,
   type ColorScheme,
   type LatLng,
@@ -60,6 +62,7 @@ import {
   usePersistedSetting,
   useWeatherGrid,
   useWeatherMaps,
+  useDaylight,
   useSkyLayers,
   quickAccessTiles,
   type FetchNearbyFn,
@@ -131,6 +134,7 @@ import {
   useWindParticles,
 } from './map/useWeatherGridLayers.js';
 import { useWeatherMapLayer } from './map/useWeatherMapLayer.js';
+import { useDaylightLayer } from './map/useDaylightLayer.js';
 import { useWeatherWarningsLayer } from './map/useWeatherWarningsLayer.js';
 import { useAvalancheDangerLayer } from './map/useAvalancheDangerLayer.js';
 import { useLightningLayer } from './map/useLightningLayer.js';
@@ -189,11 +193,6 @@ const SettingsPanel = lazy(() =>
   import('./settings/SettingsPanel.js').then((m) => ({ default: m.SettingsPanel })),
 );
 const DEFAULT_VIEW: MapViewState = { center: { lat: 59.91, lng: 10.75 }, zoom: 5 }; // Oslo
-const TERRAIN_3D_SETTING = booleanSetting({
-  key: 'local.map.terrain-3d',
-  scope: 'local',
-  defaultValue: false,
-});
 
 /**
  * How near an overlay's answer must land, on screen, to belong to the card that
@@ -447,7 +446,7 @@ export function App() {
 
   const profilePreferences = useMapProfilePreferences(userData);
   const profiles = useMapProfile(userData, profilePreferences.profiles);
-  const terrainPreference = usePersistedSetting(userData, TERRAIN_3D_SETTING);
+  const terrainPreference = usePersistedSetting(userData, MAP_3D_VIEW_SETTING);
   const layers = useLayerCatalog(
     userData,
     profiles.profile.id,
@@ -553,7 +552,10 @@ export function App() {
   const auroraOn = overlays.some((overlay) => overlay.meta.id === AURORA_FORECAST_ID);
   const skyLayers = useSkyLayers('', auroraOn);
   useLightningLayer(map, overlays, skyLayers.lightning.window);
-  const timeDockOn = Boolean(weatherOverlay) || lightningOn || auroraOn;
+  const daylightOn = overlays.some((overlay) => overlay.meta.id === DAYLIGHT_ID);
+  const daylight = useDaylight(daylightOn);
+  useDaylightLayer(map, overlays, daylight);
+  const timeDockOn = Boolean(weatherOverlay) || lightningOn || auroraOn || daylightOn;
   const mapDockOn = timeDockOn || layers.poiOn;
   const weatherMapsRef = useRef(weatherMaps);
   weatherMapsRef.current = weatherMaps;
@@ -1665,6 +1667,7 @@ export function App() {
           sky={skyLayers}
           lightningOn={lightningOn}
           auroraOn={auroraOn}
+          daylight={daylight}
           poiOn={layers.poiOn}
           poiCategories={layers.poiCategories}
           onTogglePoiCategory={layers.togglePoiCategory}
@@ -1673,7 +1676,7 @@ export function App() {
       )}
       {/* The bottom-right controls, in three clusters by what they are for.
           Top: the two primary modes — which activity the map is set up for and
-          what it draws. Middle: the secondary tools (3D terrain, measuring).
+          what it draws. Middle: the secondary tools (3D view, measuring).
           Bottom, nearest the corner a pointer rests in: the navigation
           utilities — zoom, orientation and position. One column owns them all
           so catalog- or profile-dependent rows above (quarry, filters) push
@@ -1745,7 +1748,7 @@ export function App() {
                 className="map-control has-tip"
                 aria-label="Reset north"
                 data-tip={terrain3d ? 'Reset north and tilt' : 'Reset north'}
-                onClick={() => map?.easeTo({ bearing: 0, pitch: terrain3d ? 55 : 0 })}
+                onClick={() => map?.easeTo({ bearing: 0, pitch: terrain3d ? MAP_3D_PITCH_DEG : 0 })}
               >
                 <NorthIcon size={20} style={{ transform: `rotate(${-mapBearing}deg)` }} />
               </button>

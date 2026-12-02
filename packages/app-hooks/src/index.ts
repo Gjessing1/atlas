@@ -202,6 +202,7 @@ export {
   type WeatherMapsController,
   type WeatherMapsOptions,
 } from './useWeatherMaps.js';
+export { useDaylight, type DaylightController } from './useDaylight.js';
 export { useSkyLayers, type SkyLayersController } from './useSkyLayers.js';
 export {
   fetchTerrainSlope,

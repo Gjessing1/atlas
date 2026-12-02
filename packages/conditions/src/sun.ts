@@ -93,6 +93,21 @@ export function sunPosition(date: Date, lat: number, lon: number): SunPos {
   return { azimuth, altitude: altitude / RAD };
 }
 
+/**
+ * Where on Earth the sun stands straight overhead at `date` — the subsolar
+ * point. Same ephemeris as `sunPosition` (at this point its altitude is 90°),
+ * so the day/night map and the place card's sun times can never disagree.
+ */
+export function subsolarPoint(date: Date): { lat: number; lng: number } {
+  const d = toDays(date);
+  const l = eclipticLongitude(solarMeanAnomaly(d));
+  const dec = declination(l);
+  const ra = rightAscension(l);
+  // Hour angle zero: the sidereal time at the point equals the right ascension.
+  const lng = (ra - siderealTime(d, 0)) / RAD;
+  return { lat: dec / RAD, lng: ((((lng + 180) % 360) + 360) % 360) - 180 };
+}
+
 // ── Sunrise / sunset / solar noon ────────────────────────────────────────────
 const J0 = 0.0009;
 function julianCycle(d: number, lw: number): number {
