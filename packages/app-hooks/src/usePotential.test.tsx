@@ -1,9 +1,13 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { LngLatBbox } from '@atlas/core';
-import type { PotentialCellState, PotentialPrepareResponse } from '@atlas/potential';
+import type {
+  PotentialCellState,
+  PotentialExplainResponse,
+  PotentialPrepareResponse,
+} from '@atlas/potential';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { usePotential, type PotentialView } from './usePotential.js';
+import { usePotential, usePotentialExplain, type PotentialView } from './usePotential.js';
 
 /** Semsvannet and its neighbours — inside the Norwegian envelope, one z11 cell. */
 const SEMSVANNET: LngLatBbox = [10.4, 59.84, 10.44, 59.87];
@@ -273,6 +277,22 @@ describe('usePotential', () => {
     expect(result.current.message).toBe('Could not prepare this area');
   });
 
+  it('explains a connection failure and retries without moving the map', async () => {
+    fetchMock
+      .mockRejectedValueOnce(new Error('Network request failed'))
+      .mockImplementation(async () =>
+        Response.json(prepared({ cells: [cell({ manifest: manifest() })] })),
+      );
+    const { result } = renderHook(() =>
+      usePotential('', selection, view(SEMSVANNET), 'hunt', { timeoutMs: 8_000 }),
+    );
+    await waitFor(() => expect(result.current.message).toBe('Connect to read the ground'));
+    expect(result.current.status).toBe('connection');
+    act(() => result.current.resume());
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('sends the layer, target and bbox the map is actually showing', async () => {
     renderHook(() => usePotential('https://atlas.example', selection, view(SEMSVANNET)));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -284,4 +304,40 @@ describe('usePotential', () => {
       bbox: SEMSVANNET,
     });
   });
+});
+
+it('shows a saved fishing explanation offline without using it for another point', async () => {
+  const point = { lat: 59.858, lng: 10.421 };
+  const saved: PotentialExplainResponse = {
+    ...selection,
+    cell: '11/1083/596',
+    vocabulary: 'fishing',
+    tier: null,
+    standout: true,
+    contrast: '',
+    notes: [],
+    inputs: [],
+    score: 98,
+    band: 'prime',
+    bandLabel: 'Prime structure',
+    factors: [],
+    missing: [],
+    summary: 'Inflow mouth.',
+  };
+  fetchMock.mockRejectedValue(new Error('Network request failed'));
+  const cache = {
+    read: vi.fn(async (url: string) => (url.endsWith('lng=10.421') ? saved : null)),
+    write: vi.fn(),
+  };
+  const { result, rerender } = renderHook(
+    (at) => usePotentialExplain('', selection, at, { connection: { timeoutMs: 8_000 }, cache }),
+    { initialProps: point },
+  );
+  await waitFor(() =>
+    expect(result.current).toEqual({ status: 'ready', data: saved, saved: true }),
+  );
+  rerender({ ...point, lng: 10.43 });
+  expect(result.current.data).toBeNull();
+  await waitFor(() => expect(result.current.status).toBe('connection'));
+  expect(cache.write).not.toHaveBeenCalled();
 });

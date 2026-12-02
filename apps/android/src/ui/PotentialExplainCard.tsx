@@ -1,4 +1,4 @@
-import type { PotentialExplainResponse } from '@atlas/potential';
+import type { PotentialExplainResponse, PotentialSpot } from '@atlas/potential';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -21,26 +21,28 @@ const DOT: Record<string, string> = {
  */
 export function PotentialExplainCard({
   data,
+  spot,
   targetLabel,
-}: {
-  data: PotentialExplainResponse;
-  targetLabel?: string;
-}) {
+}: (
+  | { data: PotentialExplainResponse; spot?: never }
+  | { data?: never; spot: Pick<PotentialSpot, 'bandLabel' | 'reason' | 'factors'> }
+) & { targetLabel?: string }) {
   const [showSources, setShowSources] = useState(false);
-  const rank = Number.isFinite(data.score) ? Math.round(data.score) : null;
+  const rank = data && Number.isFinite(data.score) ? Math.round(data.score) : null;
   const headline =
-    data.standout && rank !== null && rank >= 60
+    data?.standout && rank !== null && rank >= 60
       ? `${data.bandLabel} · top ${Math.max(1, 100 - rank)} % here`
-      : data.bandLabel;
+      : (data ?? spot).bandLabel;
+  const summary = data ? (data.standout ? data.summary : data.contrast) : spot.reason;
 
   return (
     <View style={styles.card} testID="potential-explain">
       <View style={styles.head}>
         <Text style={styles.headline}>{headline}</Text>
-        <Text style={styles.target}>{targetLabel ?? data.target}</Text>
+        <Text style={styles.target}>{targetLabel ?? data?.target}</Text>
       </View>
-      <Text style={styles.summary}>{data.standout ? data.summary : data.contrast}</Text>
-      {data.factors.map((factor) => (
+      <Text style={styles.summary}>{summary}</Text>
+      {(data ?? spot).factors.map((factor) => (
         <View key={factor.key} style={styles.factor}>
           <View style={[styles.dot, { backgroundColor: DOT[factor.rating] ?? theme.textMuted }]} />
           <View style={styles.factorText}>
@@ -51,21 +53,23 @@ export function PotentialExplainCard({
           </View>
         </View>
       ))}
-      {data.missing.length > 0 ? (
+      {data && data.missing.length > 0 ? (
         <Text style={styles.note}>
           No {data.missing.map((m) => m.toLowerCase()).join(', ')} data here — unknown, not poor.
         </Text>
       ) : null}
-      {data.notes.map((note) => (
+      {data?.notes.map((note) => (
         <Text key={note} style={styles.note}>
           {note}
         </Text>
       ))}
-      <Pressable onPress={() => setShowSources((open) => !open)} hitSlop={6}>
-        <Text style={styles.sources}>Built from {data.inputs.length} sources</Text>
-      </Pressable>
+      {data ? (
+        <Pressable onPress={() => setShowSources((open) => !open)} hitSlop={6}>
+          <Text style={styles.sources}>Built from {data.inputs.length} sources</Text>
+        </Pressable>
+      ) : null}
       {showSources
-        ? data.inputs.map((input) => (
+        ? data?.inputs.map((input) => (
             <View key={input.id} style={styles.inputRow}>
               <Text style={[styles.note, !input.ok && styles.inputFailed]}>{input.label}</Text>
               <Text style={styles.note} numberOfLines={1}>

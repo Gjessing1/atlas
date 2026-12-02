@@ -36,6 +36,7 @@ import {
   type ExploreArea,
   type StandBoardRow,
   type PoiViewportFetch,
+  type BestSpotsState,
   libraryTrackProfile,
 } from '@atlas/app-hooks';
 import {
@@ -129,6 +130,7 @@ import { useAvalancheDanger } from './src/layers/useAvalancheDanger';
 import { useTransitVehicles } from './src/layers/useTransitVehicles';
 import { useOverlayLabels } from './src/layers/useOverlayLabels';
 import { PotentialPill, potentialPillVisible } from './src/layers/PotentialPill';
+import { fishingExplainCache, fishingSpotsCache } from './src/layers/fishingCache';
 import {
   useNavigationDiagnostics,
   useNavigationDiagnosticState,
@@ -209,6 +211,7 @@ const NO_SIDE_INSETS = { left: 0, right: 0 };
 
 /** Stable identity for "no shortlist", so a closed sheet never re-renders the scene. */
 const EMPTY_SPOTS: readonly PotentialSpot[] = [];
+const POTENTIAL_CONNECTION = { timeoutMs: 8_000 };
 
 function AppInner() {
   const insets = useSafeAreaInsets();
@@ -537,6 +540,8 @@ function AppInner() {
   // overlay list is built from it: a derived surface is drawn from a pack too.
   const tiles = useTileSource(data, packs, camera.viewCenter);
   const overlayLabels = useOverlayLabels(overlaysCtl.overlays, camera.labelCell);
+  const potentialVocabulary = overlaysCtl.derived?.meta.derived?.vocabulary;
+  const fishing = potentialVocabulary === 'fishing';
   // Derived potential surfaces: prepare the cells under the viewport and
   // say what is happening while they build. `readyKey` rides into the raster
   // source id below, so a cell that lands appears without a pan.
@@ -544,7 +549,8 @@ function AppInner() {
     serverOrigin,
     overlaysCtl.derived,
     camera.mapViewport,
-    overlaysCtl.derived?.meta.derived?.vocabulary,
+    potentialVocabulary,
+    POTENTIAL_CONNECTION,
   );
   const overlays = useMemo(
     () =>
@@ -571,6 +577,7 @@ function AppInner() {
     serverOrigin,
     overlaysCtl.derived,
     pickedLat === undefined || pickedLng === undefined ? null : { lat: pickedLat, lng: pickedLng },
+    { connection: POTENTIAL_CONNECTION, cache: fishing ? fishingExplainCache : undefined },
   );
   // The Fish & Hunt sub-profile: which animal the derived surface is tuned for,
   // and the one-tap way to change it. Also the source of the target's *name*,
@@ -585,15 +592,27 @@ function AppInner() {
   // hand: it is a real request against the derive service and the router, not a
   // legend that could just appear.
   const [spotsOpen, setSpotsOpen] = useState(false);
+  const [fishingReview, setFishingReview] = useState<BestSpotsState | null>(null);
+  const spotLayer = overlaysCtl.derived?.layer;
+  const spotTarget = overlaysCtl.derived?.target;
+  useEffect(() => setFishingReview(null), [spotLayer, spotTarget]);
   useEffect(() => {
     if (!overlaysCtl.derived) setSpotsOpen(false);
   }, [overlaysCtl.derived]);
-  const bestSpots = useBestSpots(serverOrigin, overlaysCtl.derived, camera.mapViewport, {
-    enabled: spotsOpen,
+  const keptShortlist = fishing && spotsOpen ? fishingReview : null;
+  const spotsBlocked = potential.status === 'zoom-in' || potential.status === 'outside';
+  const liveSpots = useBestSpots(serverOrigin, overlaysCtl.derived, camera.mapViewport, {
+    enabled: spotsOpen && !keptShortlist && !spotsBlocked,
     readyKey: potential.readyKey,
-    vocabulary: overlaysCtl.derived?.meta.derived?.vocabulary,
+    vocabulary: potentialVocabulary,
     areas: planningAreas,
+    connection: POTENTIAL_CONNECTION,
+    cache: fishing ? fishingSpotsCache : undefined,
   });
+  const bestSpots = keptShortlist ?? liveSpots;
+  const fishingSpotId = dest.destination?.fishingSpotId;
+  const fishingSpotIndex =
+    keptShortlist?.spots.findIndex((spot) => spot.id === fishingSpotId) ?? -1;
   // The other half of a hunting season: not "where should I sit" but "which of
   // the stands I already have is on tonight". Opened by hand for the same reason
   // the shortlist is — it reads a forecast per stand.
@@ -813,6 +832,13 @@ function AppInner() {
   // The follow camera uses the same responsive viewport as the visible puck:
   // centred in portrait, or in the unobstructed right pane in landscape.
   const navCam = useNavCamera(cameraRef, nav, navPrefs.followMode, viewport, inPip ? 0 : navHeight);
+  const { onUserGesture: onNavCameraGesture } = navCam;
+  const onMapGesture = useCallback(() => {
+    onNavCameraGesture();
+    // While reviewing a spot, keep its original list through camera moves.
+    // Once back in the list, panning asks for results in the new view.
+    if (keptShortlist && fishingSpotIndex < 0) setFishingReview(null);
+  }, [onNavCameraGesture, keptShortlist, fishingSpotIndex]);
   // Shrinking into the mini window re-engages the follow camera. A map left
   // panned aside or in route overview would otherwise fold into a floating
   // window that never moves — the one thing that window exists to show — and
@@ -874,16 +900,35 @@ function AppInner() {
   const { pickOnMap } = dest;
   const onPickSpot = useCallback(
     (spot: PotentialSpot, index: number) => {
+      const review = fishing && bestSpots.mode === 'habitat';
+      if (review) setFishingReview((current) => current ?? bestSpots);
       pickOnMap({
         lat: spot.position.lat,
         lng: spot.position.lng,
         name: `${spot.stand ? 'Stand' : 'Spot'} ${index + 1}`,
         detail: spot.stand ? spot.reason : spot.bandLabel,
         canSave: true,
+        fishingSpotId: review ? spot.id : undefined,
       });
     },
-    [pickOnMap],
+    [bestSpots, fishing, pickOnMap],
   );
+  const fishingSpotPager =
+    keptShortlist && fishingSpotIndex >= 0
+      ? {
+          spot: keptShortlist.spots[fishingSpotIndex]!,
+          saved: keptShortlist.saved ?? false,
+          onList: dest.clear,
+          onPrevious:
+            fishingSpotIndex > 0
+              ? () => onPickSpot(keptShortlist.spots[fishingSpotIndex - 1]!, fishingSpotIndex - 1)
+              : undefined,
+          onNext:
+            fishingSpotIndex + 1 < keptShortlist.spots.length
+              ? () => onPickSpot(keptShortlist.spots[fishingSpotIndex + 1]!, fishingSpotIndex + 1)
+              : undefined,
+        }
+      : undefined;
   // A board row opens the *saved place*, not a copy of it: the card at those
   // coordinates is the one carrying the stand block, the rose and the notes.
   const onPickStand = useCallback(
@@ -1703,7 +1748,7 @@ function AppInner() {
         onMapPress={onMapPress}
         onPickPoint={onPickPoint}
         onViewChange={camera.onViewChange}
-        onUserGesture={navCam.onUserGesture}
+        onUserGesture={onMapGesture}
         onDestinationMoved={dest.onMoved}
       />
       {/* In the mini window the map keeps running under a compact guidance
@@ -1984,12 +2029,7 @@ function AppInner() {
           {/* The shortlist's affordance, stacked under whatever the pill is
           saying. Absent below z11 and outside Norway, where there is nothing to
           rank and the pill has already said so. */}
-          {!navActive &&
-          !planning &&
-          overlaysCtl.derived &&
-          !spotsOpen &&
-          potential.status !== 'zoom-in' &&
-          potential.status !== 'outside' ? (
+          {!navActive && !planning && overlaysCtl.derived && !spotsOpen && !spotsBlocked ? (
             <SpotsButton
               top={topInset + 60 + (potentialPillVisible(potential) ? 40 : 0)}
               left={side.left + 12}
@@ -2023,13 +2063,17 @@ function AppInner() {
           />
 
           <SpotsSheet
-            visible={spotsOpen && !planning && !navActive}
+            visible={spotsOpen && !fishingSpotPager && !planning && !navActive}
             state={bestSpots}
+            blockedReason={!keptShortlist && spotsBlocked ? potential.message : null}
             targetLabel={potentialTargetLabel}
             saveEnabled={data.status === 'ready'}
             onPick={onPickSpot}
             onSave={onSaveSpot}
-            onClose={() => setSpotsOpen(false)}
+            onClose={() => {
+              setSpotsOpen(false);
+              setFishingReview(null);
+            }}
             bottomInset={bottomInset}
           />
 
@@ -2132,6 +2176,14 @@ function AppInner() {
               userAt={poiOrigin}
               packs={packs}
               potential={potentialExplain.data}
+              potentialNote={
+                potentialExplain.saved
+                  ? 'Saved fishing explanation'
+                  : potentialExplain.status === 'connection'
+                    ? 'Connect to Atlas for the full explanation.'
+                    : undefined
+              }
+              fishingSpotPager={fishingSpotPager}
               potentialTarget={potentialTargetLabel}
               stand={savedAtDestination?.stand ?? null}
               onPickNearby={onPickNearbyPlace}

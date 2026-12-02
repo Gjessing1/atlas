@@ -47,7 +47,12 @@ import {
   type SurfaceVocabulary,
 } from '@atlas/potential';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { PotentialTargetSelection, PotentialView } from './usePotential.js';
+import type {
+  PotentialCache,
+  PotentialConnection,
+  PotentialTargetSelection,
+  PotentialView,
+} from './usePotential.js';
 import type { PlanningArea } from './usePlanningAreas.js';
 
 /** The stretch of today worth planning around, at the top spot's coordinates. */
@@ -103,6 +108,7 @@ export interface BestSpotsState {
   readonly pending: number;
   /** Whether walk-in times could be asked for at all. */
   readonly accessAvailable: boolean;
+  readonly saved?: boolean;
   /** Ask again for the current view (the list's own refresh button). */
   readonly refresh: () => void;
 }
@@ -233,10 +239,17 @@ export function useBestSpots(
     readonly limit?: number;
     /** Visible saved permit areas; hunting stands and their aim are clipped to them. */
     readonly areas?: readonly PlanningArea[];
+    readonly connection?: PotentialConnection;
+    readonly cache?: PotentialCache<PotentialSpotsQuery, PotentialSpotsResponse>;
   },
 ): BestSpotsState {
-  const [response, setResponse] = useState<PotentialSpotsResponse | null>(null);
+  const [answer, setAnswer] = useState<{
+    view: string;
+    data: PotentialSpotsResponse;
+    saved: boolean;
+  } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [unreachable, setUnreachable] = useState(false);
   const [loading, setLoading] = useState(false);
   const [forecast, setForecast] = useState<WeatherForecast | null>(null);
   const [nonce, setNonce] = useState(0);
@@ -244,9 +257,12 @@ export function useBestSpots(
   const layer = selection?.layer ?? null;
   const target = selection?.target ?? '';
   const vocabulary = opts.vocabulary ?? 'fishing';
+  const mode = vocabulary === 'hunt' ? 'stands' : 'habitat';
   const limit = opts.limit ?? SPOT_LIMIT;
   const bbox = view?.bbox;
   const zoom = view?.zoom ?? 0;
+  const timeoutMs = opts.connection?.timeoutMs;
+  const cache = vocabulary === 'fishing' ? opts.cache : undefined;
   const active = opts.enabled && layer !== null && bbox !== undefined && zoom >= CELL_ZOOM;
   const relevantAreas = bbox
     ? (opts.areas ?? []).filter((area) => intersects(area.bbox, bbox))
@@ -254,30 +270,56 @@ export function useBestSpots(
   const areasKey = relevantAreas.map((area) => `${area.id}:${area.bbox.join(',')}`).join('|');
   // Everything the request is made of, so the effect below can depend on the
   // *request* rather than on a bbox array that is new on every render.
-  const key = active
-    ? `${layer}/${target}/${limit}/${viewKey(bbox)}/${areasKey}/${opts.readyKey ?? ''}/${nonce}`
-    : '';
+  const frame = active ? `${origin}/${layer}/${target}/${limit}/${viewKey(bbox)}/${areasKey}` : '';
+  const key = frame ? `${frame}/${opts.readyKey ?? ''}/${nonce}` : '';
+  const current = answer?.view === frame ? answer : null;
+  const response = current?.data;
+  const saved = current?.saved ?? false;
 
   // A new area, target or nonce starts a fresh answer: the counts and the
   // numbering belong to the request that produced them.
   useEffect(() => {
     if (!active) {
-      setResponse(null);
+      setAnswer(null);
       setFailed(false);
+      setUnreachable(false);
     }
   }, [active]);
 
   useEffect(() => {
-    if (!active || !bbox) return;
+    if (!active || !layer || !bbox) return;
     let cancelled = false;
+    let live = false;
+    const query = { origin, layer, target, bbox, limit };
+    const update = (data: PotentialSpotsResponse, saved: boolean) => {
+      if (!cancelled) setAnswer({ view: frame, data, saved });
+    };
     setLoading(true);
+    setFailed(false);
+    setUnreachable(false);
     const timer = setTimeout(() => {
+      const stored = cache?.read(query).catch(() => null);
+      void stored?.then((stored) => {
+        if (stored && !live) {
+          setAnswer((previous) =>
+            cancelled || (previous?.view === frame && !previous.saved)
+              ? previous
+              : { view: frame, data: stored, saved: true },
+          );
+        }
+      });
       void (async () => {
+        let connected = false;
         try {
-          const res = await fetch(potentialSpotsUrl(origin, layer!, target, bbox, limit));
+          const res = await fetch(
+            potentialSpotsUrl(origin, layer, target, bbox, limit),
+            timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : undefined,
+          );
+          connected = true;
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const received = (await res.json()) as PotentialSpotsResponse;
           if (cancelled) return;
+          live = true;
           if (received.mode === 'stands' && relevantAreas.length > 0) {
             const clipped = received.spots.filter(
               (spot) =>
@@ -287,20 +329,35 @@ export function useBestSpots(
                 ),
             );
             const names = relevantAreas.map((area) => area.name).join(', ');
-            setResponse({
-              ...received,
-              spots: clipped,
-              note:
-                clipped.length > 0
-                  ? `Clipped to saved area: ${names}. ${received.note ?? ''}`.trim()
-                  : `No paired stand falls fully inside the visible saved area: ${names}.`,
-            });
+            update(
+              {
+                ...received,
+                spots: clipped,
+                note:
+                  clipped.length > 0
+                    ? `Clipped to saved area: ${names}. ${received.note ?? ''}`.trim()
+                    : `No paired stand falls fully inside the visible saved area: ${names}.`,
+              },
+              false,
+            );
           } else {
-            setResponse(received);
+            update(received, false);
+            if (
+              received.vocabulary === 'fishing' &&
+              received.mode === 'habitat' &&
+              received.pending === 0
+            ) {
+              void cache?.write(query, received).catch(() => undefined);
+            }
           }
           setFailed(false);
         } catch {
-          if (!cancelled) setFailed(true);
+          const fallback = await stored;
+          if (fallback) update(fallback, true);
+          if (!cancelled) {
+            setFailed(true);
+            setUnreachable(!connected && Boolean(timeoutMs));
+          }
         } finally {
           if (!cancelled) setLoading(false);
         }
@@ -311,12 +368,12 @@ export function useBestSpots(
       clearTimeout(timer);
       setLoading(false);
     };
-  }, [origin, key]);
+  }, [key, timeoutMs, cache]);
 
   // One forecast for the shortlist, at its strongest spot — see the file note.
   const top = response?.spots[0]?.position;
-  const forecastLat = top ? Number(top.lat.toFixed(2)) : null;
-  const forecastLng = top ? Number(top.lng.toFixed(2)) : null;
+  const forecastLat = top && !saved ? Number(top.lat.toFixed(2)) : null;
+  const forecastLng = top && !saved ? Number(top.lng.toFixed(2)) : null;
   const huntProfile = vocabulary === 'hunt' ? quarry(target)?.conditionsProfile : undefined;
   useEffect(() => {
     if (forecastLat === null || forecastLng === null) {
@@ -343,13 +400,13 @@ export function useBestSpots(
   }, [origin, forecastLat, forecastLng]);
 
   const window = useMemo(() => {
-    if (!forecast) return null;
+    if (!forecast || saved) return null;
     return windowForToday(forecast, {
       vocabulary,
       species: fishSpecies(target)?.conditionsSpecies ?? null,
       huntProfile,
     });
-  }, [forecast, vocabulary, target, huntProfile]);
+  }, [forecast, saved, vocabulary, target, huntProfile]);
 
   const huntPhase = useMemo(
     () => (huntProfile === 'roe-rut' && top ? roePhenologyAt(new Date(), top.lat) : null),
@@ -359,30 +416,65 @@ export function useBestSpots(
   const refresh = useCallback(() => setNonce((n) => n + 1), []);
 
   return useMemo((): BestSpotsState => {
-    if (!active) return { ...IDLE, refresh };
+    if (!active) return { ...IDLE, mode, refresh };
     const base = {
-      mode: response?.mode ?? (vocabulary === 'hunt' ? 'stands' : 'habitat'),
+      mode: response?.mode ?? mode,
       spots: response?.spots ?? [],
       window,
       huntPhase,
-      windowNote:
-        forecast && !window
+      windowNote: saved
+        ? 'Connect for current fishing conditions.'
+        : forecast && !window
           ? vocabulary === 'hunt'
             ? 'No standout window left today.'
             : 'No standout bite window left today.'
           : null,
-      note: response?.note ?? null,
+      note: saved
+        ? response?.spots.length
+          ? 'Saved fishing spots · connect to refresh.'
+          : 'No saved fishing spots in view. Connect to rank this area.'
+        : (response?.note ?? null),
       pending: response?.pending ?? 0,
       accessAvailable: response?.accessAvailable ?? false,
+      saved,
       refresh,
     };
-    if (failed && !response) return { ...base, status: 'error', note: 'Could not read this area.' };
-    if (!response || (loading && response.spots.length === 0)) {
+    if (failed && !response) {
+      return {
+        ...base,
+        status: 'error',
+        note: unreachable
+          ? vocabulary === 'hunt'
+            ? 'Connect to Atlas to plan stands in this view.'
+            : 'Connect to Atlas to find fishing spots in this view.'
+          : 'Could not read this area.',
+      };
+    }
+    if (!response || (loading && !saved && response.spots.length === 0)) {
       return { ...base, status: 'loading' };
     }
     // An empty shortlist is a finding, not a failure — the note says which one.
     return { ...base, status: base.spots.length === 0 ? 'empty' : 'ready' };
-  }, [active, response, window, huntPhase, forecast, failed, loading, vocabulary, refresh]);
+  }, [
+    active,
+    response,
+    saved,
+    window,
+    huntPhase,
+    forecast,
+    failed,
+    unreachable,
+    loading,
+    vocabulary,
+    mode,
+    refresh,
+  ]);
+}
+
+export interface PotentialSpotsQuery extends PotentialTargetSelection {
+  readonly origin: string;
+  readonly bbox: LngLatBbox;
+  readonly limit: number;
 }
 
 /**

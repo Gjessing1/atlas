@@ -55,6 +55,7 @@ export function SpotsButton({
 export function SpotsSheet({
   visible,
   state,
+  blockedReason,
   targetLabel,
   saveEnabled,
   onPick,
@@ -64,6 +65,7 @@ export function SpotsSheet({
 }: {
   visible: boolean;
   state: BestSpotsState;
+  blockedReason: string | null;
   targetLabel?: string;
   saveEnabled: boolean;
   onPick: (spot: PotentialSpot, index: number) => void;
@@ -93,6 +95,7 @@ export function SpotsSheet({
         </Pressable>
       </View>
 
+      {blockedReason ? <Text style={styles.note}>{blockedReason}</Text> : null}
       {state.huntPhase ? (
         <View style={styles.phase}>
           <Text style={styles.windowTitle}>{state.huntPhase.label}</Text>
@@ -126,6 +129,11 @@ export function SpotsSheet({
       ) : null}
       {state.status === 'ready' && state.note ? (
         <Text style={styles.note}>{state.note}</Text>
+      ) : null}
+      {state.status === 'error' || state.saved ? (
+        <Pressable accessibilityRole="button" onPress={state.refresh} testID="spots-retry">
+          <Text style={styles.retry}>Refresh this view</Text>
+        </Pressable>
       ) : null}
 
       <ScrollView style={styles.list}>
@@ -244,6 +252,7 @@ const styles = StyleSheet.create({
   },
   windowTitle: { color: theme.text, fontSize: 13, fontWeight: '700' },
   note: { color: theme.textMuted, fontSize: 12, marginTop: 12 },
+  retry: { color: theme.accent, fontSize: 13, fontWeight: '700', paddingVertical: 8 },
   list: { marginTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   rowBlown: { opacity: 0.48 },

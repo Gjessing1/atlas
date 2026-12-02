@@ -57,7 +57,25 @@ export interface PotentialView {
 }
 
 export type PotentialPrepStatus =
-  'off' | 'zoom-in' | 'outside' | 'preparing' | 'paused' | 'ready' | 'empty' | 'error';
+  | 'off'
+  | 'zoom-in'
+  | 'outside'
+  | 'preparing'
+  | 'paused'
+  | 'ready'
+  | 'empty'
+  | 'error'
+  | 'connection';
+
+export interface PotentialCache<Query, Data> {
+  readonly read: (query: Query) => Promise<Data | null>;
+  readonly write: (query: Query, data: Data) => Promise<void>;
+}
+
+export interface PotentialConnection {
+  /** Bound the wait on mobile links and distinguish a network failure from a server response. */
+  readonly timeoutMs: number;
+}
 
 export interface PotentialPrep {
   readonly status: PotentialPrepStatus;
@@ -140,10 +158,14 @@ export function usePotential(
   view: PotentialView | null,
   /** Legend vocabulary, so the pill speaks the surface's language. */
   vocabulary: 'fishing' | 'hunt' = 'fishing',
+  connection?: PotentialConnection,
 ): PotentialPrep {
   const [response, setResponse] = useState<PotentialPrepareResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [unreachable, setUnreachable] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const timeoutMs = connection?.timeoutMs;
   // The last request that actually went out, so a settled viewport with nothing
   // outstanding is not asked about again on every pan of a few metres.
   const doneKey = useRef<string | null>(null);
@@ -167,6 +189,7 @@ export function usePotential(
   useEffect(() => {
     setResponse(null);
     setFailed(false);
+    setUnreachable(false);
     doneKey.current = null;
   }, [requestKey]);
 
@@ -187,7 +210,12 @@ export function usePotential(
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ layer, target, bbox }),
+          ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
+        }).catch((error: unknown) => {
+          if (!cancelled && timeoutMs) setUnreachable(true);
+          throw error;
         });
+        if (!cancelled) setUnreachable(false);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const body = (await res.json()) as PotentialPrepareResponse;
         if (cancelled) return;
@@ -224,6 +252,8 @@ export function usePotential(
     requestKey,
     cellKey,
     paused,
+    retry,
+    timeoutMs,
     bbox?.[0],
     bbox?.[1],
     bbox?.[2],
@@ -233,7 +263,10 @@ export function usePotential(
   const pause = useCallback(() => setPaused(true), []);
   const resume = useCallback(() => {
     setPaused(false);
+    setUnreachable(false);
+    setFailed(false);
     doneKey.current = null;
+    setRetry((n) => n + 1);
   }, []);
 
   return useMemo((): PotentialPrep => {
@@ -269,6 +302,16 @@ export function usePotential(
     if (paused) {
       return { ...base, status: 'paused', message: 'Preparation paused', ready, total, readyKey };
     }
+    if (unreachable) {
+      return {
+        ...base,
+        status: 'connection',
+        message: hunt ? 'Connect to read the ground' : 'Connect to read the water',
+        ready,
+        total,
+        readyKey,
+      };
+    }
     // A cell whose derive gave up, or a prepare that never answered. Both are
     // terminal — nothing more is coming without another look — so the pill says
     // so once instead of counting towards an area that will never arrive.
@@ -303,7 +346,19 @@ export function usePotential(
       return { ...base, status: 'empty', message: emptyMessage(cells), ready, total, readyKey };
     }
     return { ...base, status: 'ready', message: null, ready, total, readyKey };
-  }, [layer, view, zoom, cellKey, response, paused, failed, vocabulary, pause, resume]);
+  }, [
+    layer,
+    view,
+    zoom,
+    cellKey,
+    response,
+    paused,
+    failed,
+    unreachable,
+    vocabulary,
+    pause,
+    resume,
+  ]);
 }
 
 /**
@@ -319,8 +374,9 @@ export function usePotential(
  * a failed explain must never become something the user has to dismiss.
  */
 export interface PotentialExplainState {
-  readonly status: 'idle' | 'loading' | 'ready' | 'none';
+  readonly status: 'idle' | 'loading' | 'ready' | 'none' | 'connection';
   readonly data: PotentialExplainResponse | null;
+  readonly saved?: boolean;
 }
 
 const NO_EXPLANATION: PotentialExplainState = { status: 'idle', data: null };
@@ -329,28 +385,48 @@ export function usePotentialExplain(
   origin: string,
   selection: PotentialTargetSelection | null,
   at: LatLng | null,
+  options?: {
+    readonly connection?: PotentialConnection;
+    readonly cache?: PotentialCache<string, PotentialExplainResponse>;
+  },
 ): PotentialExplainState {
-  const [state, setState] = useState<PotentialExplainState>(NO_EXPLANATION);
+  const [answer, setAnswer] = useState<{ url: string; state: PotentialExplainState }>();
   const layer = selection?.layer ?? null;
   const target = selection?.target ?? '';
   const lat = at?.lat;
   const lng = at?.lng;
+  const url =
+    layer && lat !== undefined && lng !== undefined
+      ? potentialExplainUrl(origin, layer, target, { lat, lng })
+      : null;
+  const cache = options?.cache;
+  const timeoutMs = options?.connection?.timeoutMs;
 
   useEffect(() => {
-    if (!layer || lat === undefined || lng === undefined) {
-      setState(NO_EXPLANATION);
-      return;
-    }
+    if (!url) return;
     let cancelled = false;
-    setState({ status: 'loading', data: null });
+    let live = false;
+    const update = (state: PotentialExplainState) => {
+      if (!cancelled) setAnswer({ url, state });
+    };
+    const stored = cache?.read(url).catch(() => null);
+    void stored?.then((saved) => {
+      if (!live && saved) update({ status: 'ready', data: saved, saved: true });
+    });
     void (async () => {
+      let connected = false;
       try {
-        const res = await fetch(potentialExplainUrl(origin, layer, target, { lat, lng }));
+        const res = await fetch(
+          url,
+          timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : undefined,
+        );
+        connected = true;
         if (cancelled) return;
         if (!res.ok) {
-          // 404 = this cell is not derived yet. That is the preparation pill's
-          // story to tell, not the card's.
-          setState({ status: 'none', data: null });
+          // A missing cell can coexist with a saved answer from an earlier visit.
+          if (await stored) return;
+          live = true;
+          update({ status: 'none', data: null });
           return;
         }
         const body = (await res.json()) as PotentialExplainResponse;
@@ -358,17 +434,24 @@ export function usePotentialExplain(
         // `band: null` means the engine never scored this point — dry land, or
         // water it does not read. Saying "nothing is derived here" on every tap
         // would make the card noise; saying nothing is the honest version.
-        setState(
+        live = true;
+        update(
           body.band === null ? { status: 'none', data: null } : { status: 'ready', data: body },
         );
+        if (body.vocabulary === 'fishing' && body.band !== null) {
+          void cache?.write(url, body).catch(() => undefined);
+        }
       } catch {
-        if (!cancelled) setState({ status: 'none', data: null });
+        if (await stored) return;
+        live = true;
+        update({ status: timeoutMs && !connected ? 'connection' : 'none', data: null });
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [origin, layer, target, lat, lng]);
+  }, [url, cache, timeoutMs]);
 
-  return state;
+  if (!url) return NO_EXPLANATION;
+  return answer?.url === url ? answer.state : { status: 'loading', data: null };
 }

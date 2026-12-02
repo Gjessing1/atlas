@@ -47,9 +47,9 @@ export function PotentialPill({
           <Text style={styles.action}>Stop</Text>
         </Pressable>
       ) : null}
-      {prep.status === 'paused' ? (
+      {prep.status === 'paused' || prep.status === 'connection' ? (
         <Pressable onPress={prep.resume} hitSlop={8} testID="potential-resume">
-          <Text style={styles.action}>Resume</Text>
+          <Text style={styles.action}>{prep.status === 'paused' ? 'Resume' : 'Retry'}</Text>
         </Pressable>
       ) : null}
     </View>

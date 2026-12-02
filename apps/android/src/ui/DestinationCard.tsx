@@ -20,7 +20,7 @@ import {
   type LatLng,
 } from '@atlas/core';
 import { transitCoversPoint } from '@atlas/transit';
-import type { PotentialExplainResponse } from '@atlas/potential';
+import type { PotentialExplainResponse, PotentialSpot } from '@atlas/potential';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -57,6 +57,8 @@ export interface DestinationTarget {
   name: string;
   /** Secondary line, e.g. a tapped POI's category ("Cafe · Restaurant"). */
   detail?: string;
+  /** Connects a picked fishing spot to the shortlist it came from. */
+  fishingSpotId?: string;
   /**
    * What kind of place this is, when a source said so — the category a Save keeps (see
    * `PlaceTarget.kind`). Not `detail`, which may be a search hit's location line.
@@ -140,7 +142,9 @@ export function DestinationCard({
   target,
   packs,
   potential,
+  potentialNote,
   potentialTarget,
+  fishingSpotPager,
   stand,
   onDirections,
   onSave,
@@ -160,8 +164,16 @@ export function DestinationCard({
    * read — because all three should leave the card unchanged.
    */
   potential?: PotentialExplainResponse | null;
+  potentialNote?: string;
   /** Display name of the surface's target, e.g. "Ørret". */
   potentialTarget?: string;
+  fishingSpotPager?: {
+    spot: PotentialSpot;
+    saved: boolean;
+    onList: () => void;
+    onPrevious?: () => void;
+    onNext?: () => void;
+  };
   /**
    * The stand plan this pin was saved as, when it came from the Fish & Hunt
    * shortlist. Read from the saved place rather than from the live surface: it
@@ -466,6 +478,8 @@ export function DestinationCard({
       peekHeight={
         (identify.length > 0 ? 380 : 218) +
         52 +
+        (fishingSpotPager ? 50 : 0) +
+        (potentialNote ? 22 : 0) +
         // The header's own two optional lines. The address line is reserved
         // while its reverse lookup is still out: adding it when the answer
         // landed grew the sheet a moment after it opened.
@@ -483,12 +497,37 @@ export function DestinationCard({
         (factsLead ? (facts.light ? 46 : 22) : 0) +
         // The explain block is several rows of reasoning; without its own
         // allowance it would push the actions off the peeked sheet.
-        (potential ? 200 : 0)
+        (potential || fishingSpotPager ? 200 : 0)
       }
       bottomInset={bottomInset}
       testID="destination-sheet"
     >
       {renderHeader(false)}
+      {fishingSpotPager ? (
+        <View style={styles.spotPager}>
+          {[
+            { id: 'list', label: 'All spots', onPress: fishingSpotPager.onList },
+            { id: 'previous', label: 'Previous', onPress: fishingSpotPager.onPrevious },
+            { id: 'next', label: 'Next', onPress: fishingSpotPager.onNext },
+          ].map(({ id, label, onPress }) => (
+            <Pressable
+              key={id}
+              accessibilityRole="button"
+              disabled={!onPress}
+              onPress={onPress}
+              style={styles.spotPagerButton}
+              testID={`fishing-spot-${id}`}
+            >
+              <Text style={[styles.spotPagerText, !onPress && styles.spotPagerDisabled]}>
+                {label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {potentialNote || fishingSpotPager?.saved ? (
+        <Text style={styles.detail}>{potentialNote ?? 'Saved fishing spot'}</Text>
+      ) : null}
       {actions}
       {/* Ordered by kind, not by category: one rule in `@atlas/core` decides
         which half of the card this place is here for, and the other half
@@ -513,7 +552,11 @@ export function DestinationCard({
 
       {/* Why the derived surface reads this spot the way it does. Above the
         overlays' own answers: the user tapped the water they were looking at. */}
-      {potential ? <PotentialExplainCard data={potential} targetLabel={potentialTarget} /> : null}
+      {potential ? (
+        <PotentialExplainCard data={potential} targetLabel={potentialTarget} />
+      ) : fishingSpotPager ? (
+        <PotentialExplainCard spot={fishingSpotPager.spot} targetLabel={potentialTarget} />
+      ) : null}
 
       {identify.length > 0 ? (
         // "What's here" from the visible overlays. Scrolls inside the card so a
@@ -784,6 +827,10 @@ const styles = StyleSheet.create({
   titles: { flex: 1, paddingRight: 12 },
   name: { fontSize: 17, fontWeight: '700', color: theme.text },
   detail: { fontSize: 13, color: theme.textMuted, marginTop: 1 },
+  spotPager: { flexDirection: 'row', gap: 8, marginTop: 6 },
+  spotPagerButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  spotPagerText: { color: theme.accent, fontSize: 13, fontWeight: '700' },
+  spotPagerDisabled: { color: theme.textMuted, opacity: 0.5 },
   status: { marginTop: 3, fontSize: 12, fontWeight: '700' },
   statusOpen: { color: theme.success },
   statusClosed: { color: theme.danger },

@@ -253,6 +253,30 @@ describe('useBestSpots', () => {
     await waitFor(() => expect(result.current.status).toBe('error'));
     expect(result.current.note).toBe('Could not read this area.');
   });
+
+  it('keeps the saved fishing shortlist offline and upgrades it on refresh', async () => {
+    const cache = { read: vi.fn(async () => spots()), write: vi.fn(async () => {}) };
+    fetchMock.mockRejectedValue(new Error('Network request failed'));
+    const { result } = renderHook(() =>
+      useBestSpots('', selection, view(), {
+        enabled: true,
+        cache,
+        connection: { timeoutMs: 8_000 },
+      }),
+    );
+    await waitFor(() => expect(result.current.saved).toBe(true));
+    expect(result.current.status).toBe('ready');
+    expect(result.current.spots).toEqual(spots().spots);
+    expect(result.current.note).toMatch(/Saved fishing spots/);
+    expect(result.current.window).toBeNull();
+    expect(fetchMock.mock.calls.every(([url]) => !String(url).includes('/api/weather'))).toBe(true);
+
+    stubFetch({ spots: spots({ spots: [spot({ id: 'fresh' })] }) });
+    act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.spots[0]?.id).toBe('fresh'));
+    expect(result.current.saved).toBe(false);
+    expect(cache.write).toHaveBeenCalledOnce();
+  });
 });
 
 describe('windowForToday', () => {

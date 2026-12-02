@@ -50,15 +50,14 @@ The Norway-only ranked surfaces and their visible reasoning are specified in
 [DATA-SOURCES.md](./DATA-SOURCES.md).
 
 - [~] **E7 — Make Fish & Hunt discovery work offline and across zooms, or say plainly why not.**
-      On Android, kept areas and derived cells render from disk; web remains online-only by
-      design. Remaining:
+      On Android, kept areas and derived cells render from disk. Preparation and the shortlist
+      explain when they need a connection. Recent fishing lists and opened explanations are
+      available offline, and fishing cards can page through the original list. Remaining:
 
-      - Reproduce why “read the ground” and “plan stands” refuse, and explain the connection or
-        zoom requirement at the point of refusal.
-      - Give explain cards and ranked spots an offline representation; until then they say
-        clearly that they need a connection.
-      - Keep the map visible beside the shortlist, and keep (and page through) the other
-        candidates when one stand is selected.
+      - Include fishing results in area downloads so a viewport or point can be opened for the
+        first time offline.
+      - Give stand explanations and ranked stands an offline representation, and retain and page
+        through the original shortlist when a stand is selected.
 
 - [~] **E8 — Finish stand planning as a hunter-side surface.** Habitat answers where an animal may
       be; stand planning pairs that habitat with a reachable vantage, visibility bearings, canopy,

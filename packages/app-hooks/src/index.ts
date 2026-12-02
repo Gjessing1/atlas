@@ -301,6 +301,8 @@ export {
 export {
   usePotential,
   usePotentialExplain,
+  type PotentialCache,
+  type PotentialConnection,
   type PotentialExplainState,
   type PotentialPrep,
   type PotentialPrepStatus,
@@ -336,6 +338,7 @@ export {
   spotWindowLabel,
   windowForToday,
   type BestSpotsState,
+  type PotentialSpotsQuery,
   type BestSpotsStatus,
   type SpotsWindow,
   type StandWindRisk,
