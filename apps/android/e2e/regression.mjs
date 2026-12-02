@@ -211,6 +211,36 @@ function nodeForId(xml, id) {
   return xml.match(new RegExp(`<node[^>]*resource-id="${escapeRegex(id)}"[^>]*/?>`))?.[0] ?? null;
 }
 
+/**
+ * Every node whose resource-id starts with `prefix`, each with its descendants:
+ * the XML from its opening tag to the matching `</node>`. Containment by
+ * hierarchy, where `textsWithin` is containment by screen rectangle.
+ */
+function subtreesForIdPrefix(xml, prefix) {
+  const open = new RegExp(`<node[^>]*resource-id="${escapeRegex(prefix)}[^"]*"[^>]*?(/?)>`, 'g');
+  const trees = [];
+  for (const match of xml.matchAll(open)) {
+    if (match[1] === '/') {
+      trees.push(match[0]);
+      continue;
+    }
+    const tag = /<node\b[^>]*?(\/?)>|<\/node>/g;
+    tag.lastIndex = match.index + match[0].length;
+    let depth = 1;
+    let end = xml.length;
+    for (let next = tag.exec(xml); next; next = tag.exec(xml)) {
+      if (next[0] === '</node>') depth -= 1;
+      else if (next[1] !== '/') depth += 1;
+      if (depth === 0) {
+        end = next.index + next[0].length;
+        break;
+      }
+    }
+    trees.push(xml.slice(match.index, end));
+  }
+  return trees;
+}
+
 function nodeIds(xml) {
   return [...xml.matchAll(/resource-id="([^"]+)"/g)].map((match) => match[1]);
 }
@@ -415,8 +445,13 @@ async function verifyPoiCategoryDock() {
     const bounds = boundsForNode(nodeForId(xml, 'poi-results-list'));
     return Boolean(bounds && textsWithin(xml, bounds).some((t) => t.startsWith('Groceries')));
   });
-  const listBounds = boundsForNode(nodeForId(listXml, 'poi-results-list'));
-  const rowTexts = textsWithin(listXml, listBounds);
+  // Only what the rows themselves hold — their XML subtrees, not their screen
+  // rectangles. Map chrome stays mounted under the pulled-up sheet (the scale
+  // bar's "100 m", the 3D switch's "3D"), fits inside a row's rectangle, and
+  // "3D" starting with a digit read as a malformed distance (v0.287.0).
+  const rowTexts = subtreesForIdPrefix(listXml, 'poi-result-').flatMap((tree) =>
+    [...tree.matchAll(/\stext="([^"]*)"/g)].map((match) => match[1]).filter(Boolean),
+  );
   // No position fix is the normal outcome on this AVD, not an error: the row
   // keeps its name and category and simply leaves the distance out. A fix does
   // sometimes arrive here (see README, "Location"), so a distance is allowed —

@@ -366,6 +366,12 @@ before that destination. Also:
   `Could not bring settings-open-system into view` on a correct app: the live backend was raising
   "POI data is 85 days old". Open Settings through `openSettingsSection(id)`, which steps back to the
   list when it lands inside a section; never tap `settings-open-*` right after `open-settings`.
+- **A pulled-up sheet does not unmount the map chrome under it.** UiAutomator still lists the
+  scale bar and the bottom-right controls beneath the POI list, inside the list's bounds. v0.287.0's
+  first run failed `POI row showed an unformatted distance: 100 m, 3D` on a correct app: the new
+  3D switch's label starts with a digit, and a 44 dp button fits inside one row's rectangle, so
+  filtering by row bounds failed the same way. Read a list's content from its rows' XML subtrees
+  (`subtreesForIdPrefix(xml, 'poi-result-')`), never from what lies inside a rectangle.
 - **Something else can hold the fixture server's port open.** On 2026-11-01 a finished worker run
   sat in `run-regression.sh`'s cleanup for minutes: VS Code Remote's automatic port forwarding had
   a dozen connections open to 127.0.0.1:3199 (`ss -tnp | grep 3199` names the holder), and
