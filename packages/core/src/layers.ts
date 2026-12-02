@@ -448,6 +448,19 @@ export interface OverlayIdentifyGroup {
   distanceM?: number;
   /** Same-layer features left out of this answer (see `OverlayIdentifyResponse.more`). */
   more?: { count: number; withinM: number };
+  /**
+   * A picture that *is* the answer — a road camera's latest still. Only locally
+   * answered groups carry one: the server's identify answers stay rows of text
+   * (see `OverlayIdentifyResponse.distancesM` for why nothing rides inside them).
+   */
+  image?: IdentifyImage;
+}
+
+/** An image an identify answer shows, and the words that stand in for it. */
+export interface IdentifyImage {
+  /** Absolute, or origin-relative on the web. */
+  url: string;
+  alt: string;
 }
 
 /**
@@ -677,6 +690,65 @@ export function trafficIdentify(
   return { title: titles[kind ?? ''] ?? 'Traffic information', properties: rows };
 }
 
+/**
+ * The proxied latest still of one road camera. Through the backend rather than
+ * straight from Vegvesen, so a client never reveals itself to a third party for
+ * a tap, and every phone looking at the same pass shares one upstream fetch.
+ * `version` is the status feed's time for the image: a new still gets a new URL,
+ * so no cache between here and the screen can show the previous one.
+ */
+export function roadCameraImageUrl(origin: string, cameraId: string, version?: string): string {
+  return (
+    `${origin}/api/overlay/road-cameras/images/${encodeURIComponent(cameraId)}` +
+    (version ? `?v=${encodeURIComponent(version)}` : '')
+  );
+}
+
+/**
+ * Tapped NPRA road cameras, one group per camera. Several cameras share a site
+ * (a pass looks both ways from one mast), so every hit under the finger is
+ * answered, not just the topmost; the site's name is the heading so the card
+ * groups them, and the direction each one looks is what tells them apart.
+ *
+ * A camera Vegvesen reports out of order gets no picture at all: its last
+ * still could be days old, and a stale image of a clear road is worse than none.
+ */
+export function roadCamerasIdentify(
+  origin: string,
+  hits: readonly (Record<string, unknown> | null | undefined)[],
+): OverlayIdentifyGroup[] {
+  const seen = new Set<string>();
+  const groups: OverlayIdentifyGroup[] = [];
+  for (const properties of hits) {
+    const id = str(properties?.['id']);
+    if (!properties || !id || seen.has(id)) continue;
+    seen.add(id);
+    const title = str(properties['name']) ?? 'Road camera';
+    const rows: Record<string, string> = {};
+    const towards = str(properties['towards']);
+    if (towards) rows['Looking towards'] = towards;
+    const road = str(properties['roadNumber']);
+    if (road) rows['Road'] = road;
+    const available = properties['available'] !== false && properties['available'] !== 'false';
+    const imageAt = Date.parse(str(properties['imageAt']) ?? '');
+    if (!available) rows['Camera'] = 'Out of order — no current image';
+    else if (Number.isFinite(imageAt)) rows['Image from'] = fmtClock(imageAt);
+    groups.push({
+      title,
+      properties: rows,
+      ...(available
+        ? {
+            image: {
+              url: roadCameraImageUrl(origin, id, str(properties['imageAt']) ?? undefined),
+              alt: `Road camera at ${title}${towards ? `, looking towards ${towards}` : ''}`,
+            },
+          }
+        : {}),
+    });
+  }
+  return groups;
+}
+
 /** A tapped NPRA road-weather station, including the reading's timestamp. */
 export function roadWeatherIdentify(
   properties: Record<string, unknown> | null | undefined,
@@ -760,6 +832,22 @@ export function identifyExpandLabel(expanded: boolean): string {
 }
 
 /**
+ * The one picture a card shows above its identify block: the first shown
+ * answer's. One, because the block is a short fixed-height scroll box on both
+ * clients and a second still would push the card's actions off the screen; the
+ * other cameras of a site stay listed in the block, and a tap on one of them
+ * alone brings its own picture.
+ */
+export function identifyCardImage(
+  groups: readonly IdentifyCardGroup[],
+): (IdentifyImage & { caption: string }) | undefined {
+  const group = groups.find((entry) => entry.image);
+  if (!group?.image) return undefined;
+  const towards = group.rows.find(([key]) => key === 'Looking towards')?.[1];
+  return { ...group.image, caption: towards ? `${group.title} → ${towards}` : group.title };
+}
+
+/**
  * Roughly how many lines a card's identify block wants — the estimate behind
  * "is there anything to expand?".
  *
@@ -794,6 +882,7 @@ export interface IdentifyCardGroup {
   readonly distance?: string;
   /** "2 more within 60 m" — what this layer answered that the card left out. */
   readonly note?: string;
+  readonly image?: IdentifyImage;
 }
 
 /**
@@ -858,6 +947,7 @@ export function identifyCardGroups(
         ])[],
         ...(distance ? { distance } : {}),
         ...(note ? { note } : {}),
+        ...(group.image ? { image: group.image } : {}),
       });
     }
   }

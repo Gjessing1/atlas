@@ -4,6 +4,7 @@ import {
   fmtDistanceM,
   haversineM,
   identifyCardGroups,
+  identifyCardImage,
   identifyExpandLabel,
   identifyLinkLabel,
   identifyValueUrl,
@@ -276,8 +277,23 @@ function IdentifyBlock({ groups }: { groups: PlaceTarget['identify'] }) {
     // the shape that has cost this app a render loop before.
   }, [groups, expanded]);
   if (shown.length === 0) return null;
+  const picture = identifyCardImage(shown);
   return (
     <>
+      {picture ? (
+        // Outside the scroll box: a road camera's still is the answer, and a
+        // 132 px box would crop it to a strip. A click opens it full size.
+        <a
+          className="place-card-identify-image"
+          href={picture.url}
+          target="_blank"
+          rel="noreferrer"
+          title={picture.caption}
+        >
+          <img src={picture.url} alt={picture.alt} loading="lazy" />
+          <span>{picture.caption}</span>
+        </a>
+      ) : null}
       <div
         className={`place-card-identify${expanded ? ' expanded' : ''}`}
         data-testid="place-card-identify"

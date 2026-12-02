@@ -3,6 +3,7 @@ import {
   fmtDistanceM,
   haversineM,
   identifyCardGroups,
+  identifyCardImage,
   identifyCardLines,
   identifyExpandLabel,
   identifyLinkLabel,
@@ -189,6 +190,7 @@ export function DestinationCard({
   // Capped by the shared helper, so a chatty upstream is cut at the same place
   // on both clients rather than at whatever number each card happened to pick.
   const identify = identifyCardGroups(target.identify ?? []);
+  const identifyPicture = identifyCardImage(identify);
   // The block is 132 px — about six lines. More than that is clipped, and only
   // then is there anything for "Show more" to do.
   const identifyClipped = identifyCardLines(identify) > 6;
@@ -517,6 +519,26 @@ export function DestinationCard({
         // "What's here" from the visible overlays. Scrolls inside the card so a
         // chatty upstream can never push the actions off the sheet.
         <>
+          {identifyPicture ? (
+            // A road camera's latest still. Outside the 132 px scroll box,
+            // which would crop it to a strip; a tap opens it full size.
+            <Pressable
+              onPress={() => void Linking.openURL(identifyPicture.url)}
+              accessibilityRole="imagebutton"
+              accessibilityLabel={identifyPicture.alt}
+              style={styles.identifyImage}
+              testID="destination-identify-image"
+            >
+              <Image
+                source={{ uri: identifyPicture.url }}
+                style={styles.identifyImageFill}
+                resizeMode="cover"
+              />
+              <Text style={styles.identifyImageCaption} numberOfLines={1}>
+                {identifyPicture.caption}
+              </Text>
+            </Pressable>
+          ) : null}
           <ScrollView
             style={identifyOpen ? styles.identifyOpen : styles.identify}
             bounces={false}
@@ -796,6 +818,28 @@ const styles = StyleSheet.create({
   contactRow: { paddingVertical: 7 },
   contactValue: { color: theme.accent, fontSize: 13, fontWeight: '700', marginTop: 1 },
   identify: { maxHeight: 132, marginTop: 12 },
+  identifyImage: {
+    marginTop: 12,
+    width: '100%',
+    aspectRatio: 4 / 3,
+    maxHeight: 220,
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: theme.surfaceMuted,
+  },
+  identifyImageFill: { width: '100%', height: '100%' },
+  identifyImageCaption: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '700',
+  },
   // Opened by "Show more" — still bounded, so the card's actions stay on the
   // sheet however much the upstream has to say.
   identifyOpen: { maxHeight: 320, marginTop: 12 },

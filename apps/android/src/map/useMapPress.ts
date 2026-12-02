@@ -12,6 +12,7 @@ import {
   publicToiletIdentify,
   speedCameraIdentify,
   trafficIdentify,
+  roadCamerasIdentify,
   roadWeatherIdentify,
   type LatLng,
   type OverlayIdentifyGroup,
@@ -37,6 +38,7 @@ import { STATSKOG_JAKTFELT_ID } from '../layers/useHuntingFields';
 import type { ActiveOverlay } from '../layers/useOverlays';
 import { SPEED_CAMERAS_ID } from '../layers/useSpeedCameras';
 import { TRAFFIC_ID } from '../layers/useTraffic';
+import { ROAD_CAMERAS_ID } from '../layers/useRoadCameras';
 import { ROAD_WEATHER_ID } from '../layers/useRoadWeather';
 import { TRANSIT_VEHICLES_ID } from '../layers/useTransitVehicles';
 import type { RoutePlanner } from '../routing/useRoute';
@@ -54,6 +56,7 @@ import {
   SPEED_CAMERA_LAYER_IDS,
   TRAFFIC_LAYER_IDS,
   ROAD_WEATHER_LAYER_IDS,
+  ROAD_CAMERA_LAYER_IDS,
   TRANSIT_VEHICLE_LAYER_IDS,
   WEATHER_WARNING_LAYER_IDS,
 } from './MapScene';
@@ -331,6 +334,7 @@ export function useMapPress({
               cameraHits,
               trafficHits,
               roadWeatherHits,
+              roadCameraHits,
               transitVehicleHits,
               warningHits,
               lightningHits,
@@ -353,6 +357,7 @@ export function useMapPress({
               query(vectorOn(SPEED_CAMERAS_ID), SPEED_CAMERA_LAYER_IDS),
               query(vectorOn(TRAFFIC_ID), TRAFFIC_LAYER_IDS),
               query(vectorOn(ROAD_WEATHER_ID), ROAD_WEATHER_LAYER_IDS),
+              query(vectorOn(ROAD_CAMERAS_ID), ROAD_CAMERA_LAYER_IDS),
               query(vectorOn(TRANSIT_VEHICLES_ID), TRANSIT_VEHICLE_LAYER_IDS),
               query(vectorOn(WEATHER_WARNINGS_ID), WEATHER_WARNING_LAYER_IDS),
               query(vectorOn(LIGHTNING_OBSERVATIONS_ID), LIGHTNING_LAYER_IDS),
@@ -368,6 +373,11 @@ export function useMapPress({
               trafficIdentify(hitProps(trafficHits)),
               transitVehicleIdentify(hitProps(transitVehicleHits)),
               roadWeatherIdentify(hitProps(roadWeatherHits)),
+              // Every camera under the finger: a site's masts share one point.
+              ...roadCamerasIdentify(
+                origin,
+                (roadCameraHits ?? []).map((hit) => hit.properties),
+              ),
               huntingFieldIdentify(hitProps(huntHits)),
               publicToiletIdentify(hitProps(toiletHits)),
               heightRestrictionIdentify(hitProps(heightHits)),

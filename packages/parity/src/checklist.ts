@@ -83,6 +83,30 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     note: 'Both clients draw the same server-classified station points and use the shared identify wording. The timestamp is part of the answer; a missing marker or warning is never presented as proof of an ice-free road.',
   },
   {
+    id: 'map-road-cameras',
+    surface: 'map',
+    capability: 'See road cameras and the latest still of the one tapped',
+    web: { file: 'apps/web/src/map/useRoadCamerasLayer.ts', contains: 'useRoadCamerasLayer' },
+    android: { file: 'apps/android/src/layers/useRoadCameras.ts', contains: 'useRoadCameras' },
+    routes: [
+      { file: 'backend/src/traffic-api.ts', contains: "'/api/overlay/road-cameras/features'" },
+      { file: 'backend/src/traffic-api.ts', contains: "'/api/overlay/road-cameras/images/:id'" },
+    ],
+    note: 'Both clients answer a tap with core’s roadCamerasIdentify and show identifyCardImage above the identify rows. Stills are proxied, only for cameras the DATEX table lists; an out-of-order camera shows no picture.',
+  },
+  {
+    id: 'map-parking-areas',
+    surface: 'map',
+    capability: 'See registered parking areas and their paid, free, EV and accessible spaces',
+    web: { file: 'apps/web/src/map/useParkingAreasLayer.ts', contains: 'useParkingAreasLayer' },
+    android: { file: 'apps/android/src/map/MapScene.tsx', contains: 'atlas-parking-areas' },
+    routes: [
+      { file: 'backend/src/parking-api.ts', contains: "'/api/overlay/parking-areas/features'" },
+      { file: 'backend/src/parking-api.ts', contains: "'/api/overlay/parking-areas/identify'" },
+    ],
+    note: 'The tap is a backend identify (meta identify: true), so both clients get the same rows from parkingAreaRows in @atlas/core.',
+  },
+  {
     id: 'map-live-transit-vehicles',
     surface: 'map',
     capability: 'Watch live public-transport vehicles and inspect delay and occupancy',

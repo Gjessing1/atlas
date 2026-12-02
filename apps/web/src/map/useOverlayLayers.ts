@@ -10,6 +10,7 @@ import {
   snapLabelBbox,
   speedCameraIdentify,
   trafficIdentify,
+  roadCamerasIdentify,
   roadWeatherIdentify,
 } from '@atlas/core';
 import type { OverlayEntry } from '@atlas/app-hooks';
@@ -29,6 +30,7 @@ import { PUBLIC_TOILET_IDENTIFY_LAYERS } from './usePublicToiletsLayer.js';
 import { satelliteIdentifyLayers } from './useSatellitesLayer.js';
 import { SPEED_CAMERA_IDENTIFY_LAYERS } from './useSpeedCameraLayer.js';
 import { TRAFFIC_IDENTIFY_LAYERS } from './useTrafficLayer.js';
+import { ROAD_CAMERA_IDENTIFY_LAYERS } from './useRoadCamerasLayer.js';
 import { ROAD_WEATHER_IDENTIFY_LAYERS } from './useRoadWeatherLayer.js';
 import { TRANSIT_VEHICLE_IDENTIFY_LAYERS } from './useTransitVehicleLayer.js';
 import { WEATHER_WARNING_IDENTIFY_LAYERS } from './useWeatherWarningsLayer.js';
@@ -420,6 +422,11 @@ export function useOverlayIdentify(
         speedCameraIdentify(drawn(SPEED_CAMERA_IDENTIFY_LAYERS)),
         trafficIdentify(drawn(TRAFFIC_IDENTIFY_LAYERS)),
         roadWeatherIdentify(drawn(ROAD_WEATHER_IDENTIFY_LAYERS)),
+        // Every camera under the finger: a site's masts share one point.
+        ...roadCamerasIdentify(
+          '',
+          hits(ROAD_CAMERA_IDENTIFY_LAYERS).map((feature) => feature.properties),
+        ),
         transitVehicleIdentify(drawn(TRANSIT_VEHICLE_IDENTIFY_LAYERS)),
         huntingFieldIdentify(drawn([HUNTING_FIELDS_FILL_LAYER])),
         publicToiletIdentify(drawn(PUBLIC_TOILET_IDENTIFY_LAYERS)),

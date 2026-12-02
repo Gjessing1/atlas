@@ -198,6 +198,7 @@ function pointCollection<P extends GeoJSON.GeoJsonProperties>(
 }
 
 export const ROAD_WEATHER_LAYER_IDS = ['atlas-road-weather-symbol', 'atlas-road-weather-dot'];
+export const ROAD_CAMERA_LAYER_IDS = ['atlas-road-cameras-lens', 'atlas-road-cameras-body'];
 const WEATHER_ANCHOR_ID = 'atlas-weather-anchor';
 const WEATHER_ANCHOR_LAYER_ID = 'atlas-weather-anchor-layer';
 const EMPTY_WEATHER_ANCHOR: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -381,6 +382,10 @@ interface MapSceneProps {
   traffic: VectorOverlayData | null;
   /** Measured road temperature and surface condition. */
   roadWeather: VectorOverlayData | null;
+  /** NPRA road-camera sites; the stills load only on a tap. */
+  roadCameras: VectorOverlayData | null;
+  /** Vegvesen's registered parking areas; a tap asks the backend for counts. */
+  parkingAreas: VectorOverlayData | null;
   /** Live public-transport vehicles in the current viewport. */
   transitVehicles: VectorOverlayData | null;
   /** The switched-on weather field: its frames, opacity and grid labels. */
@@ -483,6 +488,8 @@ export function MapScene({
   speedCameras,
   traffic,
   roadWeather,
+  roadCameras,
+  parkingAreas,
   transitVehicles,
   weather,
   weatherWarnings,
@@ -1605,6 +1612,68 @@ export function MapScene({
                 'text-ignore-placement': true,
               }}
               paint={{ 'text-color': '#ffffff', 'text-opacity': roadWeather.opacity }}
+            />
+          </GeoJSONSource>
+        ) : null}
+        {/* Registered parking areas: a blue "P", like the web's useParkingAreasLayer.
+            No local identify — the overlay is `identify: true`, so a tap goes to
+            the backend, which adds each area's counts. */}
+        {!inPip && parkingAreas ? (
+          <GeoJSONSource id="atlas-parking-areas" data={parkingAreas.data}>
+            <Layer
+              type="circle"
+              id="atlas-parking-areas-dot"
+              minzoom={12}
+              paint={{
+                'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 6, 16, 9],
+                'circle-color': '#2f62c8',
+                'circle-stroke-color': '#ffffff',
+                'circle-stroke-width': 1.5,
+                'circle-opacity': parkingAreas.opacity,
+                'circle-stroke-opacity': parkingAreas.opacity,
+              }}
+            />
+            <Layer
+              type="symbol"
+              id="atlas-parking-areas-p"
+              minzoom={12}
+              layout={{
+                'text-field': 'P',
+                'text-font': ['Noto Sans Bold'],
+                'text-size': ['interpolate', ['linear'], ['zoom'], 12, 9, 16, 13],
+                'text-allow-overlap': true,
+                'text-ignore-placement': true,
+              }}
+              paint={{ 'text-color': '#ffffff', 'text-opacity': parkingAreas.opacity }}
+            />
+          </GeoJSONSource>
+        ) : null}
+        {/* NPRA road cameras: a dark lens, grey when Vegvesen reports it out of
+            order — the same paint as the web's useRoadCamerasLayer. */}
+        {!inPip && roadCameras ? (
+          <GeoJSONSource id="atlas-road-cameras" data={roadCameras.data}>
+            <Layer
+              type="circle"
+              id="atlas-road-cameras-body"
+              minzoom={6}
+              paint={{
+                'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 11, 6.5, 16, 9],
+                'circle-color': ['case', ['==', ['get', 'available'], false], '#8a9099', '#1d3f63'],
+                'circle-stroke-color': '#ffffff',
+                'circle-stroke-width': 1.5,
+                'circle-opacity': roadCameras.opacity,
+                'circle-stroke-opacity': roadCameras.opacity,
+              }}
+            />
+            <Layer
+              type="circle"
+              id="atlas-road-cameras-lens"
+              minzoom={9}
+              paint={{
+                'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 1.5, 16, 3.5],
+                'circle-color': '#ffffff',
+                'circle-opacity': roadCameras.opacity,
+              }}
             />
           </GeoJSONSource>
         ) : null}

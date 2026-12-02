@@ -46,6 +46,7 @@ import {
   mapProfile,
   poiTilesUrl,
   HEIGHT_RESTRICTIONS_ID,
+  PARKING_AREAS_ID,
   PUBLIC_TOILETS_ID,
   resolveInaturOffer,
   SATELLITES_ID,
@@ -117,6 +118,7 @@ import { useLightning } from './src/layers/useLightning';
 import { useSatellites } from './src/layers/useSatellites';
 import { useSpeedCameras } from './src/layers/useSpeedCameras';
 import { useTraffic } from './src/layers/useTraffic';
+import { useRoadCameras } from './src/layers/useRoadCameras';
 import { useRoadWeather } from './src/layers/useRoadWeather';
 import { useWeatherLayers, useWeatherWarnings } from './src/layers/useWeatherLayers';
 import { useAvalancheDanger } from './src/layers/useAvalancheDanger';
@@ -676,6 +678,8 @@ function AppInner() {
   const speedCameras = useSpeedCameras(overlays, serverOrigin);
   const traffic = useTraffic(overlays, serverOrigin);
   const roadWeather = useRoadWeather(overlays, serverOrigin);
+  const roadCameras = useRoadCameras(overlays, serverOrigin);
+  const parkingAreas = useVectorOverlay(overlays, serverOrigin, PARKING_AREAS_ID);
   // Weather layers: a field's timeline, grid labels and the dock that appears
   // while one is on, plus MET's warnings — the same catalog rows as the web.
   const weatherLayers = useWeatherLayers(overlays, serverOrigin, camera.mapViewport);
@@ -1628,6 +1632,8 @@ function AppInner() {
         speedCameras={speedCameras}
         traffic={traffic}
         roadWeather={roadWeather}
+        roadCameras={roadCameras}
+        parkingAreas={parkingAreas}
         transitVehicles={transitVehicles}
         weather={weatherLayers}
         weatherWarnings={weatherWarnings}

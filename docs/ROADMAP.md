@@ -40,20 +40,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## B6. Drive — Vegvesen live layers
-
-*Why together:* two new Drive layers from Statens vegvesen, each a new backend proxy built on
-the shared upstream client (`backend/src/upstream.ts`), verified with the same layer-switcher checks. *Ships as:* backend + OTA.
-
-- [ ] **DATEX road-camera photos as a layer.** The existing DATEX credentials already reach the
-      CCTV publications that nothing uses yet (DATA-SOURCES.md → *Corridor travel times*): show
-      camera sites on the map, with the latest image on tap.
-
-- [ ] **Parking from Vegvesen's *parkeringsregisteret*** (open API, documented with Swagger).
-      Probe what it publishes and show parking facilities as a Drive layer.
-
----
-
 ## B7. Explore — buildings in 3D, the sun across the map
 
 *Why together:* both are Explore-profile rendering on the same map style and need the same

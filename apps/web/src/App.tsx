@@ -122,6 +122,8 @@ import { useExploreLayer } from './map/useExploreLayer.js';
 import { usePoiLayer } from './map/usePoiLayer.js';
 import { useSpeedCameraLayer } from './map/useSpeedCameraLayer.js';
 import { useTrafficLayer } from './map/useTrafficLayer.js';
+import { useParkingAreasLayer } from './map/useParkingAreasLayer.js';
+import { useRoadCamerasLayer } from './map/useRoadCamerasLayer.js';
 import { useRoadWeatherLayer } from './map/useRoadWeatherLayer.js';
 import {
   useWeatherGridViewport,
@@ -638,6 +640,8 @@ export function App() {
   useSpeedCameraLayer(map, overlays);
   useTrafficLayer(map, overlays);
   useRoadWeatherLayer(map, overlays);
+  useRoadCamerasLayer(map, overlays);
+  useParkingAreasLayer(map, overlays);
   useTransitVehicleLayer(map, overlays, mapViewport);
   useHuntingFieldsLayer(map, overlays);
   useIceObservationsLayer(map, overlays);

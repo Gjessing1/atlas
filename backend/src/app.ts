@@ -75,6 +75,7 @@ import {
   transitVehicleLayerMeta,
   type TransitApiOptions,
 } from './transit-api.js';
+import { registerParkingApi, type ParkingApiOptions } from './parking-api.js';
 import { registerTrafficApi, type TrafficApiOptions } from './traffic-api.js';
 import { registerVehicleApi, type VehicleApiOptions } from './vehicle-api.js';
 import { registerWeatherApi, type WeatherApiOptions } from './weather-api.js';
@@ -148,6 +149,7 @@ export interface AppOptions {
   trafficApi?: TrafficApiOptions;
   /** Test seams for the Vegvesen vehicle-register lookup (key: VEGVESEN_VEHICLE_API_KEY). */
   vehicleApi?: VehicleApiOptions;
+  parkingApi?: ParkingApiOptions;
   /** Test seams for the iNatur permit-boundary resolver. */
   inaturApi?: InaturApiOptions;
   /** Test seams for the public NVE Regobs ice-observation feed. */
@@ -724,6 +726,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   // vector overlay and as route-matched closure points. Credentials never
   // leave this one registered-egress backend.
   const traffic = registerTrafficApi(app, status, opts.trafficApi);
+  // Vegvesen's open parking register: a country-sized list for the map, and
+  // each area's counts fetched only when someone taps it.
+  const parkingAreas = registerParkingApi(app, { status, ...opts.parkingApi });
 
   // Map tiles, two ways:
   // - /api/tiles/<area>/{z}/{x}/{y}.pbf — merged endpoint the map style uses:
@@ -770,6 +775,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     extraMeta: [
       ...(nvdb?.hasCameraData ? [speedCameraLayerMeta()] : []),
       ...traffic.metas,
+      parkingAreas,
       transitVehicleLayerMeta(),
       iceObservationLayerMeta(),
       avalancheDangerLayerMeta(),

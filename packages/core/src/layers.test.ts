@@ -19,6 +19,8 @@ import {
   trafficIdentify,
   viewportFeaturesUrl,
   roadWeatherIdentify,
+  roadCamerasIdentify,
+  identifyCardImage,
   layerOptionSignature,
   MAP_PROFILES,
   normalizeLayerOptions,
@@ -466,6 +468,43 @@ describe('local overlay identify groups', () => {
         Measured: '08:05',
       },
     });
+  });
+
+  it('answers every camera at a shared site, with a picture only from a working one', () => {
+    const imageAt = new Date(2026, 11, 2, 9, 32).toISOString();
+    const site = { name: 'Aureosen', roadNumber: 'F64' };
+    const groups = roadCamerasIdentify('https://atlas.example', [
+      { ...site, id: '3001049_1', towards: 'Skaret', available: true, imageAt },
+      { ...site, id: '3001049_1', towards: 'Skaret', available: true, imageAt },
+      { ...site, id: '3001049_2', towards: 'Eikrem', available: false },
+      null,
+    ]);
+    expect(groups).toEqual([
+      {
+        title: 'Aureosen',
+        properties: { 'Looking towards': 'Skaret', Road: 'F64', 'Image from': '09:32' },
+        image: {
+          url: `https://atlas.example/api/overlay/road-cameras/images/3001049_1?v=${encodeURIComponent(imageAt)}`,
+          alt: 'Road camera at Aureosen, looking towards Skaret',
+        },
+      },
+      {
+        title: 'Aureosen',
+        properties: {
+          'Looking towards': 'Eikrem',
+          Road: 'F64',
+          Camera: 'Out of order — no current image',
+        },
+      },
+    ]);
+    // MapLibre Native may hand a boolean back as a string.
+    expect(roadCamerasIdentify('', [{ id: 'x_1', available: 'false' }])[0]).not.toHaveProperty(
+      'image',
+    );
+    const card = identifyCardImage(identifyCardGroups(groups));
+    expect(card).toMatchObject({ caption: 'Aureosen → Skaret' });
+    expect(card?.url).toContain('/images/3001049_1');
+    expect(identifyCardImage(identifyCardGroups([groups[1]!]))).toBeUndefined();
   });
 
   it('says a road sensor is unreliable instead of printing a contradicted reading', () => {
