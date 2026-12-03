@@ -3,6 +3,7 @@ import {
   burnPolyline,
   cellBounds,
   CELL_MAX_TILE_ZOOM,
+  CELL_PIXELS,
   CELL_ZOOM,
   type Cell,
   type Mask,
@@ -35,6 +36,7 @@ import {
 
 export {
   CELL_MAX_TILE_ZOOM,
+  CELL_PIXELS,
   CELL_ZOOM,
   cellAt,
   cellBounds,
@@ -46,8 +48,6 @@ export {
   type Cell,
 } from '@atlas/potential';
 
-/** Raster edge of a cell's own extent, in pixels. */
-export const CELL_PIXELS = 1024;
 /**
  * Extra pixels fetched and computed outside the cell on every side.
  *

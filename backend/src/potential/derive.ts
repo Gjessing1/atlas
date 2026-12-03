@@ -1,5 +1,7 @@
 import {
   createGrid,
+  SIGNAL_NODATA,
+  SIGNAL_PIXELS,
   renderRamp,
   STAND_DIRECTIONS,
   STAND_MAX_RANGE_M,
@@ -32,24 +34,10 @@ import { resolveTarget, type DeriveModel } from './models.js';
  * every layer re-derives, rather than serving new tiles built by old rules.
  */
 export const ENGINE_REV = 2;
-
-/**
- * Edge, in pixels, of the per-cell signal planes kept for the explain card.
- *
- * A quarter of the cell's own resolution — ~38 m per sample. The card answers
- * "why is this water good?", and a mean over the 38 m around the tap is both
- * cheaper to store and a *steadier* answer than one 9.6 m pixel, which can sit
- * on the edge of a drop-off band and report the wrong side of it. Storing the
- * full-resolution planes would multiply a cell's footprint by sixteen to make
- * the answer twitchier.
- */
-export const SIGNAL_PIXELS = 256;
+export { SIGNAL_PIXELS, readPlane, readSignal } from '@atlas/potential';
 
 /** Reserved plane name for the ranked surface itself. */
 const RANK_PLANE = 'rank';
-
-/** Sentinel for "no value here" in a quantised plane; 0..254 carry 0..1. */
-const SIGNAL_NODATA = 255;
 
 /**
  * A derived cell's manifest. **The shape is the wire contract** — the same type
@@ -125,36 +113,6 @@ export function quantisePlane(grid: Grid): Uint8Array {
     }
   }
   return out;
-}
-
-/** Read one sample out of a plane; NaN for nodata or an out-of-range index. */
-export function readSignal(planes: Buffer, planeIndex: number, sx: number, sy: number): number {
-  if (sx < 0 || sy < 0 || sx >= SIGNAL_PIXELS || sy >= SIGNAL_PIXELS) return Number.NaN;
-  const offset = planeIndex * SIGNAL_PIXELS * SIGNAL_PIXELS + sy * SIGNAL_PIXELS + sx;
-  const raw = planes[offset];
-  if (raw === undefined || raw === SIGNAL_NODATA) return Number.NaN;
-  return raw / (SIGNAL_NODATA - 1);
-}
-
-/**
- * Read a whole plane back as a grid — what "best spots in view" ranks over.
- *
- * The planes were stored to answer *why is this point good?* one sample at a
- * time; the shortlist asks *which points are good?* of all 65 536 at once, and
- * re-running the model to find out would be both slow and a second
- * implementation of the arithmetic that drew the pixels. `cellSizeM` is the
- * ground size of a **signal** sample (four derive pixels), so a separation
- * measured in metres means the same thing here as everywhere else.
- */
-export function readPlane(planes: Buffer, planeIndex: number, cellSizeM: number): Grid {
-  const grid = createGrid(SIGNAL_PIXELS, SIGNAL_PIXELS, cellSizeM);
-  const base = planeIndex * SIGNAL_PIXELS * SIGNAL_PIXELS;
-  for (let i = 0; i < SIGNAL_PIXELS * SIGNAL_PIXELS; i++) {
-    const raw = planes[base + i];
-    grid.data[i] =
-      raw === undefined || raw === SIGNAL_NODATA ? Number.NaN : raw / (SIGNAL_NODATA - 1);
-  }
-  return grid;
 }
 
 /** Read a cell's manifest, or null when it has not been derived at this revision. */

@@ -1,5 +1,12 @@
 import type { LngLatBbox } from '@atlas/core';
-import { HUNT_STAND_MIN_SEPARATION_M, thinSpots, type PotentialSpot } from '@atlas/potential';
+import {
+  explainSurfacePoint,
+  parsePotentialPolygons,
+  readShortlist,
+  SPOT_LIMIT,
+  standProtection,
+  type PotentialArea,
+} from '@atlas/potential';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import fastifyStatic from '@fastify/static';
@@ -11,27 +18,20 @@ import {
   cellAt,
   cellForTile,
   cellId,
+  cellRaster,
   cellsForBbox,
   inNorway,
   parseCellId,
   type Cell,
 } from './cells.js';
 import { readManifest, tilePath, type CellManifest } from './derive.js';
-import { explainSample, loadSignals, sampleIndexAt } from './explain.js';
+import { loadSignals, signalDescription } from './explain.js';
 import { repairVerdict } from './health.js';
-import type { PotentialContext } from './inputs.js';
+import { readStandProtection, type PotentialContext } from './inputs.js';
 import { DERIVE_MODELS, deriveModel, resolveTarget, type DeriveModel } from './models.js';
 import { DeriveQueue, type CellState } from './jobs.js';
 import { PotentialPackBuilder, PotentialPackError } from './packs.js';
-import {
-  assessHuntApproach,
-  cellCandidates,
-  describeCandidate,
-  spotsNote,
-  standCandidates,
-  walkAccess,
-  SPOT_LIMIT,
-} from './spots.js';
+import { assessHuntApproach, walkAccess } from './spots.js';
 
 /**
  * The derived-potential HTTP surface.
@@ -129,7 +129,26 @@ export async function registerPotentialApi(
   // "Keep this area offline" (E7). Server-side artifacts are temporary — the
   // copy that matters is the one on the device — so they are swept on a timer
   // as well as at startup.
-  const packs = new PotentialPackBuilder({ dataDir: opts.dataDir, models, now: opts.now });
+  const protectionReads = new Map<string, ReturnType<typeof readStandProtection>>();
+  const protectionFor = (cell: Cell) => {
+    const id = cellId(cell);
+    const current = protectionReads.get(id);
+    if (current) return current;
+    const pending = readStandProtection(ctx, cellRaster(cell))
+      .catch((err) => {
+        ctx.log.warn({ err, cell: id }, 'stand protection unavailable');
+        return null;
+      })
+      .finally(() => protectionReads.delete(id));
+    protectionReads.set(id, pending);
+    return pending;
+  };
+  const packs = new PotentialPackBuilder({
+    dataDir: opts.dataDir,
+    models,
+    now: opts.now,
+    protectionFor,
+  });
   await packs.init();
   const packSweep = setInterval(() => void packs.expireOld(), 60 * 60 * 1000);
   packSweep.unref();
@@ -138,7 +157,7 @@ export async function registerPotentialApi(
     root: packs.artifactsDir,
     prefix: '/potential-packs/',
     decorateReply: false,
-    // Content is immutable per id (the id is a digest of what is inside), but
+    // Each build gets an immutable download URL, but
     // the pack expires server-side, so this is a cache window rather than a
     // promise of permanence.
     maxAge: '1h',
@@ -312,34 +331,10 @@ export async function registerPotentialApi(
       return reply.code(404).send({ error: 'cell not derived', state });
     }
 
-    const { sx, sy } = sampleIndexAt(manifest, { lat, lng });
-
-    const shared = {
-      cell: manifest.cell,
-      layer: model.layer,
-      target,
-      vocabulary: model.vocabulary,
-      tier: manifest.tier,
-      // The gate's verdict travels with every answer: on a surface with no
-      // standout, "top 3 %" means nothing and the client must be able to say so.
-      standout: manifest.contrast.standout,
-      contrast: manifest.contrast.reason,
-      notes: manifest.notes,
-      inputs: manifest.inputs,
-    };
-
     const blob = await loadSignals(opts.dataDir, model, target, cell, manifest);
-    if (!blob) {
-      return reply.header('cache-control', 'no-cache').send({
-        ...shared,
-        score: null,
-        factors: [],
-        missing: [],
-        summary: manifest.contrast.reason,
-      });
-    }
-    const explanation = explainSample(model, target, manifest, blob, sx, sy);
-    return reply.header('cache-control', 'no-cache').send({ ...shared, ...explanation });
+    return reply
+      .header('cache-control', 'no-cache')
+      .send(explainSurfacePoint(manifest, blob, { lat, lng }, signalDescription(model, manifest)));
   });
 
   /**
@@ -348,68 +343,73 @@ export async function registerPotentialApi(
    * nothing derived answers `pending`, never a queue of fresh derives, because
    * panning with the list open would otherwise be a load generator.
    */
-  app.get<{
+  app.route<{
     Params: { layer: string; target: string };
     Querystring: { bbox?: string; limit?: string };
-  }>(
-    '/api/potential/:layer/:target/spots',
-    // Each answer can cost two router calls, so it is capped like /prepare.
-    { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
-    async (request, reply) => {
+    Body: { bbox?: unknown; limit?: unknown; areas?: unknown } | undefined;
+  }>({
+    method: ['GET', 'POST'],
+    url: '/api/potential/:layer/:target/spots',
+    config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
+    async handler(request, reply) {
       const model = byLayer(request.params.layer);
       if (!model) return reply.code(404).send({ error: 'unknown layer' });
-      const bbox = parseBbox(request.query.bbox?.split(','));
+      const bbox = parseBbox(request.body?.bbox ?? request.query.bbox?.split(','));
       if (!bbox) return reply.code(400).send({ error: 'invalid bbox' });
       const target = resolveTarget(model, request.params.target);
-      const requested = Number(request.query.limit);
+      const requested = Number(request.body?.limit ?? request.query.limit);
       const limit = Number.isInteger(requested)
         ? Math.max(1, Math.min(SPOT_LIMIT, requested))
         : SPOT_LIMIT;
+      const areas: PotentialArea[] = [];
+      if (request.body?.areas !== undefined) {
+        const input = request.body.areas;
+        if (!Array.isArray(input) || model.vocabulary !== 'hunt') {
+          return reply.code(400).send({ error: 'invalid stand planning areas' });
+        }
+        for (const area of input) {
+          const polygons = parsePotentialPolygons(area?.polygons);
+          if (!polygons || typeof area?.name !== 'string') {
+            return reply.code(400).send({ error: 'invalid stand planning area' });
+          }
+          areas.push({ name: area.name, polygons });
+        }
+      }
 
       const cells = cellsForBbox(bbox);
-      const manifests = await Promise.all(
-        cells.map(async (cell) => ({
-          cell,
-          manifest: await readManifest(opts.dataDir, model, target, cell),
-        })),
-      );
-      const derived = manifests.filter((entry) => entry.manifest !== null);
-      const flat = derived.filter((entry) => !entry.manifest!.contrast.standout).length;
-
-      // Candidates from every standout cell, then one geographic merge: cells
-      // are derived independently, so a lake straddling two of them offers the
-      // same bay twice until they are compared in metres.
-      const cellData = await Promise.all(
-        derived.map(async (entry) => {
-          const manifest = entry.manifest!;
-          const blob = await loadSignals(opts.dataDir, model, target, entry.cell, manifest);
-          if (!blob) return { manifest, blob: null, found: [] };
-          const found =
-            model.vocabulary === 'hunt'
-              ? standCandidates(manifest, blob, entry.cell, bbox, limit)
-              : cellCandidates(manifest, blob, entry.cell, bbox, limit);
-          return { manifest, blob, found };
-        }),
-      );
-      const candidates = cellData.flatMap(({ manifest, blob, found }) =>
-        blob ? found.map((candidate) => ({ candidate, manifest, blob })) : [],
-      );
-
-      const chosen = thinSpots(
-        candidates.map((c) => ({ ...c, position: c.candidate.position, rank: c.candidate.rank })),
-        {
-          limit,
-          ...(model.vocabulary === 'hunt' ? { minSeparationM: HUNT_STAND_MIN_SEPARATION_M } : {}),
-        },
-      );
-      const spots: PotentialSpot[] = chosen.map((c) =>
-        describeCandidate(c.candidate, c.manifest, c.blob, model, target),
-      );
-
-      const approachSurfaces = cellData.flatMap(({ manifest, blob }) =>
+      const surfaces = (
+        await Promise.all(
+          cells.map(async (cell) => {
+            const manifest = await readManifest(opts.dataDir, model, target, cell);
+            if (!manifest) return null;
+            const blob = await loadSignals(opts.dataDir, model, target, cell, manifest);
+            return { cell, manifest, blob, describeSignal: signalDescription(model, manifest) };
+          }),
+        )
+      ).filter((entry) => entry !== null);
+      const shortlist = readShortlist({
+        layer: model.layer,
+        target,
+        vocabulary: model.vocabulary,
+        bbox,
+        limit,
+        cells: cells.length,
+        surfaces,
+        areas,
+      });
+      const approachSurfaces = surfaces.flatMap(({ manifest, blob }) =>
         blob ? [{ manifest, blob }] : [],
       );
-
+      const { spots } = shortlist;
+      const protections =
+        model.vocabulary === 'hunt'
+          ? Promise.all(
+              spots.map(async (spot) => {
+                const cell = cellAt(spot.position.lat, spot.position.lng);
+                return standProtection(spot.position, await protectionFor(cell));
+              }),
+            )
+          : null;
       // Walk-in times last, and never fatal. Hunt stands also read the actual
       // route geometry against their persisted cover planes; an approximate
       // off-trail fallback is deliberately left unassessed.
@@ -432,32 +432,27 @@ export async function registerPotentialApi(
             },
           )
         : null;
-      const withAccess = spots.map((spot, i) => ({ ...spot, access: access?.[i] ?? null }));
-
-      const pending = cells.length - derived.length;
+      const protection = await protections;
       return reply.header('cache-control', 'no-cache').send({
-        layer: model.layer,
-        target,
-        vocabulary: model.vocabulary,
-        mode: model.vocabulary === 'hunt' ? 'stands' : 'habitat',
-        spots: withAccess,
-        pending,
-        flat,
+        ...shortlist,
+        spots: spots.map((spot, i) => ({
+          ...spot,
+          access: access?.[i] ?? null,
+          stand: spot.stand ? { ...spot.stand, protection: protection?.[i] ?? null } : null,
+        })),
         accessAvailable: access !== null,
         note:
-          model.vocabulary === 'hunt' && withAccess.length > 0
-            ? `Stand markers are ranked within this view; the heatmap remains ${model.targets.find((candidate) => candidate.value === target)?.label ?? target} habitat. White spokes are modelled visibility, and orange points toward paired habitat.`
-            : spotsNote({
-                spots: withAccess.length,
-                cells: cells.length,
-                pending,
-                flat,
-                derived: derived.length,
-                hunt: model.vocabulary === 'hunt',
-              }),
+          model.vocabulary === 'hunt' && spots.length > 0
+            ? [
+                shortlist.note,
+                `The heatmap shows ${model.targets.find((candidate) => candidate.value === target)?.label ?? target} habitat. White spokes show modelled visibility and orange points toward paired habitat.`,
+              ]
+                .filter(Boolean)
+                .join(' ')
+            : shortlist.note,
       });
     },
-  );
+  });
 
   /**
    * "Keep this area offline" (E7). Cheap — it zips tiles that already exist —

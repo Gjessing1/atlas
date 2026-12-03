@@ -57,8 +57,8 @@ export interface DestinationTarget {
   name: string;
   /** Secondary line, e.g. a tapped POI's category ("Cafe · Restaurant"). */
   detail?: string;
-  /** Connects a picked fishing spot to the shortlist it came from. */
-  fishingSpotId?: string;
+  /** Connects a picked ranked spot to the shortlist it came from. */
+  rankedSpotId?: string;
   /**
    * What kind of place this is, when a source said so — the category a Save keeps (see
    * `PlaceTarget.kind`). Not `detail`, which may be a search hit's location line.
@@ -144,8 +144,9 @@ export function DestinationCard({
   potential,
   potentialNote,
   potentialTarget,
-  fishingSpotPager,
+  rankedSpotPager,
   stand,
+  standPreview,
   onDirections,
   onSave,
   onEdit,
@@ -167,7 +168,7 @@ export function DestinationCard({
   potentialNote?: string;
   /** Display name of the surface's target, e.g. "Ørret". */
   potentialTarget?: string;
-  fishingSpotPager?: {
+  rankedSpotPager?: {
     spot: PotentialSpot;
     saved: boolean;
     onList: () => void;
@@ -181,6 +182,7 @@ export function DestinationCard({
    * nothing derived and no network.
    */
   stand?: PlaceStand | null;
+  standPreview?: boolean;
   /** Downloaded regions supply article text before the network is tried. */
   packs: LocalPack[];
   /** Open the route planner with this point as the destination. */
@@ -478,7 +480,7 @@ export function DestinationCard({
       peekHeight={
         (identify.length > 0 ? 380 : 218) +
         52 +
-        (fishingSpotPager ? 50 : 0) +
+        (rankedSpotPager ? 50 : 0) +
         (potentialNote ? 22 : 0) +
         // The header's own two optional lines. The address line is reserved
         // while its reverse lookup is still out: adding it when the answer
@@ -497,18 +499,22 @@ export function DestinationCard({
         (factsLead ? (facts.light ? 46 : 22) : 0) +
         // The explain block is several rows of reasoning; without its own
         // allowance it would push the actions off the peeked sheet.
-        (potential || fishingSpotPager ? 200 : 0)
+        (potential || rankedSpotPager ? 200 : 0)
       }
       bottomInset={bottomInset}
       testID="destination-sheet"
     >
       {renderHeader(false)}
-      {fishingSpotPager ? (
+      {rankedSpotPager ? (
         <View style={styles.spotPager}>
           {[
-            { id: 'list', label: 'All spots', onPress: fishingSpotPager.onList },
-            { id: 'previous', label: 'Previous', onPress: fishingSpotPager.onPrevious },
-            { id: 'next', label: 'Next', onPress: fishingSpotPager.onNext },
+            {
+              id: 'list',
+              label: rankedSpotPager.spot.stand ? 'All stands' : 'All spots',
+              onPress: rankedSpotPager.onList,
+            },
+            { id: 'previous', label: 'Previous', onPress: rankedSpotPager.onPrevious },
+            { id: 'next', label: 'Next', onPress: rankedSpotPager.onNext },
           ].map(({ id, label, onPress }) => (
             <Pressable
               key={id}
@@ -516,7 +522,7 @@ export function DestinationCard({
               disabled={!onPress}
               onPress={onPress}
               style={styles.spotPagerButton}
-              testID={`fishing-spot-${id}`}
+              testID={`${rankedSpotPager.spot.stand ? 'ranked-stand' : 'fishing-spot'}-${id}`}
             >
               <Text style={[styles.spotPagerText, !onPress && styles.spotPagerDisabled]}>
                 {label}
@@ -525,8 +531,11 @@ export function DestinationCard({
           ))}
         </View>
       ) : null}
-      {potentialNote || fishingSpotPager?.saved ? (
-        <Text style={styles.detail}>{potentialNote ?? 'Saved fishing spot'}</Text>
+      {potentialNote || rankedSpotPager?.saved ? (
+        <Text style={styles.detail}>
+          {potentialNote ??
+            (rankedSpotPager?.spot.stand ? 'Saved stand shortlist' : 'Saved fishing spot')}
+        </Text>
       ) : null}
       {actions}
       {/* Ordered by kind, not by category: one rule in `@atlas/core` decides
@@ -548,14 +557,16 @@ export function DestinationCard({
 
       {/* Above the surface's own reading when this pin *is* a stand: the ground
         is context, but which way to face is what the user came back for. */}
-      {stand ? <StandBlock stand={stand} /> : null}
+      {stand ? (
+        <StandBlock stand={stand} at={target} origin={origin} preview={standPreview} />
+      ) : null}
 
       {/* Why the derived surface reads this spot the way it does. Above the
         overlays' own answers: the user tapped the water they were looking at. */}
-      {potential ? (
+      {potential && !rankedSpotPager?.spot.stand ? (
         <PotentialExplainCard data={potential} targetLabel={potentialTarget} />
-      ) : fishingSpotPager ? (
-        <PotentialExplainCard spot={fishingSpotPager.spot} targetLabel={potentialTarget} />
+      ) : rankedSpotPager ? (
+        <PotentialExplainCard spot={rankedSpotPager.spot} targetLabel={potentialTarget} />
       ) : null}
 
       {identify.length > 0 ? (

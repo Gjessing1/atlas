@@ -61,6 +61,8 @@ export interface RegionPackLayerFile extends RegionPackFile {
    * `potential` only; an `imagery` archive is cut to the pack bbox.
    */
   cells?: string[];
+  /** Version of the optional score and explanation files inside a potential archive. */
+  offlineResults?: 1;
 }
 
 /**

@@ -175,7 +175,7 @@ describe('useBestSpots', () => {
     expect(result.current.note).toMatch(/No standout water/);
   });
 
-  it('keeps both stand and paired habitat inside a visible saved permit area', async () => {
+  it('sends the visible permit polygon for ranking before the shortlist is returned', async () => {
     const stand = (id: string, aimLng: number) =>
       spot({
         id,
@@ -194,7 +194,8 @@ describe('useBestSpots', () => {
         target: 'radyr',
         vocabulary: 'hunt',
         mode: 'stands',
-        spots: [stand('inside', 10.43), stand('aim-outside', 10.46)],
+        spots: [stand('inside', 10.43)],
+        note: 'Ranked inside saved areas: Delområde Sleikebekk.',
       }),
     });
     const area = {
@@ -221,6 +222,14 @@ describe('useBestSpots', () => {
     });
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.spots.map((candidate) => candidate.id)).toEqual(['inside']);
+    const request = fetchMock.mock.calls.find(([url]) => String(url).includes('/spots'));
+    expect(request?.[1]?.method).toBe('POST');
+    expect(JSON.parse(String(request?.[1]?.body)).areas).toEqual([
+      {
+        name: area.name,
+        polygons: area.polygons,
+      },
+    ]);
     expect(result.current.note).toContain('Delområde Sleikebekk');
     expect(result.current.huntPhase?.phase).toBe('pre-rut');
   });

@@ -259,3 +259,27 @@ export {
   type HuntInputs,
   type HuntSurface,
 } from './models/hunt.js';
+
+export {
+  CELL_PIXELS,
+  SIGNAL_NODATA,
+  SIGNAL_PIXELS,
+  explainSurfacePoint,
+  sampleCentre,
+  sampleIndexAt,
+  readPlane,
+  readSignal,
+  readShortlist,
+  standProtection,
+  type ProtectedPotentialArea,
+  type PackedPotentialCell,
+  type DescribeSignal,
+  type SurfaceRead,
+} from './readSurface.js';
+export {
+  parsePotentialPolygons,
+  pointInBbox,
+  polygonContains,
+  type PotentialArea,
+  type PotentialPolygons,
+} from './areas.js';

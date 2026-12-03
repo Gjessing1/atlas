@@ -46,38 +46,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## B8. Fish & Hunt in the field — stands that work offline (N5)
-
-*Why together:* E7 and E8 are the same shortlist, stand selection and place card; finishing
-them together avoids reworking that surface twice. *Ships as:* OTA.
-
-The Norway-only ranked surfaces and their visible reasoning are specified in
-[FISH-HUNT-ENGINE.md](./FISH-HUNT-ENGINE.md); measured source facts are in
-[DATA-SOURCES.md](./DATA-SOURCES.md).
-
-- [~] **E7 — Make Fish & Hunt discovery work offline and across zooms, or say plainly why not.**
-      On Android, kept areas and derived cells render from disk. Preparation and the shortlist
-      explain when they need a connection. Recent fishing lists and opened explanations are
-      available offline, and fishing cards can page through the original list. Remaining:
-
-      - Include fishing results in area downloads so a viewport or point can be opened for the
-        first time offline.
-      - Give stand explanations and ranked stands an offline representation, and retain and page
-        through the original shortlist when a stand is selected.
-
-- [~] **E8 — Finish stand planning as a hunter-side surface.** Habitat answers where an animal may
-      be; stand planning pairs that habitat with a reachable vantage, visibility bearings, canopy,
-      wind and an approach route. The first field-ready and quiet-approach slices are shipped.
-      Remaining:
-
-      - Rank directly inside complex saved-area polygons instead of ranking a bounding box and
-        filtering afterwards.
-      - Run the protected-area polygon check for each proposed stand.
-      - Validate the eight-bearing canopy approximation against field or orthophoto observations.
-      - Put the full stand reasoning and current wind verdict on the selected place card.
-
----
-
 ## B9. Fish & Hunt by the lake (N2, N5)
 
 *Why together:* both start from a tapped lake — its depth soundings and its ranked shore — and
@@ -93,6 +61,17 @@ share the lake-register lookup. *Ships as:* backend + OTA (slow tests run: poten
 - [ ] **Answer fishing potential per lake, not per framed area.** Keep all lakes visible, but let
       a tapped waterbody define the polygon whose shore spots are ranked and highlighted. Name
       the selected lake and retain the framed-view list as an “anything nearby” fallback.
+
+---
+
+## Fish & Hunt — field validation of stand visibility (N5)
+
+*Ships as:* field validation first. Any model correction can ship with the next potential-model release.
+
+- [ ] Compare the eight-bearing canopy approximation with independent field observations or
+      orthophotos. Include open ground, forest edges and narrow gaps, and record false-open
+      results separately from false-closed results. Orthophotos can verify canopy footprint;
+      ground-level observations are needed to verify sight lines through the canopy.
 
 ---
 

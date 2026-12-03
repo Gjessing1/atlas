@@ -40,6 +40,7 @@ import {
   CELL_ZOOM,
   fishSpecies,
   potentialSpotsUrl,
+  type PotentialArea,
   quarry,
   SPOT_LIMIT,
   type PotentialSpot,
@@ -196,36 +197,6 @@ function intersects(a: LngLatBbox, b: LngLatBbox): boolean {
   return a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 }
 
-function inRing(
-  position: { lat: number; lng: number },
-  ring: readonly (readonly [number, number])[],
-): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i]!;
-    const [xj, yj] = ring[j]!;
-    if (
-      yi > position.lat !== yj > position.lat &&
-      position.lng < ((xj - xi) * (position.lat - yi)) / (yj - yi) + xi
-    ) {
-      inside = !inside;
-    }
-  }
-  return inside;
-}
-
-/** Exterior ring contains the point and no hole removes it. */
-function inArea(position: { lat: number; lng: number }, area: PlanningArea): boolean {
-  return area.polygons.some((polygon) => {
-    const exterior = polygon[0];
-    return Boolean(
-      exterior &&
-      inRing(position, exterior) &&
-      !polygon.slice(1).some((hole) => inRing(position, hole)),
-    );
-  });
-}
-
 export function useBestSpots(
   origin: string,
   selection: PotentialTargetSelection | null,
@@ -262,15 +233,19 @@ export function useBestSpots(
   const bbox = view?.bbox;
   const zoom = view?.zoom ?? 0;
   const timeoutMs = opts.connection?.timeoutMs;
-  const cache = vocabulary === 'fishing' ? opts.cache : undefined;
+  const cache = opts.cache;
   const active = opts.enabled && layer !== null && bbox !== undefined && zoom >= CELL_ZOOM;
-  const relevantAreas = bbox
-    ? (opts.areas ?? []).filter((area) => intersects(area.bbox, bbox))
-    : [];
-  const areasKey = relevantAreas.map((area) => `${area.id}:${area.bbox.join(',')}`).join('|');
+  const relevantAreas =
+    bbox && vocabulary === 'hunt'
+      ? (opts.areas ?? []).filter((area) => intersects(area.bbox, bbox))
+      : [];
+  const areas = relevantAreas.map(({ name, polygons }) => ({ name, polygons }));
+  const areaRequest = areas.length ? JSON.stringify(areas) : '';
   // Everything the request is made of, so the effect below can depend on the
   // *request* rather than on a bbox array that is new on every render.
-  const frame = active ? `${origin}/${layer}/${target}/${limit}/${viewKey(bbox)}/${areasKey}` : '';
+  const frame = active
+    ? `${origin}/${layer}/${target}/${limit}/${viewKey(bbox)}/${areaRequest}`
+    : '';
   const key = frame ? `${frame}/${opts.readyKey ?? ''}/${nonce}` : '';
   const current = answer?.view === frame ? answer : null;
   const response = current?.data;
@@ -290,7 +265,7 @@ export function useBestSpots(
     if (!active || !layer || !bbox) return;
     let cancelled = false;
     let live = false;
-    const query = { origin, layer, target, bbox, limit };
+    const query = { origin, layer, target, bbox, limit, ...(areas.length ? { areas } : {}) };
     const update = (data: PotentialSpotsResponse, saved: boolean) => {
       if (!cancelled) setAnswer({ view: frame, data, saved });
     };
@@ -311,44 +286,24 @@ export function useBestSpots(
       void (async () => {
         let connected = false;
         try {
-          const res = await fetch(
-            potentialSpotsUrl(origin, layer, target, bbox, limit),
-            timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : undefined,
-          );
+          const signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
+          const url = potentialSpotsUrl(origin, layer, target, bbox, limit);
+          const res = areas.length
+            ? await fetch(url, {
+                method: 'POST',
+                signal,
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ bbox, limit, areas }),
+              })
+            : await fetch(url, signal ? { signal } : undefined);
           connected = true;
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const received = (await res.json()) as PotentialSpotsResponse;
           if (cancelled) return;
           live = true;
-          if (received.mode === 'stands' && relevantAreas.length > 0) {
-            const clipped = received.spots.filter(
-              (spot) =>
-                spot.stand &&
-                relevantAreas.some(
-                  (area) => inArea(spot.position, area) && inArea(spot.stand!.aim.position, area),
-                ),
-            );
-            const names = relevantAreas.map((area) => area.name).join(', ');
-            update(
-              {
-                ...received,
-                spots: clipped,
-                note:
-                  clipped.length > 0
-                    ? `Clipped to saved area: ${names}. ${received.note ?? ''}`.trim()
-                    : `No paired stand falls fully inside the visible saved area: ${names}.`,
-              },
-              false,
-            );
-          } else {
-            update(received, false);
-            if (
-              received.vocabulary === 'fishing' &&
-              received.mode === 'habitat' &&
-              received.pending === 0
-            ) {
-              void cache?.write(query, received).catch(() => undefined);
-            }
+          update(received, false);
+          if (received.pending === 0) {
+            void cache?.write(query, received).catch(() => undefined);
           }
           setFailed(false);
         } catch {
@@ -423,16 +378,19 @@ export function useBestSpots(
       window,
       huntPhase,
       windowNote: saved
-        ? 'Connect for current fishing conditions.'
+        ? `Connect for current ${vocabulary === 'hunt' ? 'wind' : 'fishing conditions'}.`
         : forecast && !window
           ? vocabulary === 'hunt'
             ? 'No standout window left today.'
             : 'No standout bite window left today.'
           : null,
       note: saved
-        ? response?.spots.length
-          ? 'Saved fishing spots · connect to refresh.'
-          : 'No saved fishing spots in view. Connect to rank this area.'
+        ? [
+            `Saved ${vocabulary === 'hunt' ? 'stands' : 'fishing spots'} · connect to refresh.`,
+            response?.note,
+          ]
+            .filter(Boolean)
+            .join(' ')
         : (response?.note ?? null),
       pending: response?.pending ?? 0,
       accessAvailable: response?.accessAvailable ?? false,
@@ -475,6 +433,7 @@ export interface PotentialSpotsQuery extends PotentialTargetSelection {
   readonly origin: string;
   readonly bbox: LngLatBbox;
   readonly limit: number;
+  readonly areas?: readonly PotentialArea[];
 }
 
 /**

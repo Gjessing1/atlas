@@ -45,6 +45,7 @@ import {
   usePinLabels,
   useTransitPreferences,
   useBestSpots,
+  type BestSpotsState,
   useStandBoard,
   type StandBoardRow,
   useNavProfileReturn,
@@ -603,29 +604,53 @@ export function App() {
       : null,
   });
   const planningAreas = usePlanningAreas(userData.tracks, userData.getTrackData);
+  const [standReview, setStandReview] = useState<{
+    target: PlaceTarget;
+    state: BestSpotsState;
+    index: number;
+    layer: string;
+    quarry: string;
+  } | null>(null);
+  const review =
+    standReview &&
+    standReview.target === target &&
+    standReview.layer === layers.derived?.layer &&
+    standReview.quarry === layers.derived.target
+      ? standReview
+      : null;
   const bestSpots = useBestSpots('', layers.derived, mapViewport, {
-    enabled: spotsOpen,
+    enabled: spotsOpen && !review,
     readyKey: potential.readyKey,
     vocabulary: layers.derived?.meta.derived?.vocabulary,
     areas: planningAreas,
   });
-  // Picking a spot — from the list or from its marker — opens the *same* card a
-  // tap on the water opens, so the reasoning, the elevation, the weather and
-  // Save are the ones the user already knows. The number is carried in the
-  // title so the card and the list agree about which spot this is.
+  const rankedState = review?.state ?? bestSpots;
+  const rankedSpots = rankedState.spots;
   const onPickSpot = useCallback(
     (spot: PotentialSpot) => {
-      const index = bestSpots.spots.findIndex((candidate) => candidate.id === spot.id);
-      setPin(null);
-      setTarget({
+      const index = rankedSpots.findIndex((candidate) => candidate.id === spot.id);
+      const picked: PlaceTarget = {
         source: 'poi',
         position: spot.position,
         name: `${spot.stand ? 'Stand' : 'Spot'} ${index + 1}`,
         category: spot.stand ? spot.reason : spot.bandLabel,
-      });
+      };
+      setStandReview(
+        spot.stand && layers.derived && index >= 0
+          ? {
+              target: picked,
+              state: rankedState,
+              index,
+              layer: layers.derived.layer,
+              quarry: layers.derived.target,
+            }
+          : null,
+      );
+      setPin(null);
+      setTarget(picked);
       map?.easeTo({ center: [spot.position.lng, spot.position.lat], duration: 500 });
     },
-    [bestSpots.spots, map],
+    [rankedSpots, rankedState, layers.derived, map],
   );
   // A board row opens the *saved place*, not a copy of it: the card at those
   // coordinates is the one carrying the stand block, the rose and the notes.
@@ -637,7 +662,7 @@ export function App() {
     },
     [map],
   );
-  useSpotLayer(map, bestSpots.spots, onPickSpot, blockPassiveClicksRef);
+  useSpotLayer(map, spotsOpen ? rankedSpots : [], onPickSpot, blockPassiveClicksRef);
   // The drive profile's signature overlay: ATK speed cameras as map features.
   useSpeedCameraLayer(map, overlays);
   useTrafficLayer(map, overlays);
@@ -1318,6 +1343,14 @@ export function App() {
 
   const onSaveTarget = useCallback(() => {
     if (!target) return;
+    if (review) {
+      void savePlace(
+        spotPlaceDraft(review.state.spots[review.index]!, review.index, {
+          targetLabel: potentialTargetLabel,
+        }),
+      );
+      return;
+    }
     const name = placeTargetTitle(target);
     // A bare pin has no name to save — `placeTargetTitle` falls back to its
     // coordinates, which is not what the user would have called it. Saving is
@@ -1338,7 +1371,7 @@ export function App() {
     });
     // No sidebar pop-open: the button flipping to "Edit" is the confirmation,
     // and the sidebar would slide in over the card the user is still reading.
-  }, [target, savePlace]);
+  }, [target, savePlace, review, potentialTargetLabel]);
 
   // A spot saved from the shortlist keeps its reasoning in the notes: the pin
   // syncs and comes along offline, where the surface that produced it will not.
@@ -1627,7 +1660,7 @@ export function App() {
             )}
           {layers.derived && spotsOpen && (
             <SpotsPanel
-              state={bestSpots}
+              state={rankedState}
               targetLabel={potentialTargetLabel}
               saveEnabled={userData.status === 'ready'}
               onPick={onPickSpot}
@@ -1812,6 +1845,21 @@ export function App() {
         <PlaceCard
           target={target}
           potential={potentialExplain.data}
+          standReview={
+            review
+              ? {
+                  spot: review.state.spots[review.index]!,
+                  onPrevious:
+                    review.index > 0
+                      ? () => onPickSpot(review.state.spots[review.index - 1]!)
+                      : undefined,
+                  onNext:
+                    review.index + 1 < review.state.spots.length
+                      ? () => onPickSpot(review.state.spots[review.index + 1]!)
+                      : undefined,
+                }
+              : undefined
+          }
           potentialTarget={potentialTargetLabel}
           saved={savedAtTarget}
           saveEnabled={userData.status === 'ready'}

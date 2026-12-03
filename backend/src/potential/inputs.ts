@@ -1,5 +1,11 @@
 import { bboxToUtm33, utm33ToWgs84, type LngLatBbox } from '@atlas/core';
-import { createGrid, type Grid, type PotentialInputRecord } from '@atlas/potential';
+import {
+  createGrid,
+  parsePotentialPolygons,
+  type Grid,
+  type PotentialInputRecord,
+  type ProtectedPotentialArea,
+} from '@atlas/potential';
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -331,14 +337,7 @@ export interface WildlifeArea {
  * Scoring it down would invent a rule; scoring it normally without saying so
  * would hide one.
  */
-export interface ProtectedArea {
-  readonly name: string | null;
-  /** `verneform` — Naturreservat, Nasjonalpark, Landskapsvernomraade … */
-  readonly kind: string | null;
-  /** Lovdata link to the verneforskrift that actually governs it. */
-  readonly regulationUrl: string | null;
-  readonly rings: readonly (readonly (readonly [number, number])[])[];
-}
+export type ProtectedArea = ProtectedPotentialArea;
 
 /**
  * The regional harvest prior: which kommune this cell is in, and how much game
@@ -500,7 +499,7 @@ async function arcgisFeatures(
   layerUrl: string,
   bounds: LngLatBbox,
   outFields: string,
-  opts: { simplifyDeg?: number } = {},
+  opts: { simplifyDeg?: number; timeoutMs?: number } = {},
 ): Promise<GeoJsonFeature[]> {
   const [xmin, ymin, xmax, ymax] = bboxToUtm33(bounds);
   const envelope = JSON.stringify({
@@ -527,7 +526,7 @@ async function arcgisFeatures(
     p.set('f', 'geojson');
     const res = await ctx.fetchImpl(url, {
       headers: { 'User-Agent': ctx.userAgent },
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body = (await res.json()) as {
@@ -811,17 +810,34 @@ async function loadProtectedAreas(
     `${MILJO_REST}/vern/MapServer/0/query`,
     bounds,
     'navn,verneform,verneforskrift',
-    { simplifyDeg: CATCHMENT_SIMPLIFY_DEG },
+    { simplifyDeg: 0, timeoutMs: 3500 },
   );
-  return features.map((f) => {
-    const p = f.properties ?? {};
+  return features.map((feature) => {
+    const { geometry, properties = {} } = feature;
+    const polygons = parsePotentialPolygons(
+      geometry?.type === 'Polygon'
+        ? [geometry.coordinates]
+        : geometry?.type === 'MultiPolygon'
+          ? geometry.coordinates
+          : null,
+    );
+    if (!polygons) throw new Error('protected-area geometry unavailable');
+    const regulationUrl = str(properties?.['verneforskrift']);
     return {
-      name: str(p['navn']) ?? str(p['offisieltNavn']),
-      kind: str(p['verneform']),
-      regulationUrl: str(p['verneforskrift']),
-      rings: coordinateGroups(f.geometry),
+      name: str(properties?.['navn']) ?? str(properties?.['offisieltNavn']),
+      kind: str(properties?.['verneform']),
+      regulationUrl: regulationUrl && /^https?:\/\//i.test(regulationUrl) ? regulationUrl : null,
+      polygons,
     };
   });
+}
+
+export async function readStandProtection(
+  ctx: PotentialContext,
+  raster: CellRaster,
+): Promise<ProtectedArea[] | null> {
+  const { protectedAreas, records } = await gatherInputs(raster, { protectedAreas: true }, ctx);
+  return records.find(({ id }) => id === 'protectedAreas')?.ok ? [...protectedAreas] : null;
 }
 
 // ---- positive species presence -------------------------------------------
@@ -1702,6 +1718,7 @@ export async function gatherInputs(
         },
         (value) => `${value.length} protected areas`,
         [],
+        'protectedAreas-v2',
       )
     : [];
 

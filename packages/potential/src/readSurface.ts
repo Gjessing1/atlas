@@ -1,0 +1,524 @@
+import { destinationPoint, type LatLng, type LngLatBbox, type StandProtection } from '@atlas/core';
+import {
+  cellId,
+  type Cell,
+  type PotentialCellManifest,
+  type PotentialExplainResponse,
+  type PotentialSpot,
+  type PotentialSpotsResponse,
+  type PotentialStandPlan,
+} from './api.js';
+import {
+  pointInBbox,
+  polygonContains,
+  type PotentialArea,
+  type PotentialPolygons,
+} from './areas.js';
+import { explainPoint, type PotentialExplanation } from './explain.js';
+import { createGrid, localMaxima, percentileRank, type CombineTerm, type Grid } from './raster.js';
+import {
+  HUNT_STAND_MIN_SEPARATION_M,
+  SPOT_MIN_RANK,
+  SPOT_MIN_SEPARATION_M,
+  thinSpots,
+} from './spots.js';
+import { decodeStandVantage } from './stands.js';
+import { bandForRank, BAND_LABELS } from './surface.js';
+
+/** Surface samples are quantized once by the server and read by both clients. */
+export type DescribeSignal = (key: string, value: number) => string | undefined;
+
+/**
+ * Edge, in pixels, of the per-cell signal planes kept for the explain card.
+ *
+ * A quarter of the cell's own resolution — ~38 m per sample. The card answers
+ * "why is this water good?", and a mean over the 38 m around the tap is both
+ * cheaper to store and a *steadier* answer than one 9.6 m pixel, which can sit
+ * on the edge of a drop-off band and report the wrong side of it. Storing the
+ * full-resolution planes would multiply a cell's footprint by sixteen to make
+ * the answer twitchier.
+ */
+export const SIGNAL_PIXELS = 256;
+
+export const CELL_PIXELS = 1024;
+export const SIGNAL_NODATA = 255;
+
+/** Read one sample out of a plane; NaN for nodata or an out-of-range index. */
+export function readSignal(planes: Uint8Array, planeIndex: number, sx: number, sy: number): number {
+  if (sx < 0 || sy < 0 || sx >= SIGNAL_PIXELS || sy >= SIGNAL_PIXELS) return Number.NaN;
+  const offset = planeIndex * SIGNAL_PIXELS * SIGNAL_PIXELS + sy * SIGNAL_PIXELS + sx;
+  const raw = planes[offset];
+  if (raw === undefined || raw === SIGNAL_NODATA) return Number.NaN;
+  return raw / (SIGNAL_NODATA - 1);
+}
+
+/**
+ * Read a whole plane back as a grid — what "best spots in view" ranks over.
+ *
+ * The planes were stored to answer *why is this point good?* one sample at a
+ * time; the shortlist asks *which points are good?* of all 65 536 at once, and
+ * re-running the model to find out would be both slow and a second
+ * implementation of the arithmetic that drew the pixels. `cellSizeM` is the
+ * ground size of a **signal** sample (four derive pixels), so a separation
+ * measured in metres means the same thing here as everywhere else.
+ */
+export function readPlane(planes: Uint8Array, planeIndex: number, cellSizeM: number): Grid {
+  const grid = createGrid(SIGNAL_PIXELS, SIGNAL_PIXELS, cellSizeM);
+  const base = planeIndex * SIGNAL_PIXELS * SIGNAL_PIXELS;
+  for (let i = 0; i < SIGNAL_PIXELS * SIGNAL_PIXELS; i++) {
+    const raw = planes[base + i];
+    grid.data[i] =
+      raw === undefined || raw === SIGNAL_NODATA ? Number.NaN : raw / (SIGNAL_NODATA - 1);
+  }
+  return grid;
+}
+
+/** Which signal sample covers a coordinate. Values outside 0..pixels are off-cell. */
+export function sampleIndexAt(
+  manifest: PotentialCellManifest,
+  at: LatLng,
+): { readonly sx: number; readonly sy: number } {
+  const [west, south, east, north] = manifest.bounds;
+  const pixels = manifest.signals?.pixels ?? SIGNAL_PIXELS;
+  return {
+    sx: Math.floor(((at.lng - west) / (east - west)) * pixels),
+    sy: Math.floor(((north - at.lat) / (north - south)) * pixels),
+  };
+}
+
+/**
+ * The centre of a signal sample, in WGS84.
+ *
+ * The *centre*, not the corner: a spot marker sits where the map draws the
+ * hottest pixel, and half a sample (~19 m) of systematic offset toward the
+ * north-west would be visible on a shoreline at z13.
+ */
+export function sampleCentre(manifest: PotentialCellManifest, sx: number, sy: number): LatLng {
+  const [west, south, east, north] = manifest.bounds;
+  const pixels = manifest.signals?.pixels ?? SIGNAL_PIXELS;
+  return {
+    lng: west + ((sx + 0.5) / pixels) * (east - west),
+    lat: north - ((sy + 0.5) / pixels) * (north - south),
+  };
+}
+
+/**
+ * Explain one signal sample, in the weather card's factor shape.
+ *
+ * A 1×1 grid per term so `explainPoint` — the same function the golden tests
+ * drive — does the weighting, the renormalisation over present factors and the
+ * wording. The `describe` closure cannot be persisted, so each term's sentence
+ * is re-derived from its key and value; `derivedAt` is passed because a seasonal
+ * band shifts, and the card must describe the surface that was *built*.
+ */
+export function explainSample(
+  manifest: PotentialCellManifest,
+  blob: Uint8Array,
+  sx: number,
+  sy: number,
+  describeSignal?: DescribeSignal,
+): PotentialExplanation {
+  const one = (value: number): Grid => ({
+    width: 1,
+    height: 1,
+    cellSizeM: manifest.cellSizeM,
+    data: Float32Array.of(value),
+  });
+  const terms: CombineTerm[] = (manifest.signals?.terms ?? []).map((term, i) => ({
+    key: term.key,
+    label: term.label,
+    weight: term.weight,
+    // Plane 0 is the rank, so the terms start at 1.
+    grid: one(readSignal(blob, i + 1, sx, sy)),
+    ...(term.exclusive ? { exclusive: true } : {}),
+    describe: (value) =>
+      describeSignal?.(term.key, value) ?? `${term.label}: ${Math.round(value * 100)} %`,
+  }));
+  return explainPoint(terms, 0, 0, {
+    rank: one(readSignal(blob, 0, sx, sy)),
+    vocabulary: manifest.vocabulary,
+  });
+}
+
+/** A tap and its cell context, read from the same planes as the map and shortlist. */
+export function explainSurfacePoint(
+  manifest: PotentialCellManifest,
+  blob: Uint8Array | null,
+  at: LatLng,
+  describeSignal?: DescribeSignal,
+): PotentialExplainResponse {
+  const { sx, sy } = sampleIndexAt(manifest, at);
+  const explanation = blob
+    ? explainSample(manifest, blob, sx, sy, describeSignal)
+    : {
+        score: Number.NaN,
+        band: null,
+        bandLabel: null,
+        factors: [],
+        missing: [],
+        summary: manifest.contrast.reason,
+      };
+  return {
+    ...explanation,
+    cell: manifest.cell,
+    layer: manifest.layer,
+    target: manifest.target,
+    vocabulary: manifest.vocabulary,
+    tier: manifest.tier,
+    standout: manifest.contrast.standout,
+    contrast: manifest.contrast.reason,
+    notes: manifest.notes,
+    inputs: manifest.inputs,
+  };
+}
+
+/** A candidate before the merge — a maximum of one cell's rank plane. */
+interface Candidate {
+  readonly position: LatLng;
+  /** Rank inside the requested view — the shortlist's actual question. */
+  readonly rank: number;
+  /** Rank inside the full ~78 km² derive cell — what the heatmap colours mean. */
+  readonly cellRank: number;
+  readonly cell: Cell;
+  readonly sx: number;
+  readonly sy: number;
+  readonly stand: PotentialStandPlan | null;
+}
+
+/**
+ * Restrict a plane before finding or ranking maxima.
+ *
+ * This order is the Sleikebekk fix: spending the eight-candidate limit on the
+ * whole 78 km² cell and filtering afterwards returned zero points in a 7.7 km²
+ * permit area. A rank plane is monotonic with the raw score, so ranking its
+ * clipped values again gives the honest order inside the requested area.
+ */
+function rankInsideView(
+  grid: ReturnType<typeof readPlane>,
+  manifest: PotentialCellManifest,
+  bbox: LngLatBbox,
+) {
+  const clipped = createGrid(grid.width, grid.height, grid.cellSizeM);
+  for (let y = 0; y < grid.height; y++) {
+    for (let x = 0; x < grid.width; x++) {
+      if (pointInBbox(sampleCentre(manifest, x, y), bbox)) {
+        clipped.data[y * grid.width + x] = grid.data[y * grid.width + x]!;
+      }
+    }
+  }
+  return percentileRank(clipped);
+}
+
+/**
+ * The maxima of one derived cell, already filtered to the viewport.
+ *
+ * The cell's own contrast verdict is binding and is *not* recomputed here: the
+ * gate (D5) judges the raw score, and a percentile plane has been flattened by
+ * construction — every cell has a top 5 %, including a featureless pond. Asking
+ * the rank plane whether it has structure would therefore always say yes, which
+ * is precisely the failure the gate exists to prevent.
+ */
+function cellCandidates(
+  manifest: PotentialCellManifest,
+  blob: Uint8Array,
+  cell: Cell,
+  bbox: LngLatBbox,
+  limit: number,
+): Candidate[] {
+  if (!manifest.contrast.standout || !manifest.signals) return [];
+  const pixels = manifest.signals.pixels;
+  // A signal sample covers several derive pixels; separation in metres is what
+  // makes it comparable with the cross-cell merge below.
+  const sampleSizeM = (manifest.cellSizeM * CELL_PIXELS) / pixels;
+  const cellRank = readPlane(blob, 0, sampleSizeM);
+  const rank = rankInsideView(cellRank, manifest, bbox);
+  return localMaxima(rank, {
+    minSeparationCells: Math.max(1, SPOT_MIN_SEPARATION_M / sampleSizeM),
+    minValue: SPOT_MIN_RANK,
+    limit,
+  }).map((max) => ({
+    position: sampleCentre(manifest, max.x, max.y),
+    rank: max.value,
+    cellRank: cellRank.data[max.y * cellRank.width + max.x]!,
+    cell,
+    sx: max.x,
+    sy: max.y,
+    stand: null,
+  }));
+}
+
+function planeIndex(manifest: PotentialCellManifest, name: string): number {
+  return manifest.signals?.planes.indexOf(name) ?? -1;
+}
+
+function laneSummary(lanes: PotentialStandPlan['lanes']): string {
+  const open = lanes.filter((lane) => lane.rangeM >= 80);
+  if (open.length === 0) return 'No long lane';
+  const best = Math.max(...open.map((lane) => lane.rangeM));
+  return `Open ${open.map((lane) => lane.label).join('–')} to ${best} m`;
+}
+
+/** Filter stands and their paired habitat before ranking, then find separated maxima. */
+function standCandidates(
+  manifest: PotentialCellManifest,
+  blob: Uint8Array,
+  cell: Cell,
+  bbox: LngLatBbox,
+  limit: number,
+  contains: readonly ((at: LatLng) => boolean)[],
+): Candidate[] {
+  const plan = manifest.signals?.standPlan;
+  if (!manifest.contrast.standout || !plan || !manifest.signals) return [];
+  const pixels = manifest.signals.pixels;
+  const sampleSizeM = (manifest.cellSizeM * CELL_PIXELS) / pixels;
+  const scoreIndex = planeIndex(manifest, plan.score);
+  const vantageIndex = planeIndex(manifest, plan.vantage);
+  if (scoreIndex < 0 || vantageIndex < 0) return [];
+  const directions = plan.directions.map((direction) => ({
+    ...direction,
+    laneIndex: planeIndex(manifest, direction.lane),
+    pairIndex: planeIndex(manifest, direction.pair),
+    aimIndex: planeIndex(manifest, direction.aim),
+  }));
+  function bestPair(x: number, y: number, position: LatLng, areas: typeof contains) {
+    let best = null;
+    for (const direction of directions) {
+      const pair = readSignal(blob, direction.pairIndex, x, y);
+      if (!(pair > (best?.pair ?? 0))) continue;
+      const distanceM =
+        Math.round((readSignal(blob, direction.aimIndex, x, y) * plan!.maxRangeM) / 5) * 5;
+      if (!(distanceM > 0)) continue;
+      const aim = destinationPoint(position, direction.bearing, distanceM);
+      if (areas.length && !areas.some((area) => area(aim))) continue;
+      best = { direction, pair, distanceM, aim };
+    }
+    return best;
+  }
+
+  const raw = readPlane(blob, scoreIndex, sampleSizeM);
+  const cellRank = percentileRank(raw);
+  let viewRank;
+  const pairs = new Map<number, NonNullable<ReturnType<typeof bestPair>>>();
+  if (contains.length) {
+    const clipped = createGrid(raw.width, raw.height, sampleSizeM);
+    for (let y = 0; y < raw.height; y++) {
+      for (let x = 0; x < raw.width; x++) {
+        const index = y * raw.width + x;
+        if (!Number.isFinite(raw.data[index])) continue;
+        const position = sampleCentre(manifest, x, y);
+        if (!pointInBbox(position, bbox)) continue;
+        const areas = contains.filter((area) => area(position));
+        if (!areas.length) continue;
+        const paired = bestPair(x, y, position, areas);
+        if (!paired) continue;
+        const vantage = readSignal(blob, vantageIndex, x, y);
+        clipped.data[index] = paired.pair * (0.65 + 0.35 * vantage);
+        pairs.set(index, paired);
+      }
+    }
+    viewRank = percentileRank(clipped);
+  } else {
+    viewRank = rankInsideView(raw, manifest, bbox);
+  }
+
+  return localMaxima(viewRank, {
+    minSeparationCells: Math.max(1, HUNT_STAND_MIN_SEPARATION_M / sampleSizeM),
+    minValue: SPOT_MIN_RANK,
+    limit,
+  }).flatMap((max): Candidate[] => {
+    const position = sampleCentre(manifest, max.x, max.y);
+    const index = max.y * raw.width + max.x;
+    const paired = pairs.get(index) ?? bestPair(max.x, max.y, position, []);
+    if (!paired) return [];
+    const lanes = directions.map(({ key, label, bearing, laneIndex }) => {
+      const value = readSignal(blob, laneIndex, max.x, max.y);
+      return {
+        key,
+        label,
+        bearing,
+        rangeM: Number.isFinite(value) ? Math.round((value * plan.maxRangeM) / 5) * 5 : 0,
+      };
+    });
+    const vantageM = Math.round(decodeStandVantage(readSignal(blob, vantageIndex, max.x, max.y)));
+    return [
+      {
+        position,
+        rank: max.value,
+        cellRank: cellRank.data[index]!,
+        cell,
+        sx: max.x,
+        sy: max.y,
+        stand: {
+          maxRangeM: plan.maxRangeM,
+          vantageM,
+          lanes,
+          aim: {
+            label: paired.direction.label,
+            bearing: paired.direction.bearing,
+            distanceM: paired.distanceM,
+            position: paired.aim,
+          },
+          warning:
+            'Terrain and canopy visibility only — verify a safe backstop and shooting direction on site.',
+        },
+      },
+    ];
+  });
+}
+
+function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Turn a surviving candidate into the wire shape, with its reasoning attached. */
+function describeCandidate(
+  candidate: Candidate,
+  manifest: PotentialCellManifest,
+  blob: Uint8Array,
+  describeSignal?: DescribeSignal,
+): PotentialSpot {
+  const explanation = explainSample(manifest, blob, candidate.sx, candidate.sy, describeSignal);
+  const band = bandForRank(candidate.rank).key;
+  return {
+    id: `${cellId(candidate.cell)}/${candidate.sx}/${candidate.sy}`,
+    position: candidate.position,
+    cell: cellId(candidate.cell),
+    rank: candidate.rank,
+    cellRank: candidate.cellRank,
+    score: Math.round(candidate.rank * 100),
+    band,
+    bandLabel: candidate.stand ? 'Calling stand' : BAND_LABELS[manifest.vocabulary][band],
+    // The strongest factor's own sentence. `explainPoint` sorts by weighted
+    // contribution, so this is the reason the point is hot, not the first term
+    // the model happened to declare. Capitalised here because the model writes
+    // these to be *embedded* ("Prime. The bank is strongly steep…") and a list
+    // row is a sentence of its own.
+    reason: candidate.stand
+      ? `${laneSummary(candidate.stand.lanes)}; habitat ${candidate.stand.aim.distanceM} m ${candidate.stand.aim.label}.`
+      : capitalise(explanation.factors[0]?.detail ?? explanation.summary),
+    factors: explanation.factors,
+    access: null,
+    stand: candidate.stand,
+  };
+}
+
+/**
+ * What "nothing to show" means here — a finding, never a blank list on its own.
+ *
+ * Every branch names *which* nothing it is: outside the country the engine
+ * reads, not built yet, built and deliberately flat, or built with nothing in
+ * this particular viewport. "No spots" with no reason is the message that makes
+ * a working surface look broken.
+ */
+function spotsNote(counts: {
+  spots: number;
+  cells: number;
+  pending: number;
+  flat: number;
+  derived: number;
+  hunt: boolean;
+}): string | null {
+  const what = counts.hunt ? 'ground' : 'water';
+  const areas = counts.pending === 1 ? 'area' : 'areas';
+  if (counts.spots > 0) {
+    return counts.pending > 0 ? `Still reading ${counts.pending} more ${areas}.` : null;
+  }
+  // Norway-only, stated as an absence rather than an error (the Norway-only rule).
+  if (counts.cells === 0) return 'Derived surfaces cover Norway only.';
+  if (counts.derived === 0) {
+    return counts.pending > 0
+      ? `Still reading the ${what} in view.`
+      : `Nothing derived for this view yet.`;
+  }
+  if (counts.flat === counts.derived) {
+    return `No standout ${what} in view — this area reads much the same throughout.`;
+  }
+  return `Nothing stands out in view. Try panning to more ${what}.`;
+}
+
+export interface SurfaceRead {
+  readonly cell: Cell;
+  readonly manifest: PotentialCellManifest;
+  readonly blob: Uint8Array | null;
+  readonly describeSignal?: DescribeSignal;
+}
+
+/** Rank a framed area from previously prepared surfaces, on the server or on-device. */
+export function readShortlist(opts: {
+  readonly layer: string;
+  readonly target: string;
+  readonly vocabulary: PotentialSpotsResponse['vocabulary'];
+  readonly bbox: LngLatBbox;
+  readonly limit: number;
+  readonly cells: number;
+  readonly surfaces: readonly SurfaceRead[];
+  readonly areas?: readonly PotentialArea[];
+}): PotentialSpotsResponse {
+  const { bbox, limit, surfaces, cells, layer, target, vocabulary, areas = [] } = opts;
+  const hunt = vocabulary === 'hunt';
+  const contains = hunt ? areas.map((area) => polygonContains(area.polygons)) : [];
+  const candidates = surfaces.flatMap(({ manifest, blob, cell, describeSignal }) => {
+    if (!blob) return [];
+    const found = hunt
+      ? standCandidates(manifest, blob, cell, bbox, limit, contains)
+      : cellCandidates(manifest, blob, cell, bbox, limit);
+    return found.map((candidate) => ({
+      candidate,
+      manifest,
+      blob,
+      describeSignal,
+      position: candidate.position,
+      rank: candidate.rank,
+    }));
+  });
+  const spots = thinSpots(candidates, {
+    limit,
+    ...(hunt ? { minSeparationM: HUNT_STAND_MIN_SEPARATION_M } : {}),
+  }).map(({ candidate, manifest, blob, describeSignal }) =>
+    describeCandidate(candidate, manifest, blob, describeSignal),
+  );
+  const pending = cells - surfaces.length;
+  const flat = surfaces.filter(({ manifest }) => !manifest.contrast.standout).length;
+  const note = spotsNote({
+    spots: spots.length,
+    cells,
+    pending,
+    flat,
+    derived: surfaces.length,
+    hunt,
+  });
+  const areaNote = contains.length
+    ? `Ranked inside saved areas: ${areas.map((area) => area.name).join(', ')}.`
+    : null;
+  return {
+    layer,
+    target,
+    vocabulary,
+    mode: hunt ? 'stands' : 'habitat',
+    spots,
+    pending,
+    flat,
+    accessAvailable: false,
+    note: [areaNote, note].filter(Boolean).join(' ') || null,
+  };
+}
+
+export interface PackedPotentialCell {
+  readonly manifest: PotentialCellManifest;
+  /** Wording indexed by term and quantized value so offline and online explanations agree. */
+  readonly descriptions: Readonly<Record<string, readonly (string | null)[]>>;
+  readonly protection?: readonly ProtectedPotentialArea[] | null;
+}
+
+export interface ProtectedPotentialArea extends StandProtection {
+  readonly polygons: PotentialPolygons;
+}
+
+export function standProtection(
+  at: LatLng,
+  areas: readonly ProtectedPotentialArea[] | null,
+): readonly StandProtection[] | null {
+  return (
+    areas?.flatMap(({ polygons, ...area }) => (polygonContains(polygons)(at) ? [area] : [])) ?? null
+  );
+}

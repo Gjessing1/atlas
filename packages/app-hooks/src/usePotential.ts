@@ -411,7 +411,13 @@ export function usePotentialExplain(
     };
     const stored = cache?.read(url).catch(() => null);
     void stored?.then((saved) => {
-      if (!live && saved) update({ status: 'ready', data: saved, saved: true });
+      if (!live && saved) {
+        update(
+          saved.band === null
+            ? { status: 'none', data: null }
+            : { status: 'ready', data: saved, saved: true },
+        );
+      }
     });
     void (async () => {
       let connected = false;
@@ -438,7 +444,7 @@ export function usePotentialExplain(
         update(
           body.band === null ? { status: 'none', data: null } : { status: 'ready', data: body },
         );
-        if (body.vocabulary === 'fishing' && body.band !== null) {
+        if (body.band !== null) {
           void cache?.write(url, body).catch(() => undefined);
         }
       } catch {

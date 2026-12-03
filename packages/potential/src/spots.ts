@@ -220,6 +220,13 @@ export function spotStandRecord(
           approximate: spot.access?.approximate ?? false,
         }
       : null,
+    ...(spot.access
+      ? {
+          walkMinutes: Math.round(spot.access.durationS / 60),
+          walkApproximate: spot.access.approximate,
+        }
+      : {}),
+    ...(spot.stand.protection !== undefined ? { protection: spot.stand.protection } : {}),
     bandLabel: spot.bandLabel,
     warning: spot.stand.warning,
     savedAt: opts.now ?? Date.now(),
@@ -265,6 +272,13 @@ export function spotPlaceDraft(
         `vantage ${spot.stand.vantageM >= 0 ? '+' : ''}${spot.stand.vantageM} m.`,
       ...(visibility ? [`Visibility rose (terrain/canopy): ${visibility}.`] : []),
     );
+    const protectedAreas = spot.stand.protection;
+    if (protectedAreas === null) lines.push('Protected-area register unavailable.');
+    for (const area of protectedAreas ?? []) {
+      lines.push(
+        `Protected area: ${area.name ?? 'Unnamed area'}${area.regulationUrl ? ` · ${area.regulationUrl}` : ''}.`,
+      );
+    }
     lines.push(spot.stand.warning);
   }
   return {

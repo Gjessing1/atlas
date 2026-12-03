@@ -75,8 +75,25 @@ async function verifyApk() {
   console.log(`${base.origin} serves APK ${metadata.versionName} through ${path}`);
 }
 
+async function verifyStandShortlist() {
+  const path = '/api/potential/hunt/radyr/spots';
+  // Outside Norway, so this exercises the public POST contract without queued
+  // derives or calls to the protection register during a deploy.
+  const response = await fetch(new URL(path, base), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ bbox: [2, 48, 3, 49], areas: [] }),
+    signal: AbortSignal.timeout(5000),
+  });
+  assert.equal(response.status, 200, `${path} POST status`);
+  const result = await response.json();
+  assert.equal(result.mode, 'stands', `${path} shortlist mode`);
+  assert.deepEqual(result.spots, [], `${path} outside-Norway shortlist`);
+}
+
 try {
   await verifyHealth();
+  await verifyStandShortlist();
   if (mode !== '--health-only') await verifyApk();
 } catch (error) {
   console.error(`::error title=Atlas deploy smoke failed::${base.origin} ${error.message}`);

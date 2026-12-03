@@ -44,7 +44,7 @@ const spot = (id: string, lng: number): PotentialSpot => ({
 });
 
 it('preserves two writes across a restart and crops only within saved fishing views', async () => {
-  const { fishingSpotsCache } = await import('./fishingCache');
+  const { recentPotentialSpotsCache } = await import('./fishingCache');
   const result: PotentialSpotsResponse = {
     layer: frame.layer,
     target: frame.target,
@@ -58,12 +58,12 @@ it('preserves two writes across a restart and crops only within saved fishing vi
   };
   const elsewhere = { ...frame, bbox: [10, 60, 10.03, 60.02] } satisfies PotentialSpotsQuery;
   await Promise.all([
-    fishingSpotsCache.write(frame, result),
-    fishingSpotsCache.write(elsewhere, { ...result, spots: [] }),
+    recentPotentialSpotsCache.write(frame, result),
+    recentPotentialSpotsCache.write(elsewhere, { ...result, spots: [] }),
   ]);
 
   vi.resetModules();
-  const restored = (await import('./fishingCache')).fishingSpotsCache;
+  const restored = (await import('./fishingCache')).recentPotentialSpotsCache;
   expect(await restored.read(elsewhere)).toMatchObject({ spots: [] });
   expect(await restored.read({ ...frame, bbox: [10.414, 59.85, 10.429, 59.87] })).toMatchObject({
     spots: [result.spots[0]],

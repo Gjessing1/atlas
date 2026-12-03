@@ -254,7 +254,10 @@ export async function prepareStaging(staging: string, manifest: RegionPackManife
     let sameVersion = false;
     try {
       const raw = await FileSystem.readAsStringAsync(`${staging}/${STAGING_MARKER}`);
-      sameVersion = (JSON.parse(raw) as { version?: number }).version === manifest.version;
+      const marker = JSON.parse(raw) as { version?: number; manifest?: RegionPackManifest };
+      sameVersion =
+        marker.version === manifest.version &&
+        marker.manifest?.downloadBase === manifest.downloadBase;
     } catch {
       sameVersion = false;
     }

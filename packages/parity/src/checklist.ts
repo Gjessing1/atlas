@@ -268,6 +268,15 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     android: { file: 'apps/android/src/ui/StandBlock.tsx', contains: 'standCardModel' },
   },
   {
+    id: 'card-ranked-stand-plan',
+    surface: 'card',
+    capability:
+      'Page through a ranked stand shortlist and see the stand plan, protected areas and current wind',
+    hook: 'useStandWind',
+    web: { file: 'apps/web/src/place/PlaceCard.tsx', contains: 'Previous stand' },
+    android: { file: 'apps/android/src/ui/DestinationCard.tsx', contains: 'All stands' },
+  },
+  {
     id: 'map-saved-stand-rose',
     surface: 'map',
     capability: 'A visible saved stand draws its own rose, dimmer than the live shortlist',

@@ -1,4 +1,5 @@
-import { standCardModel, standRose, type PlaceStand } from '@atlas/core';
+import { useStandWind } from '@atlas/app-hooks';
+import { standCardModel, standRose, type LatLng, type PlaceStand } from '@atlas/core';
 
 /**
  * The rose, drawn.
@@ -44,22 +45,22 @@ function Rose({ stand }: { stand: PlaceStand }) {
   );
 }
 
-/**
- * What this pin was saved *as* — the plan the Fish & Hunt shortlist made, on
- * the card rather than buried in the edit form's notes textarea.
- *
- * Everything here is a record of a decision, not a live reading, so the block
- * dates itself: the surface is re-derived and the approach verdict was true of
- * one route on one day. The card's live facts (elevation, light, weather) sit
- * above in their own rows and are deliberately not mixed in.
- */
-export function StandBlock({ stand }: { stand: PlaceStand }) {
+export function StandBlock({
+  stand,
+  at,
+  preview,
+}: {
+  stand: PlaceStand;
+  at: LatLng;
+  preview?: boolean;
+}) {
+  const wind = useStandWind('', at, stand);
   const model = standCardModel(stand);
   return (
     <section className="stand-block" data-testid="place-card-stand">
       <div className="stand-block-head">
         <strong>{model.title}</strong>
-        {model.savedNote && <span className="place-card-sub">{model.savedNote}</span>}
+        {!preview && model.savedNote && <span className="place-card-sub">{model.savedNote}</span>}
       </div>
       <div className="stand-block-body">
         <Rose stand={stand} />
@@ -76,6 +77,30 @@ export function StandBlock({ stand }: { stand: PlaceStand }) {
         <p className={`stand-block-approach stand-block-approach-${model.approachRisk}`}>
           {model.approachNote}
         </p>
+      )}
+      <p className="stand-block-warning" data-testid="stand-wind">
+        {wind.detail}
+      </p>
+      {stand.protection === null ? (
+        <p className="stand-block-warning">Protected-area register unavailable.</p>
+      ) : stand.protection?.length === 0 ? (
+        <p className="stand-block-warning">No registered protected area at this point.</p>
+      ) : (
+        stand.protection?.map((area, index) => (
+          <p className="stand-block-warning" key={index}>
+            {area.name ?? 'Protected area'}
+            {area.kind ? ` · ${area.kind}` : ''}
+            {area.regulationUrl && (
+              <>
+                {' '}
+                ·{' '}
+                <a href={area.regulationUrl} target="_blank" rel="noreferrer">
+                  Read regulations
+                </a>
+              </>
+            )}
+          </p>
+        ))
       )}
       <p className="stand-block-warning">{model.warning}</p>
     </section>

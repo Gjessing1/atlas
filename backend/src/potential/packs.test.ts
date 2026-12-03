@@ -118,16 +118,20 @@ describe('PotentialPackBuilder', () => {
       cells: ['11/1084/594'],
     });
     expect(layer.path).toBe('potential-hunt-elg.zip');
-    expect(manifest.downloadBase).toBe(`/potential-packs/${manifest.id}`);
+    expect(manifest.downloadBase).toContain(`/potential-packs/${manifest.id}-`);
     expect(manifest.name).toBe('Elgvaldet');
 
     const archive = unzipSync(
-      new Uint8Array(
-        await readFile(path.join(dataDir, 'potential-packs', manifest.id, layer.path)),
-      ),
+      new Uint8Array(await readFile(path.join(dataDir, manifest.downloadBase!, layer.path))),
     );
     // The whole z11–z13 pyramid: 1 + 4 + 16.
-    expect(Object.keys(archive)).toHaveLength(21);
+    expect(Object.keys(archive).filter((name) => name.endsWith('.png'))).toHaveLength(21);
+    expect(layer.offlineResults).toBe(1);
+    expect(
+      JSON.parse(Buffer.from(archive['results-v1/11/1084/594.json']!).toString()),
+    ).toMatchObject({
+      manifest: { cell: '11/1084/594', target: 'elg' },
+    });
     expect(Buffer.from(archive['11/1084/594.png']!).toString()).toBe('png:11/1084/594');
     expect(Buffer.from(archive['13/4336/2376.png']!).toString()).toBe('png:13/4336/2376');
   });
@@ -176,7 +180,10 @@ describe('PotentialPackBuilder', () => {
     const second = await build.build(request({ name: 'A different name' }));
     expect(second.id).toBe(first.id);
     expect(second.version).toBeGreaterThanOrEqual(first.version);
-    expect(await readdir(path.join(dataDir, 'potential-packs'))).toEqual([first.id]);
+    expect(first.downloadBase).not.toBe(second.downloadBase);
+    await expect(
+      readFile(path.join(dataDir, first.downloadBase!, 'potential-hunt-elg.zip')),
+    ).resolves.toBeInstanceOf(Buffer);
   });
 
   it('gives two targets two archives', async () => {
@@ -248,10 +255,10 @@ describe('PotentialPackBuilder', () => {
     let clock = 1_000_000;
     const build = builder(() => clock);
     await build.init();
-    const manifest = await build.build(request());
+    await build.build(request());
     clock += PACK_TTL_MS + 1;
     await build.expireOld();
-    expect(await readdir(path.join(dataDir, 'potential-packs'))).not.toContain(manifest.id);
+    expect(await readdir(path.join(dataDir, 'potential-packs'))).toEqual([]);
   });
 });
 

@@ -32,9 +32,9 @@ function recent<Query, Data>(name: string, limit: number, key: (query: Query) =>
           0,
           limit,
         );
-        entries = Promise.resolve(next);
         await FileSystem.writeAsStringAsync(`${uri}.tmp`, JSON.stringify(next));
         await FileSystem.moveAsync({ from: `${uri}.tmp`, to: uri });
+        entries = Promise.resolve(next);
       });
       pending = save.catch(() => undefined);
       return save;
@@ -44,10 +44,10 @@ function recent<Query, Data>(name: string, limit: number, key: (query: Query) =>
 
 const explain = recent<string, PotentialExplainResponse>('explain', 96, (url) => url);
 
-export const fishingExplainCache: PotentialCache<string, PotentialExplainResponse> = {
+export const potentialExplainCache: PotentialCache<string, PotentialExplainResponse> = {
   async read(url) {
     const data = (await explain.load()).find((entry) => entry.query === url)?.data;
-    return data?.vocabulary === 'fishing' && data.band !== null ? data : null;
+    return data && data.band !== null ? data : null;
   },
   write: explain.write,
 };
@@ -56,29 +56,43 @@ const surfaceKey = ({ origin, layer, target, limit }: PotentialSpotsQuery) =>
   JSON.stringify([origin, layer, target, limit]);
 
 const frameKey = (query: PotentialSpotsQuery) =>
-  `${surfaceKey(query)}/${query.bbox.map((coord) => coord.toFixed(4)).join(',')}`;
+  `${surfaceKey(query)}/${query.bbox.map((coord) => coord.toFixed(4)).join(',')}` +
+  (query.areas?.length ? JSON.stringify(query.areas) : '');
 
 const shortlists = recent<PotentialSpotsQuery, PotentialSpotsResponse>('spots', 40, frameKey);
 
-export const fishingSpotsCache: PotentialCache<PotentialSpotsQuery, PotentialSpotsResponse> = {
-  async read(query) {
-    const all = await shortlists.load();
+export function recentShortlist(
+  query: PotentialSpotsQuery,
+  exactOnly: boolean,
+): Promise<PotentialSpotsResponse | null> {
+  return shortlists.load().then((all) => {
     const exact = frameKey(query);
     const surface = surfaceKey(query);
     const inView = viewBbox(query.bbox);
-    const saved =
-      all.find((entry) => frameKey(entry.query) === exact) ??
-      all.find(
-        (entry) =>
-          surfaceKey(entry.query) === surface && bboxCovers(viewBbox(entry.query.bbox), inView),
-      );
-    if (saved?.data.vocabulary !== 'fishing' || saved.data.mode !== 'habitat') return null;
-    return {
-      ...saved.data,
-      // A narrower view can reuse the candidates it contains, in their saved
-      // order. Their ranks belong to the original frame.
-      spots: saved.data.spots.filter((spot) => bboxContains(inView, spot.position)),
-    };
-  },
+    const saved = all.find((entry) => frameKey(entry.query) === exact);
+    if (saved) return saved.data;
+    // Only fishing historically offered a containing-frame snapshot. Stands
+    // need to rank the requested boundary and may pair beyond a narrower view.
+    if (exactOnly || query.areas?.length) return null;
+    const broader = all.find(
+      (entry) =>
+        entry.data.mode === 'habitat' &&
+        surfaceKey(entry.query) === surface &&
+        bboxCovers(viewBbox(entry.query.bbox), inView),
+    );
+    return broader
+      ? {
+          ...broader.data,
+          spots: broader.data.spots.filter((spot) => bboxContains(inView, spot.position)),
+        }
+      : null;
+  });
+}
+
+export const recentPotentialSpotsCache: PotentialCache<
+  PotentialSpotsQuery,
+  PotentialSpotsResponse
+> = {
+  read: (query) => recentShortlist(query, false),
   write: shortlists.write,
 };

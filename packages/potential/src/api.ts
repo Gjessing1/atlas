@@ -16,7 +16,7 @@
  */
 
 import type { ConditionFactor } from '@atlas/conditions';
-import type { LatLng, LngLatBbox } from '@atlas/core';
+import type { LatLng, LngLatBbox, StandProtection } from '@atlas/core';
 import type { PotentialExplanation } from './explain.js';
 import type { SurfaceBandKey, SurfaceVocabulary } from './surface.js';
 
@@ -399,6 +399,7 @@ export interface PotentialStandPlan {
   };
   /** The safety boundary: terrain/canopy visibility is not a backstop check. */
   readonly warning: string;
+  readonly protection?: readonly StandProtection[] | null;
 }
 
 /** One numbered recommendation from "best spots in view". */

@@ -21,7 +21,11 @@ import {
   type ShareFormat,
 } from '@atlas/core';
 import { transitCoversPoint } from '@atlas/transit';
-import type { PotentialExplainResponse } from '@atlas/potential';
+import {
+  spotStandRecord,
+  type PotentialExplainResponse,
+  type PotentialSpot,
+} from '@atlas/potential';
 import type { PlaceRecord } from '@atlas/storage';
 import { useEffect, useRef, useState } from 'react';
 import { CameraIcon, PencilIcon, RouteIcon, ShareIcon, SunIcon, TrainIcon } from '../icons.js';
@@ -43,6 +47,11 @@ interface PlaceCardProps {
   potential?: PotentialExplainResponse | null;
   /** Display name of the surface's target, e.g. "Ørret". */
   potentialTarget?: string;
+  standReview?: {
+    spot: PotentialSpot;
+    onPrevious?: (() => void) | undefined;
+    onNext?: (() => void) | undefined;
+  };
   /** The saved place at this position, if the user already has one. */
   saved: PlaceRecord | undefined;
   /** Saving is unavailable until persistent user storage has finished opening. */
@@ -403,6 +412,7 @@ export function PlaceCard({
   target,
   potential,
   potentialTarget,
+  standReview,
   saved,
   saveEnabled,
   userAt,
@@ -423,6 +433,9 @@ export function PlaceCard({
   const [shareOpen, setShareOpen] = useState(false);
   const [departuresOpen, setDeparturesOpen] = useState(false);
   const [hoursOpen, setHoursOpen] = useState(false);
+  const stand = standReview
+    ? spotStandRecord(standReview.spot, { targetLabel: potentialTarget })
+    : saved?.stand;
   const factsLead = placeLeadsWithMapFacts(target.poiCategoryId);
   const [moreOpen, setMoreOpen] = useState(factsLead);
   // Clear the "Copied" confirmation; a second copy restarts the timer.
@@ -652,8 +665,22 @@ export function PlaceCard({
           the ground, but the reason the user saved this exact point — which way
           to face, and whether the walk in burns it — is the stand plan, and it
           is the answer they came back for. */}
-      {saved?.stand && <StandBlock stand={saved.stand} />}
-      {potential && <PotentialExplain data={potential} targetLabel={potentialTarget} />}
+      {standReview && (
+        <div className="place-card-actions" aria-label="Stand shortlist">
+          <button type="button" onClick={standReview.onPrevious} disabled={!standReview.onPrevious}>
+            Previous stand
+          </button>
+          <button type="button" onClick={standReview.onNext} disabled={!standReview.onNext}>
+            Next stand
+          </button>
+        </div>
+      )}
+      {stand && <StandBlock stand={stand} at={target.position} preview={Boolean(standReview)} />}
+      {standReview ? (
+        <PotentialExplain spot={standReview.spot} targetLabel={potentialTarget} />
+      ) : (
+        potential && <PotentialExplain data={potential} targetLabel={potentialTarget} />
+      )}
       {/* And above the overlays' own answers, for the same reason. */}
       <IdentifyBlock groups={target.identify} />
       {placeContent.status === 'loading' && target.name ? (

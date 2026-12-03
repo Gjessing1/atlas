@@ -1,5 +1,6 @@
-import { standCardModel, standRose, type PlaceStand } from '@atlas/core';
-import { StyleSheet, Text, View } from 'react-native';
+import { useStandWind } from '@atlas/app-hooks';
+import { standCardModel, standRose, type LatLng, type PlaceStand } from '@atlas/core';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 
 import { theme } from './theme';
@@ -59,22 +60,25 @@ const APPROACH_STYLE: Record<string, { backgroundColor: string; color: string }>
   high: { backgroundColor: 'rgba(216,79,85,0.18)', color: theme.danger },
 };
 
-/**
- * What this pin was saved *as* — the plan the Fish & Hunt shortlist made,
- * on the card rather than buried in the editor's notes field.
- *
- * A record of a decision, not a live reading, so it dates itself: the surface is
- * re-derived and the approach verdict was true of one route on one day. The
- * card's live facts sit above in their own rows and are not mixed in.
- */
-export function StandBlock({ stand }: { stand: PlaceStand }) {
+export function StandBlock({
+  stand,
+  at,
+  origin,
+  preview,
+}: {
+  stand: PlaceStand;
+  at: LatLng;
+  origin: string;
+  preview?: boolean;
+}) {
+  const wind = useStandWind(origin, at, stand);
   const model = standCardModel(stand);
   const approachStyle = model.approachRisk ? APPROACH_STYLE[model.approachRisk] : undefined;
   return (
     <View style={styles.card} testID="destination-stand">
       <View style={styles.head}>
         <Text style={styles.title}>{model.title}</Text>
-        {model.savedNote ? <Text style={styles.saved}>{model.savedNote}</Text> : null}
+        {!preview && model.savedNote ? <Text style={styles.saved}>{model.savedNote}</Text> : null}
       </View>
       <View style={styles.body}>
         <Rose stand={stand} />
@@ -97,6 +101,29 @@ export function StandBlock({ stand }: { stand: PlaceStand }) {
           {model.approachNote}
         </Text>
       ) : null}
+      <Text style={styles.warning} testID="stand-wind">
+        {wind.detail}
+      </Text>
+      {stand.protection === null ? (
+        <Text style={styles.warning}>Protected-area register unavailable.</Text>
+      ) : stand.protection?.length === 0 ? (
+        <Text style={styles.warning}>No registered protected area at this point.</Text>
+      ) : (
+        stand.protection?.map((area, index) => (
+          <Text
+            key={index}
+            style={area.regulationUrl ? styles.link : styles.warning}
+            accessibilityRole={area.regulationUrl ? 'link' : undefined}
+            onPress={
+              area.regulationUrl ? () => void Linking.openURL(area.regulationUrl!) : undefined
+            }
+          >
+            {area.name ?? 'Protected area'}
+            {area.kind ? ` · ${area.kind}` : ''}
+            {area.regulationUrl ? ' · Read regulations' : ''}
+          </Text>
+        ))
+      )}
       <Text style={styles.warning}>{model.warning}</Text>
     </View>
   );
@@ -125,5 +152,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 6,
   },
+  link: { color: theme.accent, fontSize: 11, lineHeight: 15 },
   warning: { color: theme.textMuted, fontSize: 11, lineHeight: 15 },
 });

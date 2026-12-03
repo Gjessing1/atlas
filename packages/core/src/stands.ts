@@ -53,6 +53,12 @@ export interface PlaceStandApproach {
   readonly approximate: boolean;
 }
 
+export interface StandProtection {
+  readonly name: string | null;
+  readonly kind: string | null;
+  readonly regulationUrl: string | null;
+}
+
 /**
  * The hunter-side payload on a saved place. Optional everywhere: an ordinary
  * pin has no stand, and a place saved before this shipped has none either.
@@ -77,6 +83,10 @@ export interface PlaceStand {
   readonly lanes: readonly PlaceStandLane[];
   /** Null when the shortlist had no routed walk-in to judge. */
   readonly approach: PlaceStandApproach | null;
+  readonly walkMinutes?: number | null;
+  readonly walkApproximate?: boolean;
+  /** Null when the register was unavailable, empty when no polygon matched. */
+  readonly protection?: readonly StandProtection[] | null;
   /** The surface's own band words for this point, e.g. `prime ground`. */
   readonly bandLabel: string;
   /** The safety boundary the shortlist stated; never dropped on the way in. */
@@ -162,6 +172,26 @@ export function parsePlaceStand(value: unknown): PlaceStand | null {
     maxRangeM: s['maxRangeM'],
     lanes,
     approach,
+    ...(num(s['walkMinutes'])
+      ? { walkMinutes: s['walkMinutes'], walkApproximate: s['walkApproximate'] === true }
+      : {}),
+    ...(s['protection'] === null
+      ? { protection: null }
+      : Array.isArray(s['protection'])
+        ? {
+            protection: s['protection'].flatMap((area) => {
+              if (!area || typeof area !== 'object') return [];
+              const url = area.regulationUrl;
+              return [
+                {
+                  name: str(area.name) ? area.name : null,
+                  kind: str(area.kind) ? area.kind : null,
+                  regulationUrl: str(url) && /^https?:\/\//i.test(url) ? url : null,
+                },
+              ];
+            }),
+          }
+        : {}),
     bandLabel: s['bandLabel'],
     warning: s['warning'],
     savedAt: s['savedAt'],
@@ -419,11 +449,12 @@ export function standCardModel(stand: PlaceStand): StandCardModel {
         ? `terrain and canopy close this stand inside ${STAND_LANE_MIN_M} m`
         : open.map((lane) => `${lane.label} ${lane.rangeM} m`).join(' · '),
   });
-  if (stand.approach?.walkMinutes != null) {
+  const walkMinutes = stand.walkMinutes ?? stand.approach?.walkMinutes;
+  if (walkMinutes != null) {
     rows.push({
       key: 'walk',
       label: 'Walk in',
-      value: `${stand.approach.approximate ? '≈' : ''}${stand.approach.walkMinutes} min from the nearest road`,
+      value: `${(stand.walkApproximate ?? stand.approach?.approximate) ? '≈' : ''}${walkMinutes} min from the nearest road`,
     });
   }
 

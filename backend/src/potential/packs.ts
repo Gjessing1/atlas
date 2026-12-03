@@ -1,11 +1,16 @@
 import type { BBox, RegionPackLayerFile, RegionPackManifest } from '@atlas/core';
-import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { zipSync } from 'fflate';
+import {
+  SIGNAL_NODATA,
+  type PackedPotentialCell,
+  type ProtectedPotentialArea,
+} from '@atlas/potential';
 
 import { CELL_MAX_TILE_ZOOM, CELL_ZOOM, cellId, cellsForBbox, type Cell } from './cells.js';
-import { readManifest, tilePath } from './derive.js';
+import { readManifest, signalsPath, tilePath } from './derive.js';
 import { resolveTarget, type DeriveModel } from './models.js';
 
 /**
@@ -147,6 +152,7 @@ export interface PotentialPackOptions {
   dataDir: string;
   models: readonly DeriveModel[];
   now?: () => number;
+  protectionFor?: (cell: Cell) => Promise<readonly ProtectedPotentialArea[] | null>;
 }
 
 /**
@@ -175,8 +181,8 @@ export class PotentialPackBuilder {
    * The verdict comes from each pack's own `expiresAt`, not from the file's
    * mtime: the manifest is the only record stamped by the same clock that
    * built it, and a copy or a restore would reset an mtime. A directory with
-   * no readable manifest is left alone — that is a build in flight, and the
-   * next build of the same id clears its staging anyway.
+   * no readable manifest is left alone while it is fresh. A stale staging
+   * directory means the server stopped during a build.
    */
   async expireOld(): Promise<void> {
     const now = this.now();
@@ -186,7 +192,10 @@ export class PotentialPackBuilder {
       const manifest = await readFile(path.join(dir, 'pack.json'), 'utf8')
         .then((raw) => JSON.parse(raw) as RegionPackManifest)
         .catch(() => null);
-      if (manifest?.expiresAt !== undefined && manifest.expiresAt <= now) {
+      const stagingMtime = entry.name.endsWith('.staging')
+        ? (await stat(dir).catch(() => null))?.mtimeMs
+        : undefined;
+      if ((manifest?.expiresAt ?? (stagingMtime ?? Infinity) + PACK_TTL_MS) <= now) {
         await rm(dir, { recursive: true, force: true });
       }
     }
@@ -233,9 +242,11 @@ export class PotentialPackBuilder {
     }
 
     const id = potentialPackId(surfaces, cells);
-    const finalDir = path.join(this.artifactsDir, id);
+    // Rebuilding the same logical pack must leave any download already in
+    // progress reading the exact bytes its manifest names.
+    const artifact = `${id}-${randomUUID()}`;
+    const finalDir = path.join(this.artifactsDir, artifact);
     const stagingDir = `${finalDir}.staging`;
-    await rm(stagingDir, { recursive: true, force: true });
     await mkdir(stagingDir, { recursive: true });
     try {
       const layers: RegionPackLayerFile[] = [];
@@ -249,13 +260,12 @@ export class PotentialPackBuilder {
         bbox,
         version: Math.floor(builtAt / 1000),
         builtAt,
-        downloadBase: `/potential-packs/${id}`,
+        downloadBase: `/potential-packs/${artifact}`,
         custom: true,
         expiresAt: builtAt + PACK_TTL_MS,
         files: { layers },
       };
       await writeFile(path.join(stagingDir, 'pack.json'), JSON.stringify(manifest, null, 2));
-      await rm(finalDir, { recursive: true, force: true });
       await rename(stagingDir, finalDir);
       return manifest;
     } catch (error) {
@@ -283,8 +293,49 @@ export class PotentialPackBuilder {
     cells: Cell[],
   ): Promise<RegionPackLayerFile> {
     const { model, target } = surface;
-    const files: Record<string, [Uint8Array, { level: 0 }]> = {};
+    const files: Record<string, [Uint8Array, { level: 0 | 6 }]> = {};
     for (const cell of cells) {
+      const manifest = await readManifest(this.opts.dataDir, model, target, cell);
+      if (!manifest) {
+        throw new PotentialPackError(
+          409,
+          'An area is being prepared again. Try the download once it finishes.',
+        );
+      }
+      const prefix = `results-v1/${cellId(cell)}`;
+      const descriptions: Record<string, (string | null)[]> = Object.create(null);
+      if (manifest.signals) {
+        const blob = await readFile(signalsPath(this.opts.dataDir, model, target, cell)).catch(
+          () => null,
+        );
+        if (!blob) {
+          throw new PotentialPackError(
+            409,
+            'Score data is missing for part of this area. Prepare it again before downloading.',
+          );
+        }
+        files[`${prefix}.signals.gz`] = [blob, { level: 0 }];
+        for (const term of manifest.signals.terms) {
+          descriptions[term.key] = Array.from(
+            { length: SIGNAL_NODATA },
+            (_, value) =>
+              model.describeSignal?.(
+                term.key,
+                Math.fround(value / (SIGNAL_NODATA - 1)),
+                target,
+                manifest.derivedAt,
+              ) ?? null,
+          );
+        }
+      }
+      const result: PackedPotentialCell = {
+        manifest,
+        descriptions,
+        ...(model.vocabulary === 'hunt' && manifest.signals?.standPlan && manifest.contrast.standout
+          ? { protection: (await this.opts.protectionFor?.(cell)) ?? null }
+          : {}),
+      };
+      files[`${prefix}.json`] = [Buffer.from(JSON.stringify(result)), { level: 6 }];
       for (const tile of cellTiles(cell)) {
         const png = await readFile(
           tilePath(this.opts.dataDir, model, target, tile.z, tile.x, tile.y),
@@ -310,6 +361,7 @@ export class PotentialPackBuilder {
       minzoom: CELL_ZOOM,
       maxzoom: CELL_MAX_TILE_ZOOM,
       cells: cells.map(cellId),
+      offlineResults: 1,
     };
   }
 }
