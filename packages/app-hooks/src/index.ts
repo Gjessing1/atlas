@@ -343,6 +343,7 @@ export {
   type SpotsWindow,
   type StandWindRisk,
 } from './useBestSpots.js';
+export { useFishingLake } from './useFishingLake.js';
 export {
   useStandBoard,
   STAND_BOARD_LIMIT,

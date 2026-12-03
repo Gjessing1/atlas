@@ -165,6 +165,8 @@ export {
 
 export {
   CELL_MAX_TILE_ZOOM,
+  LAKE_FISHING_LAYER,
+  MAX_POTENTIAL_CELLS,
   CELL_ZOOM,
   cellAt,
   cellBounds,
@@ -177,6 +179,7 @@ export {
   potentialExplainUrl,
   potentialLayersUrl,
   potentialPrepareUrl,
+  fishingLakeUrl,
   potentialSpotsUrl,
   potentialTileUrl,
   type Cell,
@@ -280,6 +283,9 @@ export {
   parsePotentialPolygons,
   pointInBbox,
   polygonContains,
+  polygonBounds,
+  fishingLakeOutline,
+  type FishingLake,
   type PotentialArea,
   type PotentialPolygons,
 } from './areas.js';

@@ -11,6 +11,7 @@ import {
   lakeProductivity,
   lakeRegulation,
   lakeSurface,
+  LAKE_FISHING_LAYER,
   magnitudeFromStrahler,
   seasonAt,
   weightsCaption,
@@ -353,7 +354,7 @@ function perLakeGrid(
  * who fishes rather than someone who reads TypeScript.
  */
 export const lakeModel: DeriveModel = {
-  layer: 'lake-fishing',
+  layer: LAKE_FISHING_LAYER,
   label: 'Lake fishing potential',
   targets: LAKE_TARGETS.map((s) => ({
     value: s.id,

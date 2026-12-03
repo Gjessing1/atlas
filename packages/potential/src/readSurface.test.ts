@@ -76,6 +76,36 @@ const ring = (west: number, east: number, south: number, north: number) =>
     [west, south],
   ] as const;
 
+it('ranks a lakeshore before limiting candidates, with other lakes and island holes excluded', () => {
+  const fishing = {
+    ...manifest,
+    layer: 'lake-fishing',
+    target: 'orret',
+    vocabulary: 'fishing' as const,
+    signals: { pixels: SIGNAL_PIXELS, planes: ['rank'], terms: [] },
+  };
+  const blob = new Uint8Array(SIGNAL_PIXELS ** 2).fill(SIGNAL_NODATA);
+  for (let x = 5; x < 55; x++) blob[135 * SIGNAL_PIXELS + x] = 120;
+  blob[135 * SIGNAL_PIXELS + 70] = 250; // Island hole
+  blob[135 * SIGNAL_PIXELS + 99] = 230; // Best within the lake
+  blob[135 * SIGNAL_PIXELS + 170] = 254; // Better in the adjacent lake
+  const query = {
+    layer: fishing.layer,
+    target: fishing.target,
+    vocabulary: fishing.vocabulary,
+    bbox: bounds,
+    limit: 1,
+    cells: 1,
+    surfaces: [{ cell, manifest: fishing, blob }],
+  };
+  const lake = {
+    name: 'Testvatnet',
+    polygons: [[ring(10.501, 10.54, 60.005, 60.045), ring(10.526, 10.532, 60.02, 60.03)]],
+  };
+  expect(readShortlist(query).spots[0]?.id).toMatch(/\/170\/135$/);
+  expect(readShortlist({ ...query, lake }).spots[0]?.id).toMatch(/\/99\/135$/);
+});
+
 describe('stand shortlist', () => {
   it('ranks in the polygon before thinning and chooses habitat inside the same polygon', () => {
     const pixels = SIGNAL_PIXELS ** 2;

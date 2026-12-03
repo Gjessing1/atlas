@@ -197,11 +197,13 @@ function rankInsideView(
   grid: ReturnType<typeof readPlane>,
   manifest: PotentialCellManifest,
   bbox: LngLatBbox,
+  contains?: (point: LatLng) => boolean,
 ) {
   const clipped = createGrid(grid.width, grid.height, grid.cellSizeM);
   for (let y = 0; y < grid.height; y++) {
     for (let x = 0; x < grid.width; x++) {
-      if (pointInBbox(sampleCentre(manifest, x, y), bbox)) {
+      const at = sampleCentre(manifest, x, y);
+      if (pointInBbox(at, bbox) && (!contains || contains(at))) {
         clipped.data[y * grid.width + x] = grid.data[y * grid.width + x]!;
       }
     }
@@ -224,6 +226,7 @@ function cellCandidates(
   cell: Cell,
   bbox: LngLatBbox,
   limit: number,
+  contains?: (point: LatLng) => boolean,
 ): Candidate[] {
   if (!manifest.contrast.standout || !manifest.signals) return [];
   const pixels = manifest.signals.pixels;
@@ -231,7 +234,7 @@ function cellCandidates(
   // makes it comparable with the cross-cell merge below.
   const sampleSizeM = (manifest.cellSizeM * CELL_PIXELS) / pixels;
   const cellRank = readPlane(blob, 0, sampleSizeM);
-  const rank = rankInsideView(cellRank, manifest, bbox);
+  const rank = rankInsideView(cellRank, manifest, bbox, contains);
   return localMaxima(rank, {
     minSeparationCells: Math.max(1, SPOT_MIN_SEPARATION_M / sampleSizeM),
     minValue: SPOT_MIN_RANK,
@@ -417,6 +420,7 @@ function spotsNote(counts: {
   flat: number;
   derived: number;
   hunt: boolean;
+  lake?: PotentialArea;
 }): string | null {
   const what = counts.hunt ? 'ground' : 'water';
   const areas = counts.pending === 1 ? 'area' : 'areas';
@@ -425,6 +429,11 @@ function spotsNote(counts: {
   }
   // Norway-only, stated as an absence rather than an error (the Norway-only rule).
   if (counts.cells === 0) return 'Derived surfaces cover Norway only.';
+  if (counts.lake) {
+    return counts.pending > 0
+      ? `Still reading ${counts.lake.name}.`
+      : `No standout fishing spots on ${counts.lake.name}.`;
+  }
   if (counts.derived === 0) {
     return counts.pending > 0
       ? `Still reading the ${what} in view.`
@@ -453,15 +462,17 @@ export function readShortlist(opts: {
   readonly cells: number;
   readonly surfaces: readonly SurfaceRead[];
   readonly areas?: readonly PotentialArea[];
+  readonly lake?: PotentialArea;
 }): PotentialSpotsResponse {
-  const { bbox, limit, surfaces, cells, layer, target, vocabulary, areas = [] } = opts;
+  const { bbox, limit, surfaces, cells, layer, target, vocabulary, areas = [], lake } = opts;
   const hunt = vocabulary === 'hunt';
   const contains = hunt ? areas.map((area) => polygonContains(area.polygons)) : [];
+  const inLake = lake ? polygonContains(lake.polygons) : undefined;
   const candidates = surfaces.flatMap(({ manifest, blob, cell, describeSignal }) => {
     if (!blob) return [];
     const found = hunt
       ? standCandidates(manifest, blob, cell, bbox, limit, contains)
-      : cellCandidates(manifest, blob, cell, bbox, limit);
+      : cellCandidates(manifest, blob, cell, bbox, limit, inLake);
     return found.map((candidate) => ({
       candidate,
       manifest,
@@ -486,6 +497,7 @@ export function readShortlist(opts: {
     flat,
     derived: surfaces.length,
     hunt,
+    lake,
   });
   const areaNote = contains.length
     ? `Ranked inside saved areas: ${areas.map((area) => area.name).join(', ')}.`

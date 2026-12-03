@@ -20,6 +20,7 @@ import {
   useNavProfileReturn,
   useNavResume,
   usePotential,
+  useFishingLake,
   useRoutePlanPersistence,
   usePotentialExplain,
   usePotentialTarget,
@@ -552,6 +553,7 @@ function AppInner() {
   // Derived potential surfaces: prepare the cells under the viewport and
   // say what is happening while they build. `readyKey` rides into the raster
   // source id below, so a cell that lands appears without a pan.
+  const [spotsOpen, setSpotsOpen] = useState(false);
   const preparation = usePotential(
     serverOrigin,
     overlaysCtl.derived,
@@ -559,6 +561,12 @@ function AppInner() {
     potentialVocabulary,
     POTENTIAL_CONNECTION,
   );
+  const fishingLake = useFishingLake(serverOrigin, overlaysCtl.derived, camera.mapViewport, {
+    enabled: spotsOpen,
+    paused: preparation.status === 'paused',
+    connection: POTENTIAL_CONNECTION,
+  });
+  const surfaceReadyKey = [preparation.readyKey, fishingLake.readyKey].filter(Boolean).join('-');
   const selectedLayer = overlaysCtl.derived;
   const view = camera.mapViewport;
   const keptOffline = Boolean(
@@ -588,15 +596,15 @@ function AppInner() {
       // pack's own tiles instead of the derive service.
       withLocalSurfaces(
         overlaysCtl.overlays.map((overlay) =>
-          overlay.meta.derived && potential.readyKey
-            ? { ...overlay, sourceId: `${overlay.sourceId}--${potential.readyKey}` }
+          overlay.meta.derived && surfaceReadyKey
+            ? { ...overlay, sourceId: `${overlay.sourceId}--${surfaceReadyKey}` }
             : overlay,
         ),
         packs,
         camera.viewCenter,
         tiles.preferOnline,
       ),
-    [overlaysCtl.overlays, potential.readyKey, packs, camera.viewCenter, tiles.preferOnline],
+    [overlaysCtl.overlays, surfaceReadyKey, packs, camera.viewCenter, tiles.preferOnline],
   );
   // The Statskog jaktfelt vector overlay's coverage (one GeoJSON fetch), drawn
   // by MapScene while the overlay is on — the Fish & Hunt signature layer.
@@ -621,7 +629,6 @@ function AppInner() {
   // The shortlist a derived surface turns into a plan. Opened by
   // hand: it is a real request against the derive service and the router, not a
   // legend that could just appear.
-  const [spotsOpen, setSpotsOpen] = useState(false);
   const [spotReview, setSpotReview] = useState<BestSpotsState | null>(null);
   const spotLayer = overlaysCtl.derived?.layer;
   const spotTarget = overlaysCtl.derived?.target;
@@ -631,11 +638,15 @@ function AppInner() {
   }, [overlaysCtl.derived]);
   const keptShortlist = spotsOpen ? spotReview : null;
   const spotsBlocked = potential.status === 'zoom-in' || potential.status === 'outside';
-  const liveSpots = useBestSpots(serverOrigin, overlaysCtl.derived, camera.mapViewport, {
-    enabled: spotsOpen && !keptShortlist && !spotsBlocked,
-    readyKey: potential.readyKey,
+  const liveSpots = useBestSpots(serverOrigin, overlaysCtl.derived, fishingLake.view, {
+    enabled:
+      spotsOpen &&
+      !keptShortlist &&
+      (!spotsBlocked || Boolean(fishingLake.lake && !fishingLake.inViewOnly)),
+    readyKey: surfaceReadyKey,
     vocabulary: potentialVocabulary,
     areas: planningAreas,
+    lake: fishingLake.lake,
     connection: POTENTIAL_CONNECTION,
     cache: potentialResults.spots,
   });
@@ -1088,6 +1099,13 @@ function AppInner() {
     pickSatellite: onPickSatellite,
     spots: spotsOpen ? bestSpots.spots : undefined,
     pickSpot: onPickSpotById,
+    pickLake: fishingLake.canSelect
+      ? (at) => {
+          dest.clear();
+          setSpotReview(null);
+          fishingLake.select(at);
+        }
+      : undefined,
     exploreResults,
     pickExplore: onPickExplore,
     poiResults: viewportPois.results,
@@ -1722,6 +1740,8 @@ function AppInner() {
         overlays={overlays}
         overlayLabels={overlayLabels}
         huntingFields={huntingFields}
+        overlayOrigin={serverOrigin}
+        fishingLake={fishingLake.lake}
         publicToilets={publicToilets}
         heightRestrictions={heightRestrictions}
         iceObservations={iceObservations}
@@ -2093,11 +2113,26 @@ function AppInner() {
           <SpotsSheet
             visible={spotsOpen && !rankedSpotPager && !planning && !navActive}
             state={bestSpots}
-            blockedReason={!keptShortlist && spotsBlocked ? potential.message : null}
+            blockedReason={
+              !keptShortlist && liveSpots.status === 'off' && spotsBlocked
+                ? potential.message
+                : null
+            }
             targetLabel={potentialTargetLabel}
             saveEnabled={data.status === 'ready'}
             onPick={onPickSpot}
             onSave={onSaveSpot}
+            lakeScope={
+              fishingLake.enabled
+                ? {
+                    ...fishingLake,
+                    clear: () => {
+                      setSpotReview(null);
+                      fishingLake.clear();
+                    },
+                  }
+                : undefined
+            }
             onClose={() => {
               setSpotsOpen(false);
               setSpotReview(null);

@@ -36,6 +36,7 @@ import {
   CELL_ZOOM,
   cellId,
   cellsForBbox,
+  MAX_POTENTIAL_CELLS,
   potentialExplainUrl,
   potentialPrepareUrl,
   type PotentialCellState,
@@ -110,9 +111,6 @@ const DEBOUNCE_MS = 500;
 /** How often a viewport with work outstanding is re-checked. */
 const POLL_MS = 2500;
 
-/** Cells asked for at once — the server caps this too; see `cellsForBbox`. */
-const MAX_CELLS = 12;
-
 const IDLE: PotentialPrep = {
   status: 'off',
   message: null,
@@ -180,7 +178,7 @@ export function usePotential(
   const bbox = view?.bbox;
   const cellKey = useMemo(() => {
     if (!layer || !bbox || zoom < CELL_ZOOM) return '';
-    return cellsForBbox(bbox, MAX_CELLS).map(cellId).join(' ');
+    return cellsForBbox(bbox, MAX_POTENTIAL_CELLS).map(cellId).join(' ');
   }, [layer, bbox?.[0], bbox?.[1], bbox?.[2], bbox?.[3], zoom < CELL_ZOOM]);
 
   // A new layer, target or area starts a fresh answer rather than leaving the

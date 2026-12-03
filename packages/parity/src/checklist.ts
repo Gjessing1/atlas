@@ -160,6 +160,19 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     note: 'Sits directly above the layer switch on both clients: the animal is what the derived surface is tuned for, so it belongs beside the layers rather than three steps into the panel that lists them.',
   },
   {
+    id: 'map-fishing-lake',
+    surface: 'map',
+    capability: 'Read vector lake depths and rank the shore of a tapped lake',
+    hook: 'useFishingLake',
+    web: { file: 'apps/web/src/potential/SpotsPanel.tsx', contains: 'Anything nearby' },
+    android: { file: 'apps/android/src/ui/SpotsSheet.tsx', contains: 'Anything nearby' },
+    routes: [
+      { file: 'backend/src/potential/index.ts', contains: "'/api/potential/lake'" },
+      { file: 'backend/src/overlay/features.ts', contains: "'/api/overlay/:id/features'" },
+    ],
+    note: 'Both maps render the same NVE soundings and contours. The register polygon scopes ranking and outlines the lake. Anything nearby brings back the framed shortlist.',
+  },
+  {
     id: 'map-layer-filters',
     surface: 'map',
     capability: 'Change what the drawn layers are filtered to without leaving the map',

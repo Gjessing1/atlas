@@ -41,6 +41,7 @@ import {
   fishSpecies,
   potentialSpotsUrl,
   type PotentialArea,
+  type FishingLake,
   quarry,
   SPOT_LIMIT,
   type PotentialSpot,
@@ -210,6 +211,7 @@ export function useBestSpots(
     readonly limit?: number;
     /** Visible saved permit areas; hunting stands and their aim are clipped to them. */
     readonly areas?: readonly PlanningArea[];
+    readonly lake?: FishingLake | null;
     readonly connection?: PotentialConnection;
     readonly cache?: PotentialCache<PotentialSpotsQuery, PotentialSpotsResponse>;
   },
@@ -222,7 +224,11 @@ export function useBestSpots(
   const [failed, setFailed] = useState(false);
   const [unreachable, setUnreachable] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [forecast, setForecast] = useState<WeatherForecast | null>(null);
+  const [forecastAt, setForecastAt] = useState<{
+    lat: number;
+    lng: number;
+    data: WeatherForecast;
+  } | null>(null);
   const [nonce, setNonce] = useState(0);
 
   const layer = selection?.layer ?? null;
@@ -234,6 +240,7 @@ export function useBestSpots(
   const zoom = view?.zoom ?? 0;
   const timeoutMs = opts.connection?.timeoutMs;
   const cache = opts.cache;
+  const lake = opts.lake;
   const active = opts.enabled && layer !== null && bbox !== undefined && zoom >= CELL_ZOOM;
   const relevantAreas =
     bbox && vocabulary === 'hunt'
@@ -244,7 +251,7 @@ export function useBestSpots(
   // Everything the request is made of, so the effect below can depend on the
   // *request* rather than on a bbox array that is new on every render.
   const frame = active
-    ? `${origin}/${layer}/${target}/${limit}/${viewKey(bbox)}/${areaRequest}`
+    ? `${origin}/${layer}/${target}/${limit}/${viewKey(bbox)}/${areaRequest}/${lake?.id ?? ''}`
     : '';
   const key = frame ? `${frame}/${opts.readyKey ?? ''}/${nonce}` : '';
   const current = answer?.view === frame ? answer : null;
@@ -265,7 +272,15 @@ export function useBestSpots(
     if (!active || !layer || !bbox) return;
     let cancelled = false;
     let live = false;
-    const query = { origin, layer, target, bbox, limit, ...(areas.length ? { areas } : {}) };
+    const query = {
+      origin,
+      layer,
+      target,
+      bbox,
+      limit,
+      ...(areas.length ? { areas } : {}),
+      ...(lake ? { lake } : {}),
+    };
     const update = (data: PotentialSpotsResponse, saved: boolean) => {
       if (!cancelled) setAnswer({ view: frame, data, saved });
     };
@@ -288,14 +303,20 @@ export function useBestSpots(
         try {
           const signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
           const url = potentialSpotsUrl(origin, layer, target, bbox, limit);
-          const res = areas.length
-            ? await fetch(url, {
-                method: 'POST',
-                signal,
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ bbox, limit, areas }),
-              })
-            : await fetch(url, signal ? { signal } : undefined);
+          const res =
+            areas.length || lake
+              ? await fetch(url, {
+                  method: 'POST',
+                  signal,
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({
+                    bbox,
+                    limit,
+                    ...(areas.length ? { areas } : {}),
+                    ...(lake ? { lake: { name: lake.name, polygons: lake.polygons } } : {}),
+                  }),
+                })
+              : await fetch(url, signal ? { signal } : undefined);
           connected = true;
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const received = (await res.json()) as PotentialSpotsResponse;
@@ -329,10 +350,12 @@ export function useBestSpots(
   const top = response?.spots[0]?.position;
   const forecastLat = top && !saved ? Number(top.lat.toFixed(2)) : null;
   const forecastLng = top && !saved ? Number(top.lng.toFixed(2)) : null;
+  const forecast =
+    forecastAt?.lat === forecastLat && forecastAt.lng === forecastLng ? forecastAt.data : null;
   const huntProfile = vocabulary === 'hunt' ? quarry(target)?.conditionsProfile : undefined;
   useEffect(() => {
     if (forecastLat === null || forecastLng === null) {
-      setForecast(null);
+      setForecastAt(null);
       return;
     }
     let cancelled = false;
@@ -343,10 +366,10 @@ export function useBestSpots(
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const body = (await res.json()) as WeatherForecast;
-        if (!cancelled) setForecast(body);
+        if (!cancelled) setForecastAt({ lat: forecastLat, lng: forecastLng, data: body });
       } catch {
         // A missing forecast costs the window, never the spots.
-        if (!cancelled) setForecast(null);
+        if (!cancelled) setForecastAt(null);
       }
     })();
     return () => {
@@ -434,6 +457,7 @@ export interface PotentialSpotsQuery extends PotentialTargetSelection {
   readonly bbox: LngLatBbox;
   readonly limit: number;
   readonly areas?: readonly PotentialArea[];
+  readonly lake?: FishingLake;
 }
 
 /**

@@ -252,6 +252,8 @@ export interface LayerMeta {
    * carries those tags, so the entry never surfaces there.
    */
   vector?: boolean;
+  /** Current clients draw GeoJSON; the raster and identify routes serve older bundles. */
+  vectorFeatures?: boolean;
   /** Rolling raster data should be remounted on this cadence to fetch a fresh snapshot. */
   refreshSeconds?: number;
   /**
@@ -374,9 +376,7 @@ export function overlayTileUrl(
 }
 
 /**
- * Cache-revisioned GeoJSON URL for a vector overlay (`LayerMeta.vector`).
- * The whole coverage in one response — the vector layers are curated small
- * (hundreds of features), so viewport tiling would only add moving parts.
+ * Cache-revisioned GeoJSON URL for the whole coverage of a vector overlay.
  */
 export function overlayFeaturesUrl(origin: string, meta: Pick<LayerMeta, 'id' | 'rev'>): string {
   const rev = Number.isInteger(meta.rev) && meta.rev > 0 ? meta.rev : 1;

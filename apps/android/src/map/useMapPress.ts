@@ -100,6 +100,7 @@ export interface MapPressOptions {
    */
   spots?: readonly { readonly id: string; readonly position: LatLng }[];
   pickSpot?: (id: string) => void;
+  pickLake?: (at: LatLng) => void;
   /** Numbered Explore markers use the same reliable distance hit-test as spots. */
   exploreResults?: readonly SearchResult[];
   pickExplore?: (result: SearchResult) => void;
@@ -150,6 +151,7 @@ export function useMapPress({
   pickSatellite,
   spots,
   pickSpot,
+  pickLake,
   exploreResults,
   pickExplore,
   poiResults,
@@ -292,6 +294,27 @@ export function useMapPress({
         // Not mid-trip, though — a tap there asks "stop here?", and lake-depth
         // rows would only delay that card while burning a network round trip.
         const tap = ++tapSeq.current;
+        const toleranceM = tapToleranceM(zoom);
+        // A numbered spot wins over the lake or any other overlay under it.
+        if (spots?.length && pickSpot) {
+          let bestSpot: { id: string; position: LatLng } | undefined;
+          let bestSpotM = Infinity;
+          for (const spot of spots) {
+            const distanceM = haversineM({ lat, lng }, spot.position);
+            if (distanceM < bestSpotM) {
+              bestSpotM = distanceM;
+              bestSpot = spot;
+            }
+          }
+          if (bestSpot && bestSpotM <= toleranceM) {
+            pickSpot(bestSpot.id);
+            return;
+          }
+        }
+        if (nav.phase === 'idle' && pickLake) {
+          pickLake({ lat, lng });
+          return;
+        }
         const vectorOn = (id: string) =>
           overlays.some((overlay) => overlay.meta.id === id && overlay.meta.vector);
         if (!guiding && pickSatellite && (vectorOn('satellites') || vectorOn('starlink'))) {
@@ -389,24 +412,6 @@ export function useMapPress({
             if (tap === tapSeq.current) showIdentify({ lat, lng }, groups, tapToleranceM(zoom));
           })();
         }
-        const toleranceM = tapToleranceM(zoom);
-        // A numbered spot wins over anything under it: the user is looking at
-        // the shortlist and aimed at one of its markers.
-        if (spots?.length && pickSpot) {
-          let bestSpot: { id: string; position: LatLng } | undefined;
-          let bestSpotM = Infinity;
-          for (const spot of spots) {
-            const d = haversineM({ lat, lng }, spot.position);
-            if (d < bestSpotM) {
-              bestSpotM = d;
-              bestSpot = spot;
-            }
-          }
-          if (bestSpot && bestSpotM <= toleranceM) {
-            pickSpot(bestSpot.id);
-            return;
-          }
-        }
         if (exploreResults?.length && pickExplore) {
           let bestResult: SearchResult | undefined;
           let bestResultM = Infinity;
@@ -469,6 +474,7 @@ export function useMapPress({
       pickSatellite,
       spots,
       pickSpot,
+      pickLake,
       exploreResults,
       pickExplore,
       poiResults,

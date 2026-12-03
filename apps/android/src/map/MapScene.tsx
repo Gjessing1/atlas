@@ -4,6 +4,10 @@ import {
   exploreResultsFeatureCollection,
   exploreSpiderLegsFeatureCollection,
   lineStringFeature,
+  LAKE_DEPTH_ID,
+  LAKE_DEPTH_SOURCE,
+  lakeDepthLayers,
+  overlayFeaturesUrl,
   MAP_3D_PITCH_DEG,
   MARKER_SCALE_ICON_SIZE,
   PIN_LABEL_LAYOUT,
@@ -58,7 +62,12 @@ import {
   LIGHTNING_DOT_LAYER_ID,
   LightningLayers,
 } from './LightningLayers';
-import { spotsFeatureCollection, type PotentialSpot } from '@atlas/potential';
+import {
+  fishingLakeOutline,
+  spotsFeatureCollection,
+  type FishingLake,
+  type PotentialSpot,
+} from '@atlas/potential';
 import { isRideMode, type TransitTrip } from '@atlas/transit';
 import type { LocalPack } from '../regions/packs';
 import type { RoutePlanner } from '../routing/useRoute';
@@ -362,6 +371,7 @@ interface MapSceneProps {
   packs: LocalPack[];
   /** Enabled catalog overlays (WMS rasters proxied by the backend). */
   overlays: ActiveOverlay[];
+  overlayOrigin: string;
   /** Per-overlay label GeoJSON for the current viewport (see useOverlayLabels). */
   overlayLabels: OverlayLabelData;
   /** Statskog hunting-fields coverage to draw (null = overlay off / not loaded). */
@@ -402,6 +412,7 @@ interface MapSceneProps {
   chromeLift: number;
   /** Numbered "best spots in view" markers; empty while the shortlist is closed. */
   spots: readonly PotentialSpot[];
+  fishingLake: FishingLake | null;
   /** Numbered category-browse results, retained while the picked card is open. */
   exploreResults: readonly SearchResult[];
   /** Explicit category pins queried for the settled viewport. */
@@ -484,6 +495,7 @@ export function MapScene({
   attributionPosition,
   packs,
   overlays,
+  overlayOrigin,
   overlayLabels,
   huntingFields,
   publicToilets,
@@ -504,6 +516,7 @@ export function MapScene({
   avalancheDanger,
   chromeLift,
   spots,
+  fishingLake,
   exploreResults,
   poiResults,
   measure,
@@ -766,6 +779,12 @@ export function MapScene({
     () => savedStandFeatures(visiblePlaces.filter((place) => place.stand)),
     [visiblePlaces],
   );
+  const lakeDepth = overlays.find(({ meta }) => meta.id === LAKE_DEPTH_ID && meta.vectorFeatures);
+  const lakeDepthUrl = lakeDepth ? overlayFeaturesUrl(overlayOrigin, lakeDepth.meta) : null;
+  const lakeOutline = useMemo(
+    () => (fishingLake ? fishingLakeOutline(fishingLake) : null),
+    [fishingLake],
+  );
 
   return (
     <View ref={mapViewportRef} style={styles.map} onLayout={measureMapViewport}>
@@ -834,7 +853,10 @@ export function MapScene({
         {!inPip
           ? overlays
               // Weather fields are rasters too, but one per time step (below).
-              .filter((overlay) => !overlay.meta.vector && !overlay.meta.weather)
+              .filter(
+                (overlay) =>
+                  !overlay.meta.vector && !overlay.meta.vectorFeatures && !overlay.meta.weather,
+              )
               .flatMap((overlay) => [
                 // The downloaded stand-in, mounted *before* the live layer so it
                 // sits under it: with a connection it is completely covered,
@@ -1180,6 +1202,18 @@ export function MapScene({
                 'text-halo-width': 1.4,
               }}
             />
+          </GeoJSONSource>
+        ) : null}
+        {!inPip && lakeDepth && lakeDepthUrl ? (
+          <GeoJSONSource
+            key={lakeDepthUrl}
+            id={LAKE_DEPTH_SOURCE}
+            data={lakeDepthUrl}
+            tolerance={0.5}
+          >
+            {lakeDepthLayers(lakeDepth.opacity).map((layer) => (
+              <Layer key={layer.id} {...layer} />
+            ))}
           </GeoJSONSource>
         ) : null}
         {/* Attribute labels drawn over the raster — the number a tile can't
@@ -1813,6 +1847,15 @@ export function MapScene({
                 'text-ignore-placement': true,
               }}
               paint={{ 'text-color': '#ffffff', 'text-opacity': traffic.opacity }}
+            />
+          </GeoJSONSource>
+        ) : null}
+        {!inPip && lakeOutline ? (
+          <GeoJSONSource id="atlas-selected-lake" data={lakeOutline}>
+            <Layer
+              id="atlas-selected-lake"
+              type="line"
+              paint={{ 'line-color': '#067ca4', 'line-width': 2.5, 'line-opacity': 0.95 }}
             />
           </GeoJSONSource>
         ) : null}

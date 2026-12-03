@@ -1,7 +1,10 @@
-import { bboxToUtm33, utm33ToWgs84, type LngLatBbox } from '@atlas/core';
+import { bboxToUtm33, utm33ToWgs84, type LatLng, type LngLatBbox } from '@atlas/core';
 import {
   createGrid,
   parsePotentialPolygons,
+  polygonBounds,
+  polygonContains,
+  type FishingLake,
   type Grid,
   type PotentialInputRecord,
   type ProtectedPotentialArea,
@@ -60,6 +63,7 @@ const SIMPLIFY_DEG = 0.00003;
 const CATCHMENT_SIMPLIFY_DEG = 0.0005;
 
 const NVE_REST = 'https://kart.nve.no/enterprise/rest/services';
+const LAKE_REGISTER = `${NVE_REST}/Innsjodatabase2/MapServer/5/query`;
 const MILJO_REST = 'https://kart.miljodirektoratet.no/arcgis/rest/services';
 const DTM_WCS = 'https://wcs.geonorge.no/skwms1/wcs.hoyde-dtm-nhm-25833';
 const AR5_WMS = 'https://wms.nibio.no/cgi-bin/ar5';
@@ -486,7 +490,7 @@ interface GeoJsonFeature {
 }
 
 /**
- * One cell's worth of an NVE feature layer, paged, as GeoJSON.
+ * A spatial query of an NVE feature layer, paged, as GeoJSON.
  *
  * The envelope is sent in **UTM33 with an explicit `spatialReference`**. Both
  * that and a lon/lat envelope were verified to give identical counts on these
@@ -497,25 +501,30 @@ interface GeoJsonFeature {
 async function arcgisFeatures(
   ctx: PotentialContext,
   layerUrl: string,
-  bounds: LngLatBbox,
+  area: LngLatBbox | LatLng,
   outFields: string,
   opts: { simplifyDeg?: number; timeoutMs?: number } = {},
 ): Promise<GeoJsonFeature[]> {
-  const [xmin, ymin, xmax, ymax] = bboxToUtm33(bounds);
-  const envelope = JSON.stringify({
-    xmin,
-    ymin,
-    xmax,
-    ymax,
-    spatialReference: { wkid: 25833 },
-  });
+  let spatialParams: Record<string, string>;
+  if ('lat' in area) {
+    spatialParams = {
+      geometry: JSON.stringify({ x: area.lng, y: area.lat, spatialReference: { wkid: 4326 } }),
+      geometryType: 'esriGeometryPoint',
+      inSR: '4326',
+    };
+  } else {
+    const [xmin, ymin, xmax, ymax] = bboxToUtm33(area);
+    spatialParams = {
+      geometry: JSON.stringify({ xmin, ymin, xmax, ymax, spatialReference: { wkid: 25833 } }),
+      geometryType: 'esriGeometryEnvelope',
+      inSR: '25833',
+    };
+  }
   const features: GeoJsonFeature[] = [];
   for (let page = 0; page < MAX_PAGES; page++) {
     const url = new URL(layerUrl);
     const p = url.searchParams;
-    p.set('geometry', envelope);
-    p.set('geometryType', 'esriGeometryEnvelope');
-    p.set('inSR', '25833');
+    for (const [key, value] of Object.entries(spatialParams)) p.set(key, value);
     p.set('spatialRel', 'esriSpatialRelIntersects');
     p.set('outFields', outFields);
     p.set('returnGeometry', 'true');
@@ -578,6 +587,39 @@ function coordinateGroups(
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const hasDepthSurvey = (value: unknown): boolean => str(value)?.toUpperCase() === 'J';
+
+/** Lookup one tapped waterbody with its islands and its actual register ID. */
+export async function lakeAt(ctx: PotentialContext, at: LatLng): Promise<FishingLake | null> {
+  const matches = await arcgisFeatures(ctx, LAKE_REGISTER, at, 'vatnlnr,navn,dybdekart,areal_km2', {
+    simplifyDeg: 0.00001,
+    timeoutMs: 5_000,
+  });
+  // The spatial query already tests containment in the original geometry.
+  // Confirm it on the returned polygon too, before using it to rank spots.
+  const lakes = matches.flatMap(({ properties, geometry }) => {
+    if (geometry?.type !== 'Polygon' && geometry?.type !== 'MultiPolygon') return [];
+    const id = num(properties?.['vatnlnr']);
+    const polygons = parsePotentialPolygons(
+      geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates,
+    );
+    if (id === null || !polygons || !polygonContains(polygons)(at)) return [];
+    return [
+      {
+        id,
+        name: str(properties?.['navn'])?.trim() || `Unnamed lake (NVE ${id})`,
+        bbox: polygonBounds(polygons),
+        polygons,
+        surveyed: hasDepthSurvey(properties?.['dybdekart']),
+        area: num(properties?.['areal_km2']) ?? Infinity,
+      },
+    ];
+  });
+  const match = lakes.sort((a, b) => a.area - b.area || a.id - b.id)[0];
+  if (!match) return null;
+  const { area: _area, ...lake } = match;
+  return lake;
+}
 
 /**
  * The national lake register (Innsjødatabase2 layer 5) — **all 267 194 lakes**,
@@ -588,7 +630,7 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 async function loadLakes(ctx: PotentialContext, bounds: LngLatBbox): Promise<LakeFeature[]> {
   const features = await arcgisFeatures(
     ctx,
-    `${NVE_REST}/Innsjodatabase2/MapServer/5/query`,
+    LAKE_REGISTER,
     bounds,
     'vatnlnr,navn,hoyde,areal_km2,nedborfeltareal_km2,objekttype,dybdekart,magformal_liste',
   );
@@ -603,7 +645,7 @@ async function loadLakes(ctx: PotentialContext, bounds: LngLatBbox): Promise<Lak
       kind: str(p['objekttype']),
       // 'J' for ja. Null on the 266 587 lakes with no survey, which is the
       // normal case — see the 2.9 % coverage finding in FISH-HUNT-ENGINE.md.
-      surveyed: str(p['dybdekart'])?.toUpperCase() === 'J',
+      surveyed: hasDepthSurvey(p['dybdekart']),
       reservoirPurpose: str(p['magformal_liste']),
       rings: coordinateGroups(f.geometry),
     };

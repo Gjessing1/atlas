@@ -206,11 +206,9 @@ export const OVERLAY_PROBES: Record<string, LayerProbe> = {
     minBytes: 2000,
     band: { minBytes: [8000, 8000] },
   },
-  // Semsvannet — one of the 607 surveyed lakes, and the acceptance lake of the
-  // Fish & Hunt engine. A bathymetry probe over an unsurveyed lake proves
-  // nothing, because blank is the correct answer there: 3.5 kB here against
-  // 1.3 kB over the unsurveyed Dikemark lakes 5 km away.
-  'lake-depth': { kind: 'tile', lat: 59.85834, lng: 10.42062, z: 13, minBytes: 2000 },
+  // Expect both national feeds. A point count alone cannot detect a missing
+  // contour layer, and many surveyed lakes have contours but no soundings.
+  'lake-depth': { kind: 'count', minFeatures: 20_000 },
   // Maridalen: `elvenett` is scale-staged and starts at z13 (2.7 kB / 0.9).
   //
   // The band is checked on Akerselva through Oslo, where the channel crosses
@@ -571,6 +569,23 @@ export function overlayProbe(
   const configured = layer.upstream;
 
   if (probe.kind === 'count') {
+    if (layer.vectorFeatures) {
+      const checks = layer.vectorFeatures.map((source) =>
+        countProbe(spec, source.url, probe.minFeatures),
+      );
+      return {
+        ...spec,
+        async run(fetchImpl) {
+          const outcomes = await Promise.all(checks.map((check) => check.run(fetchImpl)));
+          return (
+            outcomes.find((outcome) => !outcome.ok || outcome.warning) ?? {
+              ok: true,
+              detail: outcomes.map((outcome) => outcome.detail).join(' + '),
+            }
+          );
+        },
+      };
+    }
     if (configured.kind === 'point-feed') {
       return pointFeedProbe(spec, configured, probe.minFeatures);
     }

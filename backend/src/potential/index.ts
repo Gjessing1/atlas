@@ -1,6 +1,7 @@
 import type { LngLatBbox } from '@atlas/core';
 import {
   explainSurfacePoint,
+  LAKE_FISHING_LAYER,
   parsePotentialPolygons,
   readShortlist,
   SPOT_LIMIT,
@@ -27,7 +28,7 @@ import {
 import { readManifest, tilePath, type CellManifest } from './derive.js';
 import { loadSignals, signalDescription } from './explain.js';
 import { repairVerdict } from './health.js';
-import { readStandProtection, type PotentialContext } from './inputs.js';
+import { lakeAt, readStandProtection, type PotentialContext } from './inputs.js';
 import { DERIVE_MODELS, deriveModel, resolveTarget, type DeriveModel } from './models.js';
 import { DeriveQueue, type CellState } from './jobs.js';
 import { PotentialPackBuilder, PotentialPackError } from './packs.js';
@@ -178,6 +179,30 @@ export async function registerPotentialApi(
       vocabulary: m.vocabulary,
     })),
   }));
+
+  app.get<{ Querystring: { lat?: string; lng?: string } }>(
+    '/api/potential/lake',
+    { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const lat = Number(request.query.lat || NaN);
+      const lng = Number(request.query.lng || NaN);
+      if (
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng) ||
+        Math.abs(lat) > 85 ||
+        Math.abs(lng) > 180
+      ) {
+        return reply.code(400).send({ error: 'invalid point' });
+      }
+      try {
+        const lake = inNorway(cellAt(lat, lng)) ? await lakeAt(ctx, { lat, lng }) : null;
+        return reply.header('cache-control', 'public, max-age=3600').send({ lake });
+      } catch (err) {
+        request.log.warn({ err }, 'lake register lookup failed');
+        return reply.code(502).send({ error: 'lake register unavailable' });
+      }
+    },
+  );
 
   /**
    * Is this ready cell worth deriving again, and is one already under way?
@@ -346,7 +371,7 @@ export async function registerPotentialApi(
   app.route<{
     Params: { layer: string; target: string };
     Querystring: { bbox?: string; limit?: string };
-    Body: { bbox?: unknown; limit?: unknown; areas?: unknown } | undefined;
+    Body: { bbox?: unknown; limit?: unknown; areas?: unknown; lake?: unknown } | undefined;
   }>({
     method: ['GET', 'POST'],
     url: '/api/potential/:layer/:target/spots',
@@ -362,6 +387,15 @@ export async function registerPotentialApi(
         ? Math.max(1, Math.min(SPOT_LIMIT, requested))
         : SPOT_LIMIT;
       const areas: PotentialArea[] = [];
+      let lake: PotentialArea | undefined;
+      if (request.body?.lake !== undefined) {
+        const input = request.body.lake as Partial<PotentialArea> | null;
+        const polygons = parsePotentialPolygons(input?.polygons);
+        if (model.layer !== LAKE_FISHING_LAYER || !polygons || typeof input?.name !== 'string') {
+          return reply.code(400).send({ error: 'invalid fishing lake' });
+        }
+        lake = { name: input.name, polygons };
+      }
       if (request.body?.areas !== undefined) {
         const input = request.body.areas;
         if (!Array.isArray(input) || model.vocabulary !== 'hunt') {
@@ -396,6 +430,7 @@ export async function registerPotentialApi(
         cells: cells.length,
         surfaces,
         areas,
+        lake,
       });
       const approachSurfaces = surfaces.flatMap(({ manifest, blob }) =>
         blob ? [{ manifest, blob }] : [],

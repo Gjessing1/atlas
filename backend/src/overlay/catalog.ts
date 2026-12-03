@@ -285,6 +285,10 @@ export interface ArcGisVectorUpstream {
   simplifyDeg: number;
   /** `where` clause; defaults to `1=1` (the whole layer). */
   where?: string;
+  pageSize?: number;
+  geometryPrecision?: number;
+  orderBy?: string;
+  resultType?: 'standard';
 }
 
 /** A whole NVDB object type pulled as points (`nvdbapiles` v4, WGS84 out). */
@@ -362,6 +366,8 @@ export interface OverlayLayer {
   meta: LayerMeta;
   upstream:
     WmsUpstream | XyzUpstream | CompositeRasterUpstream | ArcGisVectorUpstream | PointFeedUpstream;
+  /** GeoJSON for current clients while older bundles still use the raster source. */
+  vectorFeatures?: readonly ArcGisVectorUpstream[];
   /**
    * The redistributable stand-in an offline imagery pack is cut from, served
    * at `/api/overlay/:id/offline/:z/:x/:y.png` and nowhere else. Present
@@ -914,15 +920,28 @@ export function norwegianLayers(): OverlayLayer[] {
         id: 'lake-depth',
         rev: 2,
         title: 'Lake depth',
-        description: 'Bathymetry of surveyed lakes: depth shading, contours and soundings.',
+        description: 'Depth contours, soundings and maximum depths from NVE surveys.',
         group: 'Water & depth',
         attribution: '© NVE',
         metadataUrl: `${KARTKATALOG}innsj%C3%B8database`,
         maxzoom: 15,
         defaultOpacity: 0.8,
         identify: true,
-        coverageNote: 'Only surveyed lakes carry depth data — blank water is normal.',
+        coverageNote:
+          'Only surveyed lakes carry depth data. Some surveys record maximum depth only.',
       },
+      vectorFeatures: [1, 2].map((layer) => ({
+        kind: 'arcgis-vector',
+        url: `https://kart.nve.no/enterprise/rest/services/Innsjodatabase2/MapServer/${layer}/query`,
+        outFields: 'dybde_m',
+        simplifyDeg: 0.00005,
+        geometryPrecision: 5,
+        // Both NVE endpoints permit 6,000 records in standard-query mode.
+        pageSize: 6000,
+        resultType: 'standard',
+        orderBy: 'objectid',
+        where: 'dybde_m IS NOT NULL',
+      })),
       upstream: {
         kind: 'wms',
         url: 'https://kart.nve.no/enterprise/services/Innsjodatabase2/MapServer/WMSServer',

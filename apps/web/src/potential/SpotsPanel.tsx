@@ -5,7 +5,13 @@ import {
   type BestSpotsState,
 } from '@atlas/app-hooks';
 import { fmtClock } from '@atlas/core';
-import { spotApproachLabel, spotColor, spotPlaceDraft, type PotentialSpot } from '@atlas/potential';
+import {
+  spotApproachLabel,
+  spotColor,
+  spotPlaceDraft,
+  type FishingLake,
+  type PotentialSpot,
+} from '@atlas/potential';
 
 /**
  * "Best spots in view" — the shortlist beside the map (FISH-HUNT-ENGINE.md § UX).
@@ -53,6 +59,7 @@ export function SpotsPanel({
   onPick,
   onSave,
   onClose,
+  lakeScope,
 }: {
   state: BestSpotsState;
   /** The target's display name, which only the catalog row knows. */
@@ -61,17 +68,53 @@ export function SpotsPanel({
   onPick: (spot: PotentialSpot) => void;
   onSave: (spot: PotentialSpot, index: number) => void;
   onClose: () => void;
+  lakeScope?: {
+    lake: FishingLake | null;
+    inViewOnly: boolean;
+    notice: string | null;
+    preparationError: string | null;
+    clear: () => void;
+  };
 }) {
   const { spots, window: conditions } = state;
+  const lake = lakeScope?.lake;
+  const heading =
+    state.mode === 'stands'
+      ? 'Calling stands in view'
+      : lake
+        ? 'Best spots on this lake'
+        : 'Best spots in view';
   return (
     <aside className="spots-panel" aria-label="Best spots in view">
       <div className="spots-head">
-        <strong>{state.mode === 'stands' ? 'Calling stands in view' : 'Best spots in view'}</strong>
+        <strong>{heading}</strong>
         {targetLabel && <span className="spots-target">{targetLabel}</span>}
         <button type="button" className="spots-close" aria-label="Close" onClick={onClose}>
           ✕
         </button>
       </div>
+
+      {lakeScope && (
+        <div className="spots-lake">
+          {lake ? (
+            <>
+              <strong>{lake.name}</strong>
+              <button type="button" onClick={lakeScope.clear}>
+                Anything nearby
+              </button>
+              <span>
+                {lakeScope.inViewOnly ? 'Shore in view · ' : ''}
+                {lake.surveyed ? 'NVE depth survey' : 'Shore model'}
+              </span>
+            </>
+          ) : (
+            <span>Tap a lake to rank its shore.</span>
+          )}
+          {(lakeScope.notice || lakeScope.preparationError) && (
+            <span role="status">{lakeScope.notice ?? lakeScope.preparationError}</span>
+          )}
+        </div>
+      )}
 
       {state.huntPhase && (
         <p className="spots-phase">

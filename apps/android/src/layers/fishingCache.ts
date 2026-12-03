@@ -52,14 +52,17 @@ export const potentialExplainCache: PotentialCache<string, PotentialExplainRespo
   write: explain.write,
 };
 
-const surfaceKey = ({ origin, layer, target, limit }: PotentialSpotsQuery) =>
+type SavedSpotsQuery = Omit<PotentialSpotsQuery, 'lake'> & { lake?: { id: number } };
+
+const surfaceKey = ({ origin, layer, target, limit }: SavedSpotsQuery) =>
   JSON.stringify([origin, layer, target, limit]);
 
-const frameKey = (query: PotentialSpotsQuery) =>
+const frameKey = (query: SavedSpotsQuery) =>
   `${surfaceKey(query)}/${query.bbox.map((coord) => coord.toFixed(4)).join(',')}` +
-  (query.areas?.length ? JSON.stringify(query.areas) : '');
+  (query.areas?.length ? JSON.stringify(query.areas) : '') +
+  (query.lake ? `/lake/${query.lake.id}` : '');
 
-const shortlists = recent<PotentialSpotsQuery, PotentialSpotsResponse>('spots', 40, frameKey);
+const shortlists = recent<SavedSpotsQuery, PotentialSpotsResponse>('spots', 40, frameKey);
 
 export function recentShortlist(
   query: PotentialSpotsQuery,
@@ -73,10 +76,11 @@ export function recentShortlist(
     if (saved) return saved.data;
     // Only fishing historically offered a containing-frame snapshot. Stands
     // need to rank the requested boundary and may pair beyond a narrower view.
-    if (exactOnly || query.areas?.length) return null;
+    if (exactOnly || query.areas?.length || query.lake) return null;
     const broader = all.find(
       (entry) =>
         entry.data.mode === 'habitat' &&
+        !entry.query.lake &&
         surfaceKey(entry.query) === surface &&
         bboxCovers(viewBbox(entry.query.bbox), inView),
     );
@@ -94,5 +98,6 @@ export const recentPotentialSpotsCache: PotentialCache<
   PotentialSpotsResponse
 > = {
   read: (query) => recentShortlist(query, false),
-  write: shortlists.write,
+  write: ({ lake, ...query }, data) =>
+    shortlists.write(lake ? { ...query, lake: { id: lake.id } } : query, data),
 };

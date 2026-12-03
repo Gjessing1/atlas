@@ -8,6 +8,38 @@ export interface PotentialArea {
   readonly polygons: PotentialPolygons;
 }
 
+export interface FishingLake extends PotentialArea {
+  readonly id: number;
+  readonly bbox: LngLatBbox;
+  readonly surveyed: boolean;
+}
+
+export function fishingLakeOutline(lake: FishingLake) {
+  return {
+    type: 'Feature' as const,
+    geometry: {
+      type: 'MultiPolygon' as const,
+      coordinates: lake.polygons.map((polygon) =>
+        polygon.map((ring) => ring.map((point) => [...point])),
+      ),
+    },
+    properties: {},
+  };
+}
+
+export function polygonBounds(polygons: PotentialPolygons): LngLatBbox {
+  const bounds: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const polygon of polygons) {
+    for (const [lng, lat] of polygon[0] ?? []) {
+      bounds[0] = Math.min(bounds[0], lng);
+      bounds[1] = Math.min(bounds[1], lat);
+      bounds[2] = Math.max(bounds[2], lng);
+      bounds[3] = Math.max(bounds[3], lat);
+    }
+  }
+  return bounds;
+}
+
 interface Edge {
   readonly x: number;
   readonly y: number;

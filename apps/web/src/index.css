@@ -5710,6 +5710,27 @@ button.transit-notice-summary {
   cursor: pointer;
 }
 
+.spots-lake {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.spots-lake span {
+  flex-basis: 100%;
+  color: var(--text-muted);
+}
+
+.spots-lake button {
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
 /* The conditions half of a spot (D3): when, beside where. */
 .spots-window {
   display: flex;

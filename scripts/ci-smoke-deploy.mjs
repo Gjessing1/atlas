@@ -91,9 +91,18 @@ async function verifyStandShortlist() {
   assert.deepEqual(result.spots, [], `${path} outside-Norway shortlist`);
 }
 
+async function verifyLakeLookup() {
+  // Outside the register's coverage, so this only exercises Atlas's route.
+  const path = '/api/potential/lake?lat=48&lng=2';
+  assert.deepEqual(await getJson(path), { lake: null }, 'outside-Norway lake lookup');
+  const { layers } = await getJson('/api/layers');
+  assert.equal(layers.find((layer) => layer.id === 'lake-depth')?.vectorFeatures, true);
+}
+
 try {
   await verifyHealth();
   await verifyStandShortlist();
+  await verifyLakeLookup();
   if (mode !== '--health-only') await verifyApk();
 } catch (error) {
   console.error(`::error title=Atlas deploy smoke failed::${base.origin} ${error.message}`);

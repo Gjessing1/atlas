@@ -107,7 +107,9 @@ export function useOverlayLayers(map: maplibregl.Map | null, overlays: ActiveOve
       // requesting raster tiles for them would only 404. Weather fields are
       // rasters, but one per time step, drawn by useWeatherMapLayer.
       const wanted = new Map(
-        overlays.filter((o) => !o.meta.vector && !o.meta.weather).map((o) => [sourceId(o), o]),
+        overlays
+          .filter((o) => !o.meta.vector && !o.meta.vectorFeatures && !o.meta.weather)
+          .map((o) => [sourceId(o), o]),
       );
       try {
         for (const layer of style.layers ?? []) {
@@ -364,7 +366,10 @@ export function useOverlayIdentify(
    * lead the card: with a weather map up, that is the question being asked.
    */
   leading?: (at: { lat: number; lng: number }) => Promise<OverlayIdentifyGroup[]>,
+  pickLake?: (at: { lat: number; lng: number }) => void,
 ): void {
+  const pickLakeRef = useRef(pickLake);
+  pickLakeRef.current = pickLake;
   const leadingRef = useRef(leading);
   leadingRef.current = leading;
   const overlaysRef = useRef(overlays);
@@ -384,6 +389,10 @@ export function useOverlayIdentify(
       if (suppress?.current) return;
       const click = ++clickSeq.current;
       const at = { lat: e.lngLat.lat, lng: e.lngLat.lng };
+      if (pickLakeRef.current) {
+        if (!e.defaultPrevented) pickLakeRef.current(at);
+        return;
+      }
       // Answered from what is already drawn, before the network is involved.
       const hits = (layers: string[]): maplibregl.MapGeoJSONFeature[] => {
         const present = layers.filter((id) => map.getLayer(id));

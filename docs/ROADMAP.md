@@ -46,24 +46,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## B9. Fish & Hunt by the lake (N2, N5)
-
-*Why together:* both start from a tapped lake — its depth soundings and its ranked shore — and
-share the lake-register lookup. *Ships as:* backend + OTA (slow tests run: potential models).
-
-- [ ] **Lake depth v2: vector soundings, not a low-res raster.** Replace the blurry NVE WMS
-      with `DybdePunkt` and `DybdeKurve` from its ArcGIS REST service through the existing
-      `arcgis-vector` path. Cache GeoJSON and render crisp data-driven labels and contours.
-      Whole-coverage loading is practical because only 607 lakes are surveyed; the depth-free
-      shore model remains the priority for the other ~266,000. Use lake-register
-      `dybdekart='J'` to detect surveys instead of counting soundings.
-
-- [ ] **Answer fishing potential per lake, not per framed area.** Keep all lakes visible, but let
-      a tapped waterbody define the polygon whose shore spots are ranked and highlighted. Name
-      the selected lake and retain the framed-view list as an “anything nearby” fallback.
-
----
-
 ## Fish & Hunt — field validation of stand visibility (N5)
 
 *Ships as:* field validation first. Any model correction can ship with the next potential-model release.

@@ -5,7 +5,13 @@ import {
   type BestSpotsState,
 } from '@atlas/app-hooks';
 import { fmtClock } from '@atlas/core';
-import { spotApproachLabel, spotColor, spotPlaceDraft, type PotentialSpot } from '@atlas/potential';
+import {
+  spotApproachLabel,
+  spotColor,
+  spotPlaceDraft,
+  type FishingLake,
+  type PotentialSpot,
+} from '@atlas/potential';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from './BottomSheet';
@@ -62,6 +68,7 @@ export function SpotsSheet({
   onSave,
   onClose,
   bottomInset,
+  lakeScope,
 }: {
   visible: boolean;
   state: BestSpotsState;
@@ -72,8 +79,22 @@ export function SpotsSheet({
   onSave: (spot: PotentialSpot, index: number) => void;
   onClose: () => void;
   bottomInset: number;
+  lakeScope?: {
+    lake: FishingLake | null;
+    inViewOnly: boolean;
+    notice: string | null;
+    preparationError: string | null;
+    clear: () => void;
+  };
 }) {
   const conditions = state.window;
+  const lake = lakeScope?.lake;
+  const heading =
+    state.mode === 'stands'
+      ? 'Calling stands in view'
+      : lake
+        ? 'Best spots on this lake'
+        : 'Best spots in view';
   return (
     <BottomSheet
       visible={visible}
@@ -85,15 +106,37 @@ export function SpotsSheet({
     >
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={styles.heading}>
-            {state.mode === 'stands' ? 'Calling stands in view' : 'Best spots in view'}
-          </Text>
+          <Text style={styles.heading}>{heading}</Text>
           {targetLabel ? <Text style={styles.muted}>{targetLabel}</Text> : null}
         </View>
         <Pressable onPress={onClose} hitSlop={10} testID="spots-close">
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>
+
+      {lakeScope ? (
+        <View>
+          {lake ? (
+            <>
+              <Text style={styles.windowTitle}>{lake.name}</Text>
+              <Text style={styles.muted}>
+                {lakeScope.inViewOnly ? 'Shore in view · ' : ''}
+                {lake.surveyed ? 'NVE depth survey' : 'Shore model'}
+              </Text>
+              <Pressable accessibilityRole="button" onPress={lakeScope.clear} testID="spots-nearby">
+                <Text style={styles.retry}>Anything nearby</Text>
+              </Pressable>
+            </>
+          ) : (
+            <Text style={styles.muted}>Tap a lake to rank its shore.</Text>
+          )}
+          {lakeScope.notice || lakeScope.preparationError ? (
+            <Text accessibilityLiveRegion="polite" style={styles.note}>
+              {lakeScope.notice ?? lakeScope.preparationError}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
       {blockedReason ? <Text style={styles.note}>{blockedReason}</Text> : null}
       {state.huntPhase ? (

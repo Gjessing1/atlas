@@ -162,6 +162,7 @@ export function useSpotLayer(
       const id = hit.properties?.['id'];
       const spot = spotsRef.current.find((candidate) => candidate.id === id);
       if (!spot) return;
+      e.preventDefault();
       // The marker is a shortcut into the same card a tap on the water opens —
       // reasoning, elevation, weather, save — so the click is a selection, not
       // a popup of its own. A POI handler under the same click ran first (they

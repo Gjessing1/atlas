@@ -77,9 +77,11 @@ export function registerOverlayApi(app: FastifyInstance, opts: OverlayApiOptions
     layers: [
       ...layers.map((l) => {
         const labels = l.upstream.kind === 'wms' ? l.upstream.labels : undefined;
-        return labels
-          ? { ...l.meta, labels: { minzoom: labels.minzoom, unit: labels.unit } }
-          : l.meta;
+        return {
+          ...l.meta,
+          ...(l.vectorFeatures ? { vectorFeatures: true } : {}),
+          ...(labels ? { labels: { minzoom: labels.minzoom, unit: labels.unit } } : {}),
+        };
       }),
       ...(opts.extraMeta ?? []),
     ],

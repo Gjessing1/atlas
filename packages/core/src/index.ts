@@ -19,6 +19,7 @@ export * from './geo.js';
 export * from './geolink.js';
 export * from './inatur.js';
 export * from './layers.js';
+export * from './lakeDepth.js';
 export * from './maphash.js';
 export * from './map-images.js';
 export * from './layer-glyphs.js';

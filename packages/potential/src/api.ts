@@ -32,6 +32,11 @@ export const CELL_ZOOM = 11;
 /** Highest zoom served from a cell's own pixels; above this the client overzooms. */
 export const CELL_MAX_TILE_ZOOM = 13;
 
+export const LAKE_FISHING_LAYER = 'lake-fishing';
+
+/** Bound a single preparation request against the public source services. */
+export const MAX_POTENTIAL_CELLS = 12;
+
 const WEB_MERCATOR_EXTENT = 20037508.342789244;
 
 /**
@@ -118,7 +123,7 @@ export function inNorway(cell: Cell): boolean {
  * hundreds of cells, and the honest answer there is "zoom in" (the UI shows a
  * hint below z11), not a queue of two hundred derives against public services.
  */
-export function cellsForBbox(bbox: LngLatBbox, limit = 12): Cell[] {
+export function cellsForBbox(bbox: LngLatBbox, limit = MAX_POTENTIAL_CELLS): Cell[] {
   const [west, south, east, north] = bbox;
   const topLeft = cellAt(north, west);
   const bottomRight = cellAt(south, east);
@@ -463,6 +468,10 @@ export function potentialLayersUrl(origin: string): string {
 
 export function potentialPrepareUrl(origin: string): string {
   return `${origin}/api/potential/prepare`;
+}
+
+export function fishingLakeUrl(origin: string, at: LatLng): string {
+  return `${origin}/api/potential/lake?lat=${at.lat.toFixed(6)}&lng=${at.lng.toFixed(6)}`;
 }
 
 /**

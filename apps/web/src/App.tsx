@@ -53,6 +53,7 @@ import {
   planFromHash,
   useRoutePlanPersistence,
   usePotential,
+  useFishingLake,
   usePotentialExplain,
   usePotentialTarget,
   usePoiList,
@@ -117,6 +118,7 @@ import { useLayerCatalog } from './layers/useLayerCatalog.js';
 import { useCameraPersistence } from './map/useCameraPersistence.js';
 import { useNavLayers } from './map/useNavLayers.js';
 import { useOverlayIdentify, useOverlayLabels, useOverlayLayers } from './map/useOverlayLayers.js';
+import { useFishingLakeOutline, useLakeDepthLayer } from './map/useLakeLayers.js';
 import { useHuntingFieldsLayer } from './map/useHuntingFieldsLayer.js';
 import { useHeightRestrictionsLayer } from './map/useHeightRestrictionsLayer.js';
 import { usePublicToiletsLayer } from './map/usePublicToiletsLayer.js';
@@ -513,20 +515,28 @@ export function App() {
   // Derived potential surfaces: queue the cells under the viewport and
   // say what is happening while they build. `readyKey` rides into the raster
   // source id below so a cell that lands appears without a pan.
+  const [spotsOpen, setSpotsOpen] = useState(false);
   const potential = usePotential(
     '',
     layers.derived,
     mapViewport,
     layers.derived?.meta.derived?.vocabulary,
   );
+  const fishingLake = useFishingLake('', layers.derived, mapViewport, {
+    enabled: spotsOpen,
+    paused: potential.status === 'paused',
+  });
+  const surfaceReadyKey = [potential.readyKey, fishingLake.readyKey].filter(Boolean).join('-');
   const overlays = useMemo(
     () =>
       layers.overlays.map((overlay) =>
-        overlay.meta.derived ? { ...overlay, variant: potential.readyKey } : overlay,
+        overlay.meta.derived ? { ...overlay, variant: surfaceReadyKey } : overlay,
       ),
-    [layers.overlays, potential.readyKey],
+    [layers.overlays, surfaceReadyKey],
   );
   useOverlayLayers(map, overlays);
+  useLakeDepthLayer(map, overlays);
+  useFishingLakeOutline(map, fishingLake.lake);
   useOverlayLabels(map, overlays);
 
   // ---- weather layers ----
@@ -586,7 +596,6 @@ export function App() {
   // The shortlist a derived surface turns into a plan: opened by
   // hand, because it is a real request against the derive service and the
   // router rather than a legend that could just appear.
-  const [spotsOpen, setSpotsOpen] = useState(false);
   useEffect(() => {
     if (!layers.derived) setSpotsOpen(false);
   }, [layers.derived]);
@@ -618,11 +627,12 @@ export function App() {
     standReview.quarry === layers.derived.target
       ? standReview
       : null;
-  const bestSpots = useBestSpots('', layers.derived, mapViewport, {
+  const bestSpots = useBestSpots('', layers.derived, fishingLake.view, {
     enabled: spotsOpen && !review,
-    readyKey: potential.readyKey,
+    readyKey: surfaceReadyKey,
     vocabulary: layers.derived?.meta.derived?.vocabulary,
     areas: planningAreas,
+    lake: fishingLake.lake,
   });
   const rankedState = review?.state ?? bestSpots;
   const rankedSpots = rankedState.spots;
@@ -1071,6 +1081,13 @@ export function App() {
     onIdentify,
     onSatellitePick,
     weatherAtTap,
+    fishingLake.canSelect && nav.phase === 'idle' && !leftPanelOpen
+      ? (at) => {
+          setPin(null);
+          setTarget(null);
+          fishingLake.select(at);
+        }
+      : undefined,
   );
 
   const useMapCenterForSatellite = useCallback(() => {
@@ -1666,6 +1683,7 @@ export function App() {
               onPick={onPickSpot}
               onSave={onSaveSpot}
               onClose={() => setSpotsOpen(false)}
+              lakeScope={fishingLake.enabled ? fishingLake : undefined}
             />
           )}
           {/* The saved-stand board rides beside the shortlist because it is the

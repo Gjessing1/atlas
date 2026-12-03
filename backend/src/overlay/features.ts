@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import { gzip, gunzip } from 'node:zlib';
 import { parseKmlPlacemarks } from '@atlas/gpx';
 import type { FastifyReply } from 'fastify';
 import type {
@@ -30,6 +32,7 @@ import { failureReason, sendBusy, UpstreamBusyError, type FetchLike } from '../u
 
 /** Datasets change seasonally; a day between refetches is plenty. */
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const MERGED_VECTOR_TTL_MS = 7 * CACHE_TTL_MS;
 const FEATURES_MAX_AGE_S = 3600;
 /**
  * One query page. ArcGIS caps a request at the layer's `maxRecordCount`
@@ -40,6 +43,8 @@ const FEATURES_MAX_AGE_S = 3600;
 const PAGE_SIZE = 1000;
 /** Refuse a runaway pull (a mis-scoped `where`) rather than fill the disk. */
 const MAX_PAGES = 60;
+const compress = promisify(gzip);
+const decompress = promisify(gunzip);
 
 interface GeoJsonFeature {
   type: 'Feature';
@@ -62,8 +67,11 @@ function pageUrl(up: ArcGisVectorUpstream, offset: number): URL {
   p.set('returnGeometry', 'true');
   p.set('outSR', '4326');
   p.set('maxAllowableOffset', String(up.simplifyDeg));
+  if (up.geometryPrecision !== undefined) p.set('geometryPrecision', String(up.geometryPrecision));
+  if (up.orderBy) p.set('orderByFields', up.orderBy);
+  if (up.resultType) p.set('resultType', up.resultType);
   p.set('resultOffset', String(offset));
-  p.set('resultRecordCount', String(PAGE_SIZE));
+  p.set('resultRecordCount', String(up.pageSize ?? PAGE_SIZE));
   p.set('f', 'geojson');
   return url;
 }
@@ -78,8 +86,9 @@ export async function fetchArcGisVector(
   fetchImpl: FetchLike,
 ): Promise<FeatureCollection> {
   const features: GeoJsonFeature[] = [];
+  const pageSize = up.pageSize ?? PAGE_SIZE;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const res = await fetchImpl(pageUrl(up, page * PAGE_SIZE), {
+    const res = await fetchImpl(pageUrl(up, page * pageSize), {
       signal: AbortSignal.timeout(30_000),
     });
     if (!res.ok) throw new Error(`arcgis-vector upstream ${res.status}`);
@@ -89,11 +98,9 @@ export async function fetchArcGisVector(
       throw new Error('arcgis-vector: unexpected payload');
     }
     for (const f of body.features) if (f.geometry) features.push(f);
-    // A full page with the more-remaining flag means keep going; anything else
-    // (short page, or a page that didn't set the flag) is the last one.
-    if (!body.exceededTransferLimit || body.features.length < PAGE_SIZE) break;
+    if (!body.exceededTransferLimit) return { type: 'FeatureCollection', features };
   }
-  return { type: 'FeatureCollection', features };
+  throw new Error('arcgis-vector: pagination limit reached');
 }
 
 const NVDB_API = 'https://nvdbapiles.atlas.vegvesen.no/vegobjekter/api/v4/vegobjekter';
@@ -410,11 +417,14 @@ export async function fetchPointFeed(
   };
 }
 
-function serve(reply: FastifyReply, body: string) {
+async function serve(reply: FastifyReply, body: string | Buffer, acceptsGzip: boolean) {
+  const compressed = Buffer.isBuffer(body);
+  if (compressed) reply.header('vary', 'accept-encoding');
+  if (compressed && acceptsGzip) reply.header('content-encoding', 'gzip');
   return reply
     .header('content-type', 'application/json; charset=utf-8')
     .header('cache-control', `public, max-age=${FEATURES_MAX_AGE_S}`)
-    .send(body);
+    .send(compressed && !acceptsGzip ? await decompress(body) : body);
 }
 
 export function registerFeaturesRoute(ctx: OverlayContext): void {
@@ -428,7 +438,7 @@ export function registerFeaturesRoute(ctx: OverlayContext): void {
 
   // De-dupe concurrent cold fetches: a national pull is slow, and the first
   // load of an on-by-default layer fans out from every open client at once.
-  const inflight = new Map<string, Promise<string>>();
+  const inflight = new Map<string, Promise<string | Buffer>>();
 
   app.get<{ Params: { id: string } }>('/api/overlay/:id/features', async (request, reply) => {
     const layer = byId.get(request.params.id);
@@ -436,55 +446,93 @@ export function registerFeaturesRoute(ctx: OverlayContext): void {
       layer?.upstream.kind === 'arcgis-vector' || layer?.upstream.kind === 'point-feed'
         ? layer.upstream
         : undefined;
-    if (!layer || !up) return reply.code(404).send({ error: 'layer has no features' });
+    const vectors = layer?.vectorFeatures;
+    if (!layer || (!up && !vectors))
+      return reply.code(404).send({ error: 'layer has no features' });
 
-    const file = cachePath(layer.meta.id, layer.meta.rev);
+    const file = cachePath(layer.meta.id, layer.meta.rev) + (vectors ? '.gz' : '');
+    const acceptsGzip = /(?:^|,)\s*gzip\s*(?:,|$)/i.test(request.headers['accept-encoding'] ?? '');
+    const cachedBody = () => (vectors ? readFile(file) : readFile(file, 'utf8')).catch(() => null);
     const fresh = await stat(file)
-      .then((s) => Date.now() - s.mtimeMs < CACHE_TTL_MS)
+      .then((s) => Date.now() - s.mtimeMs < (vectors ? MERGED_VECTOR_TTL_MS : CACHE_TTL_MS))
       .catch(() => false);
     if (fresh) {
-      const cached = await readFile(file, 'utf8').catch(() => null);
-      if (cached) return serve(reply, cached);
+      const cached = await cachedBody();
+      if (cached) return serve(reply, cached, acceptsGzip);
     }
 
-    const load = async (): Promise<string> => {
-      const fc =
-        up.kind === 'point-feed'
-          ? (
-              await fetchPointFeed(up, fetchImpl, {
-                store: fileContentDates(datesPath(layer.meta.id)),
-                today: new Date().toISOString().slice(0, 10),
-              })
-            ).collection
-          : await fetchArcGisVector(up, fetchImpl);
+    const load = async (): Promise<string | Buffer> => {
+      let fc: FeatureCollection;
+      if (vectors) {
+        const collections = await Promise.all(
+          vectors.map((source) => fetchArcGisVector(source, fetchImpl)),
+        );
+        fc = {
+          type: 'FeatureCollection',
+          features: collections.flatMap((collection) => collection.features),
+        };
+      } else if (up?.kind === 'point-feed') {
+        fc = (
+          await fetchPointFeed(up, fetchImpl, {
+            store: fileContentDates(datesPath(layer.meta.id)),
+            today: new Date().toISOString().slice(0, 10),
+          })
+        ).collection;
+      } else if (up) {
+        fc = await fetchArcGisVector(up, fetchImpl);
+      } else {
+        throw new Error('No vector source configured');
+      }
       const json = JSON.stringify(fc);
+      const body = vectors ? await compress(json) : json;
       // Temp-file + rename so a concurrent reader never sees a half-written file.
       try {
         await mkdir(path.dirname(file), { recursive: true });
         const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-        await writeFile(tmp, json);
+        await writeFile(tmp, body);
         await rename(tmp, file);
       } catch (err) {
         app.log.warn({ err, file }, 'overlay features cache write failed');
       }
-      return json;
+      return body;
     };
 
-    try {
-      const pending = inflight.get(layer.meta.id) ?? load();
+    const refresh = () => {
+      const existing = inflight.get(layer.meta.id);
+      if (existing) return existing;
+      const pending = load()
+        .then((body) => {
+          ctx.record(layer.meta.id, true);
+          return body;
+        })
+        .catch((err: unknown) => {
+          if (!(err instanceof UpstreamBusyError)) {
+            request.log.warn({ err, layer: layer.meta.id }, 'overlay features upstream failed');
+            ctx.record(layer.meta.id, false, failureReason(err));
+          }
+          throw err;
+        })
+        .finally(() => inflight.delete(layer.meta.id));
       inflight.set(layer.meta.id, pending);
-      const json = await pending.finally(() => inflight.delete(layer.meta.id));
-      ctx.record(layer.meta.id, true);
-      return serve(reply, json);
+      return pending;
+    };
+
+    // A national bathymetry refresh takes several large upstream pages. Keep
+    // drawing the last good export while the first request refreshes it.
+    if (vectors) {
+      const stale = await cachedBody();
+      if (stale) {
+        void refresh().catch(() => {});
+        return serve(reply, stale, acceptsGzip);
+      }
+    }
+    try {
+      return serve(reply, await refresh(), acceptsGzip);
     } catch (err) {
       const busy = err instanceof UpstreamBusyError ? err : null;
-      if (!busy) {
-        request.log.warn({ err, layer: layer.meta.id }, 'overlay features upstream failed');
-        ctx.record(layer.meta.id, false, failureReason(err));
-      }
       // A stale-but-usable cache beats an error for a whole-coverage layer.
-      const stale = await readFile(file, 'utf8').catch(() => null);
-      if (stale) return serve(reply, stale);
+      const stale = await cachedBody();
+      if (stale) return serve(reply, stale, acceptsGzip);
       if (busy) return sendBusy(reply, busy, 'overlay upstream is backing off');
       return reply.code(502).send({ error: 'overlay unavailable' });
     }

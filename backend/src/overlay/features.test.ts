@@ -1,5 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { gunzipSync } from 'node:zlib';
 import path from 'node:path';
 import Fastify from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -47,6 +48,7 @@ function layers(): OverlayLayer[] {
     },
     // The real catalog row, so the test exercises the shipped source config.
     norwegianLayers().find((l) => l.meta.id === 'public-toilets')!,
+    norwegianLayers().find((l) => l.meta.id === 'lake-depth')!,
   ];
 }
 
@@ -100,6 +102,47 @@ function track(app: Awaited<ReturnType<typeof build>>['app'], cacheDir: string) 
 }
 
 describe('arcgis-vector features route', () => {
+  it('advertises lake vectors and serves merged soundings and contours from a compressed cache', async () => {
+    const { app, cacheDir, requests } = await build((url) => ({
+      body: {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            geometry: url.pathname.includes('/1/')
+              ? { type: 'Point', coordinates: [10.42, 59.86] }
+              : {
+                  type: 'LineString',
+                  coordinates: [
+                    [10.42, 59.86],
+                    [10.43, 59.87],
+                  ],
+                },
+            properties: { dybde_m: -15 },
+          },
+        ],
+      },
+    }));
+    track(app, cacheDir);
+    const catalog = await app.inject('/api/layers');
+    expect(
+      catalog.json().layers.find(({ id }: { id: string }) => id === 'lake-depth'),
+    ).toMatchObject({
+      vectorFeatures: true,
+      labels: { unit: 'm' },
+    });
+    const url = '/api/overlay/lake-depth/features';
+    const response = await app.inject({ url, headers: { 'accept-encoding': 'gzip' } });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-encoding']).toBe('gzip');
+    const lakeDepth = JSON.parse(gunzipSync(response.rawPayload).toString('utf8'));
+    expect(
+      lakeDepth.features.map(({ geometry }: { geometry: { type: string } }) => geometry.type),
+    ).toEqual(['Point', 'LineString']);
+    expect((await app.inject(url)).json()).toEqual(lakeDepth);
+    expect(requests).toHaveLength(2);
+  });
+
   it('serves the upstream GeoJSON, simplified and in WGS84', async () => {
     const { app, cacheDir, requests } = await build(() => ({
       body: { type: 'FeatureCollection', features: [polygonFeature('Storrostadalen')] },
