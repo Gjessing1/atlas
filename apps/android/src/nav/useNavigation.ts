@@ -30,6 +30,7 @@ import {
   NAV_LOCATION_TASK,
   readPersistedLocationFix,
   setLocationHandler,
+  setUnownedServiceRelease,
   toPosition,
 } from './locationTask';
 import { LocationWatchCoordinator } from './locationWatch';
@@ -76,6 +77,7 @@ const locationWatch = new LocationWatchCoordinator(
   readPersistedLocationFix,
   logStreamTransition,
 );
+setUnownedServiceRelease(() => locationWatch.releaseUnowned());
 
 function focus(on: boolean): void {
   try {

@@ -229,4 +229,32 @@ describe('LocationWatchCoordinator', () => {
       vi.useRealTimers();
     }
   });
+
+  it('stops a service left running with no watch in this runtime', async () => {
+    const h = harness(true);
+    await expect(h.coordinator.releaseUnowned()).resolves.toBe(true);
+    expect(h.api.stopLocationUpdatesAsync).toHaveBeenCalledOnce();
+    expect(h.running()).toBe(false);
+    // Nothing left to stop: a second orphan batch is a no-op.
+    await expect(h.coordinator.releaseUnowned()).resolves.toBe(false);
+    expect(h.api.stopLocationUpdatesAsync).toHaveBeenCalledOnce();
+  });
+
+  it('never stops the service an active watch owns', async () => {
+    const h = harness();
+    const stop = await h.coordinator.start(fix, options);
+    await expect(h.coordinator.releaseUnowned()).resolves.toBe(false);
+    expect(h.running()).toBe(true);
+    expect(h.api.stopLocationUpdatesAsync).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('lets a watch that starts during the release keep a running service', async () => {
+    const h = harness(true);
+    const release = h.coordinator.releaseUnowned();
+    const stop = await h.coordinator.start(fix, options);
+    await release;
+    expect(h.running()).toBe(true);
+    stop();
+  });
 });

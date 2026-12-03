@@ -151,6 +151,38 @@ describe('account lifecycle', () => {
     expect(relogin.statusCode).toBe(200);
   });
 
+  it('renews a live token, but never an expired or revoked one', async () => {
+    const token = await register('renew@example.com');
+    const refresh = (t: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/refresh',
+        headers: { authorization: `Bearer ${t}` },
+      });
+
+    const res = await refresh(token);
+    expect(res.statusCode).toBe(200);
+    const fresh = res.json() as AuthResponse;
+    expect(fresh.email).toBe('renew@example.com');
+    const me = await app.inject({
+      url: '/api/auth/me',
+      headers: { authorization: `Bearer ${fresh.token}` },
+    });
+    expect(me.statusCode).toBe(200);
+
+    // Renewal extends a session; it is no way back into one that has lapsed.
+    const claims = app.jwt.decode<{ sub: string; email: string; epoch: number }>(token)!;
+    const expired = app.jwt.sign(
+      { sub: claims.sub, email: claims.email, epoch: claims.epoch },
+      { expiresIn: '1ms' },
+    );
+    expect((await refresh(expired)).statusCode).toBe(401);
+
+    const revoked = await changePassword(fresh.token, 'correct horse', 'new correct horse');
+    expect(revoked.statusCode).toBe(200);
+    expect((await refresh(fresh.token)).statusCode).toBe(401);
+  });
+
   it('deletes the account with its synced data and invalidates the token', async () => {
     const token = await register('bye@example.com');
     const auth = { authorization: `Bearer ${token}` };

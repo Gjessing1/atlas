@@ -628,6 +628,34 @@ describe('useNavigationController — guidance', () => {
     expect(h.watchStopped()).toBe(1);
   });
 
+  it('releases the fix watch ten minutes after an arrival nobody dismisses', async () => {
+    const h = harness();
+    const { result } = await drive(h);
+    act(() => h.emit(onLine(20, { speedMps: 0 })));
+    await waitFor(() => expect(result.current.phase).toBe('arrived'));
+
+    const realNow = Date.now();
+    const clock = vi.spyOn(Date, 'now');
+    try {
+      clock.mockReturnValue(realNow + 9 * 60_000);
+      act(() => h.emit({ lat: 60.0006, lng: 10.02, accuracyM: 5, speedMps: 1 }));
+      expect(h.watchStopped()).toBe(0);
+
+      // The card left on screen (phone pocketed, parked overnight) must not
+      // hold a 1 Hz GPS service for the rest of the day.
+      clock.mockReturnValue(realNow + 10 * 60_000 + 1);
+      act(() => h.emit({ lat: 60.0007, lng: 10.02, accuracyM: 5, speedMps: 1 }));
+      expect(h.watchStopped()).toBe(1);
+      expect(result.current.phase).toBe('arrived');
+      expect(result.current.tripSummary).not.toBeNull();
+    } finally {
+      clock.mockRestore();
+    }
+
+    act(() => result.current.stop());
+    expect(h.watchStopped()).toBe(1);
+  });
+
   it('ends as arrived on the traveller’s say-so', async () => {
     const h = harness();
     const { result } = await drive(h);

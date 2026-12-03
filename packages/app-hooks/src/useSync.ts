@@ -1,6 +1,6 @@
 import type { AtlasStorage } from '@atlas/storage';
 import type { AuthResponse, RegistrationMode } from '@atlas/sync';
-import { SyncEngine, SyncError } from '@atlas/sync';
+import { SESSION_RENEW_AFTER_MS, SyncEngine, SyncError, tokenIssuedAtMs } from '@atlas/sync';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 /** Which account this device last synced with — a switch forces a re-bootstrap. */
@@ -11,6 +11,7 @@ const DEBOUNCE_MS = 2_500;
 const HEALTH_TIMEOUT_MS = 5_000;
 /** Bound on auth requests, so a half-open connection can't pin buttons busy forever. */
 const AUTH_TIMEOUT_MS = 15_000;
+const SESSION_EXPIRED = 'Session expired — sign in again.';
 /** While the capability is unknown (probe unreachable), retry on this backoff. */
 const PROBE_RETRY_MS = [5_000, 15_000, 60_000, 300_000];
 
@@ -246,6 +247,42 @@ export function useSync(
     setLastError({ message, at: Date.now() });
   }, []);
 
+  /**
+   * Trade an ageing token for a fresh one. Tokens expire 90 days after
+   * sign-in and nothing renewed them, so every device in daily use was
+   * signed out each quarter, its outbox stuck behind "session expired". Runs
+   * after a successful sync — proof the token still works — at most once per
+   * SESSION_RENEW_AFTER_MS. Failure changes nothing: the old token stays.
+   */
+  const renewing = useRef(false);
+  const renewSession = useCallback(async () => {
+    const current = sessionRef.current;
+    if (!storage || !current || renewing.current) return;
+    const issuedAt = tokenIssuedAtMs(current.token);
+    if (issuedAt === null || Date.now() - issuedAt < SESSION_RENEW_AFTER_MS) return;
+    renewing.current = true;
+    try {
+      const res = await fetchImpl(`${baseUrl}/api/auth/refresh`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${current.token}` },
+        signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
+      });
+      if (!res.ok) return;
+      const body = (await res.json()) as Partial<AuthResponse>;
+      if (typeof body.token !== 'string' || typeof body.email !== 'string') return;
+      // Signed out, or into another account, while the request was out.
+      if (sessionRef.current?.token !== current.token) return;
+      const next: SyncSession = { token: body.token, email: body.email };
+      await platform.saveSession(storage, next);
+      sessionRef.current = next;
+      setSession(next);
+    } catch {
+      // Offline or an older server without the route: try again next sync.
+    } finally {
+      renewing.current = false;
+    }
+  }, [storage, baseUrl, fetchImpl, platform]);
+
   const doSync = useCallback(() => {
     if (!engine || !sessionRef.current) return;
     setBusy(true);
@@ -264,6 +301,7 @@ export function useSync(
           setError(null);
         }
         setLastSyncAt(Date.now());
+        void renewSession();
         if (result.pulled > 0) {
           pullEcho.current += 1;
           await onPulled();
@@ -271,7 +309,7 @@ export function useSync(
       })
       .catch((err: unknown) => {
         if (err instanceof SyncError && err.kind === 'auth') {
-          reportFailure('authExpired', 'Session expired — sign in again.');
+          reportFailure('authExpired', SESSION_EXPIRED);
         } else if (err instanceof SyncError && err.kind === 'unavailable') {
           // Offline is an expected state, not a fault — no sticky entry.
           setProblem('offline');
@@ -285,7 +323,7 @@ export function useSync(
         // After a push the outbox has drained; after a failure it has not.
         refreshPending();
       });
-  }, [engine, onPulled, reportFailure, refreshPending]);
+  }, [engine, onPulled, reportFailure, refreshPending, renewSession]);
 
   // Single-flight, like SyncEngine.sync(): a second sign-in while the first is
   // still bootstrapping must not interleave (cursor reset vs in-flight push).
@@ -386,10 +424,17 @@ export function useSync(
         throw new Error('Server unreachable.');
       }
       const parsed = (await res.json().catch(() => ({}))) as { error?: string };
+      // The server's auth guard answers exactly this. Account features (Garmin,
+      // …) used to surface it as a bare "unauthorized" with no way forward,
+      // while sync, failing on the same token, said to sign in again.
+      if (res.status === 401 && parsed.error === 'unauthorized') {
+        reportFailure('authExpired', SESSION_EXPIRED);
+        throw new Error(SESSION_EXPIRED);
+      }
       if (!res.ok) throw new Error(parsed.error ?? `Request failed (${res.status}).`);
       return parsed as T;
     },
-    [baseUrl, fetchImpl],
+    [baseUrl, fetchImpl, reportFailure],
   );
 
   const changePassword = useCallback(

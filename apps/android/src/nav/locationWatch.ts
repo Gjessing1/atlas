@@ -97,6 +97,28 @@ export class LocationWatchCoordinator {
     return next;
   }
 
+  /**
+   * Stop a native location service that no watch in this runtime owns.
+   *
+   * The service outlives the JavaScript that started it: Android redelivers
+   * it after the process dies, and expo-task-manager re-registers the task on
+   * the next cold start. Either way it comes back in a runtime with no trip
+   * and no screen that could ever stop it — on 2026-12-02 one ran for over a
+   * day at 1 Hz, high accuracy, until Android began reporting the app as not
+   * responding. Serialised with start/stop so a watch that starts meanwhile
+   * keeps the service it just claimed. Resolves true when it stopped one.
+   */
+  releaseUnowned(): Promise<boolean> {
+    let released = false;
+    return this.enqueue(async () => {
+      if (this.activeToken !== null) return;
+      if (!(await this.api.hasStartedLocationUpdatesAsync(this.taskName))) return;
+      if (this.activeToken !== null) return;
+      await this.api.stopLocationUpdatesAsync(this.taskName);
+      released = true;
+    }).then(() => released);
+  }
+
   async start(
     handler: (fix: Position, measuredAtMs: number) => void,
     options: Location.LocationTaskOptions,

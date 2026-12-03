@@ -1,6 +1,6 @@
 import type { Position } from '@atlas/navigation';
 import * as FileSystem from 'expo-file-system/legacy';
-import type * as Location from 'expo-location';
+import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 
 import { logNavigationDiagnostic } from './diagnostics';
@@ -45,6 +45,47 @@ export function setLocationHandler(h: ((sample: MeasuredLocationFix) => void) | 
   handler = h;
 }
 
+let releaseUnowned: (() => Promise<boolean>) | null = null;
+let lastReleaseAttemptMs = 0;
+/** One stop attempt per this interval: a batch arrives every second meanwhile. */
+const RELEASE_RETRY_MS = 30_000;
+
+/**
+ * Install how an ownerless service is stopped — the coordinator's serialised
+ * release, so a watch starting at the same moment keeps its service.
+ */
+export function setUnownedServiceRelease(release: () => Promise<boolean>): void {
+  releaseUnowned = release;
+}
+
+/**
+ * A batch reached this runtime with no watch to deliver it to: the service is
+ * orphaned. Expo routes the task into the runtime that started it while that
+ * runtime lives — every uploaded drive log through 2026-12 delivered all its
+ * batches to a live handler, and the only ownerless ones were a trailing
+ * sample after a stop and services left running with no trip at all. So no
+ * handler here means nothing will ever stop it, unless this does.
+ */
+function stopOrphanedService(): void {
+  const nowMs = Date.now();
+  if (nowMs - lastReleaseAttemptMs < RELEASE_RETRY_MS) return;
+  lastReleaseAttemptMs = nowMs;
+  const release =
+    releaseUnowned ??
+    (async () => {
+      if (!(await Location.hasStartedLocationUpdatesAsync(NAV_LOCATION_TASK))) return false;
+      await Location.stopLocationUpdatesAsync(NAV_LOCATION_TASK);
+      return true;
+    });
+  void release().then(
+    (stopped) => {
+      if (stopped) void logNavigationDiagnostic({ event: 'gps-orphan-stopped' });
+    },
+    (err: unknown) =>
+      void logNavigationDiagnostic({ event: 'gps-orphan-stop-failed', error: String(err) }),
+  );
+}
+
 /**
  * Recover the newest TaskManager sample across JS runtimes. Android may launch
  * the task in a headless runtime, where the module-global handler above is a
@@ -82,6 +123,7 @@ TaskManager.defineTask(NAV_LOCATION_TASK, async ({ data, error }) => {
   if (!last) return;
   const sample = { fix: toPosition(last), measuredAtMs: last.timestamp };
   if (handler) handler(sample);
+  else stopOrphanedService();
   // This write is the cross-runtime bridge. A headless task cannot assume the
   // React runtime's module-global callback exists; the live coordinator polls
   // this latest-value inbox and deduplicates it against direct foreground and

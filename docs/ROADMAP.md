@@ -30,6 +30,12 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ## Inbox — untriaged
 
+- Web map attribution: move MapLibre's attribution control to the top-right corner and start it
+  collapsed (just the ⓘ toggle). MapLibre 5's `compact` mode opens expanded on load and only
+  collapses on the first drag, and the stock control starts with an empty style, so it needs an
+  explicit collapse once the real style's attribution arrives. Check it against App's top-right
+  button grid in Playwright (desktop and ≤640 px).
+
 - Waterway flow chevrons trust OSM line direction blindly; a stream digitised upstream draws
   backwards arrows. Terrain already decides direction for the river model (`orientDownstream`
   on Elvenett) — check OSM waterways the same way (DTM at both ends) in the tile build, or at

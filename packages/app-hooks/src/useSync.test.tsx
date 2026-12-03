@@ -7,6 +7,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SyncPlatform, SyncSession } from './useSync.js';
 import { useSync } from './useSync.js';
 
+/** A JWT-shaped token issued at `issuedAtMs` — only `iat` is ever read client-side. */
+function jwt(issuedAtMs: number): string {
+  const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  return `${part({ alg: 'HS256' })}.${part({ sub: 'u1', iat: Math.floor(issuedAtMs / 1000) })}.sig`;
+}
+
 /** Fake backend: health + auth + the LWW sync store the engine talks to. */
 class FakeServer {
   syncEnabled = true;
@@ -18,6 +24,7 @@ class FakeServer {
   registration: 'open' | 'invite' | 'closed' | undefined = 'open';
   password = 'pw';
   deleted = false;
+  refreshes = 0;
   pushes = 0;
   pulls = 0;
   private rows = new Map<string, { change: SyncChange; seq: number; deviceId: string }>();
@@ -85,7 +92,15 @@ class FakeServer {
       return Promise.resolve(Response.json({ deleted: true }));
     }
     if (!this.authorized) {
-      return Promise.resolve(Response.json({ error: 'nope' }, { status: 401 }));
+      // The real auth guard's answer, which account routes key off.
+      return Promise.resolve(Response.json({ error: 'unauthorized' }, { status: 401 }));
+    }
+    if (url.pathname === '/api/auth/refresh') {
+      this.refreshes++;
+      return Promise.resolve(Response.json({ token: jwt(Date.now()), email: 'a@b.c' }));
+    }
+    if (url.pathname === '/api/garmin/status') {
+      return Promise.resolve(Response.json({ linked: false }));
     }
     if (url.pathname === '/api/sync/push') {
       this.pushes++;
@@ -249,6 +264,42 @@ describe('useSync', () => {
 
     h.server.authorized = true;
     act(() => result.current.syncNow());
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+  });
+
+  it('renews a week-old session after a successful sync, and a fresh one not at all', async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const old = { token: jwt(Date.now() - 30 * DAY), email: 'a@b.c' };
+    const h = await createHarness({ session: old });
+    const { result } = renderHook(() => useSync(h.storage, h.onPulled, undefined, h.platform));
+    await waitFor(() => expect(h.server.refreshes).toBe(1));
+    await waitFor(() => expect(h.persisted()?.token).not.toBe(old.token));
+    expect(h.persisted()?.email).toBe('a@b.c');
+
+    // The renewed token is new: further syncs leave it alone.
+    act(() => result.current.syncNow());
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    expect(h.server.refreshes).toBe(1);
+  });
+
+  it('turns an account request refused for the session into "sign in again"', async () => {
+    const h = await createHarness({ session: SESSION });
+    const { result } = renderHook(() => useSync(h.storage, h.onPulled, undefined, h.platform));
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+
+    h.server.authorized = false;
+    let thrown: unknown;
+    await act(async () => {
+      thrown = await result.current.accountRequest('/api/garmin/status').catch((e: unknown) => e);
+    });
+    expect(String(thrown)).toMatch(/sign in again/i);
+    expect(result.current.status).toBe('authExpired');
+
+    // Signing in again on the same account clears it.
+    h.server.authorized = true;
+    await act(async () => {
+      await result.current.signIn('a@b.c', 'pw', 'login');
+    });
     await waitFor(() => expect(result.current.status).toBe('idle'));
   });
 

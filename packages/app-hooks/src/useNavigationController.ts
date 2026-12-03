@@ -383,6 +383,12 @@ const ORIGIN_FRESH_MS = 30_000;
 const REROUTE_HEADING_MIN_SPEED_MPS = 5;
 /** How often, while driving on-route, to ask whether a faster route exists. */
 const FASTER_CHECK_INTERVAL_MS = 180_000;
+/**
+ * How long the live puck outlasts arrival. Long enough for the walk from the
+ * car park to the door; bounded because an arrival card nobody dismisses kept
+ * a 1 Hz high-accuracy GPS service running for a whole day (2026-12-02).
+ */
+const ARRIVAL_WATCH_MS = 10 * 60_000;
 
 /**
  * Following a saved line: within this distance the traveller is on it and the
@@ -539,6 +545,8 @@ export function useNavigationController(platform: NavPlatform): NavController {
   const routeLedgerRef = useRef<NavRouteLedger>(new NavRouteLedger());
   /** Whether the trip reached its destination, for the outcome End records. */
   const tripArrivedRef = useRef(false);
+  /** When the trip arrived while its fix watch is still up, else null. */
+  const arrivalWatchSinceRef = useRef<number | null>(null);
 
   /**
    * The diagnostic log, stamped with the trip it belongs to.
@@ -639,6 +647,7 @@ export function useNavigationController(platform: NavPlatform): NavController {
   const toggleMute = useCallback(() => setMuted(!mutedRef.current), [setMuted]);
 
   const stopWatch = useCallback(() => {
+    arrivalWatchSinceRef.current = null;
     watchSeq.current++;
     watchStopRef.current?.();
     watchStopRef.current = null;
@@ -1005,6 +1014,7 @@ export function useNavigationController(platform: NavPlatform): NavController {
       const arrived = dispatch({ type: 'arrived', atMs: Date.now(), traveledM });
       if (arrived === before) return;
       tripArrivedRef.current = true;
+      if (watchStopRef.current) arrivalWatchSinceRef.current = Date.now();
       diag({ event: 'trip-arrived', traveledM, report: tripStatsRef.current?.report() ?? null });
       speak(session.arrivalText(), { kind: 'arrival' });
       // Arrival is not the end of needing a position. The last hundred metres
@@ -1014,7 +1024,8 @@ export function useNavigationController(platform: NavPlatform): NavController {
       // is on screen. The session is already `arrived`: it keeps producing
       // positions and stops producing guidance, prompts and reroutes. Done
       // (`stop`) is what releases both, which is what the traveller means by
-      // pressing it.
+      // pressing it — or, for a card left on screen, ARRIVAL_WATCH_MS later
+      // the next fix releases the watch (`onFix`) and the card stays.
       releaseTelemetry();
     },
     [lifecycleRef, dispatch, speak, releaseTelemetry, diag],
@@ -1467,6 +1478,18 @@ export function useNavigationController(platform: NavPlatform): NavController {
       // boundary. A final queued sample belongs to the paused interval and
       // must not move progress, fire a prompt or start a reroute.
       if (lifecycleRef.current.stage.kind === 'paused') return;
+      // Checked per fix, not on a timer: with the screen off a JS timer may
+      // never fire, while fixes keep arriving through the background task.
+      const arrivedAt = arrivalWatchSinceRef.current;
+      if (
+        arrivedAt !== null &&
+        lifecycleRef.current.stage.kind === 'arrived' &&
+        Date.now() - arrivedAt >= ARRIVAL_WATCH_MS
+      ) {
+        diag({ event: 'arrival-watch-released', afterMs: Date.now() - arrivedAt });
+        stopWatch();
+        return;
+      }
       const explicitlyMeasured = typeof measuredAtMs === 'number' && Number.isFinite(measuredAtMs);
       let fixAtMs = explicitlyMeasured ? measuredAtMs : Date.now();
       const previousAtMs = lastFixMeasuredAtRef.current;
@@ -1560,7 +1583,7 @@ export function useNavigationController(platform: NavPlatform): NavController {
         console.warn('navigation fix failed', err);
       }
     },
-    [lifecycleRef, dispatch, reroute, speak, finishArrived, diag],
+    [lifecycleRef, dispatch, reroute, speak, finishArrived, diag, stopWatch],
   );
 
   /** Resume a deliberately paused in-memory session without replacing its route. */

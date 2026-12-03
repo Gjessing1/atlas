@@ -277,6 +277,19 @@ export async function registerSyncApi(
   }));
 
   /**
+   * Trade a still-valid token for a fresh one. Tokens expire 90 days after
+   * sign-in, so without this a device in daily use was signed out every
+   * quarter with its outbox stuck behind "session expired". Clients renew
+   * long before that; a token that has already expired, or that a password
+   * change revoked, still fails `requireAuth` and needs a real sign-in.
+   */
+  app.post('/api/auth/refresh', { preHandler: requireAuth }, async (request, reply) => {
+    const user = await stores.users.findUserById(request.user.sub);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    return { token: signFor(user), email: user.email };
+  });
+
+  /**
    * Change password. Returns a fresh token for *this* device: bumping the
    * epoch invalidates the caller's own token too, so without the swap the user
    * would be signed out by their own password change.

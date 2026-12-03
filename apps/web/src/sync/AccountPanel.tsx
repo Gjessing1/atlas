@@ -188,11 +188,11 @@ export function AccountPanel({ sync, storage }: { sync: SyncState; storage: Stor
     );
   }
 
-  const submit = (mode: 'login' | 'register') => {
-    if (!email.trim() || !password || pending) return;
+  const submit = (mode: 'login' | 'register', account: string = email) => {
+    if (!account.trim() || !password || pending) return;
     setPending(true);
     setFormError(null);
-    void sync.signIn(email.trim(), password, mode, invite.trim() || undefined).then((err) => {
+    void sync.signIn(account.trim(), password, mode, invite.trim() || undefined).then((err) => {
       setPending(false);
       setFormError(err);
       if (!err) {
@@ -320,14 +320,43 @@ export function AccountPanel({ sync, storage }: { sync: SyncState; storage: Stor
           </span>
         </div>
       )}
-      <div className="account-actions">
-        <button type="button" onClick={sync.syncNow} disabled={sync.status === 'syncing'}>
-          Sync now
-        </button>
-        <button type="button" onClick={sync.signOut}>
-          Sign out
-        </button>
-      </div>
+      {/* An expired session can only be cured by the password. Sync now just
+          fails the same way again, and Sign out was the only other way
+          forward — this keeps the account, its outbox included. */}
+      {sync.status === 'authExpired' && sync.email ? (
+        <form
+          className="account-actions"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit('login', sync.email!);
+          }}
+        >
+          <input
+            type="password"
+            placeholder="password"
+            autoComplete="current-password"
+            aria-label="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <button type="submit" disabled={pending || !password}>
+            {pending ? 'Signing in…' : 'Sign in again'}
+          </button>
+          <button type="button" onClick={sync.signOut}>
+            Sign out
+          </button>
+        </form>
+      ) : (
+        <div className="account-actions">
+          <button type="button" onClick={sync.syncNow} disabled={sync.status === 'syncing'}>
+            Sync now
+          </button>
+          <button type="button" onClick={sync.signOut}>
+            Sign out
+          </button>
+        </div>
+      )}
+      {sync.status === 'authExpired' && formError && <p className="account-error">{formError}</p>}
       <div className="account-manage">
         <ChangePasswordForm sync={sync} />
         <DeleteAccountForm sync={sync} />

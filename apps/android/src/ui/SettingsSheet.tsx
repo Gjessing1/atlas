@@ -257,10 +257,10 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
   const [message, setMessage] = useState<string | null>(null);
 
   const submit = useCallback(
-    async (mode: 'login' | 'register') => {
+    async (mode: 'login' | 'register', account: string = email) => {
       setBusy(true);
       setMessage(null);
-      const problem = await sync.signIn(email.trim(), password, mode, invite.trim() || undefined);
+      const problem = await sync.signIn(account.trim(), password, mode, invite.trim() || undefined);
       setBusy(false);
       setMessage(problem);
       if (!problem) {
@@ -313,10 +313,39 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
             Last problem {fmtClock(sync.lastError.at)}: {sync.lastError.message}
           </Text>
         ) : null}
+        {/* An expired session can only be cured by the password. Sync now
+            just failed the same way again, and Sign out was the only other
+            way forward — this keeps the account, its outbox included. */}
+        {sync.status === 'authExpired' ? (
+          <TextInput
+            style={styles.input}
+            placeholder="Password"
+            secureTextEntry
+            autoComplete="current-password"
+            value={password}
+            onChangeText={setPassword}
+            onSubmitEditing={() => void submit('login', sync.email!)}
+            testID="account-reauth-password"
+          />
+        ) : null}
+        {sync.status === 'authExpired' && message ? (
+          <Text style={styles.error}>{message}</Text>
+        ) : null}
         <View style={styles.buttonRow}>
-          <Pressable style={styles.button} onPress={sync.syncNow} testID="sync-now">
-            <Text style={styles.buttonText}>Sync now</Text>
-          </Pressable>
+          {sync.status === 'authExpired' ? (
+            <Pressable
+              style={styles.button}
+              disabled={busy || password.length === 0}
+              onPress={() => void submit('login', sync.email!)}
+              testID="account-reauth"
+            >
+              <Text style={styles.buttonText}>{busy ? 'Signing in…' : 'Sign in again'}</Text>
+            </Pressable>
+          ) : (
+            <Pressable style={styles.button} onPress={sync.syncNow} testID="sync-now">
+              <Text style={styles.buttonText}>Sync now</Text>
+            </Pressable>
+          )}
           <Pressable style={[styles.button, styles.buttonQuiet]} onPress={sync.signOut}>
             <Text style={styles.buttonQuietText}>Sign out</Text>
           </Pressable>
