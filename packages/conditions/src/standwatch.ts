@@ -227,7 +227,6 @@ export function standWatchDays(
           huntProfile: opts.huntProfile,
           slopeDeg: opts.slopeDeg,
           aspectDeg: opts.aspectDeg,
-          latitude: lat,
         });
       scoreSum += assessment.score;
       if (stepMs(rows, index) > COARSE_STEP_MS) coarse = true;

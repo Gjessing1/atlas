@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import { pickProfile, switchQuickLayer, waitForMap } from './helpers';
 
 test('a stand card keeps the original list, shows wind and saves the plan', async ({ page }) => {
+  const now = new Date('2026-08-10T10:00:00Z');
+  await page.clock.setFixedTime(now);
   const positions = [
     { lat: 59.86, lng: 10.42 },
     { lat: 59.87, lng: 10.43 },
@@ -64,7 +66,7 @@ test('a stand card keeps the original list, shows wind and saves the plan', asyn
   );
   await page.route('**/api/weather?**', (route) =>
     route.fulfill({
-      json: { series: [{ time: new Date().toISOString(), windFromDir: 90 }] },
+      json: { series: [{ time: now.toISOString(), windFromDir: 90 }] },
     }),
   );
   await page.goto('/');
@@ -74,6 +76,10 @@ test('a stand card keeps the original list, shows wind and saves the plan', asyn
   await switchQuickLayer(page, 'Hunt potential');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Plan stands in view' }).click();
+  const phase = page.locator('.spots-phase');
+  await expect(phase).toContainText('Late rut');
+  await expect(phase).toContainText('10 August to 23 December where locally open');
+  await expect(phase.getByRole('link')).toHaveCount(0);
   await page.locator('.spots-row').first().click();
   const block = page.getByTestId('place-card-stand');
   await expect(block).toContainText('Fixture nature reserve');

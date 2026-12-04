@@ -5,7 +5,6 @@ import {
   describeDepthBand,
   FISH_SPECIES,
   fishSpecies,
-  HUNT_SEASON_REFERENCE,
   HUNT_SIGNALS,
   LAKE_SIGNALS,
   QUARRIES,
@@ -13,7 +12,6 @@ import {
   RIVER_SIGNALS,
   seasonAt,
   signalMeta,
-  WILDLIFE_ACT_REFERENCE,
 } from './index.js';
 
 describe('signal registries', () => {
@@ -143,19 +141,8 @@ describe('quarry profiles', () => {
   });
 });
 
-describe('legal references', () => {
-  it('links the jakttider forskrift with an as-of stamp instead of restating dates', () => {
-    expect(HUNT_SEASON_REFERENCE.url).toContain('lovdata.no');
-    expect(HUNT_SEASON_REFERENCE.forskriftId).toBe('FOR-2022-01-21-128');
-    expect(HUNT_SEASON_REFERENCE.asOf).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(WILDLIFE_ACT_REFERENCE.lawId).toBe('LOV-2025-06-20-102');
-  });
-
-  it('ships no hunting season dates at all', () => {
-    // Regional variation (15 March in Finnmark, Troms, Narvik and Evenes; elg
-    // starts earlier in the north) plus the 31 March 2028 expiry make any
-    // national date pair in this file wrong-by-default. This guard is the
-    // mechanism that keeps "links, not dates" from decaying into wallpaper.
+describe('quarry season data', () => {
+  it('keeps regulatory dates out of habitat rows', () => {
     const data = JSON.stringify(QUARRIES);
     expect(data).not.toMatch(/jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{4}-\d{2}-\d{2}/i);
     for (const q of QUARRIES) {

@@ -7,12 +7,11 @@ import {
   huntQuality,
   huntStandPlan,
   huntSurface,
-  HUNT_SEASON_REFERENCE,
+  HUNT_PERMISSION_NOTE,
   quarry as findQuarry,
   QUARRIES,
   treeLineElevationM,
   weightsCaption,
-  WILDLIFE_ACT_REFERENCE,
   AR5_DEVELOPED,
   AR5_FOREST,
   AR5_WATER,
@@ -45,10 +44,8 @@ import type { DeriveModel, ModelResult } from './models.js';
  *
  * **The hunt surface says more in words than either fishing surface does**, and
  * that is deliberate: hunting ground carries legal weight that terrain does not.
- * Three of the notes below exist for that reason alone — the protected-area
- * advisory, the seasons link, and the standing reminder that the map is never
- * permission. None of them is a signal; all of them are things a heatmap must
- * not be read without.
+ * The protected-area advisory and permission reminder help read the map.
+ * Neither affects the habitat score.
  */
 
 /** Every quarry/tactic is a target — the model is one arithmetic, nine weightings. */
@@ -301,8 +298,7 @@ export const huntModel: DeriveModel = {
 };
 
 /**
- * Plain-language notes for the manifest — what was read, what it is not, and
- * the two legal facts a hunting heatmap must never be read without.
+ * Plain-language notes for the manifest describing the inputs and advisories.
  */
 function describeCell(
   inputs: CellInputs,
@@ -355,16 +351,7 @@ function describeCell(
     );
   }
 
-  // Seasons are a link and a date, never a restated pair: the jakttidsforskrift
-  // varies by kommune, can be amended, and expires in 2028. See species.ts.
-  notes.push(
-    `${HUNT_SEASON_REFERENCE.guidance}${ctx.harvest?.kommuneName ? ` (${ctx.harvest.kommuneName})` : ''} — ` +
-      `${HUNT_SEASON_REFERENCE.url} (checked ${HUNT_SEASON_REFERENCE.asOf}).`,
-  );
-  notes.push(
-    `The map is never permission: hunting in Norway needs the landowner's, everywhere. ${WILDLIFE_ACT_REFERENCE.name} ` +
-      `(${WILDLIFE_ACT_REFERENCE.lawId}) governs the rest — ${WILDLIFE_ACT_REFERENCE.url}.`,
-  );
+  notes.push(HUNT_PERMISSION_NOTE);
   return notes;
 }
 

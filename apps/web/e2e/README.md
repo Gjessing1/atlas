@@ -85,6 +85,10 @@ both the candidate and deployed v0.278.0 recorded only 38 samples in nine second
 advanced through four time steps and minimum coverage stayed above 0.88. Compare the logged
 `samples`, `frames` and `min` with the deployed build before investigating playback.
 
+`stands.spec.ts` fixes the browser date to check the August rut phase. Give the mocked forecast
+the same timestamp. A fixture timestamp from the host clock can make the forecast unavailable
+to the page even when the route fulfilled correctly.
+
 Observed 2026-10-04: `nav.spec.ts` "navigate to a dropped pin" reached its route line,
 alternative ETA chip and speed limit, then timed out waiting for `.nav-camera-chip` twice,
 including a single-test rerun. The mocked camera response or its delivery to the session needs

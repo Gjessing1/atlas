@@ -439,16 +439,12 @@ describe('what the hunt surface says in words', () => {
     expect(notes).not.toContain('naturreservat');
   });
 
-  it('links the seasons rather than restating them, with the kommune and an as-of date', async () => {
+  it('shows the permission reminder without generic hunting-rule links', async () => {
     const result = await deriveCell(dataDir, huntModel, 'elg', CELL, context());
     const notes = result.manifest.notes.join('\n');
-    expect(notes).toContain('lovdata.no/dokument/SF/forskrift/2022-01-21-128');
-    expect(notes).toContain('Asker');
-    expect(notes).toMatch(/checked \d{4}-\d{2}-\d{2}/);
-    // The dates themselves vary by kommune and expire in 2028 — shipping a pair
-    // would be wrong for a large part of the country on the day it landed.
-    expect(notes).not.toMatch(/25 Aug|23 Dec|\d{1,2}\.\s?\w+ – \d{1,2}\./);
-    expect(notes).toContain('never permission');
+    expect(notes).not.toContain('2022-01-21-128');
+    expect(notes).not.toContain('2025-06-20-102');
+    expect(notes).toContain('Hunting requires local permission.');
   });
 
   it('takes its tier from the kommune harvest, and has none when SSB cannot answer', async () => {

@@ -174,7 +174,6 @@ export function windowForToday(
       pressureTrendHpa: peak.pressureTrendHpa,
       species: opts.species ?? null,
       huntProfile: opts.huntProfile,
-      latitude: forecast.lat,
     });
   return {
     startMs: start.timeMs,
@@ -386,11 +385,6 @@ export function useBestSpots(
     });
   }, [forecast, saved, vocabulary, target, huntProfile]);
 
-  const huntPhase = useMemo(
-    () => (huntProfile === 'roe-rut' && top ? roePhenologyAt(new Date(), top.lat) : null),
-    [huntProfile, top],
-  );
-
   const refresh = useCallback(() => setNonce((n) => n + 1), []);
 
   return useMemo((): BestSpotsState => {
@@ -399,7 +393,7 @@ export function useBestSpots(
       mode: response?.mode ?? mode,
       spots: response?.spots ?? [],
       window,
-      huntPhase,
+      huntPhase: huntProfile === 'roe-rut' ? roePhenologyAt(new Date()) : null,
       windowNote: saved
         ? `Connect for current ${vocabulary === 'hunt' ? 'wind' : 'fishing conditions'}.`
         : forecast && !window
@@ -441,7 +435,7 @@ export function useBestSpots(
     response,
     saved,
     window,
-    huntPhase,
+    huntProfile,
     forecast,
     failed,
     unreachable,

@@ -22,6 +22,7 @@ import {
   SPOT_MIN_SEPARATION_M,
   thinSpots,
 } from './spots.js';
+import { HUNT_PERMISSION_NOTE } from './species.js';
 import { decodeStandVantage } from './stands.js';
 import { bandForRank, BAND_LABELS } from './surface.js';
 
@@ -167,7 +168,15 @@ export function explainSurfacePoint(
     tier: manifest.tier,
     standout: manifest.contrast.standout,
     contrast: manifest.contrast.reason,
-    notes: manifest.notes,
+    // Older derived cells and offline downloads still carry the two generic links.
+    notes:
+      manifest.layer === 'hunt'
+        ? manifest.notes
+            .filter((note) => !note.startsWith('Se jakttider for kommunen'))
+            .map((note) =>
+              note.startsWith('The map is never permission:') ? HUNT_PERMISSION_NOTE : note,
+            )
+        : manifest.notes,
     inputs: manifest.inputs,
   };
 }
@@ -362,7 +371,7 @@ function standCandidates(
             position: paired.aim,
           },
           warning:
-            'Terrain and canopy visibility only — verify a safe backstop and shooting direction on site.',
+            'Estimated from terrain and mapped canopy. Check sight lines, shooting direction and backstop on site.',
         },
       },
     ];

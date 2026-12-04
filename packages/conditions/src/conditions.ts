@@ -111,10 +111,6 @@ export interface FishingConditionsInput {
   species?: string | null;
   /** Hunting-only tactic profile; ignored by the fishing model. */
   huntProfile?: HuntConditionsProfile;
-  /** Hunting-only point latitude for phenology. */
-  latitude?: number;
-  /** Hunting-only terrain elevation for phenology. */
-  elevationM?: number | null;
   /** Hunting-only ground steepness at the stand; enables the thermal factor. */
   slopeDeg?: number | null;
   /** Hunting-only downhill azimuth at the stand — the way cold air drains. */
@@ -286,10 +282,6 @@ export interface HuntConditionsInput {
   aspectDeg?: number | null;
   /** Tactic-specific activity model; ordinary hunting keeps the established defaults. */
   profile?: HuntConditionsProfile;
-  /** Point latitude for the rut's broad north/south phenology adjustment. */
-  latitude?: number;
-  /** Optional terrain elevation for the rut's small altitude adjustment. */
-  elevationM?: number | null;
 }
 
 export type HuntConditionsProfile = 'general' | 'roe-rut';
@@ -309,9 +301,10 @@ export type HuntConditionsProfile = 'general' | 'roe-rut';
  */
 export function assessHuntStand(input: HuntConditionsInput): ConditionAssessment {
   const { point: p, sunAltitudeDeg: alt, slopeDeg, aspectDeg } = input;
+  const forecastTime = new Date(p.time);
   const rut =
-    input.profile === 'roe-rut'
-      ? roePhenologyAt(new Date(p.time), input.latitude ?? 60, input.elevationM)
+    input.profile === 'roe-rut' && Number.isFinite(forecastTime.getTime())
+      ? roePhenologyAt(forecastTime)
       : null;
   const factors: ConditionFactor[] = [];
   const add = (key: string, label: string, score: number, weight: number, detail: string): void => {
@@ -459,8 +452,6 @@ export function assessConditions(
         point: input.point,
         sunAltitudeDeg: input.sunAltitudeDeg,
         profile: input.huntProfile,
-        latitude: input.latitude,
-        elevationM: input.elevationM,
         slopeDeg: input.slopeDeg,
         aspectDeg: input.aspectDeg,
       })

@@ -46,35 +46,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## Fish & Hunt — field validation of stand visibility (N5)
-
-*Ships as:* field validation first. Any model correction can ship with the next potential-model release.
-
-- [ ] Compare the eight-bearing canopy approximation with independent field observations or
-      orthophotos. Include open ground, forest edges and narrow gaps, and record false-open
-      results separately from false-closed results. Orthophotos can verify canopy footprint;
-      ground-level observations are needed to verify sight lines through the canopy.
-
----
-
-## B10. Fish & Hunt — dates you can trust (N5)
-
-*Why together:* the biological calendar and the legal calendar are shown side by side and must
-stay separate; doing both at once settles that split, and E9 (B11) depends on the dated-rule
-policy. *Ships as:* OTA (slow tests run).
-
-- [ ] **Recalibrate the roe-rut calendar for Norway.** The current Central-European baseline puts
-      peak rut on 24 July and late rut on 6 August, while the latitude adjustment can move it by
-      at most a week. Re-anchor it in Norwegian observations and derive credible latitude and
-      altitude shifts; keep this biological model separate from legal rules.
-
-- [ ] **Replace generic legal disclaimers with useful, dated rules.** Surface tactical facts such
-      as the 10 August rut-hunt opening and rifle-only constraint, then the later general season
-      and shotgun allowance. Retire the no-dates test/guard as needed. Every quoted rule keeps an
-      `asOf` date and source link so changes are visible.
-
----
-
 ## B11. Fish & Hunt — more species (N5)
 
 *Why together:* E9 and E10 both extend the engine's target data and run the slow raster tests;
@@ -89,8 +60,7 @@ backend + OTA.
         needs an honest coarse-model caption.
       - Quarry: jerpe, rugde, rødrev, ringdue and villrein. Villrein must be gated to the 24
         management areas; ringdue must not imply crop knowledge AR5 does not provide.
-      - Calibrate each row with golden tests and follow the dated-rule/source-link policy (B10)
-        rather than duplicating legal prose in model data.
+      - Calibrate each row with golden tests. Keep legal dates and rules out of habitat rows.
       - Marine targets remain in N6 because they require a fourth surface, bathymetry and tides.
 
 - [ ] **E10 — Model beaver along rivers, not as an area-hunt surface.** Rank bank kilometres using
@@ -108,6 +78,16 @@ backend + OTA.
       - Keep the output in occupied bank length/colony terms rather than area pixels. Detailed
         engine and source rationale belongs in [FISH-HUNT-ENGINE.md](./FISH-HUNT-ENGINE.md) and
         [DATA-SOURCES.md](./DATA-SOURCES.md).
+
+---
+
+## Fish & Hunt — ground-level stand visibility (N5)
+
+*Ships as:* field validation first. Any model correction can ship with a potential-model release.
+
+- [ ] Check the model at eye level through forest edges and narrow gaps, including low vegetation
+      and trunks beneath canopy. Record false-open and false-closed observations separately.
+      The aerial footprint comparison is recorded in [FISH-HUNT-ENGINE.md](./FISH-HUNT-ENGINE.md).
 
 ---
 

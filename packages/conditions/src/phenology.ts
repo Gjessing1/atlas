@@ -1,9 +1,8 @@
 /**
  * Biological roe-deer phases for the calling workflow.
  *
- * These are deliberately not hunting-season dates. Legal access varies by
- * place and regulation; this model only says how the animals' annual cycle is
- * likely to change the usefulness of calling and midday movement.
+ * The phase describes the animals' annual cycle. The separate calendar
+ * guidance gives context for Norway's adult buck season.
  */
 
 export type RoePhenologyPhase =
@@ -24,8 +23,6 @@ export interface RoePhenology {
   readonly middayActivity: number;
   readonly detail: string;
   readonly guidance: string;
-  /** Whole-day phenology shift used for this point. */
-  readonly shiftDays: number;
 }
 
 interface PhaseRow {
@@ -38,9 +35,9 @@ interface PhaseRow {
 }
 
 /**
- * Lowland southern-Norway baseline. Latitude and elevation move the biological
- * clock later; the broad bands are intentional because weather and individual
- * animals matter more than a calendar boundary.
+ * Approximate Norwegian phases. Norwegian accounts place mating around late
+ * July and early August, with some activity into mid-August. These boundaries
+ * are estimates, and the evidence does not calibrate local day offsets.
  */
 const ROE_PHASES: readonly PhaseRow[] = [
   {
@@ -68,7 +65,7 @@ const ROE_PHASES: readonly PhaseRow[] = [
     detail: 'Bucks are ranging more, but calling response is still building.',
   },
   {
-    from: [6, 24],
+    from: [6, 28],
     phase: 'rut-peak',
     label: 'Rut peak',
     calling: 1,
@@ -76,15 +73,15 @@ const ROE_PHASES: readonly PhaseRow[] = [
     detail: 'Calling response and daytime searching are at their strongest.',
   },
   {
-    from: [7, 6],
+    from: [7, 8],
     phase: 'late-rut',
     label: 'Late rut',
     calling: 0.85,
     middayActivity: 0.8,
-    detail: 'Calling can still work well, including outside first and last light.',
+    detail: 'Some bucks are still searching, but the timing varies by place and year.',
   },
   {
-    from: [7, 17],
+    from: [7, 16],
     phase: 'post-rut',
     label: 'Post-rut',
     calling: 0.2,
@@ -109,39 +106,36 @@ const ROE_PHASES: readonly PhaseRow[] = [
   },
 ];
 
-const DAY_MS = 86_400_000;
+const NORWAY_DATE = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Oslo',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+});
 
-function referenceDay(month: number, day: number): number {
-  return Math.floor((Date.UTC(2001, month, day) - Date.UTC(2001, 0, 1)) / DAY_MS);
-}
-
-/**
- * Estimate the roe phase at a point. Northern latitude and higher ground delay
- * the baseline by whole days, capped so the adjustment never pretends to be a
- * site-specific observation.
- */
-export function roePhenologyAt(
-  date: Date,
-  latitude: number,
-  elevationM: number | null = null,
-): RoePhenology {
-  const latitudeDelay = Math.max(-2, Math.min(7, (latitude - 60) * 0.65));
-  const elevationDelay = elevationM == null ? 0 : Math.max(0, Math.min(4, elevationM / 300));
-  const shiftDays = Math.round(latitudeDelay + elevationDelay);
-  const observedDay = referenceDay(date.getUTCMonth(), date.getUTCDate()) - shiftDays;
-  const wrappedDay = (observedDay + 365) % 365;
+export function roePhenologyAt(date: Date): RoePhenology {
+  const parts = NORWAY_DATE.formatToParts(date);
+  const month = Number(parts.find((part) => part.type === 'month')?.value) - 1;
+  const day = Number(parts.find((part) => part.type === 'day')?.value);
+  const year = Number(parts.find((part) => part.type === 'year')?.value);
   let row = ROE_PHASES[0]!;
   for (const candidate of ROE_PHASES) {
-    if (referenceDay(...candidate.from) <= wrappedDay) row = candidate;
-    else break;
+    const [fromMonth, fromDay] = candidate.from;
+    if (month < fromMonth || (month === fromMonth && day < fromDay)) break;
+    row = candidate;
   }
+  const timing = 'Typical Norwegian rut: late July to mid-August.';
+  // This regulation applies through 31 March 2028, so 2027 is its last autumn.
+  const guidance =
+    year >= 2022 && year <= 2027
+      ? `${timing} Adult buck season: 10 August to 23 December where locally open.`
+      : timing;
   return {
     phase: row.phase,
     label: row.label,
     calling: row.calling,
     middayActivity: row.middayActivity,
     detail: row.detail,
-    guidance: 'Biological timing estimate only — check the legal season for the municipality.',
-    shiftDays,
+    guidance,
   };
 }

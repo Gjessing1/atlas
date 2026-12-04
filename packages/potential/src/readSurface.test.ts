@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   cellId,
+  explainSurfacePoint,
   SIGNAL_NODATA,
   SIGNAL_PIXELS,
   readShortlist,
@@ -75,6 +76,22 @@ const ring = (west: number, east: number, south: number, north: number) =>
     [west, north],
     [west, south],
   ] as const;
+
+it('removes generic hunting-rule links from previously downloaded cell explanations', () => {
+  const protection = 'Protected area here: Example reserve — https://example.org/reserve.';
+  const legacy = {
+    ...manifest,
+    notes: [
+      protection,
+      'Se jakttider for kommunen (Asker) — https://lovdata.no/dokument/SF/forskrift/2022-01-21-128.',
+      'The map is never permission: hunting in Norway needs the landowner’s, everywhere. Viltressursloven https://lovdata.no/dokument/NL/lov/2025-06-20-102.',
+    ],
+  };
+  expect(explainSurfacePoint(legacy, null, { lat: 60, lng: 10.5 }).notes).toEqual([
+    protection,
+    'Hunting requires local permission.',
+  ]);
+});
 
 it('ranks a lakeshore before limiting candidates, with other lakes and island holes excluded', () => {
   const fishing = {

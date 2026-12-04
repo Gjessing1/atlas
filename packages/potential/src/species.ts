@@ -8,13 +8,8 @@
  *
  * Two things are deliberately *absent* here:
  *
- * - **Hunting season dates.** The jakttidsforskrift varies by region and can be
- *   adjusted per kommune (lirype/fjellrype/hare run to 15 March in Finnmark,
- *   Troms, Narvik and Evenes; elg starts earlier in the north; bever needs a
- *   local forskrift to exist at all), and the whole forskrift expires 31 March
- *   2028. A national date pair shipped in this file would be wrong for a large
- *   part of the country on the day it landed. So: a link and an as-of stamp,
- *   nothing restated. `species.test.ts` enforces it.
+ * - **Hunting season dates.** Openings vary by region and kommune, while the
+ *   quarry rows describe habitat year-round.
  * - **Whether a salmon river is open.** Amended mid-season by emergency
  *   forskrift, not machine-readable, and it would rot silently. The river model
  *   links `lakseregURL` per stretch instead and stays honest about reading
@@ -661,27 +656,4 @@ export function quarryByLabel(label: string): Quarry | undefined {
   return QUARRIES.find((q) => quarryLabel(q) === label);
 }
 
-/**
- * Everything the app says about hunting seasons: a link and the date we last
- * checked it. No dates are restated — see the file header for why a national
- * date pair would be wrong-by-default, and `species.test.ts` for the guard.
- */
-export const HUNT_SEASON_REFERENCE = {
-  /** Forskrift om jakt- og fangsttider, 1 Apr 2022 – 31 Mar 2028. */
-  forskriftId: 'FOR-2022-01-21-128',
-  url: 'https://lovdata.no/dokument/SF/forskrift/2022-01-21-128',
-  /** Seasons vary by region and kommune; the link is per-kommune truth, this file is not. */
-  guidance: 'Se jakttider for kommunen',
-  /** Last verified against Lovdata. Shown next to the link. */
-  asOf: '2026-07-27',
-  expires: '2028-03-31',
-} as const;
-
-/** The governing act. Ship links and dates, never restated rules. */
-export const WILDLIFE_ACT_REFERENCE = {
-  name: 'Viltressursloven',
-  lawId: 'LOV-2025-06-20-102',
-  url: 'https://lovdata.no/dokument/NL/lov/2025-06-20-102',
-  /** In force since 1 July 2026, replacing viltloven 1981. */
-  asOf: '2026-07-27',
-} as const;
+export const HUNT_PERMISSION_NOTE = 'Hunting requires local permission.';

@@ -91,7 +91,6 @@ export function buildPlanner(forecast: WeatherForecast, opts: PlannerOptions = {
               huntProfile,
               slopeDeg,
               aspectDeg,
-              latitude: forecast.lat,
             }),
           }
         : {}),
