@@ -55,15 +55,31 @@ fi
 
 if [[ "${POI_DOWNLOAD:-0}" == 1 ]]; then
   echo ">> Downloading current Europe extract from GWDG"
+  # The mirror replaces europe-latest daily and keeps no dated copies. A slow
+  # download can straddle that swap (2026-12-04: 7 h, swapped after 2 h), and
+  # the open connection keeps streaming the old file, so it matches the md5
+  # published before the download, not the one after. Accept either, and keep
+  # the md5 that actually matched.
+  curl -fsSL --retry 3 -o "$SOURCE_MD5_FILE.before" "$SOURCE_URL.md5"
   curl -fL --retry 5 --retry-delay 10 -o "$SOURCE.next" "$SOURCE_URL"
-  curl -fsSL --retry 3 -o "$SOURCE_MD5_FILE.next" "$SOURCE_URL.md5"
-  EXPECTED="$(awk 'NR == 1 {print $1}' "$SOURCE_MD5_FILE.next")"
-  echo "$EXPECTED  $SOURCE.next" | md5sum -c --status - || {
-    echo "downloaded Europe extract failed its published md5" >&2
+  curl -fsSL --retry 3 -o "$SOURCE_MD5_FILE.after" "$SOURCE_URL.md5"
+  ACTUAL="$(md5sum "$SOURCE.next" | awk '{print $1}')"
+  MATCHED=""
+  for candidate in "$SOURCE_MD5_FILE.after" "$SOURCE_MD5_FILE.before"; do
+    if [[ "$(awk 'NR == 1 {print $1}' "$candidate")" == "$ACTUAL" ]]; then
+      MATCHED="$candidate"
+      break
+    fi
+  done
+  [[ -n "$MATCHED" ]] || {
+    echo "downloaded Europe extract ($ACTUAL) matches neither published md5:" >&2
+    cat "$SOURCE_MD5_FILE.before" "$SOURCE_MD5_FILE.after" >&2
     exit 1
   }
+  echo "    md5 matches $(awk 'NR == 1 {print $2}' "$MATCHED")"
   mv "$SOURCE.next" "$SOURCE"
-  mv "$SOURCE_MD5_FILE.next" "$SOURCE_MD5_FILE"
+  mv "$MATCHED" "$SOURCE_MD5_FILE"
+  rm -f "$SOURCE_MD5_FILE.before" "$SOURCE_MD5_FILE.after"
 fi
 
 [[ -s "$SOURCE" ]] || { echo "missing $SOURCE" >&2; exit 1; }

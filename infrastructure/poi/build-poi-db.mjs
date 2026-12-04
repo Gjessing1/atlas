@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { createInterface } from 'node:readline';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -22,6 +21,18 @@ if (
 
 const config = JSON.parse(readFileSync(configFile, 'utf8'));
 const wantedTags = new Set(config.tagKeys);
+
+async function* geoJsonLines(input) {
+  // Osmium ends each record with LF. Unicode line separators can occur inside JSON strings.
+  input.setEncoding('utf8');
+  let remainder = '';
+  for await (const chunk of input) {
+    const lines = (remainder + chunk).split('\n');
+    remainder = lines.pop();
+    yield* lines;
+  }
+  if (remainder) yield remainder;
+}
 
 function parsePoly(text) {
   const lines = text.split(/\r?\n/);
@@ -128,8 +139,7 @@ let featureCount = 0;
 const counts = Object.fromEntries(config.categories.map((category) => [category.id, 0]));
 
 try {
-  const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
-  for await (let line of lines) {
+  for await (let line of geoJsonLines(process.stdin)) {
     line = line.trim();
     if (line.codePointAt(0) === 0x1e) line = line.slice(1);
     if (!line) continue;
