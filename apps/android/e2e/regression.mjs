@@ -424,7 +424,7 @@ async function verifyPoiCategoryDock() {
     await waitFor('clearing layer search to hide the keyboard', keyboardShown, (shown) => !shown);
   }
   await tapQuickLayer('layer-quick-points-of-interest');
-  let xml = await waitForId('poi-category-all');
+  const xml = await waitForId('poi-category-all');
   if (!nodeForId(xml, 'poi-category-groceries')) {
     throw new Error('POI layer did not expose the practical category pills');
   }
@@ -433,10 +433,9 @@ async function verifyPoiCategoryDock() {
   }
   await closeQuickLayerMenu();
   await tap('poi-category-groceries');
-  xml = await waitForId('poi-category-groceries');
-  if (!nodeForId(xml, 'poi-category-groceries')?.includes('selected="true"')) {
-    throw new Error('Groceries POI pill did not become selected');
-  }
+  await waitFor('the Groceries POI pill to become selected', hierarchy, (value) =>
+    nodeForId(value, 'poi-category-groceries')?.includes('selected="true"'),
+  );
 
   // The selector *is* the sheet's handle: tapping it snaps past peek into the
   // places-in-view list, the same public interaction as dragging it.

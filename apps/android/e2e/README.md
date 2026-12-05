@@ -372,6 +372,10 @@ before that destination. Also:
   3D switch's label starts with a digit, and a 44 dp button fits inside one row's rectangle, so
   filtering by row bounds failed the same way. Read a list's content from its rows' XML subtrees
   (`subtreesForIdPrefix(xml, 'poi-result-')`), never from what lies inside a rectangle.
+- **Wait for a category pill's selected state after tapping it.** The v0.292.0 worker run found
+  the Groceries pill immediately after the tap and still read its previous state. The failure
+  screenshot and fresh dump both showed Groceries selected. Poll `selected="true"` on the pill,
+  then proceed to the list.
 - **Something else can hold the fixture server's port open.** On 2026-11-01 a finished worker run
   sat in `run-regression.sh`'s cleanup for minutes: VS Code Remote's automatic port forwarding had
   a dozen connections open to 127.0.0.1:3199 (`ss -tnp | grep 3199` names the holder), and
