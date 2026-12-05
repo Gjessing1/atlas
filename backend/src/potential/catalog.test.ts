@@ -1,4 +1,4 @@
-import { layersForProfile, normalizeLayerOptions, overlayTileUrl } from '@atlas/core';
+import { layerIsContextual, normalizeLayerOptions, overlayTileUrl } from '@atlas/core';
 import { describe, expect, it } from 'vitest';
 import { derivedLayerMeta, derivedLayerMetas, POTENTIAL_PROFILE_TAG } from './catalog.js';
 import { huntModel } from './hunt.js';
@@ -58,16 +58,18 @@ describe('derived layers in the catalog', () => {
   });
 
   /**
-   * The guard that keeps a device on an older bundle from listing a row it
-   * would request from `/api/overlay/…` and render permanently blank.
+   * The tag is still the guard that keeps a device on an older bundle — which
+   * hid every tagged row outside its profile — from listing a row it would
+   * request from `/api/overlay/…` and render permanently blank. Current
+   * bundles offer the rows everywhere; the tag makes them lead Fish & Hunt's
+   * list and scopes its quarry switch.
    */
-  it('is offered in Fish & Hunt and nowhere else', () => {
-    const catalog = derivedLayerMetas();
-    expect(layersForProfile(catalog, 'fishhunt').map((m) => m.id)).toEqual(
-      catalog.map((m) => m.id),
-    );
-    for (const profile of ['explore', 'drive', 'bike', 'hike', 'run', 'ski']) {
-      expect(layersForProfile(catalog, profile)).toEqual([]);
+  it('belongs to Fish & Hunt and no other profile', () => {
+    for (const meta of derivedLayerMetas()) {
+      expect(layerIsContextual(meta, 'fishhunt')).toBe(true);
+      for (const profile of ['explore', 'drive', 'bike', 'hike', 'run', 'ski', 'curiosities']) {
+        expect(layerIsContextual(meta, profile)).toBe(false);
+      }
     }
     expect(derivedLayerMeta(lakeModel).profiles).toEqual([POTENTIAL_PROFILE_TAG]);
   });

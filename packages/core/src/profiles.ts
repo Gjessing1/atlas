@@ -6,9 +6,9 @@ import type { LayerMeta } from './layers.js';
  * A curated activity profile: what the user is doing on the map right now.
  *
  * Deliberately a short fixed list, not a settings tree — the point is a one-tap
- * switch. A profile chooses the *default* travel mode for new routes and
- * decides which contextual overlays are offered; the route planner still shows
- * every travel mode, so a profile never traps the user.
+ * switch. A profile chooses the *default* travel mode for new routes and which
+ * overlays start on; the route planner still shows every travel mode and the
+ * layer switcher every layer, so a profile never traps the user.
  *
  * `routing` stays a plain string for the same reason `RoutePlanState.profile`
  * does: core knows nothing about the routing engine, and the app narrows it
@@ -37,7 +37,8 @@ export interface MapProfile {
    */
   alsoRouting?: string[];
   /**
-   * `LayerMeta.profiles` tags this profile surfaces. Kept explicit rather than
+   * `LayerMeta.profiles` tags this profile leads its layer list with (every
+   * layer is offered everywhere — see `layerIsContextual`). Kept explicit rather than
    * matching on `id`, because the two vocabularies genuinely differ — the
    * hiking layers are tagged `hiking` while the travel mode is `hike`, and
    * `bike` lining up on both sides is a coincidence, not a rule.
@@ -240,7 +241,7 @@ export const MAX_CUSTOM_PROFILES = 12;
  * whose cartography, layer catalog and travel mode it borrows.
  *
  * The id carries the base as its prefix (`hike~k3j9a2`), which is what lets
- * every id-keyed helper here — `layerInProfile`, `layerDefaultsOn`, the
+ * every id-keyed helper here — `layerIsContextual`, `layerDefaultsOn`, the
  * cartography in `applyMapAppearance` — resolve a custom profile without being
  * handed the user's preferences. The base is therefore fixed at creation.
  */
@@ -529,21 +530,31 @@ export function mapProfileForRouting(routing: string): MapProfile | null {
 }
 
 /**
- * Whether an overlay belongs in the panel for a profile.
+ * Whether a layer is tagged for this profile — part of *why* you would pick it.
  *
- * Untagged layers are general purpose and always offered. A tagged layer is
- * contextual and stays hidden until its profile is picked — that is what keeps
- * the catalog short, and it is why Wave 2 layers carry tags at all.
+ * Every layer is offered in every profile: a hunter who wants the ski trails,
+ * or a driver checking the weakened-ice map, must be able to search for it and
+ * switch it on from the quick switcher. Hiding tagged layers outside their
+ * profile kept the list short, but it also made layers vanish without trace
+ * when the profile changed — "where did Weakened ice go?". So a profile now
+ * decides only two things about layers: which start on (`defaultLayers`) and
+ * which lead the list (this check, via `groupLayerCatalog`). Untagged layers
+ * are general purpose and contextual nowhere.
  */
-export function layerInProfile(meta: Pick<LayerMeta, 'profiles'>, profileId: string): boolean {
-  if (!meta.profiles || meta.profiles.length === 0) return true;
+export function layerIsContextual(meta: Pick<LayerMeta, 'profiles'>, profileId: string): boolean {
   const tags = mapProfile(profileId).layerTags;
-  return meta.profiles.some((tag) => tags.includes(tag));
+  return (meta.profiles ?? []).some((tag) => tags.includes(tag));
 }
 
-/** The catalog narrowed to a profile, keeping the server's display order. */
+/**
+ * Every layer of the catalog, in the order a profile lists them: the profile's
+ * own layers first, grouped by theme exactly as the layer switcher shows them
+ * (see `groupLayerCatalog`). Nothing is filtered out — see `layerIsContextual`.
+ * Use it for lists a person reads (a profile's start-on choices); draw order
+ * follows the server's catalog order instead, never this one.
+ */
 export function layersForProfile(catalog: readonly LayerMeta[], profileId: string): LayerMeta[] {
-  return catalog.filter((meta) => layerInProfile(meta, profileId));
+  return groupLayerCatalog(catalog, profileId).flatMap((group) => group.layers);
 }
 
 /** One themed section of the layer list, as both clients render it. */
@@ -579,8 +590,7 @@ export interface LayerGroup {
  * else keeps the order the server sent.
  */
 export function groupLayerCatalog(catalog: readonly LayerMeta[], profileId: string): LayerGroup[] {
-  const tags = mapProfile(profileId).layerTags;
-  const isContextual = (meta: LayerMeta) => (meta.profiles ?? []).some((tag) => tags.includes(tag));
+  const isContextual = (meta: LayerMeta) => layerIsContextual(meta, profileId);
   const groups: LayerGroup[] = [];
   for (const meta of catalog) {
     const group = groups.find((entry) => entry.name === meta.group);
@@ -601,8 +611,8 @@ export function groupLayerCatalog(catalog: readonly LayerMeta[], profileId: stri
 /**
  * A layer picker's search: the grouped catalog narrowed to layers whose title
  * or description holds the query, dropping headings left empty. Blank queries
- * return the groups unchanged. It searches what the picker was given — the
- * active profile's catalog — so a hit is always a layer that can be switched on.
+ * return the groups unchanged. Every profile offers the whole catalog, so a hit
+ * is always a layer that can be switched on, whichever profile is active.
  */
 export function searchLayerGroups(groups: readonly LayerGroup[], query: string): LayerGroup[] {
   const needle = query.trim().toLocaleLowerCase();

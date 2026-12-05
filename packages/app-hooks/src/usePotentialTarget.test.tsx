@@ -15,6 +15,7 @@ function derivedLayer(
     id,
     title,
     derived: { vocabulary, legend: [] },
+    profiles: ['potential'],
     options: [
       {
         key: 'target',
@@ -42,11 +43,13 @@ const DEPTH = { id: 'lake-depth', title: 'Lake depth' } as LayerMeta;
 function useFakeLayers(
   catalog: LayerMeta[],
   defaults: Record<string, boolean> = {},
+  profileId = 'fishhunt',
 ): PotentialLayerAccess {
   const [on, setOnState] = useState<Record<string, boolean>>({});
   const [options, setOptions] = useState<Record<string, Record<string, string>>>({});
   return {
     catalog,
+    profileId,
     isOn: (id) => on[id] ?? defaults[id] ?? false,
     setOn: (id, value) => setOnState((cur) => ({ ...cur, [id]: value })),
     optionsFor: (meta) => ({
@@ -58,8 +61,12 @@ function useFakeLayers(
   };
 }
 
-function renderSwitch(catalog: LayerMeta[], defaults: Record<string, boolean> = {}) {
-  return renderHook(() => usePotentialTarget(useFakeLayers(catalog, defaults)));
+function renderSwitch(
+  catalog: LayerMeta[],
+  defaults: Record<string, boolean> = {},
+  profileId = 'fishhunt',
+) {
+  return renderHook(() => usePotentialTarget(useFakeLayers(catalog, defaults, profileId)));
 }
 
 describe('usePotentialTarget', () => {
@@ -74,9 +81,19 @@ describe('usePotentialTarget', () => {
   });
 
   it('is empty where there is nothing derived to switch between', () => {
-    // Outside Fish & Hunt the catalog carries no derived rows at all, which is
-    // what a client hides the control on — no profile id is tested anywhere.
     expect(renderSwitch([DEPTH]).result.current.groups).toEqual([]);
+  });
+
+  it('stays Fish & Hunt’s own control though every profile offers the surfaces', () => {
+    // The derived rows are in every profile's layer list, but the quarry
+    // switch over the Drive or Hike map would be noise; an empty switch is
+    // what a client hides the control on.
+    for (const profile of ['explore', 'drive', 'hike', 'ski', 'curiosities']) {
+      expect(renderSwitch([LAKE, HUNT], {}, profile).result.current.groups).toEqual([]);
+    }
+    expect(renderSwitch([LAKE, HUNT], {}, 'fishhunt~abcdef12').result.current.groups).toHaveLength(
+      2,
+    );
   });
 
   it('reports nothing active until a surface is on', () => {

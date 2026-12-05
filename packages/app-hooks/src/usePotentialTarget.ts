@@ -1,4 +1,4 @@
-import type { LayerMeta, LayerOption } from '@atlas/core';
+import { layerIsContextual, type LayerMeta, type LayerOption } from '@atlas/core';
 import { useCallback, useMemo } from 'react';
 
 /**
@@ -32,8 +32,15 @@ export const POTENTIAL_TARGET_KEY = 'target';
  * purpose: a quarry switch has no business with opacity or profile presets.
  */
 export interface PotentialLayerAccess {
-  /** The catalog *for the active profile* — so outside Fish & Hunt this is empty. */
+  /** The whole catalog — every profile offers every layer. */
   readonly catalog: readonly LayerMeta[];
+  /**
+   * The active profile. The quarry switch is Fish & Hunt's own control, so it
+   * offers only the derived surfaces tagged for this profile: the rows stay in
+   * every profile's layer list, but a quarry chip over the Drive map would be
+   * noise. Outside Fish & Hunt the switch is therefore empty.
+   */
+  readonly profileId: string;
   isOn: (id: string) => boolean;
   setOn: (id: string, on: boolean) => void;
   optionsFor: (meta: LayerMeta) => Record<string, string>;
@@ -86,14 +93,20 @@ function targetOption(meta: LayerMeta): LayerOption | undefined {
 }
 
 export function usePotentialTarget(layers: PotentialLayerAccess): PotentialTargetSwitch {
-  const { catalog, isOn, setOn, optionsFor, setOption } = layers;
+  const { catalog, profileId, isOn, setOn, optionsFor, setOption } = layers;
 
   // A derived row with no target option would be a surface tuned for nothing,
   // which the engine treats as meaningless (D4); skipping it here keeps the
   // control honest instead of rendering an empty group.
   const surfaces = useMemo(
-    () => catalog.filter((meta) => meta.derived !== undefined && targetOption(meta) !== undefined),
-    [catalog],
+    () =>
+      catalog.filter(
+        (meta) =>
+          meta.derived !== undefined &&
+          targetOption(meta) !== undefined &&
+          layerIsContextual(meta, profileId),
+      ),
+    [catalog, profileId],
   );
 
   // At most one, and in catalog order — the same rule and the same tie-break

@@ -26,7 +26,7 @@ import {
   basemapVisible,
   encodePoiCategories,
   layerDefaultsOn,
-  layersForProfile,
+  layerIsContextual,
   normalizeLayerOptions,
   OVERLAY_STATE_SETTING,
   parsePoiCategories,
@@ -132,6 +132,12 @@ const stateKey = (profileId: string, id: string) => `${profileId}:${id}`;
  * the synced preset once the user has customized this profile, then the legacy
  * global choice, then the profile's own default.
  *
+ * The legacy global choice predates per-profile state and was only ever read
+ * where its layer was offered, which for a tagged layer meant its own profile.
+ * Every layer is offered everywhere now, so that old entry is honoured only
+ * where it used to be (`legacyScoped`): a weakened-ice layer switched on long
+ * ago in Fish & Hunt must not start drawing over the Drive map.
+ *
  * A pure function of the stored map rather than a closure, so a mutation that
  * has to *record* the resolved value (see `setOpacity`) reads it from the same
  * map it is about to write, instead of from whatever the last render captured.
@@ -142,12 +148,12 @@ function resolveOn(
   id: string,
   preferredLayers: readonly string[],
   customizedLayers: boolean,
+  legacyScoped: ReadonlySet<string>,
 ): boolean {
+  const legacy = legacyScoped.has(id) ? undefined : state[id]?.on;
   return (
     state[stateKey(profileId, id)]?.on ??
-    (customizedLayers
-      ? preferredLayers.includes(id)
-      : (state[id]?.on ?? layerDefaultsOn(id, profileId)))
+    (customizedLayers ? preferredLayers.includes(id) : (legacy ?? layerDefaultsOn(id, profileId)))
   );
 }
 
@@ -182,6 +188,18 @@ export function useOverlayPreferences(
   const { catalog: allLayers, profileId, preferredLayers = [], customizedLayers = false } = input;
   const { value: state, setValue } = usePersistedSetting(settings, OVERLAY_STATE_SETTING);
 
+  // Tagged for other profiles only: hidden here before every layer was offered
+  // everywhere, so their legacy global on/off never applied here (resolveOn).
+  const legacyScoped = useMemo(
+    () =>
+      new Set(
+        allLayers
+          .filter((meta) => (meta.profiles?.length ?? 0) > 0 && !layerIsContextual(meta, profileId))
+          .map((meta) => meta.id),
+      ),
+    [allLayers, profileId],
+  );
+
   const update = useCallback(
     (mutate: (current: OverlayStateMap) => OverlayStateMap) => {
       void setValue(mutate);
@@ -190,8 +208,9 @@ export function useOverlayPreferences(
   );
 
   const isOn = useCallback(
-    (id: string) => resolveOn(state, profileId, id, preferredLayers, customizedLayers),
-    [state, profileId, preferredLayers, customizedLayers],
+    (id: string) =>
+      resolveOn(state, profileId, id, preferredLayers, customizedLayers, legacyScoped),
+    [state, profileId, preferredLayers, customizedLayers, legacyScoped],
   );
 
   const setOn = useCallback(
@@ -207,7 +226,16 @@ export function useOverlayPreferences(
         if (group) {
           for (const sibling of allLayers) {
             if (sibling.id === id || sibling.exclusive !== group) continue;
-            if (!resolveOn(current, profileId, sibling.id, preferredLayers, customizedLayers)) {
+            if (
+              !resolveOn(
+                current,
+                profileId,
+                sibling.id,
+                preferredLayers,
+                customizedLayers,
+                legacyScoped,
+              )
+            ) {
               continue;
             }
             next[stateKey(profileId, sibling.id)] = {
@@ -218,7 +246,7 @@ export function useOverlayPreferences(
         }
         return next;
       }),
-    [update, profileId, allLayers, preferredLayers, customizedLayers],
+    [update, profileId, allLayers, preferredLayers, customizedLayers, legacyScoped],
   );
 
   const setProfileOn = useCallback(
@@ -299,11 +327,11 @@ export function useOverlayPreferences(
           // would shadow a default or preset that said the layer is drawing.
           on:
             current[stateKey(profileId, id)]?.on ??
-            resolveOn(current, profileId, id, preferredLayers, customizedLayers),
+            resolveOn(current, profileId, id, preferredLayers, customizedLayers, legacyScoped),
           opacity,
         },
       })),
-    [update, profileId, preferredLayers, customizedLayers],
+    [update, profileId, preferredLayers, customizedLayers, legacyScoped],
   );
 
   const opacityFor = useCallback(
@@ -334,21 +362,23 @@ export function useOverlayPreferences(
     [update],
   );
 
-  // A contextual layer must stop drawing outside its profile — an overlay on the
-  // map that the panel doesn't list is an overlay the user can't switch off. Its
-  // explicit state stays stored, so switching back restores the choice.
-  const catalog = useMemo(() => layersForProfile(allLayers, profileId), [allLayers, profileId]);
+  // Every layer is offered in every profile — the profile decides only what
+  // starts on — so the panel, the quick switcher and its search all see the
+  // whole catalog, in the server's order (which is also the draw order).
+  const catalog = useMemo(() => [...allLayers], [allLayers]);
 
   const overlays = useMemo(
     () =>
       catalog
-        .filter((meta) => resolveOn(state, profileId, meta.id, preferredLayers, customizedLayers))
+        .filter((meta) =>
+          resolveOn(state, profileId, meta.id, preferredLayers, customizedLayers, legacyScoped),
+        )
         .map((meta) => ({
           meta,
           opacity: resolveOpacity(state, allLayers, profileId, meta.id),
           options: normalizeLayerOptions(meta.options, state[meta.id]?.options),
         })),
-    [catalog, allLayers, state, profileId, preferredLayers, customizedLayers],
+    [catalog, allLayers, state, profileId, preferredLayers, customizedLayers, legacyScoped],
   );
 
   const derived = useMemo(() => {

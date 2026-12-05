@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mockSearch, waitForMap } from './helpers';
+import { mockSearch, pickProfile, waitForMap } from './helpers';
 
 const LAYER = {
   id: 'hillshade',
@@ -12,6 +12,40 @@ const LAYER = {
   defaultOpacity: 0.35,
   identify: false,
 };
+
+test('every profile offers every layer and only chooses what starts on', async ({ page }) => {
+  // Weakened ice is tagged for Fish & Hunt, Hunting and Ski. It used to vanish
+  // from every other profile's switcher — and from its search — without trace.
+  const iceWeak = {
+    ...LAYER,
+    id: 'ice-weak',
+    title: 'Weakened ice',
+    description: 'Ice weakened by hydropower regulation.',
+    group: 'Water & depth',
+    defaultOpacity: 0.5,
+    profiles: ['fishing', 'hunting', 'ski'],
+  };
+  await page.route('**/api/layers', (route) =>
+    route.fulfill({ json: { layers: [LAYER, iceWeak] } }),
+  );
+  await page.goto('/');
+  await waitForMap(page);
+
+  const menu = page.getByRole('group', { name: 'Map layers' });
+  const iceSwitch = menu.getByRole('switch', { name: 'Weakened ice' });
+  await page.getByRole('button', { name: /^Map layers/ }).click();
+  await expect(menu.locator('.layer-switch-active')).toContainText('None');
+  await menu.getByRole('searchbox', { name: 'Search layers' }).fill('weakened');
+  await expect(iceSwitch).toHaveAttribute('aria-checked', 'false');
+  await menu.getByRole('button', { name: 'Close layers' }).click();
+
+  // The profile that lists it as a default starts it on.
+  await pickProfile(page, 'Fish & Hunt');
+  await page.getByRole('button', { name: /^Map layers/ }).click();
+  await expect(
+    menu.locator('.layer-switch-active').getByRole('switch', { name: 'Weakened ice' }),
+  ).toHaveAttribute('aria-checked', 'true');
+});
 
 test('settings areas own layers and profile layout while map controls stay in one grid', async ({
   page,

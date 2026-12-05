@@ -7,7 +7,7 @@ import {
   isMapProfile,
   groupLayerCatalog,
   layerDefaultsOn,
-  layerInProfile,
+  layerIsContextual,
   layersForProfile,
   MAP_PROFILES,
   mapProfile,
@@ -40,46 +40,59 @@ describe('map profiles', () => {
     expect(mapProfileForRouting('foot')?.id).toBe('explore');
   });
 
-  it('always offers untagged general-purpose layers', () => {
+  it('treats untagged general-purpose layers as contextual nowhere', () => {
     for (const p of MAP_PROFILES) {
-      expect(layerInProfile(meta('hillshade'), p.id)).toBe(true);
-      expect(layerInProfile(meta('property', []), p.id)).toBe(true);
+      expect(layerIsContextual(meta('hillshade'), p.id)).toBe(false);
+      expect(layerIsContextual(meta('property', []), p.id)).toBe(false);
     }
   });
 
-  it('hides a tagged layer until its own profile is picked', () => {
-    expect(layerInProfile(meta('trails-ski', ['ski']), 'ski')).toBe(true);
-    expect(layerInProfile(meta('trails-ski', ['ski']), 'explore')).toBe(false);
-    expect(layerInProfile(meta('trails-ski', ['ski']), 'hike')).toBe(false);
+  it('marks a tagged layer contextual only in its own profile', () => {
+    expect(layerIsContextual(meta('trails-ski', ['ski']), 'ski')).toBe(true);
+    expect(layerIsContextual(meta('trails-ski', ['ski']), 'explore')).toBe(false);
+    expect(layerIsContextual(meta('trails-ski', ['ski']), 'hike')).toBe(false);
   });
 
   it('matches the hiking tag from the hike profile despite the differing words', () => {
-    expect(layerInProfile(meta('trails-hiking', ['hiking']), 'hike')).toBe(true);
-    expect(layerInProfile(meta('trails-bike', ['bike']), 'bike')).toBe(true);
+    expect(layerIsContextual(meta('trails-hiking', ['hiking']), 'hike')).toBe(true);
+    expect(layerIsContextual(meta('trails-bike', ['bike']), 'bike')).toBe(true);
   });
 
   it('offers marked hiking trails in Fish & Hunt without starting them automatically', () => {
     const trails = meta('trails-hiking', ['hiking', 'fishing', 'hunting']);
-    expect(layerInProfile(trails, 'fishhunt')).toBe(true);
+    expect(layerIsContextual(trails, 'fishhunt')).toBe(true);
     expect(layerDefaultsOn('trails-hiking', 'fishhunt')).toBe(false);
   });
 
-  it('filters a catalog while keeping the server order', () => {
+  it('offers every layer in every profile, its own layers first', () => {
+    // A profile no longer hides another profile's layers — "where did
+    // Weakened ice go?" was the cost of that. It only orders the list.
+    const group = (id: string, name: string, profiles?: string[]) =>
+      ({ ...meta(id, profiles), group: name }) as LayerMeta;
     const catalog = [
-      meta('hillshade'),
-      meta('trails-ski', ['ski']),
-      meta('sea-depth'),
-      meta('trails-hiking', ['hiking']),
+      group('hillshade', 'Terrain'),
+      group('trails-ski', 'Trails', ['ski']),
+      group('sea-depth', 'Water & depth'),
+      group('ice-weak', 'Water & depth', ['fishing', 'hunting', 'ski']),
+      group('trails-hiking', 'Trails', ['hiking']),
     ];
     expect(layersForProfile(catalog, 'explore').map((m) => m.id)).toEqual([
       'hillshade',
+      'trails-ski',
+      'trails-hiking',
       'sea-depth',
+      'ice-weak',
     ]);
     expect(layersForProfile(catalog, 'hike').map((m) => m.id)).toEqual([
+      'trails-hiking',
+      'trails-ski',
       'hillshade',
       'sea-depth',
-      'trails-hiking',
+      'ice-weak',
     ]);
+    for (const p of MAP_PROFILES) {
+      expect(layersForProfile(catalog, p.id)).toHaveLength(catalog.length);
+    }
   });
 
   it('groups the catalog by theme, with the profile’s own groups first', () => {
@@ -136,17 +149,11 @@ describe('map profiles', () => {
   });
 
   it('turns a profile default layer on only within that profile', () => {
-    // Hike surfaces the trail network by default; nobody else does, and no
-    // profile defaults a layer it does not even offer.
+    // Hike surfaces the trail network by default; nobody else does.
     expect(layerDefaultsOn('trails-hiking', 'hike')).toBe(true);
     expect(layerDefaultsOn('trails-hiking', 'explore')).toBe(false);
     expect(layerDefaultsOn('trails-hiking', 'bike')).toBe(false);
     expect(layerDefaultsOn('hillshade', 'hike')).toBe(false);
-    for (const p of MAP_PROFILES) {
-      for (const id of p.defaultLayers ?? []) {
-        expect(layerInProfile(meta(id, [p.layerTags[0]!]), p.id)).toBe(true);
-      }
-    }
   });
 
   it('starts the trail and terrain overlays on for Hike & Run and Ski', () => {
@@ -157,7 +164,7 @@ describe('map profiles', () => {
     expect(layerDefaultsOn('trails-ski', 'ski')).toBe(true);
     // terrain-slope is noisy, so it is offered in Ski but not started on.
     expect(layerDefaultsOn('terrain-slope', 'ski')).toBe(false);
-    expect(layerInProfile(meta('terrain-slope', ['hiking', 'ski']), 'ski')).toBe(true);
+    expect(layerIsContextual(meta('terrain-slope', ['hiking', 'ski']), 'ski')).toBe(true);
   });
 
   it('reads the retired Run profile as Hike & Run', () => {
@@ -167,8 +174,8 @@ describe('map profiles', () => {
     expect(canonicalProfileId('run')).toBe('hike');
     expect(mapProfile('run').id).toBe('hike');
     expect(layerDefaultsOn('trails-hiking', 'run')).toBe(true);
-    // Run's running-tagged rows stay offered after the merge.
-    expect(layerInProfile(meta('track-run', ['running']), 'hike')).toBe(true);
+    // Run's running-tagged rows still lead the Hike & Run list after the merge.
+    expect(layerIsContextual(meta('track-run', ['running']), 'hike')).toBe(true);
   });
 
   it('resolves a custom profile to its base everywhere an id is enough', () => {
@@ -178,7 +185,7 @@ describe('map profiles', () => {
     expect(isMapProfile(id)).toBe(true);
     expect(mapProfile(id).id).toBe('ski');
     expect(layerDefaultsOn('trails-ski', id)).toBe(true);
-    expect(layerInProfile(meta('trails-ski', ['ski']), id)).toBe(true);
+    expect(layerIsContextual(meta('trails-ski', ['ski']), id)).toBe(true);
     // A custom id over an unknown base is not a profile.
     expect(isMapProfile('rocket~abcdef12')).toBe(false);
     expect(baseProfileId('rocket~abcdef12')).toBe(DEFAULT_MAP_PROFILE);
@@ -206,7 +213,6 @@ describe('map profiles', () => {
       'rivers',
     ]);
     for (const id of fishhunt.defaultLayers!) {
-      expect(layerInProfile(meta(id), 'fishhunt')).toBe(true);
       expect(layerDefaultsOn(id, 'fishhunt')).toBe(true);
       expect(layerDefaultsOn(id, 'explore')).toBe(false);
     }
@@ -234,12 +240,13 @@ describe('map profiles', () => {
     expect(curiosities.routing).toBeNull();
     expect(curiosities.layerTags).toEqual(['curiosities']);
     expect(curiosities.defaultLayers).toEqual(['heritage-sites', 'geoheritage']);
-    // The whole catalog is contextual here, which is the point: none of these
-    // rows may leak into a profile someone opened to plan a run.
+    // The registers lead the list here and only here; elsewhere they are
+    // still offered, but below the profile's own layers and never started on.
     for (const id of ['heritage-sites', 'wrecks', 'old-mines', 'alien-species']) {
-      expect(layerInProfile(meta(id, ['curiosities']), 'curiosities')).toBe(true);
+      expect(layerIsContextual(meta(id, ['curiosities']), 'curiosities')).toBe(true);
       for (const other of MAP_PROFILES.filter((p) => p.id !== 'curiosities')) {
-        expect(layerInProfile(meta(id, ['curiosities']), other.id)).toBe(false);
+        expect(layerIsContextual(meta(id, ['curiosities']), other.id)).toBe(false);
+        expect(layerDefaultsOn(id, other.id)).toBe(false);
       }
     }
     // A register is not permission, not safety, and not a survey — all three

@@ -4,7 +4,7 @@ import path from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BASEMAP_STATE_ID, layerInProfile, MAP_PROFILES, POI_STATE_ID } from '@atlas/core';
+import { BASEMAP_STATE_ID, MAP_PROFILES, POI_STATE_ID } from '@atlas/core';
 import { avalancheDangerLayerMeta } from '../avalanche-api.js';
 import { iceObservationLayerMeta } from '../ice-observations-api.js';
 import { StatusRegistry } from '../status.js';
@@ -797,12 +797,11 @@ describe('layer catalog', () => {
     }
   });
 
-  it('offers every profile default layer in that profile', () => {
-    // A profile listing a `defaultLayers` id that its `layerTags` do not
-    // surface is a silent no-op: `layerInProfile` filters the tagged layer
-    // out of the panel, so it can never turn on. This checks the two
-    // vocabularies against the *real* catalog (a synthetic meta in the core
-    // test cannot — it doesn't know a layer's actual tags). Rolling Regobs and
+  it('finds every profile default layer in the catalog', () => {
+    // A profile listing a `defaultLayers` id the catalog does not carry is a
+    // silent no-op — a typo or a renamed row can never turn on. Every layer is
+    // offered in every profile, so existence is the whole check; it runs
+    // against the *real* catalog, which the core test cannot. Rolling Regobs and
     // Varsom are catalog-injected by their own routes rather than in
     // `norwegianLayers`; add those always-present rows here. Speed cameras and live DATEX traffic are
     // data/config-gated, so allow them.
@@ -818,10 +817,6 @@ describe('layer catalog', () => {
         if (id === 'speed-cameras' || id === 'traffic') continue;
         const meta = byId.get(id);
         expect(meta, `${profile.id} default layer ${id} missing from catalog`).toBeDefined();
-        expect(
-          layerInProfile(meta!, profile.id),
-          `${profile.id} default layer ${id} is not offered in that profile`,
-        ).toBe(true);
       }
     }
   });

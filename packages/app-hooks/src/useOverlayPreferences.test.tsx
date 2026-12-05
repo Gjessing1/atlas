@@ -268,18 +268,32 @@ describe('useOverlayPreferences', () => {
   });
 
   describe('the active catalog entries', () => {
-    it('hides a contextual layer outside its profile without forgetting it', async () => {
+    it('offers every layer in every profile, starting only its defaults', async () => {
       const { result, rerender } = render({ profileId: 'curiosities' });
       await loaded(result);
       expect(result.current.isOn('heritage-sites')).toBe(true);
-      expect(result.current.catalog.map((meta) => meta.id)).toContain('heritage-sites');
-      // An overlay the panel doesn't list is one the user can't switch off, so
-      // it must stop drawing too — the choice survives in storage.
+      // Another profile still lists the layer — searchable, switchable — but
+      // draws it only once switched on there.
       rerender({ profileId: 'hike' });
-      expect(result.current.catalog.map((meta) => meta.id)).not.toContain('heritage-sites');
+      expect(result.current.catalog.map((meta) => meta.id)).toEqual(catalog.map((m) => m.id));
       expect(result.current.overlays.map((o) => o.meta.id)).not.toContain('heritage-sites');
+      act(() => result.current.setOn('heritage-sites', true));
+      await waitFor(() =>
+        expect(result.current.overlays.map((o) => o.meta.id)).toContain('heritage-sites'),
+      );
       rerender({ profileId: 'curiosities' });
       expect(result.current.overlays.map((o) => o.meta.id)).toContain('heritage-sites');
+    });
+
+    it('keeps a legacy unscoped choice for a tagged layer to its own profile', async () => {
+      // Before every layer was offered everywhere, a legacy global "on" for a
+      // tagged layer could only ever draw in that layer's profile.
+      const seam = store({ [KEY]: JSON.stringify({ 'heritage-sites': { on: true } }) });
+      const { result, rerender } = render({ profileId: 'hike' }, seam);
+      await loaded(result);
+      expect(result.current.isOn('heritage-sites')).toBe(false);
+      rerender({ profileId: 'curiosities' });
+      expect(result.current.isOn('heritage-sites')).toBe(true);
     });
 
     it('carries each entry with its resolved opacity and variant', async () => {
