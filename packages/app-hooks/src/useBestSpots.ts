@@ -16,10 +16,8 @@
  *   its terms explicitly ask for no synthetic polling — so eight point requests
  *   would buy noise at the cost of exactly the behaviour we are asked not to
  *   have. The window is a property of the *area*, and is presented as one.
- * - **Today, not the best of 72 hours.** `bestWindows` over the whole horizon
- *   happily reports tomorrow's dawn as *the* window, which is useless to
- *   someone deciding whether to go out now. The rows are cut to today first,
- *   and if nothing today clears the bar the honest answer is that nothing does.
+ * - **One day at a time.** A window is calculated inside the chosen calendar
+ *   day so tomorrow's dawn cannot displace an answer for today.
  * - **The list never fetches on its own.** It is asked for when it is opened and
  *   when the map settles somewhere new — panning with it open must not become a
  *   load generator against the derive service or the router.
@@ -32,6 +30,7 @@ import {
   roePhenologyAt,
   type ActivityRating,
   type HuntConditionsProfile,
+  type PlannerHour,
   type RoePhenology,
   type WeatherForecast,
 } from '@atlas/conditions';
@@ -57,7 +56,7 @@ import type {
 } from './usePotential.js';
 import type { PlanningArea } from './usePlanningAreas.js';
 
-/** The stretch of today worth planning around, at the top spot's coordinates. */
+/** The stretch of the day worth planning around, at the top spot's coordinates. */
 export interface SpotsWindow {
   readonly startMs: number;
   readonly endMs: number;
@@ -102,6 +101,8 @@ export interface BestSpotsState {
    * flat forecast says nothing about whether the *water* is any good.
    */
   readonly windowNote: string | null;
+  /** Next-day conditions offered by the fishing shortlist from the same forecast. */
+  readonly tomorrow: { readonly window: SpotsWindow | null; readonly note: string | null } | null;
   /** Biological phase for the roe-rut tactic; never a legal-season claim. */
   readonly huntPhase: RoePhenology | null;
   /** Why the list is empty or short — the surface's own words. */
@@ -121,6 +122,7 @@ const IDLE: BestSpotsState = {
   spots: [],
   window: null,
   windowNote: null,
+  tomorrow: null,
   huntPhase: null,
   note: null,
   pending: 0,
@@ -131,44 +133,40 @@ const IDLE: BestSpotsState = {
 /** How long after the map settles before the shortlist is asked for again. */
 const DEBOUNCE_MS = 600;
 
-/** Local midnight after `now` — the edge of "today" the window is cut to. */
-function endOfDay(now: Date): number {
-  const end = new Date(now);
-  end.setHours(23, 59, 59, 999);
-  return end.getTime();
-}
+const HOUR_MS = 3600_000;
+
+type SpotForecastOptions = {
+  vocabulary: SurfaceVocabulary;
+  species?: string | null;
+  huntProfile?: HuntConditionsProfile;
+  now?: Date;
+};
 
 /**
- * Today's best window at a point, or null.
- *
- * Exported and pure so the rule ("today, and only if it clears the bar") is
- * testable without a forecast fetch or a rendered hook.
+ * Clip hourly rows to a local calendar day. Advancing the date keeps the
+ * midnight boundaries correct on both daylight-saving transitions.
  */
-export function windowForToday(
-  forecast: WeatherForecast,
-  opts: {
-    vocabulary: SurfaceVocabulary;
-    species?: string | null;
-    huntProfile?: HuntConditionsProfile;
-    now?: Date;
-  },
-): SpotsWindow | null {
-  const now = opts.now ?? new Date();
-  const kind = opts.vocabulary === 'hunt' ? 'hunting' : 'fishing';
-  const rows = buildPlanner(forecast, {
-    kind,
-    species: opts.species ?? null,
-    huntProfile: opts.huntProfile,
-    now,
-  }).filter((row) => row.timeMs <= endOfDay(now));
-  const window = bestWindows(rows, { count: 1 })[0];
-  if (!window) return null;
-  const peak = rows[window.peakIdx]!;
-  const start = rows[window.startIdx]!;
-  const end = rows[window.endIdx]!;
+function conditionsForDay(
+  planner: readonly PlannerHour[],
+  opts: SpotForecastOptions,
+  now: Date,
+  dayOffset: 0 | 1,
+): { window: SpotsWindow | null; hasForecast: boolean } {
+  const day = new Date(now);
+  day.setHours(0, 0, 0, 0);
+  day.setDate(day.getDate() + dayOffset);
+  const dayStart = day.getTime();
+  day.setDate(day.getDate() + 1);
+  const dayEnd = day.getTime();
+  const rows = planner.filter((row) => row.timeMs + HOUR_MS > dayStart && row.timeMs < dayEnd);
+  const best = bestWindows(rows, { count: 1 })[0];
+  if (!best) return { window: null, hasForecast: rows.length > 0 };
+  const peak = rows[best.peakIdx]!;
+  const start = rows[best.startIdx]!;
+  const end = rows[best.endIdx]!;
   const assessment =
     peak.assessment ??
-    assessConditions(kind, {
+    assessConditions(opts.vocabulary === 'hunt' ? 'hunting' : 'fishing', {
       point: peak.point,
       sunAltitudeDeg: peak.sunAltitudeDeg,
       pressureTrendHpa: peak.pressureTrendHpa,
@@ -176,16 +174,35 @@ export function windowForToday(
       huntProfile: opts.huntProfile,
     });
   return {
-    startMs: start.timeMs,
-    // A planner row describes the hour *after* its timestamp, so the window
-    // ends an hour after its last row rather than at it.
-    endMs: end.timeMs + 3600_000,
-    peakMs: peak.timeMs,
-    score: Math.round(assessment.score),
-    rating: assessment.rating,
-    summary: assessment.summary,
-    windFromDeg: peak.point.windFromDir ?? null,
+    hasForecast: true,
+    window: {
+      startMs: Math.max(start.timeMs, dayStart),
+      endMs: Math.min(end.timeMs + HOUR_MS, dayEnd),
+      peakMs: Math.max(peak.timeMs, dayStart),
+      score: Math.round(assessment.score),
+      rating: assessment.rating,
+      summary: assessment.summary,
+      windFromDeg: peak.point.windFromDir ?? null,
+    },
   };
+}
+
+function spotPlanner(forecast: WeatherForecast, opts: SpotForecastOptions, now: Date) {
+  return buildPlanner(forecast, {
+    kind: opts.vocabulary === 'hunt' ? 'hunting' : 'fishing',
+    species: opts.species ?? null,
+    huntProfile: opts.huntProfile,
+    now,
+  });
+}
+
+/** Today's best window at a point, or null when no stretch clears the bar. */
+export function windowForToday(
+  forecast: WeatherForecast,
+  opts: SpotForecastOptions,
+): SpotsWindow | null {
+  const now = opts.now ?? new Date();
+  return conditionsForDay(spotPlanner(forecast, opts, now), opts, now, 0).window;
 }
 
 /** The bbox as a key, so a pan of a few metres is not a new request. */
@@ -376,23 +393,41 @@ export function useBestSpots(
     };
   }, [origin, forecastLat, forecastLng]);
 
-  const window = useMemo(() => {
+  const forecasts = useMemo(() => {
     if (!forecast || saved) return null;
-    return windowForToday(forecast, {
+    const options = {
       vocabulary,
       species: fishSpecies(target)?.conditionsSpecies ?? null,
       huntProfile,
-    });
+    };
+    const now = new Date();
+    const planner = spotPlanner(forecast, options, now);
+    return {
+      today: conditionsForDay(planner, options, now, 0).window,
+      tomorrow: vocabulary === 'fishing' ? conditionsForDay(planner, options, now, 1) : null,
+    };
   }, [forecast, saved, vocabulary, target, huntProfile]);
 
   const refresh = useCallback(() => setNonce((n) => n + 1), []);
 
   return useMemo((): BestSpotsState => {
     if (!active) return { ...IDLE, mode, refresh };
+    const window = forecasts?.today ?? null;
+    const tomorrow = forecasts?.tomorrow;
     const base = {
       mode: response?.mode ?? mode,
       spots: response?.spots ?? [],
       window,
+      tomorrow: tomorrow
+        ? {
+            window: tomorrow.window,
+            note: tomorrow.window
+              ? null
+              : tomorrow.hasForecast
+                ? 'No standout bite window tomorrow.'
+                : 'Tomorrow’s forecast is unavailable.',
+          }
+        : null,
       huntPhase: huntProfile === 'roe-rut' ? roePhenologyAt(new Date()) : null,
       windowNote: saved
         ? `Connect for current ${vocabulary === 'hunt' ? 'wind' : 'fishing conditions'}.`
@@ -434,7 +469,7 @@ export function useBestSpots(
     active,
     response,
     saved,
-    window,
+    forecasts,
     huntProfile,
     forecast,
     failed,

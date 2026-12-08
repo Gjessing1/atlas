@@ -149,6 +149,38 @@ describe('useBestSpots', () => {
     expect(weatherCalls).toHaveLength(1);
   });
 
+  it('finds tomorrow’s window when the forecast begins after midnight', async () => {
+    const tomorrow = new Date(MORNING);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const forecast = forecastFor(tomorrow, [6, 7, 8]);
+    forecast.series = forecast.series.slice(6, 9);
+    stubFetch({ forecast });
+    const { result } = renderHook(() => useBestSpots('', selection, view(), { enabled: true }));
+    await waitFor(() => expect(result.current.tomorrow?.window).toBeTruthy());
+    expect(result.current.window).toBeNull();
+    expect(result.current.windowNote).toBe('No standout bite window left today.');
+    const nextWindow = result.current.tomorrow!.window!;
+    expect(new Date(nextWindow.startMs).getDate()).toBe(tomorrow.getDate());
+    expect(new Date(nextWindow.endMs).getHours()).toBe(9);
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).includes('/api/weather')),
+    ).toHaveLength(1);
+  });
+
+  it('distinguishes missing forecast data from a quiet tomorrow', async () => {
+    const forecast = forecastFor(MORNING, [6, 7, 8]);
+    forecast.series.splice(24);
+    stubFetch({ forecast });
+    const { result } = renderHook(() => useBestSpots('', selection, view(), { enabled: true }));
+    await waitFor(() =>
+      expect(result.current.tomorrow).toEqual({
+        window: null,
+        note: 'Tomorrow’s forecast is unavailable.',
+      }),
+    );
+    expect(result.current.window).not.toBeNull();
+  });
+
   it('keeps the spots when the forecast fails — the window is the optional half', async () => {
     stubFetch({ forecast: null });
     const { result } = renderHook(() => useBestSpots('', selection, view(), { enabled: true }));

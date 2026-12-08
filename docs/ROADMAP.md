@@ -46,6 +46,25 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
+## Fish & Hunt — Bergen shoreline pilot (N6)
+
+*Ships as:* backend + OTA. Use the existing Sea depth overlay for planning while the pilot
+adds ranked shore spots. Complete the Bergen pilot before the wider marine release below.
+
+- [ ] **Rank places to fish from shore in the Bergen area.** Pick contrasting sites with
+      surveyed depth and shoreline access. Start with drop-offs, points and narrows and
+      explain what makes each spot stand out. Check that the ranked structure is within
+      reach of a realistic shore position. Show where the available depth data cannot
+      resolve the shore, and label walk-in estimates where the router cannot reach it.
+- [ ] **Show the next high and low tides alongside the coastal shortlist.** Start with
+      Kartverket's predictions. Evaluate current speed and direction against local sites
+      before using them in ranking.
+- [ ] **Field-check the lake and river shortlists.** Compare ranked spots with fishable shore
+      positions and actual walk-ins on a few familiar waters. Include at least one surveyed
+      lake and one where the model infers the underwater slope from terrain on land.
+
+---
+
 ## B11. Fish & Hunt — more species (N5)
 
 *Why together:* E9 and E10 both extend the engine's target data and run the slow raster tests;
@@ -201,14 +220,14 @@ Scotland pack. *Ships as:* host (+ CI workflow change).
 
 ## B15. Marine — shoreline fishing (N6)
 
-*Why together:* one new potential surface, scoped as a whole. Starts only once the two data
-questions below are answered. *Ships as:* backend + OTA + offline packs.
+*Why together:* extend the Bergen pilot to the coast. *Ships as:* backend + OTA + offline packs.
 
 - [ ] **Add shoreline fishing as a fourth potential surface.** Fish & Hunt must distinguish
       “not modelled here” from “nothing promising” at the coast. Cover at least torsk, sei, lyr,
       kveite and saltwater sjøørret; keep skarv as a later target on the same marine inputs.
 
-      - First prove Dybdedata2 redistribution and identify a nationwide tide/current source.
+      - Verify coast-wide depth and tide coverage and the resolution of any current source
+        used for ranking. Check the depth data chosen for offline packs.
       - Model bathymetry, drop-offs, points, skerries, sund and current seams; tide makes this the
         first potential surface where timing can dominate structure.
       - Scope tiles, ranking, explanations and Android offline packs together. Nautical charts,

@@ -75,6 +75,32 @@ test('Lake depth draws soundings and contours from the GeoJSON overlay', async (
 test('tapping a lake scopes the shortlist and Anything nearby restores the framed ranking', async ({
   page,
 }) => {
+  const now = new Date('2026-07-15T04:00:00Z');
+  await page.clock.setFixedTime(now);
+  let weatherRequests = 0;
+  await page.route('**/api/weather?**', (route) => {
+    weatherRequests++;
+    return route.fulfill({
+      json: {
+        lat: 59.86,
+        lon: 10.42,
+        updatedAt: now.toISOString(),
+        series: [0, 1, 2, 24, 25, 26].map((hour) => ({
+          time: new Date(now.getTime() + hour * 3600_000).toISOString(),
+          temp: 12,
+          windSpeed: 2,
+          windGust: 3,
+          windFromDir: 200,
+          cloud: 40,
+          humidity: 70,
+          pressure: 1015,
+          precip: 0,
+          precipProb: 0,
+          symbol: 'partlycloudy_day',
+        })),
+      },
+    });
+  });
   const lake = {
     id: 5427,
     name: 'Semsvannet',
@@ -108,7 +134,24 @@ test('tapping a lake scopes the shortlist and Anything nearby restores the frame
         target: 'orret',
         vocabulary: 'fishing',
         mode: 'habitat',
-        spots: [],
+        spots: body
+          ? []
+          : [
+              {
+                id: 'inlet',
+                position: { lat: 59.859, lng: 10.414 },
+                cell: '11/1083/596',
+                rank: 0.98,
+                cellRank: 0.98,
+                score: 98,
+                band: 'prime',
+                bandLabel: 'Prime',
+                reason: 'Inflow mouth right here.',
+                factors: [],
+                access: null,
+                stand: null,
+              },
+            ],
         pending: 0,
         flat: 0,
         accessAvailable: false,
@@ -125,6 +168,18 @@ test('tapping a lake scopes the shortlist and Anything nearby restores the frame
   await page.getByRole('button', { name: 'Best spots in view' }).click();
   const panel = page.getByRole('complementary', { name: 'Best spots in view' });
   await expect(panel).toContainText('Framed area shortlist.');
+  const days = panel.getByRole('group', { name: 'Fishing forecast day' });
+  const today = days.getByRole('button', { name: 'Today' });
+  const tomorrow = days.getByRole('button', { name: 'Tomorrow' });
+  await expect(today).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.getByRole('status')).toContainText('Best window today');
+  await tomorrow.click();
+  await expect(tomorrow).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.getByRole('status')).toContainText('Best window tomorrow');
+  await expect(panel).toContainText('Inflow mouth right here.');
+  await today.click();
+  await expect(panel.getByRole('status')).toContainText('Best window today');
+  expect(weatherRequests).toBe(1);
   const box = (await page.locator('canvas').first().boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(panel).toContainText('No standout fishing spots on Semsvannet.');

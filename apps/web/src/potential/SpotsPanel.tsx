@@ -12,13 +12,14 @@ import {
   type FishingLake,
   type PotentialSpot,
 } from '@atlas/potential';
+import { useState } from 'react';
 
 /**
  * "Best spots in view" — the shortlist beside the map (FISH-HUNT-ENGINE.md § UX).
  *
  * What makes this more than a legend is that each row answers the three
  * questions a heatmap cannot: *why here* (the surface's own strongest factor),
- * *when* (today's conditions window, the other half of D3's structure/conditions
+ * *when* (the selected day's conditions window, the other half of D3's structure/conditions
  * split), and *how far in from the road* — the number that decides whether a
  * prime shoreline is tonight's plan or next summer's.
  *
@@ -76,7 +77,11 @@ export function SpotsPanel({
     clear: () => void;
   };
 }) {
-  const { spots, window: conditions } = state;
+  const [day, setDay] = useState<'today' | 'tomorrow'>('today');
+  const tomorrow = day === 'tomorrow' ? state.tomorrow : null;
+  const conditions = tomorrow ? tomorrow.window : state.window;
+  const windowNote = tomorrow ? tomorrow.note : state.windowNote;
+  const { spots } = state;
   const lake = lakeScope?.lake;
   const heading =
     state.mode === 'stands'
@@ -126,13 +131,35 @@ export function SpotsPanel({
 
       {/* The when, once — one forecast covers a viewport this size, and met.no
           asks not to be polled per point. */}
-      {conditions && (
-        <p className={`spots-window spots-window-${conditions.rating}`}>
-          <strong>Best window today {spotWindowLabel(conditions, fmtClock)}</strong>
-          <span>{conditions.summary}</span>
-        </p>
+      {state.tomorrow && (
+        <div className="spots-days" role="group" aria-label="Fishing forecast day">
+          <button type="button" aria-pressed={day === 'today'} onClick={() => setDay('today')}>
+            Today
+          </button>
+          <button
+            type="button"
+            aria-pressed={day === 'tomorrow'}
+            onClick={() => setDay('tomorrow')}
+          >
+            Tomorrow
+          </button>
+        </div>
       )}
-      {!conditions && state.windowNote && <p className="spots-window-note">{state.windowNote}</p>}
+      {(conditions || windowNote) && (
+        <div role="status">
+          {conditions ? (
+            <p className={`spots-window spots-window-${conditions.rating}`}>
+              <strong>
+                Best window {tomorrow ? 'tomorrow' : 'today'}{' '}
+                {spotWindowLabel(conditions, fmtClock)}
+              </strong>
+              <span>{conditions.summary}</span>
+            </p>
+          ) : (
+            <p className="spots-window-note">{windowNote}</p>
+          )}
+        </div>
+      )}
 
       {state.pending > 0 && (
         <p className="spots-pending" role="status">

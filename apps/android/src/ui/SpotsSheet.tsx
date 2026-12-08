@@ -12,6 +12,7 @@ import {
   type FishingLake,
   type PotentialSpot,
 } from '@atlas/potential';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from './BottomSheet';
@@ -49,7 +50,7 @@ export function SpotsButton({
  * by the same rules (FISH-HUNT-ENGINE.md § UX).
  *
  * Each row answers the three things the heatmap cannot: *why here* (the
- * surface's own strongest factor), *when* (today's conditions window — the
+ * surface's own strongest factor), *when* (the selected day's conditions window — the
  * other half of D3's structure/conditions split, shown once for the area) and
  * *how far in from the road*, which is what decides whether prime water is
  * tonight's plan.
@@ -87,7 +88,13 @@ export function SpotsSheet({
     clear: () => void;
   };
 }) {
-  const conditions = state.window;
+  const [day, setDay] = useState<'Today' | 'Tomorrow'>('Today');
+  useEffect(() => {
+    if (state.status === 'off') setDay('Today');
+  }, [state.status]);
+  const tomorrow = day === 'Tomorrow' ? state.tomorrow : null;
+  const conditions = tomorrow ? tomorrow.window : state.window;
+  const windowNote = tomorrow ? tomorrow.note : state.windowNote;
   const lake = lakeScope?.lake;
   const heading =
     state.mode === 'stands'
@@ -147,15 +154,32 @@ export function SpotsSheet({
         </View>
       ) : null}
 
+      {state.tomorrow ? (
+        <View style={styles.days}>
+          {(['Today', 'Tomorrow'] as const).map((choice) => (
+            <Pressable
+              key={choice}
+              accessibilityRole="button"
+              accessibilityState={{ selected: day === choice }}
+              onPress={() => setDay(choice)}
+              style={[styles.day, day === choice && styles.daySelected]}
+            >
+              <Text style={styles.dayLabel}>{choice}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {conditions ? (
-        <View style={styles.window}>
+        <View style={styles.window} accessibilityLiveRegion="polite">
           <Text style={styles.windowTitle}>
-            Best window today {spotWindowLabel(conditions, fmtClock)}
+            Best window {tomorrow ? 'tomorrow' : 'today'} {spotWindowLabel(conditions, fmtClock)}
           </Text>
           <Text style={styles.muted}>{conditions.summary}</Text>
         </View>
-      ) : state.windowNote ? (
-        <Text style={styles.note}>{state.windowNote}</Text>
+      ) : windowNote ? (
+        <Text style={styles.note} accessibilityLiveRegion="polite">
+          {windowNote}
+        </Text>
       ) : null}
 
       {state.pending > 0 ? (
@@ -277,6 +301,17 @@ const styles = StyleSheet.create({
   heading: { color: theme.text, fontSize: 17, fontWeight: '700' },
   muted: { color: theme.textMuted, fontSize: 12, marginTop: 2 },
   close: { color: theme.textMuted, fontSize: 18, paddingHorizontal: 4 },
+  days: { flexDirection: 'row', gap: 6, marginTop: 8 },
+  day: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: theme.border,
+    borderRadius: 8,
+  },
+  daySelected: { borderColor: theme.accent, backgroundColor: theme.surfaceMuted },
+  dayLabel: { color: theme.text, fontWeight: '600', fontSize: 13 },
   window: {
     marginTop: 12,
     paddingVertical: 8,

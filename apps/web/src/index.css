@@ -5732,6 +5732,28 @@ button.transit-notice-summary {
 }
 
 /* The conditions half of a spot (D3): when, beside where. */
+.spots-days {
+  display: flex;
+  gap: 4px;
+}
+
+.spots-days button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.spots-days button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-weight: 700;
+}
+
 .spots-window {
   display: flex;
   flex-direction: column;
