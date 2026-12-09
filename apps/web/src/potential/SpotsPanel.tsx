@@ -6,6 +6,7 @@ import {
 } from '@atlas/app-hooks';
 import { fmtClock } from '@atlas/core';
 import {
+  fishingLakeDepthLabel,
   spotApproachLabel,
   spotColor,
   spotPlaceDraft,
@@ -109,7 +110,7 @@ export function SpotsPanel({
               </button>
               <span>
                 {lakeScope.inViewOnly ? 'Shore in view · ' : ''}
-                {lake.surveyed ? 'NVE depth survey' : 'Shore model'}
+                {fishingLakeDepthLabel(lake)}
               </span>
             </>
           ) : (

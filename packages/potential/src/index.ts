@@ -1,3 +1,16 @@
+export {
+  nextShoreTides,
+  OSLOFJORD_SHORE_SPOTS,
+  SHORE_DEPTH_URL,
+  SHORE_RULES_URL,
+  SHORE_TIDE_URL,
+  shoreTideLabel,
+  type ShoreConditions,
+  type ShoreSpot,
+  type ShoreTideEvent,
+  type ShoreTides,
+} from './shore.js';
+
 /**
  * `@atlas/potential` — the Fish & Hunt derived-potential engine
  * (design in docs/FISH-HUNT-ENGINE.md).
@@ -285,6 +298,7 @@ export {
   polygonBounds,
   fishingLakeOutline,
   type FishingLake,
+  fishingLakeDepthLabel,
   type PotentialArea,
   type PotentialPolygons,
 } from './areas.js';

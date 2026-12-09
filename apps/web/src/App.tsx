@@ -79,7 +79,7 @@ import {
   type WeatherPointSample,
 } from '@atlas/conditions';
 import type { TransitTrip } from '@atlas/transit';
-import { spotPlaceDraft, type PotentialSpot } from '@atlas/potential';
+import { spotPlaceDraft, type PotentialSpot, type ShoreSpot } from '@atlas/potential';
 import { trackBounds, type TrackData } from '@atlas/gpx';
 import {
   isRoutingProfile,
@@ -111,6 +111,7 @@ import { LayerQuickSwitch } from './layers/LayerQuickSwitch.js';
 import { PotentialPill } from './potential/PotentialPill.js';
 import { PotentialTargetSwitch } from './potential/PotentialTargetSwitch.js';
 import { SpotsButton, SpotsPanel } from './potential/SpotsPanel.js';
+import { ShorePanel } from './potential/ShorePanel.js';
 import { StandBoardButton, StandBoardPanel } from './potential/StandBoardPanel.js';
 import { MapProfileSwitch } from './layers/MapProfileSwitch.js';
 import { TerrainControl } from './layers/TerrainControl.js';
@@ -516,6 +517,11 @@ export function App() {
   // say what is happening while they build. `readyKey` rides into the raster
   // source id below so a cell that lands appears without a pan.
   const [spotsOpen, setSpotsOpen] = useState(false);
+  const [shoreOpen, setShoreOpen] = useState(false);
+  const shoreAvailable = profiles.profile.id === 'fishhunt';
+  useEffect(() => {
+    if (!shoreAvailable) setShoreOpen(false);
+  }, [shoreAvailable]);
   const potential = usePotential(
     '',
     layers.derived,
@@ -669,6 +675,23 @@ export function App() {
       setPin(null);
       setTarget({ source: 'poi', position: row.position, name: row.name, category: 'Stand' });
       map?.easeTo({ center: [row.position.lng, row.position.lat], duration: 500 });
+    },
+    [map],
+  );
+  const onPickShore = useCallback(
+    (spot: ShoreSpot) => {
+      setPin(null);
+      setTarget({
+        source: 'poi',
+        position: spot.position,
+        name: spot.name,
+        category: spot.setting,
+      });
+      map?.easeTo({
+        center: [spot.position.lng, spot.position.lat],
+        zoom: Math.max(map.getZoom(), 15),
+        duration: 500,
+      });
     },
     [map],
   );
@@ -1663,11 +1686,20 @@ export function App() {
           while it is away and `useBestSpots` stays enabled, so closing the
           drawer brings the same shortlist back rather than re-asking the derive
           service for it. */}
-      {nav.phase === 'idle' && layers.derived && !leftPanelOpen && (
+      {nav.phase === 'idle' && (layers.derived || shoreAvailable) && !leftPanelOpen && (
         <div className="potential-bar">
-          <PotentialPill prep={potential} />
+          {!shoreOpen && <PotentialPill prep={potential} />}
+          {shoreAvailable && !shoreOpen && !spotsOpen && !standBoardOpen && (
+            <button type="button" className="spots-button" onClick={() => setShoreOpen(true)}>
+              Shore fishing
+            </button>
+          )}
+          {shoreAvailable && shoreOpen && (
+            <ShorePanel onClose={() => setShoreOpen(false)} onPick={onPickShore} />
+          )}
           {layers.derived &&
             !spotsOpen &&
+            !shoreOpen &&
             potential.status !== 'zoom-in' &&
             potential.status !== 'outside' && (
               <SpotsButton
@@ -1675,7 +1707,7 @@ export function App() {
                 hunting={layers.derived.meta.derived?.vocabulary === 'hunt'}
               />
             )}
-          {layers.derived && spotsOpen && (
+          {layers.derived && spotsOpen && !shoreOpen && (
             <SpotsPanel
               state={rankedState}
               targetLabel={potentialTargetLabel}
@@ -1689,7 +1721,7 @@ export function App() {
           {/* The saved-stand board rides beside the shortlist because it is the
               same workflow's other half — but it is about places already saved,
               so it does not wait for a prepared cell. */}
-          {layers.derived?.meta.derived?.vocabulary === 'hunt' && !standBoardOpen && (
+          {layers.derived?.meta.derived?.vocabulary === 'hunt' && !standBoardOpen && !shoreOpen && (
             <StandBoardButton onOpen={() => setStandBoardOpen(true)} />
           )}
           {layers.derived?.meta.derived?.vocabulary === 'hunt' && standBoardOpen && (

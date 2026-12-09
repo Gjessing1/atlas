@@ -134,6 +134,8 @@ export interface WalkAccessOptions {
   readonly valhallaUrl: string;
   readonly fetchImpl: typeof fetch;
   readonly log?: { warn(obj: unknown, msg: string): void };
+  /** Require a pedestrian edge this close to a coastal casting position. */
+  readonly maxTargetSnapM?: number;
   /** Hunting supplies this; fishing needs no route geometry beyond time/distance. */
   readonly assessApproach?: (
     path: readonly LatLng[],
@@ -176,19 +178,25 @@ export async function walkAccess(
   };
 
   try {
-    const located = (await post('/locate', {
-      locations: spots.map((s) => ({ lat: s.lat, lon: s.lng })),
-      costing: 'auto',
-      verbose: false,
-    })) as LocateResult[];
+    const locations = spots.map((s) => ({ lat: s.lat, lon: s.lng }));
+    const locate = async (costing: string) =>
+      (await post('/locate', { locations, costing, verbose: false })) as LocateResult[];
+    const [located, pedestrian] = await Promise.all([
+      locate('auto'),
+      opts.maxTargetSnapM === undefined ? null : locate('pedestrian').catch(() => null),
+    ]);
+    const edgePosition = (result: LocateResult | undefined): LatLng | null => {
+      const edge = result?.edges?.find(
+        (e) => typeof e.correlated_lat === 'number' && typeof e.correlated_lon === 'number',
+      );
+      return edge ? { lat: edge.correlated_lat!, lng: edge.correlated_lon! } : null;
+    };
 
     /** Spot index → the road point it is reached from, where one was found. */
     const roads = new Map<number, LatLng>();
     located.forEach((result, i) => {
-      const edge = result?.edges?.find(
-        (e) => typeof e.correlated_lat === 'number' && typeof e.correlated_lon === 'number',
-      );
-      if (edge) roads.set(i, { lat: edge.correlated_lat!, lng: edge.correlated_lon! });
+      const road = edgePosition(result);
+      if (road) roads.set(i, road);
     });
     if (roads.size === 0) return spots.map(() => null);
 
@@ -214,7 +222,11 @@ export async function walkAccess(
       const routeS = typeof entry?.time === 'number' ? entry.time : null;
       // A route cannot be shorter than the line between its endpoints, so a
       // shorter one means the snap moved them.
-      const reached = routeM !== null && routeS !== null && routeM + 1 >= straightM;
+      const snapped = edgePosition(pedestrian?.[i]);
+      const nearTarget =
+        opts.maxTargetSnapM === undefined ||
+        (snapped !== null && haversineM(snapped, spot) <= opts.maxTargetSnapM);
+      const reached = nearTarget && routeM !== null && routeS !== null && routeM + 1 >= straightM;
       return {
         distanceM: Math.round(reached ? routeM! : straightM),
         durationS: Math.round(reached ? routeS! : straightM / ROUGH_WALK_MS),

@@ -170,7 +170,19 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
       { file: 'backend/src/potential/index.ts', contains: "'/api/potential/lake'" },
       { file: 'backend/src/overlay/features.ts', contains: "'/api/overlay/:id/features'" },
     ],
-    note: 'Both maps render the same NVE soundings and contours. The register polygon scopes ranking and outlines the lake. Anything nearby brings back the framed shortlist.',
+    note: 'Both maps render the same NVE soundings and contours. The register polygon scopes ranking and outlines the lake. Digital contour coverage is checked separately from the survey flag. Anything nearby brings back the framed shortlist.',
+  },
+  {
+    id: 'map-shore-fishing',
+    surface: 'map',
+    capability: 'Read the Outer Oslofjord shore shortlist and next tides in Fish & Hunt',
+    hook: 'useShoreConditions',
+    web: { file: 'apps/web/src/potential/ShorePanel.tsx', contains: 'Next high and low tides' },
+    android: { file: 'apps/android/src/ui/ShoreSheet.tsx', contains: 'Next high and low tides' },
+    routes: [
+      { file: 'backend/src/potential/shore.ts', contains: "'/api/potential/shore/conditions'" },
+    ],
+    note: 'Both clients share the charted cast evidence, rank, depth gaps and walk-in status for the pilot sites, with a link to the official fishing map. Live high and low tide predictions come from Kartverket.',
   },
   {
     id: 'map-layer-filters',

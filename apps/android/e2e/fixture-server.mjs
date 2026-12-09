@@ -298,6 +298,19 @@ const server = createServer(async (request, response) => {
     }
     if (await handleGarminFixture(url, request, response, { json, readJson })) return;
     if (url.pathname === '/api/layers') return json(response, { layers: [] });
+    if (url.pathname === '/api/potential/shore/conditions') {
+      const now = Date.now();
+      return json(response, {
+        tides: {
+          station: 'Viker',
+          events: [
+            { kind: 'low', at: now + 60 * 60_000, heightCm: 45 },
+            { kind: 'high', at: now + 6 * 60 * 60_000, heightCm: 80 },
+          ],
+        },
+        walks: { tollstranda: { durationS: 180, approximate: true } },
+      });
+    }
     if (url.pathname === '/api/regions') return json(response, { regions: [] });
     if (url.pathname === '/api/app/version') return json(response, null, 404);
     if (url.pathname === '/api/search') {

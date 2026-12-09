@@ -5799,6 +5799,30 @@ button.transit-notice-summary {
   color: var(--text-muted);
 }
 
+.shore-panel a {
+  color: var(--accent);
+}
+
+.shore-panel .spots-head {
+  justify-content: space-between;
+}
+
+.shore-tides {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block: 6px;
+  border-block: 1px solid var(--border);
+}
+
+.shore-tides small {
+  color: var(--text-muted);
+}
+
+.shore-panel .shore-rank {
+  background-color: #276b86;
+}
+
 .spots-list {
   display: flex;
   flex-direction: column;

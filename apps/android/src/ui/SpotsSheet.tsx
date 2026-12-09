@@ -6,6 +6,7 @@ import {
 } from '@atlas/app-hooks';
 import { fmtClock } from '@atlas/core';
 import {
+  fishingLakeDepthLabel,
   spotApproachLabel,
   spotColor,
   spotPlaceDraft,
@@ -128,7 +129,7 @@ export function SpotsSheet({
               <Text style={styles.windowTitle}>{lake.name}</Text>
               <Text style={styles.muted}>
                 {lakeScope.inViewOnly ? 'Shore in view · ' : ''}
-                {lake.surveyed ? 'NVE depth survey' : 'Shore model'}
+                {fishingLakeDepthLabel(lake)}
               </Text>
               <Pressable accessibilityRole="button" onPress={lakeScope.clear} testID="spots-nearby">
                 <Text style={styles.retry}>Anything nearby</Text>

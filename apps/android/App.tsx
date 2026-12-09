@@ -136,12 +136,14 @@ import {
   useNavigationDiagnosticState,
 } from './src/nav/useNavigationDiagnostics';
 import { SpotsButton, SpotsSheet } from './src/ui/SpotsSheet';
+import { ShoreButton, ShoreSheet } from './src/ui/ShoreSheet';
 import { StandBoardButton, StandBoardSheet } from './src/ui/StandBoardSheet';
 import {
   cellAt,
   cellId,
   cellsForBbox,
   spotPlaceDraft,
+  type ShoreSpot,
   spotStandRecord,
   type PotentialSpot,
 } from '@atlas/potential';
@@ -554,6 +556,11 @@ function AppInner() {
   // say what is happening while they build. `readyKey` rides into the raster
   // source id below, so a cell that lands appears without a pan.
   const [spotsOpen, setSpotsOpen] = useState(false);
+  const [shoreOpen, setShoreOpen] = useState(false);
+  const shoreAvailable = profiles.profile.id === 'fishhunt';
+  useEffect(() => {
+    if (!shoreAvailable) setShoreOpen(false);
+  }, [shoreAvailable]);
   const preparation = usePotential(
     serverOrigin,
     overlaysCtl.derived,
@@ -981,6 +988,20 @@ function AppInner() {
       });
     },
     [pickOnMap],
+  );
+  const onPickShore = useCallback(
+    (spot: ShoreSpot) => {
+      setShoreOpen(false);
+      pickQuiet({
+        lat: spot.position.lat,
+        lng: spot.position.lng,
+        name: spot.name,
+        detail: spot.setting,
+        canSave: true,
+      });
+      flyTo(spot.position, 15);
+    },
+    [flyTo, pickQuiet],
   );
   const onPickSpotById = useCallback(
     (id: string) => {
@@ -2066,7 +2087,7 @@ function AppInner() {
           {/* What the derive service is doing for the water on screen. Hidden
           mid-trip along with the rest of the idle chrome — a driver is not
           reading a fishing surface. */}
-          {!navActive && !planning ? (
+          {!navActive && !planning && !shoreOpen ? (
             <PotentialPill
               prep={potential}
               top={topInset + 60}
@@ -2077,12 +2098,43 @@ function AppInner() {
           {/* The shortlist's affordance, stacked under whatever the pill is
           saying. Absent below z11 and outside Norway, where there is nothing to
           rank and the pill has already said so. */}
-          {!navActive && !planning && overlaysCtl.derived && !spotsOpen && !spotsBlocked ? (
+          {!navActive &&
+          !planning &&
+          !shoreOpen &&
+          overlaysCtl.derived &&
+          !spotsOpen &&
+          !spotsBlocked ? (
             <SpotsButton
               top={topInset + 60 + (potentialPillVisible(potential) ? 40 : 0)}
               left={side.left + 12}
               onPress={() => setSpotsOpen(true)}
               hunting={overlaysCtl.derived.meta.derived?.vocabulary === 'hunt'}
+            />
+          ) : null}
+          {!navActive &&
+          !planning &&
+          shoreAvailable &&
+          !shoreOpen &&
+          !spotsOpen &&
+          !standBoardOpen ? (
+            <ShoreButton
+              top={
+                topInset +
+                60 +
+                (potentialPillVisible(potential) ? 40 : 0) +
+                (overlaysCtl.derived && !spotsBlocked ? 40 : 0) +
+                (overlaysCtl.derived?.meta.derived?.vocabulary === 'hunt' ? 40 : 0)
+              }
+              left={side.left + 12}
+              onPress={() => setShoreOpen(true)}
+            />
+          ) : null}
+          {shoreAvailable && shoreOpen && !planning && !navActive ? (
+            <ShoreSheet
+              origin={serverOrigin}
+              bottomInset={bottomInset}
+              onClose={() => setShoreOpen(false)}
+              onPick={onPickShore}
             />
           ) : null}
           <UpdateNotices storage={data.storage} topInset={topInset} />
@@ -2092,6 +2144,7 @@ function AppInner() {
           it does not wait for a prepared cell. */}
           {!navActive &&
           !planning &&
+          !shoreOpen &&
           overlaysCtl.derived?.meta.derived?.vocabulary === 'hunt' &&
           !standBoardOpen &&
           !spotsOpen ? (

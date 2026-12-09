@@ -33,6 +33,7 @@ import { DERIVE_MODELS, deriveModel, resolveTarget, type DeriveModel } from './m
 import { DeriveQueue, type CellState } from './jobs.js';
 import { PotentialPackBuilder, PotentialPackError } from './packs.js';
 import { assessHuntApproach, walkAccess } from './spots.js';
+import { registerShoreConditions } from './shore.js';
 
 /**
  * The derived-potential HTTP surface.
@@ -124,6 +125,12 @@ export async function registerPotentialApi(
     log: { warn: (obj, msg) => app.log.warn(obj, msg) },
   };
   const queue = new DeriveQueue(opts.dataDir, models, ctx, { concurrency: opts.concurrency });
+  registerShoreConditions(app, {
+    fetchImpl: ctx.fetchImpl,
+    valhallaUrl: opts.valhallaUrl,
+    now: opts.now ?? Date.now,
+    userAgent: ctx.userAgent,
+  });
   await queue.init();
   app.addHook('onClose', () => queue.close());
 
@@ -196,7 +203,9 @@ export async function registerPotentialApi(
       }
       try {
         const lake = inNorway(cellAt(lat, lng)) ? await lakeAt(ctx, { lat, lng }) : null;
-        return reply.header('cache-control', 'public, max-age=3600').send({ lake });
+        return reply
+          .header('cache-control', lake?.charted === null ? 'no-store' : 'public, max-age=3600')
+          .send({ lake });
       } catch (err) {
         request.log.warn({ err }, 'lake register lookup failed');
         return reply.code(502).send({ error: 'lake register unavailable' });

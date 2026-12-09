@@ -99,10 +99,17 @@ async function verifyLakeLookup() {
   assert.equal(layers.find((layer) => layer.id === 'lake-depth')?.vectorFeatures, true);
 }
 
+async function verifyShoreConditions() {
+  const { tides, walks } = await getJson('/api/potential/shore/conditions');
+  assert.ok(tides === null || tides.events.length >= 2, 'invalid coastal tide events');
+  assert.ok(Object.hasOwn(walks, 'tollstranda'), 'missing coastal walk-in status');
+}
+
 try {
   await verifyHealth();
   await verifyStandShortlist();
   await verifyLakeLookup();
+  await verifyShoreConditions();
   if (mode !== '--health-only') await verifyApk();
 } catch (error) {
   console.error(`::error title=Atlas deploy smoke failed::${base.origin} ${error.message}`);

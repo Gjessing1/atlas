@@ -1423,6 +1423,22 @@ async function main() {
   await verifyPoiCategoryDock();
   console.log('Android regression: configuring controlled backend');
   await configureFixtureServer();
+  console.log('Android regression: shore fishing shortlist and tide predictions');
+  await tap('map-profile-toggle');
+  await tap('map-profile-fishhunt');
+  await tap('shore-button');
+  await waitFor('shore tide predictions', hierarchy, (value) => {
+    const labels = windowStrings(value);
+    return (
+      labels.some((label) => /^Low .*45 cm$/.test(label)) &&
+      labels.some((label) => /^High .*80 cm$/.test(label))
+    );
+  });
+  await waitForIdAfterScroll('shore-tollstranda', 'shore-scroll');
+  shell('input', 'keyevent', '4');
+  await waitForId('shore-sheet', false);
+  await tap('map-profile-toggle');
+  await tap('map-profile-explore');
   console.log('Android regression: creating saved place and folder');
   await searchAndSavePlace();
   const ids = await createFolderAndReadPlace();

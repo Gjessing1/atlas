@@ -46,22 +46,17 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## Fish & Hunt — Bergen shoreline pilot (N6)
+## Fish & Hunt — shore and freshwater field checks (N6)
 
-*Ships as:* backend + OTA. Use the existing Sea depth overlay for planning while the pilot
-adds ranked shore spots. Complete the Bergen pilot before the wider marine release below.
+*Ships as:* field validation first. The coastal pilot covers a few Outer Oslofjord shores.
 
-- [ ] **Rank places to fish from shore in the Bergen area.** Pick contrasting sites with
-      surveyed depth and shoreline access. Start with drop-offs, points and narrows and
-      explain what makes each spot stand out. Check that the ranked structure is within
-      reach of a realistic shore position. Show where the available depth data cannot
-      resolve the shore, and label walk-in estimates where the router cannot reach it.
-- [ ] **Show the next high and low tides alongside the coastal shortlist.** Start with
-      Kartverket's predictions. Evaluate current speed and direction against local sites
-      before using them in ranking.
-- [ ] **Field-check the lake and river shortlists.** Compare ranked spots with fishable shore
-      positions and actual walk-ins on a few familiar waters. Include at least one surveyed
-      lake and one where the model infers the underwater slope from terrain on land.
+- [ ] **Walk the coastal pilot sites.** Check the casting positions and actual approaches at
+      Tollstranda, Åsgårdstrand and Klokkertangen. Compare current speed and direction at
+      Larkollsundet with local observations before using currents in ranking.
+- [ ] **Field-check the lake and river shortlists near Oslo and Asker.** Use Semsvannet
+      (digital contours) and Dikemark's Verkensvannet (shore model, scanned survey only) as
+      the lake comparison. Choose a locally fishable river reach and compare the mapped
+      picks with fishable banks and actual walk-ins.
 
 ---
 
@@ -220,7 +215,8 @@ Scotland pack. *Ships as:* host (+ CI workflow change).
 
 ## B15. Marine — shoreline fishing (N6)
 
-*Why together:* extend the Bergen pilot to the coast. *Ships as:* backend + OTA + offline packs.
+*Why together:* extend the Outer Oslofjord pilot to the coast after its field checks.
+*Ships as:* backend + OTA + offline packs.
 
 - [ ] **Add shoreline fishing as a fourth potential surface.** Fish & Hunt must distinguish
       “not modelled here” from “nothing promising” at the coast. Cover at least torsk, sei, lyr,

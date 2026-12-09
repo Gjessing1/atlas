@@ -105,6 +105,7 @@ test('tapping a lake scopes the shortlist and Anything nearby restores the frame
     id: 5427,
     name: 'Semsvannet',
     surveyed: true,
+    charted: true,
     bbox: [10.41, 59.85, 10.43, 59.87],
     polygons: [
       [
@@ -183,7 +184,7 @@ test('tapping a lake scopes the shortlist and Anything nearby restores the frame
   const box = (await page.locator('canvas').first().boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(panel).toContainText('No standout fishing spots on Semsvannet.');
-  await expect(panel).toContainText('NVE depth survey');
+  await expect(panel).toContainText('NVE depth contours');
   await expect
     .poll(() => page.evaluate(() => Boolean(window.__atlasMap!.getLayer('atlas-selected-lake'))))
     .toBe(true);

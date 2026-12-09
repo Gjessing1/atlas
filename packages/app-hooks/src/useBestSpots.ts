@@ -493,7 +493,7 @@ export interface PotentialSpotsQuery extends PotentialTargetSelection {
  * The number the list shows for a spot's walk in, or null when there is none.
  * Shared so both clients round and hedge the same way.
  */
-export function spotWalkLabel(spot: PotentialSpot): string | null {
+export function spotWalkLabel(spot: Pick<PotentialSpot, 'access'>): string | null {
   if (!spot.access) return null;
   const minutes = Math.max(1, Math.round(spot.access.durationS / 60));
   const time =

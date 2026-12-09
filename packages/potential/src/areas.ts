@@ -12,6 +12,17 @@ export interface FishingLake extends PotentialArea {
   readonly id: number;
   readonly bbox: LngLatBbox;
   readonly surveyed: boolean;
+  /** Whether NVE has digital depth contours. Null means the lookup failed. */
+  readonly charted?: boolean | null;
+}
+
+export function fishingLakeDepthLabel(lake: FishingLake): string {
+  if (lake.charted === true) return 'NVE depth contours';
+  if (lake.charted === null) return 'Depth contours could not be checked';
+  if (lake.charted === false && lake.surveyed)
+    return 'Shore model · NVE survey has no digital contours';
+  if (lake.surveyed) return 'NVE depth survey';
+  return 'Shore model';
 }
 
 export function fishingLakeOutline(lake: FishingLake) {

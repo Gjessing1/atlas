@@ -618,7 +618,27 @@ export async function lakeAt(ctx: PotentialContext, at: LatLng): Promise<Fishing
   const match = lakes.sort((a, b) => a.area - b.area || a.id - b.id)[0];
   if (!match) return null;
   const { area: _area, ...lake } = match;
-  return lake;
+  if (!lake.surveyed) return { ...lake, charted: false };
+  // The register also flags scanned paper surveys. The ranking needs actual
+  // digital contour geometry joined to this lake's number.
+  try {
+    const url = new URL(`${NVE_REST}/Innsjodatabase2/MapServer/2/query`);
+    url.searchParams.set('where', `vatnlnr=${lake.id} AND dybde_m <> 0`);
+    url.searchParams.set('returnCountOnly', 'true');
+    url.searchParams.set('f', 'json');
+    const response = await ctx.fetchImpl(url, {
+      headers: { 'User-Agent': ctx.userAgent },
+      signal: AbortSignal.timeout(3_000),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const result = (await response.json()) as { count?: unknown };
+    const count = num(result.count);
+    if (count === null) throw new Error('Unexpected depth contour count');
+    return { ...lake, charted: count > 0 };
+  } catch (err) {
+    ctx.log.warn({ err, lake: lake.id }, 'lake depth contour coverage unavailable');
+    return { ...lake, charted: null };
+  }
 }
 
 /**

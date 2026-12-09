@@ -86,6 +86,8 @@ export const PARITY_SURFACE_HOMES: Readonly<Record<string, string>> = {
   'apps/android/src/ui/StandBoardSheet.tsx': 'Stand board',
   'apps/web/src/potential/SpotsPanel.tsx': 'Best spots',
   'apps/android/src/ui/SpotsSheet.tsx': 'Best spots',
+  'apps/web/src/potential/ShorePanel.tsx': 'Shore fishing',
+  'apps/android/src/ui/ShoreSheet.tsx': 'Shore fishing',
   'apps/web/src/satellites/SatellitePassCard.tsx': 'Satellite pass predictor',
   'apps/android/src/ui/SatellitePassSheet.tsx': 'Satellite pass predictor',
   'apps/android/src/ui/TrackProfileSheet.tsx': 'Track profile',
