@@ -275,9 +275,9 @@ export interface MigrationBarrier {
   /**
    * Which target this barrier belongs to, taken from the **layer** rather than
    * from the row's own `art` field: the layer is unambiguous (0 = laks,
-   * 1 = sjøørret) where the field's spelling is not ours to rely on.
+   * 1 = sjøørret, 2 = sjørøye) where the field's spelling is not ours to rely on.
    */
-  readonly species: 'laks' | 'sjoorret';
+  readonly species: 'laks' | 'sjoorret' | 'sjoroye';
   /**
    * `hindertype` — nominally a class, in practice free text: the national table
    * holds `Vandringsstopp`, `Foss`, `Temporært hinder`, `TemporærtHinder`, null
@@ -328,6 +328,39 @@ export interface WildlifeArea {
   /** `aarstid` 1–15, a season combination rather than a single season. */
   readonly seasonCode: number | null;
   readonly name: string | null;
+  readonly rings: readonly (readonly (readonly [number, number])[])[];
+}
+
+/**
+ * A registered anadromous stock (Lakseregisteret's bestand polygons,
+ * `anadrome_laksefisk` layer 7 for sjørøye): the river and lake surface a sea-run
+ * population actually uses, which the stretches layer does not say per species.
+ */
+export interface AnadromousStock {
+  readonly species: 'sjoroye';
+  readonly stockId: number | null;
+  readonly rings: readonly (readonly (readonly [number, number])[])[];
+}
+
+/**
+ * One of the 24 villrein areas (Miljødirektoratet `villrein` layer 0, the
+ * leveområde boundary), with the area's own harvest beside it.
+ *
+ * The harvest is per *area* (SSB 08528), not per kommune: reindeer quotas are
+ * set per area board, and an area spans up to thirteen kommuner, so the
+ * kommune tables the other quarries use say nothing about it.
+ */
+export interface VillreinArea {
+  /** `villreinområdeId`, 2201–2224. */
+  readonly id: number | null;
+  readonly name: string | null;
+  /** One of the ten national villrein areas (`villreinområdeNasjonalt`). */
+  readonly national: boolean;
+  /** villrein.no's page for the area — the per-area link the card offers. */
+  readonly infoUrl: string | null;
+  /** Animals felled in the latest published season, or null when SSB has none. */
+  readonly felt: number | null;
+  readonly season: string | null;
   readonly rings: readonly (readonly (readonly [number, number])[])[];
 }
 
@@ -402,6 +435,10 @@ export interface CellInputs {
   readonly treeSpecies: Grid | null;
   readonly wildlifeAreas: readonly WildlifeArea[];
   readonly protectedAreas: readonly ProtectedArea[];
+  /** Registered sea-run stocks; only fetched for a target scored inside them. */
+  readonly anadromousStocks: readonly AnadromousStock[];
+  /** Villrein areas touching the cell; only fetched for a range-gated quarry. */
+  readonly villreinAreas: readonly VillreinArea[];
   /** Positive evidence for the selected target; an empty list is never absence. */
   readonly observations: readonly SpeciesObservation[];
   /** Null when not requested; a record with null fields when nothing answered. */
@@ -446,6 +483,8 @@ export interface InputRequest {
   readonly wildlifeAreas?: boolean;
   readonly protectedAreas?: boolean;
   readonly harvest?: boolean;
+  readonly anadromousStocks?: boolean;
+  readonly villreinAreas?: boolean;
   /** Artskart taxon id for a target-specific, positive-only presence pull. */
   readonly observationsTaxonId?: number;
 }
@@ -788,14 +827,17 @@ async function loadAnadromous(
 }
 
 /** Which barrier layer belongs to which target species. */
-const BARRIER_LAYERS: readonly { readonly layer: number; readonly species: 'laks' | 'sjoorret' }[] =
-  [
-    { layer: 0, species: 'laks' },
-    { layer: 1, species: 'sjoorret' },
-  ];
+const BARRIER_LAYERS: readonly {
+  readonly layer: number;
+  readonly species: MigrationBarrier['species'];
+}[] = [
+  { layer: 0, species: 'laks' },
+  { layer: 1, species: 'sjoorret' },
+  { layer: 2, species: 'sjoroye' },
+];
 
 /**
- * Migration barriers for both sea-run species (layers 0 and 1), tagged with the
+ * Migration barriers for every sea-run species (layers 0–2), tagged with the
  * one they belong to.
  *
  * Fetched together and filtered by the model rather than fetched per target: the
@@ -828,6 +870,161 @@ async function loadBarriers(
     }
   }
   return out;
+}
+
+/** Which stock layer belongs to which target species. */
+const STOCK_LAYERS: readonly { readonly layer: number; readonly species: 'sjoroye' }[] = [
+  { layer: 7, species: 'sjoroye' },
+];
+
+/**
+ * Registered sea-run stocks for this cell. The polygons are water surfaces with
+ * up to ~770 000 vertices (Tana), so the generalisation the other ArcGIS pulls
+ * use is what keeps this a few kilobytes per cell.
+ */
+async function loadAnadromousStocks(
+  ctx: PotentialContext,
+  bounds: LngLatBbox,
+): Promise<AnadromousStock[]> {
+  const out: AnadromousStock[] = [];
+  for (const { layer, species } of STOCK_LAYERS) {
+    const features = await arcgisFeatures(
+      ctx,
+      `${MILJO_REST}/anadrome_laksefisk/MapServer/${layer}/query`,
+      bounds,
+      'lakseregBestandId',
+    );
+    for (const f of features) {
+      const id = Number(f.properties?.['lakseregBestandId']);
+      out.push({
+        species,
+        stockId: Number.isFinite(id) ? id : null,
+        rings: coordinateGroups(f.geometry),
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * SSB 08528's region code for each `villreinområdeId`.
+ *
+ * A table rather than a name match because the two registers spell the areas
+ * differently ("Skaulen-Etnefjell" against "Skaulen - Etnefjella"); the ids are
+ * stable, and SSB lists the 24 current areas in the same order. Checked
+ * against both live registers 2026-12-16.
+ */
+export const VILLREIN_SSB_REGION: Readonly<Record<number, string>> = {
+  2201: 'V11', // Setesdal-Ryfylke
+  2202: 'V13', // Setesdal-Austhei
+  2203: 'V12', // Skaulen-Etnefjell
+  2204: 'V48', // Våmur-Roan
+  2205: 'V26', // Brattefjell-Vindeggen
+  2206: 'V22', // Blefjell
+  2207: 'V21', // Hardangervidda
+  2208: 'V47', // Norefjell-Reinsjøfjell
+  2209: 'V24', // Oksenhalvøya
+  2210: 'V25', // Fjellheimen
+  2211: 'V23', // Nordfjella
+  2212: 'V31', // Lærdal-Årdal
+  2213: 'V32', // Vest-Jotunheimen
+  2214: 'V37', // Sunnfjord
+  2215: 'V36', // Førdefjella
+  2216: 'V38', // Svartebotnen
+  2217: 'V34', // Reinheimen-Breheimen
+  2218: 'V41', // Snøhetta
+  2219: 'V43', // Rondane
+  2220: 'V44', // Sølnkletten
+  2221: 'V51', // Tolga østfjell
+  2222: 'V45', // Forollhogna
+  2223: 'V46', // Knutshø
+  2224: 'V27', // Raudafjell
+};
+
+/**
+ * The villrein areas touching this cell, each with its latest harvest.
+ *
+ * The polygons decide where the quarry is scored at all, so a failure there
+ * fails the input. The harvest is only the absolute tier: SSB not answering
+ * leaves `felt` null — "unknown", which the tier already handles — rather than
+ * costing the cell its range.
+ */
+async function loadVillreinAreas(
+  ctx: PotentialContext,
+  bounds: LngLatBbox,
+): Promise<VillreinArea[]> {
+  const features = await arcgisFeatures(
+    ctx,
+    `${MILJO_REST}/villrein/MapServer/0/query`,
+    bounds,
+    'villreinområdeId,villreinområdeNavn,villreinområdeNasjonalt,faktarkVillreinNo',
+  );
+  const areas = features.map((f) => {
+    const p = f.properties ?? {};
+    const id = Number(p['villreinområdeId']);
+    const name = str(p['villreinområdeNavn'])?.replace(/\s*-\s*Leveområde$/i, '') ?? null;
+    return {
+      id: Number.isFinite(id) ? id : null,
+      name,
+      national: str(p['villreinområdeNasjonalt'])?.toLowerCase() === 'ja',
+      infoUrl: str(p['faktarkVillreinNo']),
+      rings: coordinateGroups(f.geometry),
+    };
+  });
+  const regions = areas
+    .map((a) => (a.id === null ? undefined : VILLREIN_SSB_REGION[a.id]))
+    .filter((code): code is string => code !== undefined);
+  const harvest = regions.length > 0 ? await villreinHarvest(ctx, regions) : null;
+  return areas.map((a) => {
+    const code = a.id === null ? undefined : VILLREIN_SSB_REGION[a.id];
+    return {
+      ...a,
+      felt: code ? (harvest?.felt[code] ?? null) : null,
+      season: harvest?.season ?? null,
+    };
+  });
+}
+
+/** SSB 08528, latest year, felled animals per villrein area. Null on any failure. */
+async function villreinHarvest(
+  ctx: PotentialContext,
+  regions: readonly string[],
+): Promise<{ felt: Record<string, number | null>; season: string | null } | null> {
+  try {
+    const answer = await ctx.fetchImpl(`${SSB_TABLE}/08528`, {
+      method: 'POST',
+      headers: { 'User-Agent': ctx.userAgent, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: [
+          { code: 'Region', selection: { filter: 'item', values: regions } },
+          { code: 'Alder', selection: { filter: 'item', values: ['00a'] } },
+          { code: 'Kjonn', selection: { filter: 'item', values: ['0'] } },
+          { code: 'Tid', selection: { filter: 'top', values: ['1'] } },
+        ],
+        response: { format: 'json-stat2' },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!answer.ok) return null;
+    const stat = (await answer.json()) as {
+      value?: (number | null)[];
+      dimension?: {
+        Region?: { category?: { index?: Record<string, number> } };
+        Tid?: { category?: { index?: Record<string, number> } };
+      };
+    };
+    const index = stat.dimension?.Region?.category?.index ?? {};
+    const felt: Record<string, number | null> = {};
+    for (const code of regions) {
+      const at = index[code];
+      const value = at === undefined ? undefined : stat.value?.[at];
+      felt[code] = typeof value === 'number' ? value : null;
+    }
+    return { felt, season: Object.keys(stat.dimension?.Tid?.category?.index ?? {})[0] ?? null };
+  } catch (err) {
+    ctx.log.warn({ err }, 'villrein harvest unavailable');
+    return null;
+  }
 }
 
 /**
@@ -997,13 +1194,20 @@ const BIG_GAME_HARVEST_TABLES: Readonly<Record<string, string>> = {
   hjort: '03434', // Felte hjort, same shape
 };
 
-/** SSB 14380 species codes for every existing small-game quarry. */
-const SMALL_GAME_HARVEST_CODES: Readonly<Record<string, string>> = {
+/**
+ * SSB 14380 species codes for every small-game quarry. Counts here are rounded
+ * to the nearest 10 by SSB, which the cell notes say.
+ */
+export const SMALL_GAME_HARVEST_CODES: Readonly<Record<string, string>> = {
   storfugl: '01',
   orrfugl: '02',
   lirype: '03.1',
   fjellrype: '03.2',
+  jerpe: '04',
+  ringdue: '05',
+  rugde: '11',
   hare: '20.1',
+  rodrev: '22',
 };
 
 /**
@@ -1073,8 +1277,7 @@ async function loadHarvest(
       season ??= published;
     }
 
-    // One query for all five rows: JSON-stat's value order follows the selected
-    // species order when Region/Contents/Tid each have one value. Null is kept
+    // One query for every small-game row. Null is kept
     // as null — in this table it often means confidentiality suppression, and
     // interpreting it as zero would turn sparse-reporting kommuner into bad
     // habitat.
@@ -1105,11 +1308,19 @@ async function loadHarvest(
       if (!smallAnswer.ok) throw new Error(`SSB 14380 HTTP ${smallAnswer.status}`);
       const stat = (await smallAnswer.json()) as {
         value?: (number | null)[];
-        dimension?: { Tid?: { category?: { index?: Record<string, number> } } };
+        dimension?: {
+          Smaviltjakt?: { category?: { index?: Record<string, number> } };
+          Tid?: { category?: { index?: Record<string, number> } };
+        };
       };
       const published = Object.keys(stat.dimension?.Tid?.category?.index ?? {})[0] ?? null;
-      smallEntries.forEach(([id], index) => {
-        const value = stat.value?.[index];
+      // Read each species at the position the reply's own dimension index gives
+      // it, rather than trusting that SSB answers in the order we asked: with
+      // nine codes the two orders are one table edit away from disagreeing.
+      const position = stat.dimension?.Smaviltjakt?.category?.index;
+      smallEntries.forEach(([id, code], index) => {
+        const at = position ? position[code] : index;
+        const value = at === undefined ? undefined : stat.value?.[at];
         felt[id] = typeof value === 'number' ? value : null;
         seasons[id] = published;
       });
@@ -1394,7 +1605,7 @@ const INPUT_META: Record<string, { label: string; source: string; probe: string 
   },
   barriers: {
     label: 'Migration barriers',
-    source: 'Miljødirektoratet anadrome_laksefisk layers 0/1',
+    source: 'Miljødirektoratet anadrome_laksefisk layers 0/1/2',
     probe: 'input:barriers',
   },
   treeHeight: {
@@ -1416,6 +1627,16 @@ const INPUT_META: Record<string, { label: string; source: string; probe: string 
     label: 'Protected areas',
     source: 'Miljødirektoratet vern layer 0',
     probe: 'input:vern',
+  },
+  anadromousStocks: {
+    label: 'Registered sea-run stocks',
+    source: 'Miljødirektoratet anadrome_laksefisk layer 7 (sjørøye)',
+    probe: 'input:anadromous-stocks',
+  },
+  villreinAreas: {
+    label: 'Villrein areas',
+    source: 'Miljødirektoratet villrein layer 0 + SSB 08528 per area',
+    probe: 'input:villrein',
   },
   harvest: {
     label: 'Regional harvest',
@@ -1703,6 +1924,38 @@ export async function gatherInputs(
         },
         (value) => `${value.length} barriers`,
         [],
+        // v2 added the sjørøye layer; a v1 entry would hold none of its barriers.
+        'barriers-v2',
+      )
+    : [];
+
+  const anadromousStocks = need.anadromousStocks
+    ? await load<AnadromousStock[]>(
+        'anadromousStocks',
+        'json.gz',
+        (buf) => json<AnadromousStock[]>(buf),
+        toJson,
+        async () => {
+          const value = await loadAnadromousStocks(ctx, raster.bounds);
+          return { value, detail: `${value.length} registered stocks` };
+        },
+        (value) => `${value.length} registered stocks`,
+        [],
+      )
+    : [];
+
+  const villreinAreas = need.villreinAreas
+    ? await load<VillreinArea[]>(
+        'villreinAreas',
+        'json.gz',
+        (buf) => json<VillreinArea[]>(buf),
+        toJson,
+        async () => {
+          const value = await loadVillreinAreas(ctx, raster.bounds);
+          return { value, detail: describeVillrein(value) };
+        },
+        describeVillrein,
+        [],
       )
     : [];
 
@@ -1813,7 +2066,8 @@ export async function gatherInputs(
         },
         (value) => (value ? describeHarvest(value) : 'absent'),
         null,
-        'harvest-v2',
+        // v3 added jerpe, ringdue, rugde and rødrev to the small-game query.
+        'harvest-v3',
       )
     : null;
 
@@ -1831,10 +2085,19 @@ export async function gatherInputs(
     treeSpecies,
     wildlifeAreas,
     protectedAreas,
+    anadromousStocks,
+    villreinAreas,
     observations,
     harvest,
     records,
   };
+}
+
+function describeVillrein(areas: readonly VillreinArea[]): string {
+  if (areas.length === 0) return 'outside every villrein area';
+  return areas
+    .map((a) => `${a.name ?? 'unnamed area'}${a.felt !== null ? ` (${a.felt} felled)` : ''}`)
+    .join(', ');
 }
 
 /** Share of a classified grid that carries a class at all. */

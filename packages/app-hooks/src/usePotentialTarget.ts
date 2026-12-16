@@ -1,4 +1,10 @@
-import { layerIsContextual, type LayerMeta, type LayerOption } from '@atlas/core';
+import {
+  layerIsContextual,
+  optionChoiceSections,
+  type LayerMeta,
+  type LayerOption,
+  type OptionChoiceSection,
+} from '@atlas/core';
 import { useCallback, useMemo } from 'react';
 
 /**
@@ -59,6 +65,8 @@ export interface PotentialTargetChoice {
   readonly label: string;
   /** One line on what choosing it changes about the arithmetic. */
   readonly caption?: string;
+  /** Picker heading within the surface, e.g. `Forest grouse`. */
+  readonly group?: string;
   /** Whether this is the surface and target currently drawn. */
   readonly active: boolean;
 }
@@ -70,6 +78,11 @@ export interface PotentialTargetGroup {
   /** A fisher casts, a hunter looks — the surface's own vocabulary. */
   readonly vocabulary: 'fishing' | 'hunt';
   readonly choices: readonly PotentialTargetChoice[];
+  /**
+   * The same choices under their headings, in catalog order — what a client
+   * renders. A surface whose targets carry no group is one untitled section.
+   */
+  readonly sections: readonly OptionChoiceSection<PotentialTargetChoice>[];
 }
 
 export interface PotentialTargetSwitch {
@@ -120,19 +133,24 @@ export function usePotentialTarget(layers: PotentialLayerAccess): PotentialTarge
 
   const groups = useMemo<readonly PotentialTargetGroup[]>(
     () =>
-      surfaces.map((meta) => ({
-        layer: meta.id,
-        title: meta.title,
-        vocabulary: meta.derived!.vocabulary,
-        choices: targetOption(meta)!.choices.map((choice) => ({
+      surfaces.map((meta) => {
+        const choices = targetOption(meta)!.choices.map((choice): PotentialTargetChoice => ({
           layer: meta.id,
           layerTitle: meta.title,
           value: choice.value,
           label: choice.label,
           ...(choice.caption === undefined ? {} : { caption: choice.caption }),
+          ...(choice.group === undefined ? {} : { group: choice.group }),
           active: meta.id === activeSurface?.id && choice.value === activeValue,
-        })),
-      })),
+        }));
+        return {
+          layer: meta.id,
+          title: meta.title,
+          vocabulary: meta.derived!.vocabulary,
+          choices,
+          sections: optionChoiceSections(choices),
+        };
+      }),
     [surfaces, activeSurface, activeValue],
   );
 

@@ -1146,6 +1146,22 @@ export function inputProbes(env: Record<string, string | undefined>): ProbeSpec[
       'barriers',
     ),
     countProbe(
+      {
+        id: 'input:anadromous-stocks',
+        label: 'Registered sjørøye stocks (Miljødirektoratet · 7)',
+        group,
+      },
+      `${MILJO_REST}/anadrome_laksefisk/MapServer/7/query`,
+      60,
+      'stocks',
+    ),
+    countProbe(
+      { id: 'input:villrein', label: 'Villrein areas (Miljødirektoratet villrein · 0)', group },
+      `${MILJO_REST}/villrein/MapServer/0/query`,
+      24,
+      'areas',
+    ),
+    countProbe(
       { id: 'input:artfunksjon', label: 'Wildlife functional areas (Naturbase)', group },
       `${MILJO_REST}/artfunksjon/MapServer/0/query`,
       50_000,

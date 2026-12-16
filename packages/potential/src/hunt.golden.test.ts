@@ -342,3 +342,108 @@ describe('hunt signals speak plainly', () => {
     expect(at(summary.rank, 100, 60)).toBeGreaterThan(at(summary.rank, 20, 60));
   });
 });
+
+/** Mean of a grid over the pixels a predicate picks, ignoring nodata. */
+function meanWhere(grid: Grid, pick: (x: number, y: number) => boolean): number {
+  let sum = 0;
+  let n = 0;
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const v = at(grid, x, y);
+      if (!pick(x, y) || !Number.isFinite(v)) continue;
+      sum += v;
+      n++;
+    }
+  }
+  return n > 0 ? sum / n : Number.NaN;
+}
+
+describe('the added quarries — calibrated on the ground each is known for', () => {
+  it('splits the forest grouse: jerpe by the spruce brook, storfugl in the dry pine', () => {
+    // West: old dry pine. East: tall spruce with a brook running through it.
+    const ground = inputs({
+      treeHeightM: gridOf(SIZE, SIZE, CELL_M, (x) => (x < 60 ? 22 : 16)),
+      treeSpecies: gridOf(SIZE, SIZE, CELL_M, (x) => (x < 60 ? 2 : 1)),
+      water: maskOf(SIZE, SIZE, CELL_M, (x) => x === 100),
+    });
+    const west = (x: number) => x < 50;
+    const east = (x: number) => x > 70;
+    const jerpe = summariseSurface(huntSurface(ground, { quarry: quarry('jerpe')! }).score).rank;
+    const storfugl = summariseSurface(huntSurface(ground, { quarry: STORFUGL }).score).rank;
+    expect(meanWhere(jerpe, east)).toBeGreaterThan(meanWhere(jerpe, west));
+    expect(meanWhere(storfugl, west)).toBeGreaterThan(meanWhere(storfugl, east));
+  });
+
+  it('puts rugde in damp deciduous regrowth by the bog, not in dry young spruce', () => {
+    const ground = inputs({
+      // A strip of myr along the west edge, a brook beside it.
+      landCover: landCoverOf((x) => (x < 8 ? 60 : 30)),
+      treeHeightM: gridOf(SIZE, SIZE, CELL_M, (x) => (x < 8 ? Number.NaN : 4)),
+      treeSpecies: gridOf(SIZE, SIZE, CELL_M, (x) => (x < 60 ? 3 : 1)),
+      water: maskOf(SIZE, SIZE, CELL_M, (x) => x === 20),
+    });
+    const rank = summariseSurface(huntSurface(ground, { quarry: quarry('rugde')! }).score).rank;
+    expect(meanWhere(rank, (x) => x > 8 && x < 50)).toBeGreaterThan(meanWhere(rank, (x) => x > 70));
+  });
+
+  it('finds the field edge for ringdue and rødrev, and never holds a road against a fox', () => {
+    const edgeX = 60;
+    const ground = inputs({
+      landCover: landCoverOf((x) => (x < edgeX ? 21 : 30)),
+      treeHeightM: gridOf(SIZE, SIZE, CELL_M, (x) => (x < edgeX ? 0 : 18)),
+    });
+    for (const id of ['ringdue', 'rodrev']) {
+      const surface = huntSurface(ground, { quarry: quarry(id)! });
+      const { spots, contrast } = bestSpots(surface.score, { limit: 4 });
+      expect(contrast.standout).toBe(true);
+      for (const spot of spots) expect(Math.abs(spot.x - edgeX)).toBeLessThan(12);
+    }
+    const fox = huntSurface(ground, { quarry: quarry('rodrev')! });
+    expect(fox.terms.map((t) => t.key)).not.toContain('quiet');
+  });
+
+  describe('villrein, inside its areas and nowhere else', () => {
+    const VILLREIN = quarry('villrein')!;
+    // Open fjell 200 m over the local tree line: reindeer country by terrain alone.
+    const fjell = (range: HuntInputs['range']) =>
+      inputs({
+        landCover: landCoverOf(() => Number.NaN),
+        treeHeightM: null,
+        treeSpecies: null,
+        terrain: gridOf(SIZE, SIZE, CELL_M, (x, y) => 1200 + Math.sin(x / 7) * 30 + y * 0.5),
+        treeLineM: 1000,
+        range,
+      });
+
+    it('scores only the part of the fjell inside an area', () => {
+      const surface = huntSurface(fjell(maskOf(SIZE, SIZE, CELL_M, (x) => x < 60)), {
+        quarry: VILLREIN,
+      });
+      expect(Number.isFinite(at(surface.score, 30, 60))).toBe(true);
+      expect(at(surface.score, 90, 60)).toBeNaN();
+    });
+
+    it('says plainly that ground outside every area is not its ground', () => {
+      for (const range of [null, createMask(SIZE, SIZE, CELL_M)]) {
+        const surface = huntSurface(fjell(range), { quarry: VILLREIN });
+        expect(surface.score.data.every((v) => Number.isNaN(v))).toBe(true);
+        expect(surface.notes.join(' ')).toMatch(/only inside the 24 villrein areas/);
+      }
+    });
+
+    it('leaves the other fjell quarries alone where no range is drawn', () => {
+      const surface = huntSurface(fjell(null), { quarry: quarry('fjellrype')! });
+      expect(surface.score.data.some((v) => Number.isFinite(v))).toBe(true);
+    });
+
+    it('judges an area by its own bag: Rondane strong, Nordfjella closed', () => {
+      expect(
+        qualityTier(huntQuality({ harvest: 714, strongHarvest: VILLREIN.strongHarvest })!),
+      ).toBe('excellent');
+      // The floor tier, never no opinion: a closed area may still hold animals.
+      expect(qualityTier(huntQuality({ harvest: 0, strongHarvest: VILLREIN.strongHarvest })!)).toBe(
+        'poor',
+      );
+    });
+  });
+});

@@ -15,8 +15,10 @@ import { useDismiss } from '../useDismiss.js';
  * Android renders the identical model from the same hook.
  *
  * A menu rather than the visible chip row the profiles get, for one reason: the
- * list is three surfaces deep and a dozen animals long, and the map is what the
- * screen is for. The current pick stays legible on the trigger.
+ * list is three surfaces deep and thirty animals long, and the map is what the
+ * screen is for. The current pick stays legible on the trigger. Within each
+ * surface the animals sit under the catalog's own headings (deer, forest
+ * grouse…), so the list is scanned by kind rather than read top to bottom.
  */
 export function PotentialTargetSwitch({ targets }: { targets: TargetSwitch }) {
   const [open, setOpen] = useState(false);
@@ -37,24 +39,36 @@ export function PotentialTargetSwitch({ targets }: { targets: TargetSwitch }) {
           {targets.groups.map((group) => (
             <div key={group.layer} className="quarry-switch-group">
               <div className="quarry-switch-group-title">{group.title}</div>
-              {group.choices.map((choice) => (
-                <button
-                  key={`${choice.layer}:${choice.value}`}
-                  type="button"
-                  role="radio"
-                  aria-checked={choice.active}
-                  className={`quarry-switch-item${choice.active ? ' quarry-switch-item-on' : ''}`}
-                  title={choice.caption ?? choice.label}
-                  onClick={() => {
-                    targets.select(choice.layer, choice.value);
-                    setOpen(false);
-                  }}
+              {group.sections.map((section) => (
+                <div
+                  key={section.group ?? ''}
+                  className="quarry-switch-section"
+                  role="group"
+                  aria-label={section.group ? `${group.title}: ${section.group}` : group.title}
                 >
-                  <span className="quarry-switch-check" aria-hidden="true">
-                    {choice.active ? '✓' : ''}
-                  </span>
-                  <span className="quarry-switch-label">{choice.label}</span>
-                </button>
+                  {section.group && (
+                    <div className="quarry-switch-section-title">{section.group}</div>
+                  )}
+                  {section.choices.map((choice) => (
+                    <button
+                      key={`${choice.layer}:${choice.value}`}
+                      type="button"
+                      role="radio"
+                      aria-checked={choice.active}
+                      className={`quarry-switch-item${choice.active ? ' quarry-switch-item-on' : ''}`}
+                      title={choice.caption ?? choice.label}
+                      onClick={() => {
+                        targets.select(choice.layer, choice.value);
+                        setOpen(false);
+                      }}
+                    >
+                      <span className="quarry-switch-check" aria-hidden="true">
+                        {choice.active ? '✓' : ''}
+                      </span>
+                      <span className="quarry-switch-label">{choice.label}</span>
+                    </button>
+                  ))}
+                </div>
               ))}
             </div>
           ))}

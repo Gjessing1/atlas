@@ -3,15 +3,18 @@ import {
   altitudePlausible,
   depthBandFor,
   describeDepthBand,
+  FISH_GROUPS,
   FISH_SPECIES,
   fishSpecies,
   HUNT_SIGNALS,
   LAKE_SIGNALS,
   QUARRIES,
+  QUARRY_GROUPS,
   quarry,
   RIVER_SIGNALS,
   seasonAt,
   signalMeta,
+  weightsCaption,
 } from './index.js';
 
 describe('signal registries', () => {
@@ -87,7 +90,69 @@ describe('fish species', () => {
   });
 
   it('marks exactly the sea-run species anadromous', () => {
-    expect(FISH_SPECIES.filter((s) => s.anadromous).map((s) => s.id)).toEqual(['laks', 'sjoorret']);
+    expect(FISH_SPECIES.filter((s) => s.anadromous).map((s) => s.id)).toEqual([
+      'laks',
+      'sjoorret',
+      'sjoroye',
+    ]);
+  });
+
+  it('gates only rows that carry the evidence the gate needs', () => {
+    for (const species of FISH_SPECIES as readonly FishSpeciesRow[]) {
+      // A presence gate with no taxon to ask Artskart about would silence
+      // every lake; a stock gate only means anything on sea-run water.
+      if (species.presenceRequired) expect(species.presenceTaxonId).not.toBeNull();
+      if (species.registeredStocksOnly) expect(species.anadromous).toBe(true);
+    }
+    expect(fishSpecies('gjors')!.presenceRequired).toBe(true);
+    expect(fishSpecies('sjoroye')!.registeredStocksOnly).toBe(true);
+  });
+
+  it('reads each new species by the structure it is known for', () => {
+    const leading = (weights: Readonly<Record<string, number | undefined>>) =>
+      Object.entries(weights).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0]![0];
+    // Grayling hold in current: at a lake's outflow, in a river's riffles.
+    expect(leading(fishSpecies('harr')!.lakeWeights)).toBe('outlet');
+    expect(leading(fishSpecies('harr')!.riverWeights)).toBe('riffle');
+    // Burbot are bottom fish; zander follow productive lowland water.
+    expect(leading(fishSpecies('lake')!.lakeWeights)).toBe('structure');
+    expect(leading(fishSpecies('gjors')!.lakeWeights)).toBe('productivity');
+    expect(leading(fishSpecies('sik')!.lakeWeights)).toBe('depth-band');
+    expect(leading(fishSpecies('sjoroye')!.riverWeights)).toBe('pool');
+    // Sik and lake hold deeper than trout; burbot come up to spawn in winter.
+    expect(fishSpecies('sik')!.depthBandM!.peakMin).toBeGreaterThan(
+      fishSpecies('orret')!.depthBandM!.peakMin,
+    );
+    expect(fishSpecies('lake')!.seasonalDepthShiftM.winter).toBeLessThan(0);
+    expect(describeDepthBand(fishSpecies('lake')!, 'winter')).toBe('Winter band 3–18 m');
+  });
+
+  it('says in the caption what a coarse row cannot see', () => {
+    const sik = fishSpecies('sik')!;
+    const caption = weightsCaption(sik.nameEn, sik.lakeWeights, 'x', sik.modelNote);
+    expect(caption).toMatch(/^Whitefish — holding depth and productivity weigh heaviest\. /);
+    expect(caption).toContain('coarse model');
+  });
+});
+
+type FishSpeciesRow = (typeof FISH_SPECIES)[number] & {
+  readonly presenceRequired?: boolean;
+  readonly registeredStocksOnly?: boolean;
+};
+
+describe('picker groups', () => {
+  /** Groups as the picker meets them: contiguous runs, in declared order. */
+  const runs = (rows: readonly { group: string }[]) =>
+    rows.map((r) => r.group).filter((g, i, all) => i === 0 || all[i - 1] !== g);
+
+  it('lists each group once, contiguously, in the declared order', () => {
+    expect(runs(FISH_SPECIES)).toEqual([...FISH_GROUPS]);
+    expect(runs(QUARRIES)).toEqual([...QUARRY_GROUPS]);
+  });
+
+  it('keeps the long-standing defaults first', () => {
+    expect(FISH_SPECIES[0]!.id).toBe('orret');
+    expect(QUARRIES[0]!.id).toBe('radyr');
   });
 });
 
@@ -126,6 +191,42 @@ describe('quarry profiles', () => {
     expect(leading('storfugl')).toBe('pine-mature');
     expect(leading('radyr')).toBe('edge-farmland');
     expect(leading('radyr-generell')).toBe('edge-farmland');
+  });
+
+  it('reads each new quarry by the ground it is known for', () => {
+    const leading = (id: string) =>
+      Object.entries(quarry(id)!.weights).sort((a, b) => b[1] - a[1])[0]![0];
+    expect(leading('jerpe')).toBe('cover-mature');
+    expect(leading('rugde')).toBe('browse');
+    expect(leading('rodrev')).toBe('edge-farmland');
+    expect(leading('ringdue')).toBe('edge-farmland');
+    expect(leading('villrein')).toBe('treeline');
+    // Jerpe's ground is spruce with deciduous through it; pine is storfugl's.
+    expect(quarry('jerpe')!.weights['pine-mature']).toBeUndefined();
+    // A fox lives beside the farm, so disturbance is not held against it.
+    expect(quarry('rodrev')!.weights.quiet).toBeUndefined();
+    // Reindeer keep the widest berth of anything in the table.
+    const buffers = QUARRIES.map((q) => q.disturbanceBufferM);
+    expect(quarry('villrein')!.disturbanceBufferM).toBe(Math.max(...buffers));
+  });
+
+  it('confines villrein to its areas and says so wherever it is offered', () => {
+    const villrein = quarry('villrein')!;
+    expect(villrein.range?.id).toBe('villrein');
+    expect(villrein.treeLineBandM).not.toBeNull();
+    expect(weightsCaption(villrein.nameEn, villrein.weights, 'x', villrein.modelNote)).toContain(
+      'only inside the 24 villrein areas',
+    );
+    // No other quarry is range-gated: a gate on ground the animal shares with
+    // others would silently drop a surface somebody relies on.
+    expect(QUARRIES.filter((q) => 'range' in q).map((q) => q.id)).toEqual(['villrein']);
+  });
+
+  it('never lets the ringdue row imply what grows on a field', () => {
+    const ringdue = quarry('ringdue')!;
+    expect(ringdue.modelNote).toContain('not the crop');
+    // The heaviest term is the field edge, which AR5 does know.
+    expect(Object.keys(ringdue.weights)).not.toContain('browse');
   });
 
   it('keeps rut calling distinct from the general roe-deer profile', () => {

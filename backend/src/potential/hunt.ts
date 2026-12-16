@@ -9,6 +9,7 @@ import {
   huntSurface,
   HUNT_PERMISSION_NOTE,
   quarry as findQuarry,
+  quarryLabel,
   QUARRIES,
   treeLineElevationM,
   weightsCaption,
@@ -24,10 +25,12 @@ import {
 import { burnPaths, projectToRaster, type CellRaster } from './cells.js';
 import {
   inputFailed,
+  SMALL_GAME_HARVEST_CODES,
   STREAM_REAL_CHANNEL,
   type CellInputs,
   type HarvestPrior,
   type ProtectedArea,
+  type VillreinArea,
   type WildlifeArea,
 } from './inputs.js';
 import type { DeriveModel, ModelResult } from './models.js';
@@ -134,6 +137,40 @@ function paintWildlife(
   return { grid, areas: mine };
 }
 
+/**
+ * The quarry's mapped range on the raster, and the area that covers most of
+ * the cell — whose harvest is the absolute tier, since a villrein area's quota
+ * and its bag are set for the area as a whole.
+ */
+function paintRange(
+  raster: CellRaster,
+  areas: readonly VillreinArea[],
+): { mask: Mask; main: VillreinArea | null; inside: VillreinArea[] } {
+  const mask = createMask(raster.size, raster.size, raster.cellSizeM);
+  const scratch = createMask(raster.size, raster.size, raster.cellSizeM);
+  let main: VillreinArea | null = null;
+  let mainPixels = 0;
+  const inside: VillreinArea[] = [];
+  for (const area of areas) {
+    if (area.rings.length === 0) continue;
+    scratch.data.fill(0);
+    fillFeature(raster, area.rings, scratch);
+    let pixels = 0;
+    for (let i = 0; i < scratch.data.length; i++) {
+      if (scratch.data[i] !== 1) continue;
+      mask.data[i] = 1;
+      pixels++;
+    }
+    if (pixels === 0) continue;
+    inside.push(area);
+    if (pixels > mainPixels) {
+      main = area;
+      mainPixels = pixels;
+    }
+  }
+  return { mask, main, inside };
+}
+
 /** Lakes and real channels — not huntable, and the water signal's source. */
 function paintWater(raster: CellRaster, inputs: CellInputs): Mask {
   const water = createMask(raster.size, raster.size, raster.cellSizeM);
@@ -204,10 +241,11 @@ function standGeometry(
 export const huntModel: DeriveModel = {
   layer: 'hunt',
   label: 'Hunt potential',
-  targets: HUNT_TARGETS.map((q) => ({
+  targets: HUNT_TARGETS.map((q: Quarry) => ({
     value: q.id,
-    label: 'targetLabel' in q ? q.targetLabel : q.nameNo,
-    caption: weightsCaption(q.nameEn, q.weights, 'terrain and cover'),
+    label: quarryLabel(q),
+    caption: weightsCaption(q.nameEn, q.weights, 'terrain and cover', q.modelNote),
+    group: q.group,
   })),
   // v3: every hunt cell also persists hunter-side terrain/canopy sight lines
   // and their pairing with the quarry-specific habitat surface (E8).
@@ -223,6 +261,11 @@ export const huntModel: DeriveModel = {
     wildlifeAreas: true,
     protectedAreas: true,
     harvest: true,
+  },
+  // A range is fetched only for the quarry scored inside it: every other
+  // target's cell would otherwise wait on a service it never reads.
+  targetInputs(target) {
+    return findQuarry(target)?.range?.id === 'villrein' ? { villreinAreas: true } : {};
   },
   vocabulary: 'hunt',
   describeSignal(key, value, target) {
@@ -244,6 +287,15 @@ export const huntModel: DeriveModel = {
       throw new Error(`cannot read the land cover this surface rests on (${reason})`);
     }
 
+    // The range decides whether the quarry is scored at all, so a range that
+    // did not answer fails the cell — "outside the villrein areas" is a claim
+    // only a successful fetch may make.
+    if (quarry.range && inputFailed(inputs, 'villreinAreas')) {
+      const reason = inputs.records.find((r) => r.id === 'villreinAreas')?.detail ?? 'no answer';
+      throw new Error(`cannot read ${quarry.range.label} this quarry is scored inside (${reason})`);
+    }
+    const range = quarry.range ? paintRange(raster, inputs.villreinAreas) : null;
+
     const water = paintWater(raster, inputs);
     const { grid: artfunksjon, areas } = paintWildlife(raster, inputs.wildlifeAreas, quarry);
     const treeLine =
@@ -260,6 +312,7 @@ export const huntModel: DeriveModel = {
       disturbance: paintDisturbance(raster, inputs.landCover),
       artfunksjon,
       treeLineM: treeLine?.elevationM ?? null,
+      range: range?.mask ?? null,
     };
     const surface = huntSurface(modelInputs, { quarry });
     const geometry =
@@ -279,7 +332,10 @@ export const huntModel: DeriveModel = {
           )
         : undefined;
 
-    const felt = inputs.harvest?.felt[quarry.harvestKey ?? quarry.id] ?? null;
+    // A ranged quarry's bag is published per range area, not per kommune.
+    const felt = range
+      ? (range.main?.felt ?? null)
+      : (inputs.harvest?.felt[quarry.harvestKey ?? quarry.id] ?? null);
     return {
       score: surface.score,
       absolute: huntQuality({ harvest: felt, strongHarvest: quarry.strongHarvest }),
@@ -289,6 +345,7 @@ export const huntModel: DeriveModel = {
           treeLineReason: treeLine?.reason ?? null,
           areas,
           harvest: inputs.harvest,
+          range: range?.inside ?? null,
         }),
       ],
       terms: surface.terms,
@@ -307,10 +364,13 @@ function describeCell(
     treeLineReason: string | null;
     areas: readonly WildlifeArea[];
     harvest: HarvestPrior | null;
+    /** Range areas covering this cell, for a range-gated quarry; else null. */
+    range: readonly VillreinArea[] | null;
   },
 ): string[] {
   const notes: string[] = [];
 
+  if (quarry.modelNote) notes.push(quarry.modelNote);
   if (ctx.treeLineReason) notes.push(ctx.treeLineReason);
 
   if (ctx.areas.length > 0) {
@@ -338,8 +398,10 @@ function describeCell(
   const harvestKey = quarry.harvestKey ?? quarry.id;
   const felt = ctx.harvest?.felt[harvestKey] ?? null;
   const harvestSeason = ctx.harvest?.seasons?.[harvestKey] ?? ctx.harvest?.season ?? null;
-  if (ctx.harvest?.kommuneName && felt !== null) {
-    const smallGame = ['storfugl', 'orrfugl', 'lirype', 'fjellrype', 'hare'].includes(harvestKey);
+  if (ctx.range) {
+    notes.push(...describeRange(quarry, ctx.range));
+  } else if (ctx.harvest?.kommuneName && felt !== null) {
+    const smallGame = harvestKey in SMALL_GAME_HARVEST_CODES;
     notes.push(
       `${ctx.harvest.kommuneName} felled ${felt} ${quarry.nameNo.toLowerCase()} in ${harvestSeason ?? 'the latest published season'} (SSB). ` +
         'A kommune-wide count, so it sets how good the ground is *at all*, never where in it.' +
@@ -353,6 +415,24 @@ function describeCell(
 
   notes.push(HUNT_PERMISSION_NOTE);
   return notes;
+}
+
+/**
+ * The range areas this cell lies in, with each area's own bag and link. The
+ * bag is per area (SSB 08528): the area board sets the quota, so a kommune
+ * figure would describe the wrong thing.
+ */
+function describeRange(quarry: Quarry, areas: readonly VillreinArea[]): string[] {
+  const name = quarry.nameNo.toLowerCase();
+  return areas.slice(0, 3).map((area) => {
+    const label = area.name ?? 'An unnamed villrein area';
+    const kind = area.national ? ', a national villrein area' : '';
+    const bag =
+      area.felt !== null
+        ? ` Felled ${area.felt} ${name} in ${area.season ?? 'the latest published season'} (SSB, per area).`
+        : ' SSB has no usable figure for this area, which leaves the tier unknown.';
+    return `${label}${kind}.${bag}${area.infoUrl ? ` ${area.infoUrl}` : ''}`;
+  });
 }
 
 /** Name the protected areas and link the forskrift that actually governs each. */

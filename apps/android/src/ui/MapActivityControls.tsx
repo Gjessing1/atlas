@@ -292,27 +292,34 @@ export function MapActivityControls({
             {targets.groups.map((group) => (
               <View key={group.layer}>
                 <Text style={styles.quarryGroupTitle}>{group.title}</Text>
-                {group.choices.map((choice) => (
-                  <Pressable
-                    key={`${choice.layer}:${choice.value}`}
-                    style={[styles.layerItem, choice.active && styles.layerItemOn]}
-                    onPress={() => {
-                      targets.select(choice.layer, choice.value);
-                      setTargetsOpen(false);
-                    }}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: choice.active }}
-                    accessibilityLabel={choice.label}
-                    testID={`quarry-${choice.layer}-${choice.value}`}
-                  >
-                    <Text
-                      style={[styles.layerLabel, choice.active && styles.layerLabelOn]}
-                      numberOfLines={1}
-                    >
-                      {choice.label}
-                    </Text>
-                    {choice.active ? <Text style={styles.profileCheck}>✓</Text> : null}
-                  </Pressable>
+                {group.sections.map((section) => (
+                  <View key={section.group ?? ''}>
+                    {section.group ? (
+                      <Text style={styles.quarrySectionTitle}>{section.group}</Text>
+                    ) : null}
+                    {section.choices.map((choice) => (
+                      <Pressable
+                        key={`${choice.layer}:${choice.value}`}
+                        style={[styles.layerItem, choice.active && styles.layerItemOn]}
+                        onPress={() => {
+                          targets.select(choice.layer, choice.value);
+                          setTargetsOpen(false);
+                        }}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: choice.active }}
+                        accessibilityLabel={choice.label}
+                        testID={`quarry-${choice.layer}-${choice.value}`}
+                      >
+                        <Text
+                          style={[styles.layerLabel, choice.active && styles.layerLabelOn]}
+                          numberOfLines={1}
+                        >
+                          {choice.label}
+                        </Text>
+                        {choice.active ? <Text style={styles.profileCheck}>✓</Text> : null}
+                      </Pressable>
+                    ))}
+                  </View>
                 ))}
               </View>
             ))}
@@ -735,6 +742,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: theme.surface,
     elevation: 8,
+  },
+  quarrySectionTitle: {
+    paddingLeft: 9,
+    paddingTop: 5,
+    paddingBottom: 1,
+    color: theme.textMuted,
+    fontSize: 12,
   },
   quarryGroupTitle: {
     paddingHorizontal: 9,

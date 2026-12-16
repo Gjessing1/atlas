@@ -30,6 +30,10 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ## Inbox — untriaged
 
+- **Android bug:** Tapping a `geo:` link in another app launches Atlas, but the location search
+  only runs after tapping the link a second time. Run the search on the first tap, including
+  when Atlas starts from a closed state.
+
 - Web map attribution: move MapLibre's attribution control to the top-right corner and start it
   collapsed (just the ⓘ toggle). MapLibre 5's `compact` mode opens expanded on load and only
   collapses on the first drag, and the stock control starts with an empty style, so it needs an
@@ -60,38 +64,33 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## B11. Fish & Hunt — more species (N5)
+## B11. Fish & Hunt — beaver along rivers (N5)
 
-*Why together:* E9 and E10 both extend the engine's target data and run the slow raster tests;
-one `--slow` gate covers both. If E10's bank-den decision drags, ship E9 alone. *Ships as:*
-backend + OTA.
+*Why together:* one model. E9 (the ten added rows) shipped in v0.296.0 without it, because E10
+turned out to need a new surface kind rather than a new row. *Ships as:* backend + OTA, with a
+`--slow` gate.
 
-- [ ] **E9 — Add five fish and five quarries as calibrated data rows.** The engine must continue to
-      express targets as weights and bands rather than species-specific code. Add grouping to the
-      target picker before expanding its current flat list.
+- [ ] **E10 — Model beaver dam habitat along rivers, not as an area-hunt surface.** Decided
+      2026-12-16: **dam habitat is the first mode.** Bank dens would need NGU loose-mass data at a
+      4×4/16-request cell cost for a signal (the 10 m feeding band) below the raster's
+      resolution; revisit only after dam mode has been checked in the field.
 
-      - Fish: harr, sjørøye, lake, sik and gjørs. Gjørs requires the Artskart presence gate; sik
-        needs an honest coarse-model caption.
-      - Quarry: jerpe, rugde, rødrev, ringdue and villrein. Villrein must be gated to the 24
-        management areas; ringdue must not imply crop knowledge AR5 does not provide.
-      - Calibrate each row with golden tests. Keep legal dates and rules out of habitat rows.
-      - Marine targets remain in N6 because they require a fourth surface, bathymetry and tides.
-
-- [ ] **E10 — Model beaver along rivers, not as an area-hunt surface.** Rank bank kilometres using
-      the river corridor, gradient and riparian vegetation; add SR16 tree species to `RiverInputs`.
-      Start with dam suitability and published BRAT-style thresholds: 30/100 m vegetation buffers,
-      a hard stop above 23% channel slope, and explicit acknowledgement that the 10 m feeding band
-      is below the raster's resolution.
-
-      - Decide whether bank-den habitat justifies NGU loose-mass data and its 4×4/16-request cell
-        cost; otherwise ship dam habitat as the first honest mode.
-      - Gate presence per cell with Artskart, parsing `CollectedDate` as `dd.MM.yyyy` and rejecting
-        imprecise kommune-centre records (roughly >100 m precision).
-      - Treat recent SSB harvest only as a coarse presence/opening proxy, never proof of current
-        permission; kommune rules are not available as a national machine-readable list.
-      - Keep the output in occupied bank length/colony terms rather than area pixels. Detailed
-        engine and source rationale belongs in [FISH-HUNT-ENGINE.md](./FISH-HUNT-ENGINE.md) and
-        [DATA-SOURCES.md](./DATA-SOURCES.md).
+      - **The blocker found while starting it:** every `hunt`-vocabulary surface is routed into
+        stand planning (sight lines, wind, the stand board, `mode: 'stands'` in `index.ts` and
+        `useBestSpots`). A beaver layer is neither a fishing surface nor a stand plan, so it needs
+        a third, habitat-only vocabulary (legend words, spot mode, both clients' panels) or an
+        explicit "no stands" flag on the model — decide that first, then build the model.
+      - Model: rank channel reaches from the river corridor (reuse `buildChannels` /
+        `paintDischarge` from `backend/src/potential/river.ts`), with SR16 tree species added to
+        `RiverInputs`; BRAT-style terms — deciduous share in 30 m and 100 m buffers, a dam-capable
+        gradient band with a **hard stop above 23 %**, and a stream-size band (large rivers hold
+        bank dens, not dams). Say plainly that the 10 m feeding band is below resolution.
+      - Gate presence per cell with Artskart (`Castor fiber`, taxon **31052**); the existing
+        loader already rejects records coarser than 100 m and parses `dd.MM.yyyy`.
+      - SSB 14380 code **`18`** (bever), p90 **30** over 71 kommuner (2024-25), as a coarse
+        presence/opening proxy only — never proof of current permission; kommune rules have no
+        national machine-readable list.
+      - Report occupied **bank length** (km of dam-capable channel), not area pixels.
 
 ---
 

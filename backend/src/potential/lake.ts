@@ -356,10 +356,11 @@ function perLakeGrid(
 export const lakeModel: DeriveModel = {
   layer: LAKE_FISHING_LAYER,
   label: 'Lake fishing potential',
-  targets: LAKE_TARGETS.map((s) => ({
+  targets: LAKE_TARGETS.map((s: FishSpecies) => ({
     value: s.id,
     label: s.nameNo,
-    caption: weightsCaption(s.nameEn, s.lakeWeights, 'shoreline structure'),
+    caption: weightsCaption(s.nameEn, s.lakeWeights, 'shoreline structure', s.modelNote),
+    group: s.group,
   })),
   rev: 2,
   catalog: true,
@@ -370,7 +371,7 @@ export const lakeModel: DeriveModel = {
   },
   vocabulary: 'fishing',
   describeSignal(key, value, target, derivedAt) {
-    const species = fishSpecies(target) ?? LAKE_TARGETS[0]!;
+    const species: FishSpecies = fishSpecies(target) ?? LAKE_TARGETS[0]!;
     return describeLakeSignal(key as Parameters<typeof describeLakeSignal>[0], value, {
       species,
       season: seasonAt(new Date(derivedAt)),
@@ -378,16 +379,40 @@ export const lakeModel: DeriveModel = {
   },
   run(inputs: CellInputs, target: string): ModelResult {
     const { raster } = inputs;
-    const species = fishSpecies(target) ?? LAKE_TARGETS[0]!;
+    const species: FishSpecies = fishSpecies(target) ?? LAKE_TARGETS[0]!;
     const empty = createGrid(raster.size, raster.size, raster.cellSizeM);
 
-    const lakes = inputs.lakes.filter((l) => l.rings.length > 0);
+    let lakes = inputs.lakes.filter((l) => l.rings.length > 0);
     if (lakes.length === 0) {
       return { score: empty, notes: ['No mapped lakes in this area.'] };
     }
 
-    const painted = paintLakes(raster, lakes);
-    const observed = observedLakes(raster, painted, inputs.observations);
+    let painted = paintLakes(raster, lakes);
+    let observed = observedLakes(raster, painted, inputs.observations);
+
+    // A presence-gated target is scored only in lakes with a precise record.
+    // Artskart not answering fails the cell rather than leaving it blank: an
+    // immutable cell that says "no gjørs here" because of a network blip would
+    // keep saying it.
+    if (species.presenceRequired) {
+      if (inputFailed(inputs, 'observations')) {
+        const reason = inputs.records.find((r) => r.id === 'observations')?.detail ?? 'no answer';
+        throw new Error(`cannot check where ${species.nameNo} has been recorded (${reason})`);
+      }
+      const kept = lakes.filter((_, index) => observed.indexes.has(index));
+      if (kept.length === 0) {
+        return {
+          score: empty,
+          notes: [
+            `No lake here has a precise Artskart record of ${species.nameNo.toLowerCase()}, so nothing is scored. ` +
+              'It is scored only where it has been recorded; an unrecorded lake is not proof it holds none.',
+          ],
+        };
+      }
+      lakes = kept;
+      painted = paintLakes(raster, lakes);
+      observed = observedLakes(raster, painted, inputs.observations);
+    }
     const { inflows, outflows } = classifyMouths(
       raster,
       inputs.streams,
@@ -499,6 +524,7 @@ function describeCell(
   observed: ObservedLakes,
 ): string[] {
   const notes: string[] = [];
+  if (species.modelNote) notes.push(species.modelNote);
   notes.push(
     surveyed > 0
       ? `${surveyed} of ${lakes.length} lakes have an NVE depth survey; the rest are read from their shores.`

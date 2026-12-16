@@ -96,6 +96,7 @@ export function derivedLayerMeta(model: DeriveModel): LayerMeta {
           value: target.value,
           label: target.label,
           ...(target.caption ? { caption: target.caption } : {}),
+          ...(target.group ? { group: target.group } : {}),
         })),
       },
     ],

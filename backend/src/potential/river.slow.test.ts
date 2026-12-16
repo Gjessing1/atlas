@@ -155,6 +155,28 @@ const anadromousStretch = line(
   },
 );
 
+/**
+ * A registered sjørøye stock covering only the lowest part of the anadromous
+ * stretch — the water a sea char actually uses, which the stretch layer does
+ * not say per species.
+ */
+const charStock = {
+  type: 'Feature',
+  geometry: {
+    type: 'Polygon',
+    coordinates: [
+      [
+        [RIVER_LNG - 0.002, 59.8],
+        [RIVER_LNG + 0.002, 59.8],
+        [RIVER_LNG + 0.002, 59.82],
+        [RIVER_LNG - 0.002, 59.82],
+        [RIVER_LNG - 0.002, 59.8],
+      ],
+    ],
+  },
+  properties: { lakseregBestandId: 1529 },
+};
+
 const barrier = {
   type: 'Feature',
   geometry: { type: 'Point', coordinates: [RIVER_LNG, JUNCTION_LAT] },
@@ -171,6 +193,8 @@ interface StubOptions {
   catchments?: unknown[];
   anadromous?: unknown[];
   barriersLaks?: unknown[];
+  /** Registered sjørøye stock polygons (layer 7). */
+  stocks?: unknown[];
   landCover?: [number, number, number];
   /** Upstreams that refuse to answer at all, by the fragment their URL carries. */
   dead?: string[];
@@ -208,6 +232,8 @@ function upstreamStub(over: StubOptions = {}) {
       return geojson(over.barriersLaks ?? [barrier]);
     }
     if (url.includes('anadrome_laksefisk/MapServer/1')) return geojson([]);
+    if (url.includes('anadrome_laksefisk/MapServer/2')) return geojson([]);
+    if (url.includes('anadrome_laksefisk/MapServer/7')) return geojson(over.stocks ?? [charStock]);
     if (url.includes('cgi-bin/ar5')) {
       return new Response(ar5Png(over.landCover ?? [158, 204, 115]), {
         status: 200,
@@ -376,7 +402,17 @@ describe('the river adapter', () => {
 
   it('offers every species with river weights, laks and sjøørret included', () => {
     const values = riverModel.targets.map((t) => t.value);
-    expect(values).toEqual(['orret', 'roye', 'abbor', 'gjedde', 'laks', 'sjoorret']);
+    expect(values).toEqual([
+      'orret',
+      'roye',
+      'harr',
+      'abbor',
+      'gjedde',
+      'lake',
+      'laks',
+      'sjoorret',
+      'sjoroye',
+    ]);
     for (const target of riverModel.targets) expect(target.caption).toMatch(/weigh heaviest/);
   });
 
@@ -384,6 +420,48 @@ describe('the river adapter', () => {
     const result = await deriveCell(dataDir, riverModel, 'orret', CELL, context({ streams: [] }));
     expect(result.manifest.coverage).toBe(0);
     expect(result.manifest.notes).toContain('No mapped river or stream in this area.');
+  });
+});
+
+describe('sjørøye, inside its registered stocks', () => {
+  it('scores only the stretch that runs through a stock, a subset of the salmon water', async () => {
+    const salmon = await deriveCell(dataDir, riverModel, 'laks', CELL, context());
+    const char = await deriveCell(dataDir, riverModel, 'sjoroye', CELL, context());
+    expect(char.manifest.coverage).toBeGreaterThan(0);
+    expect(char.manifest.coverage).toBeLessThan(salmon.manifest.coverage);
+    // Salmon water upstream of the stock is not sea char water.
+    const upstream = await signalAt(char.manifest, 'sjoroye', 'rank', {
+      lat: 59.84,
+      lng: RIVER_LNG,
+    });
+    expect(Number.isNaN(upstream)).toBe(true);
+  });
+
+  it('says plainly when no stock reaches the area', async () => {
+    const result = await deriveCell(dataDir, riverModel, 'sjoroye', CELL, context({ stocks: [] }));
+    expect(result.manifest.coverage).toBe(0);
+    expect(result.manifest.notes.join(' ')).toMatch(/No registered sjørøye stock/);
+  });
+
+  it('fails the cell when the stock register did not answer', async () => {
+    await expect(
+      deriveCell(
+        dataDir,
+        riverModel,
+        'sjoroye',
+        CELL,
+        context({ dead: ['anadrome_laksefisk/MapServer/7'] }),
+      ),
+    ).rejects.toThrow(/registered Sjørøye stocks/);
+  });
+
+  it('asks for the stock register only on behalf of sjørøye', async () => {
+    const ctx = context();
+    await deriveCell(dataDir, riverModel, 'laks', CELL, ctx);
+    const urls = (ctx.fetchImpl as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(urls.some((u) => u.includes('anadrome_laksefisk/MapServer/7'))).toBe(false);
+    // …while every target's barrier pull now includes the sjørøye layer.
+    expect(urls.some((u) => u.includes('anadrome_laksefisk/MapServer/2'))).toBe(true);
   });
 });
 

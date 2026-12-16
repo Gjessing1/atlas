@@ -237,3 +237,30 @@ describe('the absolute tier — D5’s second number', () => {
     expect(lakeRegulation(null)).toBe(1);
   });
 });
+
+describe('the added species read the same lake differently', () => {
+  const water = roundLake();
+  const inflows = maskOf(SIZE, SIZE, CELL_M, (x, y) => x === CX && y <= CY - RADIUS + 2);
+  const outflows = maskOf(SIZE, SIZE, CELL_M, (x, y) => x === CX && y >= CY + RADIUS - 2);
+  const inlet = (CY - RADIUS + 3) * SIZE + CX;
+  const outlet = (CY + RADIUS - 3) * SIZE + CX;
+  const score = (id: string) =>
+    lakeSurface(inputs({ water, inflows, outflows }), {
+      species: fishSpecies(id)!,
+      season: 'summer',
+    }).score;
+
+  it('sends harr to the outflow and ørret to the inflow', () => {
+    const harr = score('harr');
+    const orret = score('orret');
+    expect(harr.data[outlet]!).toBeGreaterThan(harr.data[inlet]!);
+    expect(orret.data[inlet]!).toBeGreaterThan(orret.data[outlet]!);
+  });
+
+  it('gives every added lake species a surface on a lake with structure', () => {
+    for (const id of ['harr', 'sik', 'gjors', 'lake']) {
+      const surface = score(id);
+      expect(surface.data.some((v) => Number.isFinite(v))).toBe(true);
+    }
+  });
+});

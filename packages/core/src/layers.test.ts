@@ -24,6 +24,7 @@ import {
   layerOptionSignature,
   MAP_PROFILES,
   normalizeLayerOptions,
+  optionChoiceSections,
   POI_STATE_ID,
   poiVisible,
   overlayIdentifyUrl,
@@ -152,6 +153,29 @@ const speciesOption: LayerOption = {
     { value: 'ptarmigan', label: 'Ptarmigan' },
   ],
 };
+
+describe('optionChoiceSections', () => {
+  it('keeps the catalog order and starts a heading wherever the group changes', () => {
+    const choices = [
+      { value: 'a', label: 'A', group: 'Deer' },
+      { value: 'b', label: 'B', group: 'Deer' },
+      { value: 'c', label: 'C', group: 'Grouse' },
+    ];
+    expect(optionChoiceSections(choices)).toEqual([
+      { group: 'Deer', choices: choices.slice(0, 2) },
+      { group: 'Grouse', choices: choices.slice(2) },
+    ]);
+  });
+
+  it('treats an ungrouped list as one untitled section', () => {
+    const choices = [
+      { value: 'a', label: 'A' },
+      { value: 'b', label: 'B' },
+    ];
+    expect(optionChoiceSections(choices)).toEqual([{ group: null, choices }]);
+    expect(optionChoiceSections([])).toEqual([]);
+  });
+});
 
 describe('normalizeLayerOptions', () => {
   it('fills every declared option and ignores keys the layer never declared', () => {

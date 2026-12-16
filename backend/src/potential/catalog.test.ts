@@ -1,9 +1,15 @@
-import { layerIsContextual, normalizeLayerOptions, overlayTileUrl } from '@atlas/core';
+import {
+  layerIsContextual,
+  normalizeLayerOptions,
+  optionChoiceSections,
+  overlayTileUrl,
+} from '@atlas/core';
 import { describe, expect, it } from 'vitest';
 import { derivedLayerMeta, derivedLayerMetas, POTENTIAL_PROFILE_TAG } from './catalog.js';
 import { huntModel } from './hunt.js';
 import { lakeModel } from './lake.js';
 import { diagnosticModel, DERIVE_MODELS } from './models.js';
+import { riverModel } from './river.js';
 
 describe('derived layers in the catalog', () => {
   it('offers the models with an opinion and withholds the diagnostic one', () => {
@@ -33,6 +39,42 @@ describe('derived layers in the catalog', () => {
       expect.objectContaining({ value: 'radyr', label: 'Rådyr ▸ brunst' }),
       expect.objectContaining({ value: 'radyr-generell', label: 'Rådyr ▸ generell' }),
     ]);
+  });
+
+  it('groups every target under a picker heading, in contiguous runs', () => {
+    for (const meta of derivedLayerMetas()) {
+      const choices = meta.options!.find((o) => o.key === 'target')!.choices;
+      expect(choices.every((c) => typeof c.group === 'string')).toBe(true);
+      const sections = optionChoiceSections(choices);
+      // Contiguous: each heading appears once, so no group is split in two.
+      expect(new Set(sections.map((s) => s.group)).size).toBe(sections.length);
+    }
+    const hunt = derivedLayerMeta(huntModel).options!.find((o) => o.key === 'target')!;
+    expect(optionChoiceSections(hunt.choices).map((s) => s.group)).toEqual([
+      'Deer',
+      'Forest grouse',
+      'Ptarmigan',
+      'Small game',
+    ]);
+  });
+
+  it('offers the added species and quarries, each saying what it cannot see', () => {
+    const values = (meta: ReturnType<typeof derivedLayerMeta>) =>
+      meta.options!.find((o) => o.key === 'target')!.choices;
+    const lake = values(derivedLayerMeta(lakeModel));
+    for (const id of ['harr', 'sik', 'gjors', 'lake']) {
+      expect(lake.map((c) => c.value)).toContain(id);
+    }
+    expect(lake.find((c) => c.value === 'gjors')!.caption).toMatch(/Artskart record/);
+    const river = values(derivedLayerMeta(riverModel)).map((c) => c.value);
+    expect(river).toEqual(expect.arrayContaining(['harr', 'lake', 'sjoroye']));
+    expect(river).not.toContain('sik');
+    const hunt = values(derivedLayerMeta(huntModel));
+    for (const id of ['jerpe', 'rugde', 'rodrev', 'ringdue', 'villrein']) {
+      expect(hunt.map((c) => c.value)).toContain(id);
+    }
+    expect(hunt.find((c) => c.value === 'ringdue')!.caption).toMatch(/not the crop/);
+    expect(hunt.find((c) => c.value === 'villrein')!.caption).toMatch(/24 villrein areas/);
   });
 
   it('names the ramp in the model’s own vocabulary', () => {

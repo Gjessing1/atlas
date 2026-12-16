@@ -184,9 +184,37 @@ interface StubOptions {
   dead?: string[];
   /** SSB answers this many felte elg, or 4xx when null. */
   felt?: number | null;
-  /** SSB 14380 rows; null is the confidentiality marker, not zero. */
-  smallFelt?: readonly (number | null)[];
+  /** SSB 14380 rows by species code; null is the confidentiality marker, not zero. */
+  smallFelt?: Readonly<Record<string, number | null>>;
+  /** Villrein area polygons the range layer answers with. */
+  villrein?: unknown[];
+  /** SSB 08528 felled villrein per area code. */
+  villreinFelt?: Readonly<Record<string, number | null>>;
 }
+
+/** SSB 14380 as the fixture publishes it, per species code. */
+const SMALL_FELT: Readonly<Record<string, number | null>> = {
+  '01': 150,
+  '02': 200,
+  '03.1': 1110,
+  '03.2': 650,
+  '04': 60,
+  '05': 300,
+  '11': 30,
+  '20.1': 120,
+  '22': 80,
+};
+
+/** Hardangervidda's leveområde, drawn over the cell's western half. */
+const hardangervidda = box(
+  { west: WEST - 0.01, east: (WEST + EAST) / 2, south: SOUTH - 0.01, north: NORTH + 0.01 },
+  {
+    villreinområdeId: 2207,
+    villreinområdeNavn: 'Hardangervidda - Leveområde',
+    villreinområdeNasjonalt: 'Ja',
+    faktarkVillreinNo: 'https://villrein.no/villreinomrader/hardangervidda/',
+  },
+);
 
 /** Farmland north of the edge, forest south of it. */
 const defaultLandCover = (_lng: number, lat: number) =>
@@ -215,14 +243,30 @@ function upstreamStub(over: StubOptions = {}) {
     if (raw.includes('Elvenett1/MapServer/2')) return geojson([]);
     if (raw.includes('artfunksjon/MapServer/0')) return geojson(over.wildlife ?? [elgArea]);
     if (raw.includes('vern/MapServer/0')) return geojson(over.vern ?? [reserve]);
+    if (raw.includes('villrein/MapServer/0')) return geojson(over.villrein ?? [hardangervidda]);
     if (raw.includes('kommuneinfo')) {
       return Response.json({ kommunenummer: '3203', kommunenavn: 'Asker' });
     }
     if (raw.includes('data.ssb.no')) {
-      if (raw.endsWith('/14380')) {
+      if (raw.endsWith('/14380') || raw.endsWith('/08528')) {
+        // Answer in the order of the request's own codes, with the dimension
+        // index the real json-stat2 reply carries, so the adapter's read by
+        // position-in-index is what is exercised.
+        const query = JSON.parse(String(init?.body)) as {
+          query: { code: string; selection: { values: string[] } }[];
+        };
+        const villrein = raw.endsWith('/08528');
+        const dim = villrein ? 'Region' : 'Smaviltjakt';
+        const codes = query.query.find((q) => q.code === dim)!.selection.values;
+        const table = villrein
+          ? (over.villreinFelt ?? { V21: 672 })
+          : { ...SMALL_FELT, ...over.smallFelt };
         return Response.json({
-          value: over.smallFelt ?? [150, 200, 1110, 650, 120],
-          dimension: { Tid: { category: { index: { '2024-2025': 0 } } } },
+          value: codes.map((code) => table[code] ?? null),
+          dimension: {
+            [dim]: { category: { index: Object.fromEntries(codes.map((c, i) => [c, i])) } },
+            Tid: { category: { index: { [villrein ? '2026' : '2024-2025']: 0 } } },
+          },
         });
       }
       const felt = over.felt === undefined ? 63 : over.felt;
@@ -468,12 +512,89 @@ describe('what the hunt surface says in words', () => {
       huntModel,
       'storfugl',
       CELL,
-      context({ smallFelt: [null, 200, 1110, 650, 120] }),
+      context({ smallFelt: { '01': null } }),
     );
     expect(suppressed.manifest.tier).toBeNull();
     expect(suppressed.manifest.notes.join('\n')).toContain(
       'suppressed or unavailable figures stay unknown',
     );
+  });
+});
+
+describe('the added quarries in the adapter', () => {
+  it('reads each new small-game bag from its own SSB code, not by position', async () => {
+    for (const [id, felt] of [
+      ['jerpe', 60],
+      ['ringdue', 300],
+      ['rugde', 30],
+      ['rodrev', 80],
+    ] as const) {
+      const result = await deriveCell(dataDir, huntModel, id, CELL, context());
+      const notes = result.manifest.notes.join('\n');
+      expect(notes).toContain(`felled ${felt} ${id === 'rodrev' ? 'rødrev' : id}`);
+      expect(notes).toContain('rounded to the nearest 10');
+      expect(result.manifest.tier).not.toBeNull();
+    }
+  });
+
+  it('says what the ringdue surface cannot know about a field', async () => {
+    const result = await deriveCell(dataDir, huntModel, 'ringdue', CELL, context());
+    expect(result.manifest.notes.join(' ')).toContain('not the crop on it');
+  });
+
+  it('scores villrein only inside its area, and takes the tier from the area bag', async () => {
+    const result = await deriveCell(
+      dataDir,
+      huntModel,
+      'villrein',
+      CELL,
+      context({
+        landCover: (_lng, lat) => (lat < (SOUTH + NORTH) / 2 ? AR5.forest : AR5.myr),
+        treeHeight: (_lng, lat) =>
+          lat < (SOUTH + NORTH) / 2 ? SR16_HEIGHT.young : SR16_HEIGHT.none,
+      }),
+    );
+    const notes = result.manifest.notes.join('\n');
+    expect(notes).toContain(
+      'Hardangervidda, a national villrein area. Felled 672 villrein in 2026',
+    );
+    expect(notes).toContain('https://villrein.no/villreinomrader/hardangervidda/');
+    expect(notes).not.toContain('Asker felled');
+    expect(result.manifest.tier).not.toBeNull();
+    expect(result.manifest.coverage).toBeGreaterThan(0);
+
+    // Above the tree line, the eastern half is the same fjell — and unscored.
+    const north = SOUTH + (NORTH - SOUTH) * 0.85;
+    const inside = await signalAt(result.manifest, 'villrein', 'treeline', {
+      lng: WEST + (EAST - WEST) * 0.25,
+      lat: north,
+    });
+    expect(inside).toBeGreaterThan(0);
+  });
+
+  it('says villrein is not here when the cell lies outside every area', async () => {
+    const result = await deriveCell(
+      dataDir,
+      huntModel,
+      'villrein',
+      CELL,
+      context({ villrein: [] }),
+    );
+    expect(result.manifest.coverage).toBe(0);
+    expect(result.manifest.notes.join(' ')).toContain('only inside the 24 villrein areas');
+  });
+
+  it('fails the villrein cell rather than calling ground outside the range unread', async () => {
+    await expect(
+      deriveCell(dataDir, huntModel, 'villrein', CELL, context({ dead: ['villrein/MapServer'] })),
+    ).rejects.toThrow(/villrein areas/);
+  });
+
+  it('never asks for the range on behalf of any other quarry', async () => {
+    const ctx = context();
+    await deriveCell(dataDir, huntModel, 'elg', CELL, ctx);
+    const urls = (ctx.fetchImpl as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(urls.some((u) => u.includes('villrein/MapServer'))).toBe(false);
   });
 });
 

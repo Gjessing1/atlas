@@ -152,6 +152,12 @@ export interface LayerOptionChoice {
    * explanation is a sign the option itself is unclear.
    */
   caption?: string;
+  /**
+   * Heading this choice is listed under. Choices of one group are contiguous
+   * in `choices`; a picker starts a new heading wherever the group changes
+   * (`optionChoiceSections`). Absent on every choice = one flat list.
+   */
+  group?: string;
 }
 
 /**
@@ -171,6 +177,32 @@ export interface LayerOption {
   /** Used when the device has never chosen, and for any value not listed. */
   defaultValue: string;
   choices: LayerOptionChoice[];
+}
+
+/** A run of choices under one heading, in the order the catalog sent them. */
+export interface OptionChoiceSection<C extends { group?: string } = LayerOptionChoice> {
+  /** Null for choices with no group — a flat list is one untitled section. */
+  group: string | null;
+  choices: C[];
+}
+
+/**
+ * Split an option's choices into headed sections, preserving their order.
+ *
+ * Order is the catalog's, never re-sorted here: the default target is first
+ * for a reason, and both clients must draw the same list the same way.
+ */
+export function optionChoiceSections<C extends { group?: string }>(
+  choices: readonly C[],
+): OptionChoiceSection<C>[] {
+  const sections: OptionChoiceSection<C>[] = [];
+  for (const choice of choices) {
+    const group = choice.group ?? null;
+    const last = sections[sections.length - 1];
+    if (last && last.group === group) last.choices.push(choice);
+    else sections.push({ group, choices: [choice] });
+  }
+  return sections;
 }
 
 /**

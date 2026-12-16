@@ -154,6 +154,8 @@ export interface PotentialTarget {
    * needs no explanation is a sign the target list is unclear.
    */
   readonly caption?: string;
+  /** Picker heading this target sits under, e.g. `Forest grouse`. */
+  readonly group?: string;
 }
 
 /** GET /api/potential/layers — what this build can derive. */

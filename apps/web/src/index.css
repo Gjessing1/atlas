@@ -3578,6 +3578,13 @@ button.transit-notice-summary {
   color: var(--text-muted);
 }
 
+/* A kind of animal within one surface — quieter than the surface title above it. */
+.quarry-switch-section-title {
+  padding: 4px 8px 1px 30px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
 .quarry-switch-item {
   display: flex;
   align-items: center;
@@ -5521,8 +5528,21 @@ button.transit-notice-summary {
 .layer-options-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
   margin-left: 22px;
+}
+
+.layer-options-row + .layer-options-row {
+  margin-top: 4px;
+}
+
+/* The heading a run of chips sits under (deer, forest grouse…), read as a label
+   on the same line so a grouped picker stays as compact as a flat one. */
+.layer-options-group {
+  margin-right: 2px;
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
 .layer-chip {

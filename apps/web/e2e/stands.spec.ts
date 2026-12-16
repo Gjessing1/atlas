@@ -99,3 +99,27 @@ test('a stand card keeps the original list, shows wind and saves the plan', asyn
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
 });
+
+test('the quarry menu lists each surface’s animals under their kind', async ({ page }) => {
+  await page.route('**/api/potential/prepare', (route) =>
+    route.fulfill({ json: { cells: [], ready: 0, working: 0, outsideCoverage: false } }),
+  );
+  await page.goto('/');
+  await waitForMap(page);
+  await pickProfile(page, 'Fish & Hunt');
+  await page.getByRole('button', { name: /^Fish & game/ }).click();
+
+  const deer = page.getByRole('group', { name: 'Hunt potential: Deer' });
+  const grouse = page.getByRole('group', { name: 'Hunt potential: Forest grouse' });
+  const otherFish = page.getByRole('group', { name: 'Lake fishing potential: Other freshwater' });
+  await expect(deer.getByRole('radio', { name: 'Villrein' })).toBeVisible();
+  await expect(grouse.getByRole('radio', { name: 'Jerpe' })).toBeVisible();
+  await expect(otherFish.getByRole('radio', { name: 'Gjørs' })).toBeVisible();
+  // A heading is a label, never a choice: it must not be offered as a radio.
+  await expect(page.getByRole('radio', { name: 'Forest grouse' })).toHaveCount(0);
+
+  await deer.getByRole('radio', { name: 'Villrein' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Fish & game: Villrein, Hunt potential' }),
+  ).toBeVisible();
+});

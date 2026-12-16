@@ -317,6 +317,47 @@ describe('the lake adapter', () => {
     expect(notes).not.toContain('precise abbor record');
   });
 
+  it('scores gjørs only in a lake with a precise record of it', async () => {
+    const zander = {
+      TaxonId: 26441,
+      East: 243656.99,
+      North: 6644634,
+      Precision: '25',
+      CollectedDate: '12.06.2021',
+    };
+    const recorded = await deriveCell(
+      dataDir,
+      lakeModel,
+      'gjors',
+      CELL,
+      context({ observations: [zander] }),
+    );
+    expect(recorded.manifest.coverage).toBeGreaterThan(0);
+    expect(recorded.manifest.notes.join('\n')).toContain('precise gjørs record');
+
+    const unrecorded = await deriveCell(dataDir, lakeModel, 'gjors', CELL, context());
+    expect(unrecorded.manifest.coverage).toBe(0);
+    expect(unrecorded.manifest.notes.join(' ')).toMatch(
+      /No lake here has a precise Artskart record of gjørs/,
+    );
+  });
+
+  it('fails a gjørs cell when Artskart does not answer, rather than calling it empty', async () => {
+    const ctx = context();
+    const stub = ctx.fetchImpl as ReturnType<typeof vi.fn>;
+    const answer = stub.getMockImplementation()!;
+    stub.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('artskart')) return new Response('down', { status: 503 });
+      return answer(input, init);
+    });
+    await expect(deriveCell(dataDir, lakeModel, 'gjors', CELL, ctx)).rejects.toThrow(/gjørs/i);
+  });
+
+  it('keeps an unrecorded lake for every target without the presence gate', async () => {
+    const result = await deriveCell(dataDir, lakeModel, 'lake', CELL, context());
+    expect(result.manifest.coverage).toBeGreaterThan(0);
+  });
+
   it('parses Artskart dates by contract rather than locale', () => {
     expect(artskartYear('30.09.2009')).toBe(2009);
     expect(artskartYear('2009-09-30')).toBeNull();
@@ -350,10 +391,11 @@ describe('the lake adapter', () => {
 
   it('offers only the species that have lake weights', () => {
     const values = lakeModel.targets.map((t) => t.value);
-    expect(values).toEqual(['orret', 'roye', 'abbor', 'gjedde']);
+    expect(values).toEqual(['orret', 'roye', 'harr', 'sik', 'abbor', 'gjedde', 'gjors', 'lake']);
     // Laks and sjøørret are river targets; offering them here would promise a
     // surface the model cannot build.
     expect(values).not.toContain('laks');
+    expect(values).not.toContain('sjoroye');
   });
 
   it('draws nothing at all where there is no mapped lake', async () => {

@@ -1,6 +1,7 @@
 import {
   groupLayerCatalog,
   mapProfile,
+  optionChoiceSections,
   searchLayerGroups,
   type LayerMeta,
   type LayerOption,
@@ -56,25 +57,34 @@ function LayerOptionChips({
 }) {
   const selected = overlays.optionsFor(meta)[option.key];
   const caption = option.choices.find((choice) => choice.value === selected)?.caption;
+  // One wrapped chip row per heading, as on web: thirty targets in one row
+  // would run off the sheet.
   return (
     <View>
-      <View style={styles.opacityRow}>
-        {option.choices.map((choice) => {
-          const on = choice.value === selected;
-          return (
-            <Pressable
-              key={choice.value}
-              style={[styles.opacityChip, on ? styles.opacityChipOn : null]}
-              onPress={() => overlays.setOption(meta, option.key, choice.value)}
-              testID={`layer-option-${meta.id}-${option.key}-${choice.value}`}
-            >
-              <Text style={[styles.opacityChipText, on ? styles.opacityChipTextOn : null]}>
-                {choice.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {optionChoiceSections(option.choices).map((section) => (
+        <View key={section.group ?? ''}>
+          {section.group ? <Text style={styles.optionGroup}>{section.group}</Text> : null}
+          <View style={styles.optionRow}>
+            {section.choices.map((choice) => {
+              const on = choice.value === selected;
+              return (
+                <Pressable
+                  key={choice.value}
+                  style={[styles.opacityChip, on ? styles.opacityChipOn : null]}
+                  onPress={() => overlays.setOption(meta, option.key, choice.value)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  testID={`layer-option-${meta.id}-${option.key}-${choice.value}`}
+                >
+                  <Text style={[styles.opacityChipText, on ? styles.opacityChipTextOn : null]}>
+                    {choice.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ))}
       {caption ? <Text style={styles.muted}>{caption}</Text> : null}
     </View>
   );
@@ -431,6 +441,8 @@ const styles = StyleSheet.create({
   },
   keepOfflineText: { fontSize: 13, color: theme.text, fontWeight: '600' },
   opacityRow: { flexDirection: 'row', gap: 8, marginTop: 6 },
+  optionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  optionGroup: { marginTop: 8, fontSize: 12, color: theme.textMuted },
   opacityChip: {
     paddingHorizontal: 12,
     paddingVertical: 6,

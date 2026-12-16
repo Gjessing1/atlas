@@ -2,6 +2,7 @@ import {
   createGrid,
   createMask,
   curvatureDegProfile,
+  distanceToMask,
   describeRiverSignal,
   dischargeM3s,
   fillRings,
@@ -91,6 +92,12 @@ const BEND_WINDOW_M = 250;
  * channels anyway.
  */
 const CONFLUENCE_MIN_STRAHLER = 2;
+
+/**
+ * How far an anadromous stretch may lie outside a registered stock's water and
+ * still count as that stock's — the two layers are digitised separately.
+ */
+const STOCK_SLACK_M = 60;
 
 /** Rivers the surface can be tuned for: the species with river weights at all. */
 const RIVER_TARGETS = FISH_SPECIES.filter((s) => Object.keys(s.riverWeights).length > 0);
@@ -325,10 +332,11 @@ function buildChannels(
 export const riverModel: DeriveModel = {
   layer: 'river-fishing',
   label: 'River fishing potential',
-  targets: RIVER_TARGETS.map((s) => ({
+  targets: RIVER_TARGETS.map((s: FishSpecies) => ({
     value: s.id,
     label: s.nameNo,
-    caption: weightsCaption(s.nameEn, s.riverWeights, 'channel structure'),
+    caption: weightsCaption(s.nameEn, s.riverWeights, 'channel structure', s.modelNote),
+    group: s.group,
   })),
   rev: 1,
   catalog: true,
@@ -344,13 +352,18 @@ export const riverModel: DeriveModel = {
     anadromous: true,
     barriers: true,
   },
+  // Stock polygons are only read by a target scored inside its registered
+  // stocks; the others never wait on them.
+  targetInputs(target) {
+    return fishSpecies(target)?.registeredStocksOnly ? { anadromousStocks: true } : {};
+  },
   vocabulary: 'fishing',
   describeSignal(key, value) {
     return describeRiverSignal(key as RiverSignalKey, value);
   },
   run(inputs: CellInputs, target: string): ModelResult {
     const { raster } = inputs;
-    const species = fishSpecies(target) ?? RIVER_TARGETS[0]!;
+    const species: FishSpecies = fishSpecies(target) ?? RIVER_TARGETS[0]!;
     const empty = createGrid(raster.size, raster.size, raster.cellSizeM);
 
     // An input that did not answer comes back as `[]`, exactly like an area that
@@ -370,6 +383,9 @@ export const riverModel: DeriveModel = {
       // one-sided knowledge the surface holds. Silently dropping it scores the
       // dead water above Hellefoss the same as the pool below it.
       requireInput(inputs, 'barriers', `the migration barriers for ${species.nameNo}`);
+      if (species.registeredStocksOnly) {
+        requireInput(inputs, 'anadromousStocks', `the registered ${species.nameNo} stocks`);
+      }
     }
 
     const streams = inputs.streams.filter(
@@ -408,6 +424,28 @@ export const riverModel: DeriveModel = {
     if (species.anadromous) {
       anadromousReach = createMask(raster.size, raster.size, raster.cellSizeM);
       for (const stretch of inputs.anadromous) burnPaths(raster, stretch.paths, anadromousReach);
+    }
+    if (anadromousReach && species.registeredStocksOnly) {
+      const stocks = paintStocks(raster, inputs, species.id);
+      if (!stocks) {
+        return {
+          score: empty,
+          notes: [
+            `No registered ${species.nameNo.toLowerCase()} stock reaches this area, so nothing is scored. ` +
+              `Lakseregisteret lists the rivers ${species.nameNo.toLowerCase()} run up, mostly from Nordland north; sea-trout and salmon water elsewhere is not its water.`,
+          ],
+        };
+      }
+      // The anadromous stretches carry no species, so a stretch counts for
+      // this target only where it runs through a stock's own water — with a
+      // few pixels of slack, because the line and the polygon are digitised
+      // separately.
+      const away = distanceToMask(stocks);
+      for (let i = 0; i < anadromousReach.data.length; i++) {
+        if (anadromousReach.data[i] === 1 && !(away.data[i]! <= STOCK_SLACK_M)) {
+          anadromousReach.data[i] = 0;
+        }
+      }
     }
 
     // Barriers are snapped onto the channel before they are burned. A falls is
@@ -456,6 +494,24 @@ export const riverModel: DeriveModel = {
   },
 };
 
+/** This species' registered stock water on the raster, or null when none is here. */
+function paintStocks(raster: CellRaster, inputs: CellInputs, species: string): Mask | null {
+  const mask = createMask(raster.size, raster.size, raster.cellSizeM);
+  for (const stock of inputs.anadromousStocks) {
+    if (stock.species !== species || stock.rings.length === 0) continue;
+    fillRings(
+      mask,
+      stock.rings.map((ring) =>
+        ring.map((c) => {
+          const p = project(raster, c);
+          return [p.x, p.y] as const;
+        }),
+      ),
+    );
+  }
+  return mask.data.some((v) => v === 1) ? mask : null;
+}
+
 /**
  * Fail the cell when an input the target's claims rest on never arrived.
  *
@@ -465,7 +521,7 @@ export const riverModel: DeriveModel = {
  */
 function requireInput(
   inputs: CellInputs,
-  id: 'streams' | 'anadromous' | 'barriers',
+  id: 'streams' | 'anadromous' | 'barriers' | 'anadromousStocks',
   subject: string,
 ): void {
   if (!inputFailed(inputs, id)) return;

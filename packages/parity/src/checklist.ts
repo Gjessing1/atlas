@@ -157,7 +157,7 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
       contains: 'quarry-switch-menu',
     },
     android: { file: 'apps/android/src/ui/MapActivityControls.tsx', contains: 'quarry-toggle' },
-    note: 'Sits directly above the layer switch on both clients: the animal is what the derived surface is tuned for, so it belongs beside the layers rather than three steps into the panel that lists them.',
+    note: 'Sits directly above the layer switch on both clients: the animal is what the derived surface is tuned for, so it belongs beside the layers rather than three steps into the panel that lists them. Within each surface both clients list the animals under the catalog’s own headings (deer, forest grouse, sea-run…) from the hook’s `sections`, in catalog order, so the two menus cannot group the same list differently.',
   },
   {
     id: 'map-fishing-lake',

@@ -70,6 +70,27 @@ function renderSwitch(
 }
 
 describe('usePotentialTarget', () => {
+  it('carries each target under its heading, in the catalog order', () => {
+    const grouped = derivedLayer('hunt', 'Hunt potential', 'hunt', ['radyr', 'elg', 'jerpe']);
+    const groups = ['Deer', 'Deer', 'Forest grouse'];
+    grouped.options![0]!.choices.forEach((choice, i) => {
+      choice.group = groups[i];
+    });
+    const { result } = renderSwitch([grouped], { hunt: true });
+    const [hunt] = result.current.groups;
+    expect(hunt!.sections.map((s) => [s.group, s.choices.map((c) => c.value)])).toEqual([
+      ['Deer', ['radyr', 'elg']],
+      ['Forest grouse', ['jerpe']],
+    ]);
+    // The section entries are the same choices, active state included.
+    expect(hunt!.sections[0]!.choices[0]!.active).toBe(true);
+    // Ungrouped surfaces still render, as one untitled section.
+    const { result: flat } = renderSwitch([LAKE]);
+    expect(flat.current.groups[0]!.sections).toEqual([
+      { group: null, choices: flat.current.groups[0]!.choices },
+    ]);
+  });
+
   it('groups every derived surface by its own targets', () => {
     const { result } = renderSwitch([DEPTH, LAKE, HUNT]);
     expect(result.current.groups.map((g) => [g.layer, g.vocabulary])).toEqual([

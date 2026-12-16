@@ -140,6 +140,13 @@ export function weightsCaption(
   name: string,
   weights: Readonly<Record<string, number | undefined>>,
   fallback: string,
+  /**
+   * A row's own limitation, appended verbatim (`modelNote`). The weights say
+   * what moves the surface; they cannot say what the surface cannot see — a
+   * whitefish in open water, the crop on a field — and the picker is where a
+   * user decides whether to trust it.
+   */
+  note?: string,
 ): string {
   const top = Object.entries(weights)
     .sort(([, a], [, b]) => (b ?? 0) - (a ?? 0))
@@ -147,8 +154,20 @@ export function weightsCaption(
     .map(([key]) => signalMeta(key)?.label.toLowerCase())
     .filter((label): label is string => Boolean(label));
   const phrase = top.length === 2 ? `${top[0]} and ${top[1]}` : (top[0] ?? fallback);
-  return `${name} — ${phrase} weigh heaviest.`;
+  return `${name} — ${phrase} weigh heaviest.${note ? ` ${note}` : ''}`;
 }
+
+/**
+ * Picker groups, in the order the picker shows them.
+ *
+ * The flat list stopped being readable at about a dozen rows; grouping is data
+ * on each row (`group`) so a new species lands under its heading without a
+ * client change, and the rows of one group must be contiguous in their table
+ * (a test holds that), because the picker renders a heading wherever the group
+ * changes rather than re-sorting what the catalog sends.
+ */
+export const FISH_GROUPS = ['Salmonids', 'Other freshwater', 'Sea-run'] as const;
+export const QUARRY_GROUPS = ['Deer', 'Forest grouse', 'Ptarmigan', 'Small game'] as const;
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
@@ -200,6 +219,27 @@ export interface FishSpecies {
    * same water a brown trout does.
    */
   readonly conditionsSpecies: 'trout' | 'char' | 'perch' | 'pike';
+  /** Picker heading (`FISH_GROUPS`). */
+  readonly group: (typeof FISH_GROUPS)[number];
+  /**
+   * Score only lakes with a precise Artskart record of this species.
+   *
+   * For a species whose range is a handful of lowland lakes (gjørs), the
+   * altitude fallback is nowhere near enough: a shore model run on every lake
+   * would draw confident zander water across a county that has none. So the
+   * absence of evidence silences the lake here — the one place presence data is
+   * allowed to gate rather than only confirm — and the panel says why.
+   */
+  readonly presenceRequired?: boolean;
+  /**
+   * Score only the anadromous water of a **registered stock** of this species
+   * (Lakseregisteret's bestand polygons), not every sea-run stretch. Sjørøye
+   * runs up a few dozen northern rivers; the anadromous stretches are mostly
+   * salmon and sea-trout water it never enters.
+   */
+  readonly registeredStocksOnly?: boolean;
+  /** One sentence on what this row cannot see, shown in the caption and notes. */
+  readonly modelNote?: string;
   readonly lakeWeights: Partial<Record<LakeSignalKey, number>>;
   readonly riverWeights: Partial<Record<RiverSignalKey, number>>;
 }
@@ -215,6 +255,7 @@ export const FISH_SPECIES = [
     presenceTaxonId: 26165,
     anadromous: false,
     conditionsSpecies: 'trout',
+    group: 'Salmonids',
     lakeWeights: {
       inlet: 1,
       structure: 0.8,
@@ -248,6 +289,7 @@ export const FISH_SPECIES = [
     presenceTaxonId: 189732,
     anadromous: false,
     conditionsSpecies: 'char',
+    group: 'Salmonids',
     lakeWeights: {
       'depth-band': 0.9,
       structure: 0.8,
@@ -263,6 +305,64 @@ export const FISH_SPECIES = [
     riverWeights: { pool: 0.8, seam: 0.6, riffle: 0.5, confluence: 0.5, magnitude: 0.3 },
   },
   {
+    id: 'harr',
+    nameNo: 'Harr',
+    nameEn: 'Grayling',
+    // Grayling hold in current far more than in still water; in a lake that
+    // means the water an inlet or outlet keeps moving, rarely deep.
+    depthBandM: { min: 0.3, peakMin: 1, peakMax: 5, max: 10 },
+    seasonalDepthShiftM: { spring: 0, summer: 1, autumn: 0, winter: 2 },
+    plausibleMaxAltitudeM: null,
+    presenceTaxonId: 26178,
+    anadromous: false,
+    conditionsSpecies: 'trout',
+    group: 'Salmonids',
+    lakeWeights: {
+      outlet: 1,
+      inlet: 0.9,
+      headland: 0.5,
+      'nearshore-slope': 0.5,
+      structure: 0.5,
+      'depth-band': 0.5,
+      productivity: 0.4,
+      regulated: 0.3,
+      'wind-fetch': 0.2,
+    },
+    riverWeights: {
+      riffle: 1,
+      seam: 0.9,
+      magnitude: 0.7,
+      confluence: 0.5,
+      pool: 0.4,
+      bend: 0.4,
+    },
+  },
+  {
+    id: 'sik',
+    nameNo: 'Sik',
+    nameEn: 'Whitefish',
+    depthBandM: { min: 2, peakMin: 5, peakMax: 20, max: 40 },
+    seasonalDepthShiftM: { spring: 0, summer: 4, autumn: 0, winter: 3 },
+    plausibleMaxAltitudeM: null,
+    presenceTaxonId: 26176,
+    anadromous: false,
+    conditionsSpecies: 'char',
+    group: 'Salmonids',
+    modelNote:
+      'A coarse model: sik feed in open water the shore model cannot see, so this ranks depth and productivity, not where the shoal is.',
+    lakeWeights: {
+      'depth-band': 1,
+      productivity: 0.8,
+      structure: 0.5,
+      'nearshore-slope': 0.5,
+      inlet: 0.5,
+      outlet: 0.4,
+      headland: 0.3,
+      regulated: 0.3,
+    },
+    riverWeights: {},
+  },
+  {
     id: 'abbor',
     nameNo: 'Abbor',
     nameEn: 'Perch',
@@ -272,6 +372,7 @@ export const FISH_SPECIES = [
     presenceTaxonId: 26439,
     anadromous: false,
     conditionsSpecies: 'perch',
+    group: 'Other freshwater',
     lakeWeights: {
       cove: 0.9,
       'shore-cover': 0.8,
@@ -296,6 +397,7 @@ export const FISH_SPECIES = [
     presenceTaxonId: 26181,
     anadromous: false,
     conditionsSpecies: 'pike',
+    group: 'Other freshwater',
     lakeWeights: {
       cove: 1,
       'shore-cover': 0.9,
@@ -310,6 +412,58 @@ export const FISH_SPECIES = [
     riverWeights: { pool: 1, cover: 0.7, seam: 0.3 },
   },
   {
+    id: 'gjors',
+    nameNo: 'Gjørs',
+    nameEn: 'Zander',
+    depthBandM: { min: 1, peakMin: 3, peakMax: 10, max: 18 },
+    seasonalDepthShiftM: { spring: 0, summer: 1, autumn: 0, winter: 4 },
+    plausibleMaxAltitudeM: 250,
+    presenceTaxonId: 26441,
+    presenceRequired: true,
+    anadromous: false,
+    conditionsSpecies: 'perch',
+    group: 'Other freshwater',
+    modelNote:
+      'Scored only in lakes with a precise Artskart record: gjørs live in a few lowland lakes.',
+    lakeWeights: {
+      productivity: 1,
+      structure: 0.8,
+      'depth-band': 0.7,
+      headland: 0.7,
+      'nearshore-slope': 0.6,
+      inlet: 0.4,
+      'wind-fetch': 0.4,
+      cove: 0.3,
+      regulated: 0.3,
+    },
+    riverWeights: {},
+  },
+  {
+    id: 'lake',
+    nameNo: 'Lake',
+    nameEn: 'Burbot',
+    // A deep bottom fish most of the year that comes up the slope to spawn
+    // under the ice, hence the one negative winter shift in the table.
+    depthBandM: { min: 2, peakMin: 5, peakMax: 20, max: 40 },
+    seasonalDepthShiftM: { spring: 0, summer: 5, autumn: 0, winter: -2 },
+    plausibleMaxAltitudeM: 900,
+    presenceTaxonId: 26265,
+    anadromous: false,
+    conditionsSpecies: 'char',
+    group: 'Other freshwater',
+    lakeWeights: {
+      structure: 1,
+      'depth-band': 0.9,
+      'nearshore-slope': 0.8,
+      inlet: 0.6,
+      headland: 0.4,
+      outlet: 0.3,
+      productivity: 0.3,
+      regulated: 0.3,
+    },
+    riverWeights: { pool: 1, bend: 0.6, confluence: 0.5, magnitude: 0.5, cover: 0.4 },
+  },
+  {
     id: 'laks',
     nameNo: 'Laks',
     nameEn: 'Atlantic salmon',
@@ -319,6 +473,7 @@ export const FISH_SPECIES = [
     presenceTaxonId: null,
     anadromous: true,
     conditionsSpecies: 'trout',
+    group: 'Sea-run',
     lakeWeights: {},
     riverWeights: {
       pool: 1,
@@ -341,6 +496,7 @@ export const FISH_SPECIES = [
     presenceTaxonId: null,
     anadromous: true,
     conditionsSpecies: 'trout',
+    group: 'Sea-run',
     lakeWeights: {},
     riverWeights: {
       pool: 0.8,
@@ -352,6 +508,31 @@ export const FISH_SPECIES = [
       bend: 0.5,
       magnitude: 0.4,
     },
+  },
+  {
+    id: 'sjoroye',
+    nameNo: 'Sjørøye',
+    nameEn: 'Sea-run Arctic char',
+    depthBandM: null,
+    seasonalDepthShiftM: { spring: 0, summer: 0, autumn: 0, winter: 0 },
+    plausibleMaxAltitudeM: null,
+    presenceTaxonId: null,
+    anadromous: true,
+    registeredStocksOnly: true,
+    conditionsSpecies: 'char',
+    group: 'Sea-run',
+    // Sea char run short, often only to the first lake, and lie in the pools
+    // and slow water below it rather than in the long riffles salmon use.
+    riverWeights: {
+      pool: 1,
+      'barrier-pool': 0.7,
+      confluence: 0.6,
+      seam: 0.6,
+      bend: 0.4,
+      riffle: 0.4,
+      magnitude: 0.3,
+    },
+    lakeWeights: {},
   },
 ] as const satisfies readonly FishSpecies[];
 
@@ -440,6 +621,21 @@ export interface Quarry {
   readonly slopeBandPercent: Band;
   /** Stand-to-habitat distance that suits this quarry and tactic, in metres. */
   readonly standDistanceBandM: Band;
+  /** Picker heading (`QUARRY_GROUPS`). */
+  readonly group: (typeof QUARRY_GROUPS)[number];
+  /**
+   * A mapped range the quarry is scored inside, and nowhere else.
+   *
+   * Villrein are the case: the tree-line band and quiet ground that describe
+   * reindeer country exist on every fjell from Setesdal to Finnmark, but wild
+   * reindeer live in 24 managed areas, and the rest is tame herding land or
+   * empty. A habitat score outside the range would be a confident map of
+   * animals that are not there. The adapter fetches the range by `id`; the
+   * engine only sees a mask.
+   */
+  readonly range?: { readonly id: 'villrein'; readonly label: string };
+  /** One sentence on what this row cannot see, shown in the caption and notes. */
+  readonly modelNote?: string;
   readonly weights: Partial<Record<HuntSignalKey, number>>;
 }
 
@@ -452,6 +648,7 @@ const ROE_RUT_STAND_DISTANCE_M: Band = { min: 10, peakMin: 20, peakMax: 60, max:
 export const QUARRIES = [
   {
     id: 'radyr',
+    group: 'Deer',
     nameNo: 'Rådyr',
     nameEn: 'Roe deer rut calling',
     targetLabel: 'Rådyr ▸ brunst',
@@ -478,6 +675,7 @@ export const QUARRIES = [
   },
   {
     id: 'radyr-generell',
+    group: 'Deer',
     nameNo: 'Rådyr',
     nameEn: 'Roe deer general',
     targetLabel: 'Rådyr ▸ generell',
@@ -502,6 +700,7 @@ export const QUARRIES = [
   },
   {
     id: 'elg',
+    group: 'Deer',
     nameNo: 'Elg',
     nameEn: 'Moose',
     treeHeightBandM: { min: 0, peakMin: 1, peakMax: 6, max: 12 },
@@ -523,6 +722,7 @@ export const QUARRIES = [
   },
   {
     id: 'hjort',
+    group: 'Deer',
     nameNo: 'Hjort',
     nameEn: 'Red deer',
     treeHeightBandM: { min: 8, peakMin: 14, peakMax: 30, max: 40 },
@@ -542,7 +742,29 @@ export const QUARRIES = [
     },
   },
   {
+    id: 'villrein',
+    group: 'Deer',
+    nameNo: 'Villrein',
+    nameEn: 'Wild reindeer',
+    treeHeightBandM: null,
+    // Open fjell well above the forest; the band starts just under the line
+    // because calving and summer grazing reach into the birch belt.
+    treeLineBandM: { min: -50, peakMin: 150, peakMax: 1100, max: 1600 },
+    // The most disturbance-shy animal in the table: herds shift kilometres from
+    // cabins, roads and trails, which is what the area plans are about.
+    disturbanceBufferM: 1000,
+    // Per villrein *area*, not per kommune (SSB 08528): p90 of the 2026 season
+    // across the areas that shot any, so Rondane and Hardangervidda read strong.
+    strongHarvest: 710,
+    slopeBandPercent: { min: -1, peakMin: 0, peakMax: 25, max: 60 },
+    standDistanceBandM: GENERAL_STAND_DISTANCE_M,
+    range: { id: 'villrein', label: 'the 24 villrein areas' },
+    modelNote: 'Scored only inside the 24 villrein areas.',
+    weights: { treeline: 1, quiet: 0.9, slope: 0.6, 'rocky-ridge': 0.5, water: 0.3 },
+  },
+  {
     id: 'storfugl',
+    group: 'Forest grouse',
     nameNo: 'Storfugl',
     nameEn: 'Capercaillie',
     treeHeightBandM: { min: 10, peakMin: 16, peakMax: 30, max: 40 },
@@ -562,6 +784,7 @@ export const QUARRIES = [
   },
   {
     id: 'orrfugl',
+    group: 'Forest grouse',
     nameNo: 'Orrfugl',
     nameEn: 'Black grouse',
     treeHeightBandM: { min: 0, peakMin: 2, peakMax: 10, max: 20 },
@@ -579,7 +802,32 @@ export const QUARRIES = [
     },
   },
   {
+    id: 'jerpe',
+    group: 'Forest grouse',
+    nameNo: 'Jerpe',
+    nameEn: 'Hazel grouse',
+    treeHeightBandM: { min: 4, peakMin: 8, peakMax: 20, max: 30 },
+    treeLineBandM: null,
+    disturbanceBufferM: 200,
+    strongHarvest: 70,
+    slopeBandPercent: { min: -1, peakMin: 0, peakMax: 30, max: 60 },
+    standDistanceBandM: GENERAL_STAND_DISTANCE_M,
+    // Dense, layered spruce with alder and birch through it, most often along a
+    // stream — closed cover first, the deciduous share and the water next. No
+    // pine term: that is what separates its ground from storfugl's.
+    weights: {
+      'cover-mature': 1,
+      browse: 0.8,
+      water: 0.7,
+      artfunksjon: 0.7,
+      'cover-young': 0.5,
+      quiet: 0.4,
+      slope: 0.3,
+    },
+  },
+  {
     id: 'lirype',
+    group: 'Ptarmigan',
     nameNo: 'Lirype',
     nameEn: 'Willow ptarmigan',
     treeHeightBandM: { min: 0, peakMin: 0, peakMax: 3, max: 8 },
@@ -600,6 +848,7 @@ export const QUARRIES = [
   },
   {
     id: 'fjellrype',
+    group: 'Ptarmigan',
     nameNo: 'Fjellrype',
     nameEn: 'Rock ptarmigan',
     treeHeightBandM: null,
@@ -612,6 +861,7 @@ export const QUARRIES = [
   },
   {
     id: 'hare',
+    group: 'Small game',
     nameNo: 'Hare',
     nameEn: 'Mountain hare',
     treeHeightBandM: { min: 0, peakMin: 1, peakMax: 8, max: 18 },
@@ -628,6 +878,64 @@ export const QUARRIES = [
       warmth: 0.3,
       quiet: 0.3,
     },
+  },
+  {
+    id: 'rodrev',
+    group: 'Small game',
+    nameNo: 'Rødrev',
+    nameEn: 'Red fox',
+    treeHeightBandM: { min: 0, peakMin: 1, peakMax: 10, max: 20 },
+    treeLineBandM: null,
+    // Foxes live beside farms and villages; no quiet term at all.
+    disturbanceBufferM: 50,
+    strongHarvest: 110,
+    slopeBandPercent: { min: -1, peakMin: 0, peakMax: 30, max: 60 },
+    standDistanceBandM: GENERAL_STAND_DISTANCE_M,
+    modelNote: 'A generalist: this reads the edge-and-cover mosaic a fox hunts along, not dens.',
+    weights: {
+      'edge-farmland': 1,
+      'cover-young': 0.6,
+      'edge-myr': 0.5,
+      warmth: 0.3,
+      water: 0.3,
+    },
+  },
+  {
+    id: 'rugde',
+    group: 'Small game',
+    nameNo: 'Rugde',
+    nameEn: 'Woodcock',
+    treeHeightBandM: { min: 0, peakMin: 2, peakMax: 12, max: 20 },
+    treeLineBandM: null,
+    disturbanceBufferM: 150,
+    strongHarvest: 40,
+    slopeBandPercent: { min: -1, peakMin: 0, peakMax: 25, max: 50 },
+    standDistanceBandM: GENERAL_STAND_DISTANCE_M,
+    // Soft, damp ground under young deciduous growth — alder and birch by a
+    // bog or a brook, where it can probe for worms.
+    weights: {
+      browse: 1,
+      'edge-myr': 0.8,
+      water: 0.7,
+      'cover-young': 0.6,
+      'edge-farmland': 0.4,
+      quiet: 0.3,
+    },
+  },
+  {
+    id: 'ringdue',
+    group: 'Small game',
+    nameNo: 'Ringdue',
+    nameEn: 'Wood pigeon',
+    treeHeightBandM: { min: 4, peakMin: 10, peakMax: 25, max: 35 },
+    treeLineBandM: null,
+    disturbanceBufferM: 100,
+    strongHarvest: 480,
+    slopeBandPercent: { min: -1, peakMin: 0, peakMax: 20, max: 45 },
+    standDistanceBandM: GENERAL_STAND_DISTANCE_M,
+    modelNote:
+      'AR5 maps cultivated land, not the crop on it: whether a field is stubble, peas or grass is for you to check.',
+    weights: { 'edge-farmland': 1, 'cover-mature': 0.6, warmth: 0.3, quiet: 0.2 },
   },
 ] as const satisfies readonly Quarry[];
 

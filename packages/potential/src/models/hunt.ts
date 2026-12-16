@@ -1,7 +1,7 @@
 /**
  * The hunt model (design in docs/FISH-HUNT-ENGINE.md § "Hunt potential").
  *
- * **Eight quarries, one set of terrain signals.** A roe deer's field edge, a
+ * **Every quarry, one set of terrain signals.** A roe deer's field edge, a
  * moose's browse, a capercaillie's mature pine and a ptarmigan's tree-line band
  * are all read from the same four rasters — AR5 land cover, SR16 stand height
  * and species, the DTM, and the surveyed functional areas — and the difference
@@ -168,6 +168,12 @@ export interface HuntInputs {
    * be scored without it.
    */
   readonly treeLineM: number | null;
+  /**
+   * The quarry's mapped range (`Quarry.range`) painted on the raster, or null
+   * when the quarry has none or it could not be read. A quarry that declares a
+   * range is scored only inside it; one that does not ignores this.
+   */
+  readonly range?: Mask | null;
 }
 
 export interface HuntSurface {
@@ -292,6 +298,20 @@ export function huntSurface(inputs: HuntInputs, opts: { quarry: Quarry }): HuntS
       describe: (value) => describeHuntSignal(key, value, { quarry }),
     });
   };
+
+  // A quarry with a mapped range is scored inside it or not at all. Checked
+  // before any arithmetic because the answer outside it is not "poor ground"
+  // but "no such animal here", and a cool-coloured surface would say the former.
+  const inRange = quarry.range ? (inputs.range ?? null) : null;
+  if (quarry.range && !inRange?.data.some((v) => v === 1)) {
+    return {
+      score: empty(),
+      terms,
+      notes: [
+        `${quarry.nameNo} is scored only inside ${quarry.range.label}, and this area is outside them — so nothing is scored here.`,
+      ],
+    };
+  }
 
   // A quarry that lives at the tree line cannot be scored without one. Every
   // other signal it carries — young cover, bog fringe, water — exists in a
@@ -470,6 +490,7 @@ export function huntSurface(inputs: HuntInputs, opts: { quarry: Quarry }): HuntS
   let candidate = 0;
   for (let i = 0; i < huntable.data.length; i++) {
     if (inputs.water.data[i] === 1 || offGround?.data[i] === 1) continue;
+    if (inRange && inRange.data[i] !== 1) continue;
     candidate++;
     let read = 0;
     for (const term of terms) if (Number.isFinite(term.grid.data[i]!)) read += term.weight;

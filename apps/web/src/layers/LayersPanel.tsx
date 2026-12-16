@@ -1,6 +1,7 @@
 import {
   groupLayerCatalog,
   mapProfile,
+  optionChoiceSections,
   searchLayerGroups,
   type LayerMeta,
   type LayerOption,
@@ -27,21 +28,30 @@ function LayerOptionChips({
 }) {
   const selected = layers.optionsFor(meta)[option.key];
   const caption = option.choices.find((choice) => choice.value === selected)?.caption;
+  // One chip row per heading: thirty targets in one wrapped row read as a wall.
   return (
     <div className="layer-options">
-      <div className="layer-options-row" role="group" aria-label={`${meta.title} ${option.label}`}>
-        {option.choices.map((choice) => (
-          <button
-            key={choice.value}
-            type="button"
-            className={choice.value === selected ? 'layer-chip layer-chip-on' : 'layer-chip'}
-            aria-pressed={choice.value === selected}
-            onClick={() => layers.setOption(meta, option.key, choice.value)}
-          >
-            {choice.label}
-          </button>
-        ))}
-      </div>
+      {optionChoiceSections(option.choices).map((section) => (
+        <div
+          key={section.group ?? ''}
+          className="layer-options-row"
+          role="group"
+          aria-label={`${meta.title} ${option.label}${section.group ? `: ${section.group}` : ''}`}
+        >
+          {section.group && <span className="layer-options-group">{section.group}</span>}
+          {section.choices.map((choice) => (
+            <button
+              key={choice.value}
+              type="button"
+              className={choice.value === selected ? 'layer-chip layer-chip-on' : 'layer-chip'}
+              aria-pressed={choice.value === selected}
+              onClick={() => layers.setOption(meta, option.key, choice.value)}
+            >
+              {choice.label}
+            </button>
+          ))}
+        </div>
+      ))}
       {caption && <div className="layer-desc">{caption}</div>}
     </div>
   );
