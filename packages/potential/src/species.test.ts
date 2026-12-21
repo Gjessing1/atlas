@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   altitudePlausible,
+  BEAVER_SIGNALS,
   depthBandFor,
   describeDepthBand,
   FISH_GROUPS,
@@ -19,12 +20,14 @@ import {
 
 describe('signal registries', () => {
   it('has unique keys across every registry', () => {
-    const keys = [...LAKE_SIGNALS, ...RIVER_SIGNALS, ...HUNT_SIGNALS].map((s) => s.key);
+    const keys = [...LAKE_SIGNALS, ...RIVER_SIGNALS, ...HUNT_SIGNALS, ...BEAVER_SIGNALS].map(
+      (s) => s.key,
+    );
     expect(new Set(keys).size).toBe(keys.length);
   });
 
   it('gives every signal a label and a sentence behind it', () => {
-    for (const signal of [...LAKE_SIGNALS, ...RIVER_SIGNALS, ...HUNT_SIGNALS]) {
+    for (const signal of [...LAKE_SIGNALS, ...RIVER_SIGNALS, ...HUNT_SIGNALS, ...BEAVER_SIGNALS]) {
       expect(signal.label.length).toBeGreaterThan(2);
       expect(signal.about.length).toBeGreaterThan(10);
     }

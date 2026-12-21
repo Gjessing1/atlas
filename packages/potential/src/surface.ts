@@ -48,8 +48,14 @@ export const SURFACE_BANDS: readonly SurfaceBand[] = [
   { key: 'prime', minRank: 0.95, color: [216, 62, 48, 195] },
 ];
 
-/** Which vocabulary a surface speaks — a fisher casts, a hunter looks. */
-export type SurfaceVocabulary = 'fishing' | 'hunt';
+/**
+ * Which vocabulary a surface speaks — a fisher casts, a hunter looks.
+ *
+ * `habitat` is a surface that says where an animal could live and plans nothing
+ * on top of it: no casting window, no stands, no wind. A client must therefore
+ * test for the activity it means (`=== 'hunt'`), never for "not fishing".
+ */
+export type SurfaceVocabulary = 'fishing' | 'hunt' | 'habitat';
 
 /** Legend words. The score is never shown as a fake-absolute "78/100". */
 export const BAND_LABELS: Record<SurfaceVocabulary, Record<SurfaceBandKey, string>> = {
@@ -64,6 +70,12 @@ export const BAND_LABELS: Record<SurfaceVocabulary, Record<SurfaceBandKey, strin
     'worth-a-look': 'Worth a look',
     promising: 'Promising ground',
     prime: 'Prime',
+  },
+  habitat: {
+    quiet: 'Less suited',
+    'worth-a-look': 'Possible habitat',
+    promising: 'Good habitat',
+    prime: 'Best habitat here',
   },
 };
 

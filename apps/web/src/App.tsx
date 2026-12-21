@@ -595,6 +595,7 @@ export function App() {
   // which the spots panel and a saved spot both label themselves with.
   const potentialTargets = usePotentialTarget(layers);
   const potentialTargetLabel = potentialTargets.active?.label;
+  const potentialVocabulary = layers.derived?.meta.derived?.vocabulary;
   // The other half of that idea, for every layer the quarry switch does not own:
   // the chips of whatever is currently drawn, reachable from the map. What makes
   // Curiosities readable — every register in it is a filtered register.
@@ -1387,6 +1388,7 @@ export function App() {
       void savePlace(
         spotPlaceDraft(review.state.spots[review.index]!, review.index, {
           targetLabel: potentialTargetLabel,
+          vocabulary: potentialVocabulary,
         }),
       );
       return;
@@ -1411,15 +1413,20 @@ export function App() {
     });
     // No sidebar pop-open: the button flipping to "Edit" is the confirmation,
     // and the sidebar would slide in over the card the user is still reading.
-  }, [target, savePlace, review, potentialTargetLabel]);
+  }, [target, savePlace, review, potentialTargetLabel, potentialVocabulary]);
 
   // A spot saved from the shortlist keeps its reasoning in the notes: the pin
   // syncs and comes along offline, where the surface that produced it will not.
   const onSaveSpot = useCallback(
     (spot: PotentialSpot, index: number) => {
-      void savePlace(spotPlaceDraft(spot, index, { targetLabel: potentialTargetLabel }));
+      void savePlace(
+        spotPlaceDraft(spot, index, {
+          targetLabel: potentialTargetLabel,
+          vocabulary: potentialVocabulary,
+        }),
+      );
     },
-    [savePlace, potentialTargetLabel],
+    [savePlace, potentialTargetLabel, potentialVocabulary],
   );
 
   const onAddStop = useCallback(() => {
@@ -1702,15 +1709,13 @@ export function App() {
             !shoreOpen &&
             potential.status !== 'zoom-in' &&
             potential.status !== 'outside' && (
-              <SpotsButton
-                onOpen={() => setSpotsOpen(true)}
-                hunting={layers.derived.meta.derived?.vocabulary === 'hunt'}
-              />
+              <SpotsButton onOpen={() => setSpotsOpen(true)} vocabulary={potentialVocabulary} />
             )}
           {layers.derived && spotsOpen && !shoreOpen && (
             <SpotsPanel
               state={rankedState}
               targetLabel={potentialTargetLabel}
+              vocabulary={potentialVocabulary}
               saveEnabled={userData.status === 'ready'}
               onPick={onPickSpot}
               onSave={onSaveSpot}

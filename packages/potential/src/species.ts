@@ -117,9 +117,33 @@ export const HUNT_SIGNALS = [
 
 export type HuntSignalKey = (typeof HUNT_SIGNALS)[number]['key'];
 
-/** Look up a signal's metadata across all three registries. */
+/** Beaver dam-habitat signals, read along a channel (`models/beaver.ts`). */
+export const BEAVER_SIGNALS = [
+  {
+    key: 'wood-near',
+    label: 'Wood on the bank',
+    about: 'Deciduous stands within 30 m of the water',
+  },
+  {
+    key: 'wood-far',
+    label: 'Wood within reach',
+    about: 'Deciduous stands within 100 m of the water',
+  },
+  { key: 'dam-gradient', label: 'Dam grade', about: 'Water-surface grade a dam holds on' },
+  {
+    key: 'dam-size',
+    label: 'Stream size',
+    about: 'Small enough to dam, large enough to keep running',
+  },
+] as const satisfies readonly SignalMeta[];
+
+export type BeaverSignalKey = (typeof BEAVER_SIGNALS)[number]['key'];
+
+/** Look up a signal's metadata across every registry. */
 export function signalMeta(key: string): SignalMeta | undefined {
-  return [...LAKE_SIGNALS, ...RIVER_SIGNALS, ...HUNT_SIGNALS].find((s) => s.key === key);
+  return [...LAKE_SIGNALS, ...RIVER_SIGNALS, ...HUNT_SIGNALS, ...BEAVER_SIGNALS].find(
+    (s) => s.key === key,
+  );
 }
 
 /**
@@ -965,3 +989,41 @@ export function quarryByLabel(label: string): Quarry | undefined {
 }
 
 export const HUNT_PERMISSION_NOTE = 'Hunting requires local permission.';
+
+/** One way of reading a channel for beaver. Dams are the only one modelled. */
+export interface BeaverMode {
+  readonly id: string;
+  readonly label: string;
+  readonly nameNo: string;
+  readonly nameEn: string;
+  /** Picker heading, like a species' `group`. */
+  readonly group: string;
+  /** Artskart taxon whose precise records decide whether an area is scored. */
+  readonly presenceTaxonId: number;
+  /** Key of the kommune harvest figure (SSB 14380). */
+  readonly harvestKey: string;
+  /** p90 of that figure over the kommuner with any bag — as `Quarry.strongHarvest`. */
+  readonly strongHarvest: number;
+  readonly modelNote: string;
+  readonly weights: Readonly<Record<BeaverSignalKey, number>>;
+}
+
+export const BEAVER_MODES: readonly BeaverMode[] = [
+  {
+    id: 'demning',
+    label: 'Bever ▸ demning',
+    nameNo: 'Bever',
+    nameEn: 'Beaver dams',
+    group: 'Streams',
+    presenceTaxonId: 31052,
+    harvestKey: 'bever',
+    strongHarvest: 30,
+    modelNote:
+      'Dam habitat only: bank dens on larger rivers and the 10 m strip where most felling happens are finer than this map.',
+    weights: { 'wood-near': 1, 'wood-far': 0.6, 'dam-gradient': 0.7, 'dam-size': 0.7 },
+  },
+];
+
+export function beaverMode(id: string): BeaverMode | undefined {
+  return BEAVER_MODES.find((mode) => mode.id === id);
+}

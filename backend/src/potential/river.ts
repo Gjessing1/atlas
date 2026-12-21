@@ -62,7 +62,7 @@ import type { DeriveModel, ModelResult } from './models.js';
  * Three raster pixels. Finer would resolve nothing the 9.6 m DTM has to say;
  * coarser and a 200 m reach window would rest on three samples.
  */
-const CHANNEL_SAMPLE_M = 30;
+export const CHANNEL_SAMPLE_M = 30;
 
 /** Samples averaged before the profile is forced downhill — see `smoothProfile`. */
 const PROFILE_SMOOTH_SAMPLES = 3;
@@ -141,7 +141,10 @@ export function orientDownstream(elevation: readonly number[]): number[] {
 }
 
 /** Catchment mean discharge in m³/s per pixel, painted from the polygons. */
-function paintDischarge(raster: CellRaster, catchments: readonly CatchmentFeature[]): Grid | null {
+export function paintDischarge(
+  raster: CellRaster,
+  catchments: readonly CatchmentFeature[],
+): Grid | null {
   if (catchments.length === 0) return null;
   const grid = createGrid(raster.size, raster.size, raster.cellSizeM);
   const scratch = createMask(raster.size, raster.size, raster.cellSizeM);
@@ -206,7 +209,7 @@ export function confluenceNodes(
 }
 
 /** Everything the model needs about the channels, built one path at a time. */
-interface ChannelFields {
+export interface ChannelFields {
   readonly channel: Mask;
   readonly gradientPercent: Grid | null;
   readonly gradientBreakPercent: Grid | null;
@@ -228,7 +231,7 @@ interface ChannelFields {
   readonly sampledM: number;
 }
 
-function buildChannels(
+export function buildChannels(
   raster: CellRaster,
   streams: readonly StreamFeature[],
   terrain: Grid | null,

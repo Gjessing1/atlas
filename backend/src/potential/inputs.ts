@@ -400,7 +400,8 @@ export interface SpeciesObservation {
   readonly position: readonly [number, number];
   /** `dd.MM.yyyy` parsed without JavaScript's locale-dependent Date parser. */
   readonly observedYear: number | null;
-  readonly precisionM: number;
+  /** Null when Artskart publishes no precision — unknown, never exact. */
+  readonly precisionM: number | null;
 }
 
 /** Everything one derive run has to work with. */
@@ -1165,13 +1166,15 @@ async function loadObservations(
       if (Number(row.TaxonId) !== taxonId) continue;
       const east = Number(row.East);
       const north = Number(row.North);
-      const precisionM = Number(row.Precision);
+      // `Number(null)` is 0, which would call a record of unknown precision an
+      // exact one. It stays in the list as null; a gate that needs a precise
+      // record has to ask for one.
+      const precisionM = row.Precision == null ? null : Number(row.Precision);
       if (
         !Number.isFinite(east) ||
         !Number.isFinite(north) ||
-        !Number.isFinite(precisionM) ||
-        precisionM < 0 ||
-        precisionM > 100
+        (precisionM !== null &&
+          (!Number.isFinite(precisionM) || precisionM < 0 || precisionM > 100))
       ) {
         continue;
       }
@@ -1206,6 +1209,7 @@ export const SMALL_GAME_HARVEST_CODES: Readonly<Record<string, string>> = {
   jerpe: '04',
   ringdue: '05',
   rugde: '11',
+  bever: '18',
   hare: '20.1',
   rodrev: '22',
 };
@@ -2066,8 +2070,9 @@ export async function gatherInputs(
         },
         (value) => (value ? describeHarvest(value) : 'absent'),
         null,
-        // v3 added jerpe, ringdue, rugde and rødrev to the small-game query.
-        'harvest-v3',
+        // v3 added jerpe, ringdue, rugde and rødrev to the small-game query;
+        // v4 added bever.
+        'harvest-v4',
       )
     : null;
 

@@ -10,8 +10,10 @@ import {
   type HuntStandPlan,
   type Mask,
   type PotentialTarget,
+  type SurfaceVocabulary,
 } from '@atlas/potential';
 import { burnPaths } from './cells.js';
+import { beaverModel } from './beaver.js';
 import { huntModel } from './hunt.js';
 import { lakeModel } from './lake.js';
 import { riverModel } from './river.js';
@@ -61,7 +63,7 @@ export interface DeriveModel {
   /** Target-specific inputs such as an Artskart taxon id, merged over `inputs`. */
   readonly targetInputs?: (target: string) => InputRequest;
   /** Vocabulary for the legend words — a fisher casts, a hunter looks. */
-  readonly vocabulary: 'fishing' | 'hunt';
+  readonly vocabulary: SurfaceVocabulary;
   run(inputs: CellInputs, target: string): ModelResult;
   /**
    * The plain-language reason one persisted signal gives at a value.
@@ -219,6 +221,7 @@ export const DERIVE_MODELS: readonly DeriveModel[] = [
   lakeModel,
   riverModel,
   huntModel,
+  beaverModel,
   diagnosticModel,
 ];
 

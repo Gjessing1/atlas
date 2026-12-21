@@ -6,6 +6,7 @@ import {
 } from '@atlas/core';
 import { describe, expect, it } from 'vitest';
 import { derivedLayerMeta, derivedLayerMetas, POTENTIAL_PROFILE_TAG } from './catalog.js';
+import { beaverModel } from './beaver.js';
 import { huntModel } from './hunt.js';
 import { lakeModel } from './lake.js';
 import { diagnosticModel, DERIVE_MODELS } from './models.js';
@@ -75,6 +76,21 @@ describe('derived layers in the catalog', () => {
     }
     expect(hunt.find((c) => c.value === 'ringdue')!.caption).toMatch(/not the crop/);
     expect(hunt.find((c) => c.value === 'villrein')!.caption).toMatch(/24 villrein areas/);
+  });
+
+  it('offers beaver as habitat, never as a stand plan or fishing water', () => {
+    const meta = derivedLayerMeta(beaverModel);
+    expect(derivedLayerMetas().map((m) => m.id)).toContain('beaver');
+    expect(meta.derived?.vocabulary).toBe('habitat');
+    expect(meta.derived?.legend.map((band) => band.label)).toEqual([
+      'Less suited',
+      'Possible habitat',
+      'Good habitat',
+      'Best habitat here',
+    ]);
+    const [choice] = meta.options!.find((o) => o.key === 'target')!.choices;
+    expect(choice).toMatchObject({ value: 'demning', label: 'Bever ▸ demning' });
+    expect(choice!.caption).toMatch(/Dam habitat only/);
   });
 
   it('names the ramp in the model’s own vocabulary', () => {

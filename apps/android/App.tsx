@@ -1085,9 +1085,14 @@ function AppInner() {
   // syncs and comes along offline, where the surface that produced it will not.
   const onSaveSpot = useCallback(
     (spot: PotentialSpot, index: number) => {
-      void data.savePlace(spotPlaceDraft(spot, index, { targetLabel: potentialTargetLabel }));
+      void data.savePlace(
+        spotPlaceDraft(spot, index, {
+          targetLabel: potentialTargetLabel,
+          vocabulary: potentialVocabulary,
+        }),
+      );
     },
-    [data, potentialTargetLabel],
+    [data, potentialTargetLabel, potentialVocabulary],
   );
   const onPickSatellite = useCallback(
     (hit: { layerId: string; noradId: number }) => {
@@ -2108,7 +2113,7 @@ function AppInner() {
               top={topInset + 60 + (potentialPillVisible(potential) ? 40 : 0)}
               left={side.left + 12}
               onPress={() => setSpotsOpen(true)}
-              hunting={overlaysCtl.derived.meta.derived?.vocabulary === 'hunt'}
+              vocabulary={potentialVocabulary}
             />
           ) : null}
           {!navActive &&
@@ -2172,6 +2177,7 @@ function AppInner() {
                 : null
             }
             targetLabel={potentialTargetLabel}
+            vocabulary={potentialVocabulary}
             saveEnabled={data.status === 'ready'}
             onPick={onPickSpot}
             onSave={onSaveSpot}

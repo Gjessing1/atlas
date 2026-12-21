@@ -165,6 +165,16 @@ export function spotsFeatureCollection(spots: readonly PotentialSpot[]) {
   };
 }
 
+/** How a saved spot names the surface it came from, per vocabulary. */
+const DRAFT_WORDS: Record<
+  SurfaceVocabulary,
+  { readonly what: string; readonly surface: string; readonly tag: string }
+> = {
+  fishing: { what: 'fishing', surface: 'fishing potential', tag: 'fishing' },
+  hunt: { what: 'hunting', surface: 'hunt potential', tag: 'hunt' },
+  habitat: { what: 'habitat', surface: 'habitat', tag: 'habitat' },
+};
+
 /** What "save as place" writes — structurally a `NewPlace`, without the dependency. */
 export interface SpotPlaceDraft {
   readonly name: string;
@@ -254,7 +264,8 @@ export function spotPlaceDraft(
   opts: { targetLabel?: string; vocabulary?: SurfaceVocabulary; now?: number } = {},
 ): SpotPlaceDraft {
   const vocabulary = opts.vocabulary ?? 'fishing';
-  const what = opts.targetLabel ?? (vocabulary === 'hunt' ? 'hunting' : 'fishing');
+  const words = DRAFT_WORDS[vocabulary];
+  const what = opts.targetLabel ?? words.what;
   const lines = [spot.reason];
   if (spot.access) {
     lines.push(
@@ -264,7 +275,7 @@ export function spotPlaceDraft(
     const approach = spotApproachLabel(spot);
     if (approach) lines.push(approach);
   }
-  lines.push(`Atlas ${vocabulary === 'hunt' ? 'hunt' : 'fishing'} potential, ${spot.bandLabel}.`);
+  lines.push(`Atlas ${words.surface}, ${spot.bandLabel}.`);
   if (spot.stand) {
     const visibility = spot.stand.lanes.map((lane) => `${lane.label} ${lane.rangeM} m`).join(' · ');
     lines.unshift(
@@ -286,7 +297,7 @@ export function spotPlaceDraft(
     lat: spot.position.lat,
     lng: spot.position.lng,
     notes: lines.join('\n'),
-    tags: [vocabulary === 'hunt' ? 'hunt' : 'fishing', 'spot', ...(spot.stand ? ['stand'] : [])],
+    tags: [words.tag, 'spot', ...(spot.stand ? ['stand'] : [])],
     stand: spotStandRecord(spot, {
       ...(opts.targetLabel === undefined ? {} : { targetLabel: opts.targetLabel }),
       ...(opts.now === undefined ? {} : { now: opts.now }),

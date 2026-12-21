@@ -266,6 +266,31 @@ describe('useBestSpots', () => {
     expect(result.current.huntPhase?.phase).toBe('pre-rut');
   });
 
+  it('lists habitat with no window, no stands and no forecast request', async () => {
+    stubFetch({
+      spots: spots({ layer: 'beaver', target: 'demning', vocabulary: 'habitat' }),
+      forecast: null,
+    });
+    const { result } = renderHook(() =>
+      useBestSpots('', { layer: 'beaver', target: 'demning' }, view(), {
+        enabled: true,
+        vocabulary: 'habitat',
+      }),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current).toMatchObject({
+      mode: 'habitat',
+      window: null,
+      windowNote: null,
+      tomorrow: null,
+      huntPhase: null,
+    });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/weather'))).toBe(false);
+  });
+
   it('asks again when a derived cell lands under the same viewport', async () => {
     const { rerender } = renderHook(
       ({ readyKey }: { readyKey: string }) =>

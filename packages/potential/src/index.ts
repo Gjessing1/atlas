@@ -134,6 +134,9 @@ export {
 
 export {
   altitudePlausible,
+  BEAVER_MODES,
+  BEAVER_SIGNALS,
+  beaverMode,
   depthBandFor,
   describeDepthBand,
   FISH_SPECIES,
@@ -151,6 +154,8 @@ export {
   seasonAt,
   signalMeta,
   weightsCaption,
+  type BeaverMode,
+  type BeaverSignalKey,
   type FishSpecies,
   type FishSpeciesId,
   type HuntSignalKey,
@@ -255,6 +260,16 @@ export {
   type RiverInputs,
   type RiverSurface,
 } from './models/river.js';
+
+export {
+  beaverSurface,
+  DAM_GRADIENT_PERCENT,
+  DAM_MAX_GRADIENT_PERCENT,
+  DAM_STREAM_SIZE,
+  describeBeaverSignal,
+  type BeaverInputs,
+  type BeaverSurface,
+} from './models/beaver.js';
 
 export {
   AR5_DEVELOPED,

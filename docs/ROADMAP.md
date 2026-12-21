@@ -44,6 +44,10 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
   backwards arrows. Terrain already decides direction for the river model (`orientDownstream`
   on Elvenett) — check OSM waterways the same way (DTM at both ends) in the tile build, or at
   least report the mismatches.
+- Artskart publishes no precision for about 77 % of gjørs records (2,531 of 3,276, 2026-12-21).
+  The loader now keeps that as unknown, but the gjørs lake gate still accepts such records as
+  precise. Decide whether they are good enough to say a lake holds gjørs; rejecting them would
+  blank most gjørs lakes.
 - Submarine landslides: NGU MarinGeofarerWMS publishes an *Undersjøiske skred* group (slides and
   slide scarps on and under the seabed, Ov/Reg/Det scale bands) that no catalog row draws — a
   Curiosities row of its own, found by the 2026-11 register audit (DATA-SOURCES.md).
@@ -61,36 +65,9 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
       (digital contours) and Dikemark's Verkensvannet (shore model, scanned survey only) as
       the lake comparison. Choose a locally fishable river reach and compare the mapped
       picks with fishable banks and actual walk-ins.
-
----
-
-## B11. Fish & Hunt — beaver along rivers (N5)
-
-*Why together:* one model. E9 (the ten added rows) shipped in v0.296.0 without it, because E10
-turned out to need a new surface kind rather than a new row. *Ships as:* backend + OTA, with a
-`--slow` gate.
-
-- [ ] **E10 — Model beaver dam habitat along rivers, not as an area-hunt surface.** Decided
-      2026-12-16: **dam habitat is the first mode.** Bank dens would need NGU loose-mass data at a
-      4×4/16-request cell cost for a signal (the 10 m feeding band) below the raster's
-      resolution; revisit only after dam mode has been checked in the field.
-
-      - **The blocker found while starting it:** every `hunt`-vocabulary surface is routed into
-        stand planning (sight lines, wind, the stand board, `mode: 'stands'` in `index.ts` and
-        `useBestSpots`). A beaver layer is neither a fishing surface nor a stand plan, so it needs
-        a third, habitat-only vocabulary (legend words, spot mode, both clients' panels) or an
-        explicit "no stands" flag on the model — decide that first, then build the model.
-      - Model: rank channel reaches from the river corridor (reuse `buildChannels` /
-        `paintDischarge` from `backend/src/potential/river.ts`), with SR16 tree species added to
-        `RiverInputs`; BRAT-style terms — deciduous share in 30 m and 100 m buffers, a dam-capable
-        gradient band with a **hard stop above 23 %**, and a stream-size band (large rivers hold
-        bank dens, not dams). Say plainly that the 10 m feeding band is below resolution.
-      - Gate presence per cell with Artskart (`Castor fiber`, taxon **31052**); the existing
-        loader already rejects records coarser than 100 m and parses `dd.MM.yyyy`.
-      - SSB 14380 code **`18`** (bever), p90 **30** over 71 kommuner (2024-25), as a coarse
-        presence/opening proxy only — never proof of current permission; kommune rules have no
-        national machine-readable list.
-      - Report occupied **bank length** (km of dam-capable channel), not area pixels.
+- [ ] **Field-check beaver dam habitat.** Walk a few top-ranked reaches near Halden or
+      Lillestrøm and note dams, gnawed trees, and wood the map missed. Bank dens on larger
+      rivers stay unmodelled until dam habitat has been checked.
 
 ---
 

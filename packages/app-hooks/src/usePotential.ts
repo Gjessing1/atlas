@@ -42,6 +42,7 @@ import {
   type PotentialCellState,
   type PotentialExplainResponse,
   type PotentialPrepareResponse,
+  type SurfaceVocabulary,
 } from '@atlas/potential';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -155,7 +156,7 @@ export function usePotential(
   selection: PotentialTargetSelection | null,
   view: PotentialView | null,
   /** Legend vocabulary, so the pill speaks the surface's language. */
-  vocabulary: 'fishing' | 'hunt' = 'fishing',
+  vocabulary: SurfaceVocabulary = 'fishing',
   connection?: PotentialConnection,
 ): PotentialPrep {
   const [response, setResponse] = useState<PotentialPrepareResponse | null>(null);

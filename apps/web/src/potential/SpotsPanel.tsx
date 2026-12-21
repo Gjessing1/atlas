@@ -12,6 +12,7 @@ import {
   spotPlaceDraft,
   type FishingLake,
   type PotentialSpot,
+  type SurfaceVocabulary,
 } from '@atlas/potential';
 import { useState } from 'react';
 
@@ -32,6 +33,13 @@ import { useState } from 'react';
  *   best water in view may not be in the list yet, and presenting eight of them
  *   as *the* answer would be a claim the data does not support.
  */
+/** What the shortlist is called for each kind of surface. */
+const SPOTS_BUTTON: Record<SurfaceVocabulary, string> = {
+  fishing: 'Best spots in view',
+  hunt: 'Plan stands in view',
+  habitat: 'Best habitat in view',
+};
+
 /**
  * The affordance that opens the shortlist.
  *
@@ -42,14 +50,14 @@ import { useState } from 'react';
  */
 export function SpotsButton({
   onOpen,
-  hunting = false,
+  vocabulary = 'fishing',
 }: {
   onOpen: () => void;
-  hunting?: boolean;
+  vocabulary?: SurfaceVocabulary;
 }) {
   return (
     <button type="button" className="spots-button" onClick={onOpen}>
-      {hunting ? 'Plan stands in view' : 'Best spots in view'}
+      {SPOTS_BUTTON[vocabulary]}
     </button>
   );
 }
@@ -57,6 +65,7 @@ export function SpotsButton({
 export function SpotsPanel({
   state,
   targetLabel,
+  vocabulary = 'fishing',
   saveEnabled,
   onPick,
   onSave,
@@ -66,6 +75,7 @@ export function SpotsPanel({
   state: BestSpotsState;
   /** The target's display name, which only the catalog row knows. */
   targetLabel?: string;
+  vocabulary?: SurfaceVocabulary;
   saveEnabled: boolean;
   onPick: (spot: PotentialSpot) => void;
   onSave: (spot: PotentialSpot, index: number) => void;
@@ -89,7 +99,7 @@ export function SpotsPanel({
       ? 'Calling stands in view'
       : lake
         ? 'Best spots on this lake'
-        : 'Best spots in view';
+        : SPOTS_BUTTON[vocabulary];
   return (
     <aside className="spots-panel" aria-label="Best spots in view">
       <div className="spots-head">
@@ -233,7 +243,7 @@ export function SpotsPanel({
                 type="button"
                 className="spots-save"
                 disabled={!saveEnabled}
-                title={`Save “${spotPlaceDraft(spot, index, { targetLabel }).name}”`}
+                title={`Save “${spotPlaceDraft(spot, index, { targetLabel, vocabulary }).name}”`}
                 onClick={() => onSave(spot, index)}
               >
                 ★

@@ -5,6 +5,7 @@ import {
   type LayerOption,
   type OptionChoiceSection,
 } from '@atlas/core';
+import type { SurfaceVocabulary } from '@atlas/potential';
 import { useCallback, useMemo } from 'react';
 
 /**
@@ -76,7 +77,7 @@ export interface PotentialTargetGroup {
   readonly layer: string;
   readonly title: string;
   /** A fisher casts, a hunter looks — the surface's own vocabulary. */
-  readonly vocabulary: 'fishing' | 'hunt';
+  readonly vocabulary: SurfaceVocabulary;
   readonly choices: readonly PotentialTargetChoice[];
   /**
    * The same choices under their headings, in catalog order — what a client

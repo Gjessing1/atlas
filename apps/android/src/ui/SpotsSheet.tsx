@@ -12,12 +12,20 @@ import {
   spotPlaceDraft,
   type FishingLake,
   type PotentialSpot,
+  type SurfaceVocabulary,
 } from '@atlas/potential';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from './BottomSheet';
 import { theme } from './theme';
+
+/** What the shortlist is called for each kind of surface. */
+const SPOTS_BUTTON: Record<SurfaceVocabulary, string> = {
+  fishing: 'Best spots in view',
+  hunt: 'Plan stands in view',
+  habitat: 'Best habitat in view',
+};
 
 /**
  * The affordance that opens the shortlist, under the preparation pill.
@@ -30,18 +38,16 @@ export function SpotsButton({
   top,
   left,
   onPress,
-  hunting = false,
+  vocabulary = 'fishing',
 }: {
   top: number;
   left: number;
   onPress: () => void;
-  hunting?: boolean;
+  vocabulary?: SurfaceVocabulary;
 }) {
   return (
     <Pressable style={[styles.button, { top, left }]} onPress={onPress} testID="spots-button">
-      <Text style={styles.buttonText}>
-        {hunting ? 'Plan stands in view' : 'Best spots in view'}
-      </Text>
+      <Text style={styles.buttonText}>{SPOTS_BUTTON[vocabulary]}</Text>
     </Pressable>
   );
 }
@@ -65,6 +71,7 @@ export function SpotsSheet({
   state,
   blockedReason,
   targetLabel,
+  vocabulary = 'fishing',
   saveEnabled,
   onPick,
   onSave,
@@ -76,6 +83,7 @@ export function SpotsSheet({
   state: BestSpotsState;
   blockedReason: string | null;
   targetLabel?: string;
+  vocabulary?: SurfaceVocabulary;
   saveEnabled: boolean;
   onPick: (spot: PotentialSpot, index: number) => void;
   onSave: (spot: PotentialSpot, index: number) => void;
@@ -102,7 +110,7 @@ export function SpotsSheet({
       ? 'Calling stands in view'
       : lake
         ? 'Best spots on this lake'
-        : 'Best spots in view';
+        : SPOTS_BUTTON[vocabulary];
   return (
     <BottomSheet
       visible={visible}
@@ -269,7 +277,7 @@ export function SpotsSheet({
                 onPress={() => onSave(spot, index)}
                 disabled={!saveEnabled}
                 hitSlop={8}
-                accessibilityLabel={`Save ${spotPlaceDraft(spot, index, { targetLabel }).name}`}
+                accessibilityLabel={`Save ${spotPlaceDraft(spot, index, { targetLabel, vocabulary }).name}`}
                 testID={`spot-save-${index}`}
               >
                 <Text style={[styles.save, !saveEnabled && styles.saveDisabled]}>★</Text>

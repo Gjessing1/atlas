@@ -144,6 +144,15 @@ describe('spotPlaceDraft', () => {
     expect(draft.tags).toContain('fishing');
   });
 
+  it('names and tags the surface it came from', () => {
+    const saved = (vocabulary: 'fishing' | 'hunt' | 'habitat') =>
+      spotPlaceDraft(spot(), 0, { vocabulary });
+    expect(saved('hunt').tags).toEqual(['hunt', 'spot']);
+    expect(saved('habitat').tags).toEqual(['habitat', 'spot']);
+    expect(saved('habitat').notes).not.toMatch(/fishing|hunt/);
+    expect(saved('fishing').notes).toContain('Atlas fishing potential');
+  });
+
   it('marks an approximate walk as approximate', () => {
     const draft = spotPlaceDraft(
       spot({

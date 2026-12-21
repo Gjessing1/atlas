@@ -160,6 +160,16 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     note: 'Sits directly above the layer switch on both clients: the animal is what the derived surface is tuned for, so it belongs beside the layers rather than three steps into the panel that lists them. Within each surface both clients list the animals under the catalog’s own headings (deer, forest grouse, sea-run…) from the hook’s `sections`, in catalog order, so the two menus cannot group the same list differently.',
   },
   {
+    id: 'map-habitat-surface',
+    surface: 'map',
+    capability: 'Rank beaver dam habitat along streams and list the best reaches in view',
+    hook: 'useBestSpots',
+    web: { file: 'apps/web/src/potential/SpotsPanel.tsx', contains: 'Best habitat in view' },
+    android: { file: 'apps/android/src/ui/SpotsSheet.tsx', contains: 'Best habitat in view' },
+    routes: [{ file: 'backend/src/potential/beaver.ts', contains: "vocabulary: 'habitat'" }],
+    note: 'A habitat surface says where an animal could live and plans nothing on top of it, so both clients drop the forecast window, the stand board and the wind for it and keep only the list, the walk-in and the explanation.',
+  },
+  {
     id: 'map-fishing-lake',
     surface: 'map',
     capability: 'Read vector lake depths and rank the shore of a tapped lake',

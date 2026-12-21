@@ -130,6 +130,13 @@ const IDLE: BestSpotsState = {
   refresh: () => {},
 };
 
+/** What the shortlist holds, per surface vocabulary. */
+const SPOTS_NOUN: Record<SurfaceVocabulary, string> = {
+  fishing: 'fishing spots',
+  hunt: 'stands',
+  habitat: 'habitat',
+};
+
 /** How long after the map settles before the shortlist is asked for again. */
 const DEBOUNCE_MS = 600;
 
@@ -364,8 +371,11 @@ export function useBestSpots(
 
   // One forecast for the shortlist, at its strongest spot — see the file note.
   const top = response?.spots[0]?.position;
-  const forecastLat = top && !saved ? Number(top.lat.toFixed(2)) : null;
-  const forecastLng = top && !saved ? Number(top.lng.toFixed(2)) : null;
+  // A habitat surface has no "when": nobody is casting or sitting out, so a
+  // fishing window beside it would be an answer to a question nobody asked.
+  const timed = vocabulary !== 'habitat';
+  const forecastLat = top && !saved && timed ? Number(top.lat.toFixed(2)) : null;
+  const forecastLng = top && !saved && timed ? Number(top.lng.toFixed(2)) : null;
   const forecast =
     forecastAt?.lat === forecastLat && forecastAt.lng === forecastLng ? forecastAt.data : null;
   const huntProfile = vocabulary === 'hunt' ? quarry(target)?.conditionsProfile : undefined;
@@ -429,18 +439,17 @@ export function useBestSpots(
           }
         : null,
       huntPhase: huntProfile === 'roe-rut' ? roePhenologyAt(new Date()) : null,
-      windowNote: saved
-        ? `Connect for current ${vocabulary === 'hunt' ? 'wind' : 'fishing conditions'}.`
-        : forecast && !window
-          ? vocabulary === 'hunt'
-            ? 'No standout window left today.'
-            : 'No standout bite window left today.'
-          : null,
+      windowNote: !timed
+        ? null
+        : saved
+          ? `Connect for current ${vocabulary === 'hunt' ? 'wind' : 'fishing conditions'}.`
+          : forecast && !window
+            ? vocabulary === 'hunt'
+              ? 'No standout window left today.'
+              : 'No standout bite window left today.'
+            : null,
       note: saved
-        ? [
-            `Saved ${vocabulary === 'hunt' ? 'stands' : 'fishing spots'} · connect to refresh.`,
-            response?.note,
-          ]
+        ? [`Saved ${SPOTS_NOUN[vocabulary]} · connect to refresh.`, response?.note]
             .filter(Boolean)
             .join(' ')
         : (response?.note ?? null),
@@ -456,7 +465,7 @@ export function useBestSpots(
         note: unreachable
           ? vocabulary === 'hunt'
             ? 'Connect to Atlas to plan stands in this view.'
-            : 'Connect to Atlas to find fishing spots in this view.'
+            : `Connect to Atlas to find ${SPOTS_NOUN[vocabulary]} in this view.`
           : 'Could not read this area.',
       };
     }
@@ -476,6 +485,7 @@ export function useBestSpots(
     unreachable,
     loading,
     vocabulary,
+    timed,
     mode,
     refresh,
   ]);

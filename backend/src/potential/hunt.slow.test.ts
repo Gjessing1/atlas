@@ -201,6 +201,7 @@ const SMALL_FELT: Readonly<Record<string, number | null>> = {
   '04': 60,
   '05': 300,
   '11': 30,
+  '18': 20,
   '20.1': 120,
   '22': 80,
 };

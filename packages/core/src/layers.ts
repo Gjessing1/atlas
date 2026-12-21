@@ -356,7 +356,7 @@ export interface LayerMeta {
      * mirrors `@atlas/potential`'s `SurfaceVocabulary`, restated here because
      * core sits below the engine and must not depend on it.
      */
-    vocabulary: 'fishing' | 'hunt';
+    vocabulary: 'fishing' | 'hunt' | 'habitat';
     /** The ramp, coolest first. */
     legend: { key: string; label: string; color: string }[];
   };
