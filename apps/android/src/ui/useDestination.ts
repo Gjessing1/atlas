@@ -6,7 +6,7 @@ import {
   type SearchResult,
 } from '@atlas/core';
 import type { PlaceRecord } from '@atlas/storage';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import type { DestinationTarget } from './DestinationCard';
 
@@ -49,7 +49,12 @@ export interface DestinationController {
    * next lake along would relabel the card still showing the last one with
    * another place's depth.
    */
-  showIdentify: (at: LatLng, groups: OverlayIdentifyGroup[], sameSpotM: number) => void;
+  showIdentify: (
+    at: LatLng,
+    groups: OverlayIdentifyGroup[],
+    sameSpotM: number,
+    fly?: boolean,
+  ) => void;
   /** The red pin was dragged: the destination becomes that adjusted point. */
   onMoved: (at: LatLng) => void;
   clear: () => void;
@@ -88,6 +93,8 @@ export function useDestination(
   flyTo: (at: LatLng, minZoom?: number) => void,
 ): DestinationController {
   const [destination, setDestination] = useState<DestinationTarget | null>(null);
+  const latest = useRef(destination);
+  latest.current = destination;
 
   const pick = useCallback(
     (target: DestinationTarget) => {
@@ -139,8 +146,11 @@ export function useDestination(
   );
 
   const showIdentify = useCallback(
-    (at: LatLng, groups: OverlayIdentifyGroup[], sameSpotM: number) => {
+    (at: LatLng, groups: OverlayIdentifyGroup[], sameSpotM: number, fly = true) => {
       if (groups.length === 0) return;
+      const open = latest.current;
+      const joins = open && haversineM({ lat: open.lat, lng: open.lng }, at) <= sameSpotM;
+      if (fly && !joins) flyTo(at);
       setDestination((d) =>
         d && haversineM({ lat: d.lat, lng: d.lng }, at) <= sameSpotM
           ? { ...d, identify: groups }
@@ -154,7 +164,7 @@ export function useDestination(
             },
       );
     },
-    [],
+    [flyTo],
   );
 
   const onMoved = useCallback((at: LatLng) => {

@@ -38,9 +38,11 @@ test('shore pilot offers ranked casts, chart gaps, walk estimates and tides from
   await expect(panel.getByRole('listitem').last()).toContainText('cannot resolve the slope');
   await panel.getByRole('button', { name: /Tollstranda/ }).click();
   await expect(page.locator('.place-card-titles > strong')).toHaveText('Tollstranda, Larkollen');
+  // The spot comes to the middle of the map beside its card (a pin is 40 px tall).
+  const { height } = page.viewportSize()!;
   await expect
-    .poll(() => page.evaluate(() => window.__atlasMap!.getCenter().lat))
-    .toBeCloseTo(59.33312, 4);
+    .poll(() => page.evaluate(() => window.__atlasMap!.project([10.6667, 59.33312]).y))
+    .toBeCloseTo(height / 2 + 20, 0);
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(panel).toHaveCount(0);
 });

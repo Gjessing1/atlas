@@ -21,6 +21,7 @@ export * from './inatur.js';
 export * from './layers.js';
 export * from './lakeDepth.js';
 export * from './maphash.js';
+export * from './map-focus.js';
 export * from './map-images.js';
 export * from './layer-glyphs.js';
 export * from './map-order.js';

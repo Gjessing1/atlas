@@ -148,6 +148,7 @@ import { useSavedStandLayer } from './map/useSavedStandLayer.js';
 import { useSpotLayer } from './map/useSpotLayer.js';
 import { useRouteLayers } from './map/useRouteLayers.js';
 import { useTransitLayers } from './map/useTransitLayers.js';
+import { useSelectionCamera } from './map/useSelectionCamera.js';
 import { useShareHash } from './map/useShareHash.js';
 import { useTrackLayers } from './map/useTrackLayers.js';
 import { NavAddStopPanel, NavStopTapCard } from './nav/NavAddStop.js';
@@ -279,6 +280,12 @@ export function App() {
   // Only set once the user asks to be located; the card shows distances from it.
   const [userAt, setUserAt] = useState<LatLng | null>(null);
   const [map, setMap] = useState<maplibregl.Map | null>(null);
+  // Every pick, from wherever, puts its pin in the map the place card leaves open.
+  const focusSelection = useSelectionCamera(map, target?.position ?? null);
+  // A link's own view stands, unless the card it opens would cover its pin.
+  useEffect(() => {
+    if (map && initialView.pin) focusSelection(initialView.pin, { mode: 'ifHidden' });
+  }, [map, focusSelection]);
   // Turns the reset-north needle with the map.
   const [mapBearing, setMapBearing] = useState(0);
   useEffect(() => {
@@ -665,9 +672,9 @@ export function App() {
       );
       setPin(null);
       setTarget(picked);
-      map?.easeTo({ center: [spot.position.lng, spot.position.lat], duration: 500 });
+      focusSelection(spot.position);
     },
-    [rankedSpots, rankedState, layers.derived, map],
+    [rankedSpots, rankedState, layers.derived, focusSelection],
   );
   // A board row opens the *saved place*, not a copy of it: the card at those
   // coordinates is the one carrying the stand block, the rose and the notes.
@@ -675,9 +682,9 @@ export function App() {
     (row: StandBoardRow) => {
       setPin(null);
       setTarget({ source: 'poi', position: row.position, name: row.name, category: 'Stand' });
-      map?.easeTo({ center: [row.position.lng, row.position.lat], duration: 500 });
+      focusSelection(row.position);
     },
-    [map],
+    [focusSelection],
   );
   const onPickShore = useCallback(
     (spot: ShoreSpot) => {
@@ -688,13 +695,9 @@ export function App() {
         name: spot.name,
         category: spot.setting,
       });
-      map?.easeTo({
-        center: [spot.position.lng, spot.position.lat],
-        zoom: Math.max(map.getZoom(), 15),
-        duration: 500,
-      });
+      focusSelection(spot.position, { minZoom: 15 });
     },
-    [map],
+    [focusSelection],
   );
   useSpotLayer(map, spotsOpen ? rankedSpots : [], onPickSpot, blockPassiveClicksRef);
   // The drive profile's signature overlay: ATK speed cameras as map features.
@@ -958,45 +961,43 @@ export function App() {
         transitStopId: result.transitStopId,
       });
       followPin(result.position);
-      const map = mapRef.current;
-      if (map) {
-        map.flyTo({ center: result.position, zoom: Math.max(map.getZoom(), 13) });
+      focusSelection(result.position, { minZoom: 13 });
+    },
+    [closePanels, followPin, focusSelection],
+  );
+  const onPickPoi = useCallback(
+    (result: PoiResult, from: 'map' | 'list' = 'map') => {
+      const picked = poiResultTarget(result);
+      setTarget(picked);
+      // A row was picked from a snapshot the map may have been panned away from
+      // since; a row still in the open part of a wide map leaves it where it is.
+      focusSelection(result.position, { mode: from === 'list' ? 'tap' : 'center' });
+      if (!picked.address) {
+        const params = new URLSearchParams({
+          lat: String(result.position.lat),
+          lon: String(result.position.lng),
+        });
+        void fetch(`/api/search/reverse?${params}`)
+          .then(async (response) =>
+            response.ok
+              ? ((await response.json()) as { result: SearchResult | null }).result
+              : null,
+          )
+          .then((reverse) => {
+            if (!reverse?.address) return;
+            const address = reverse.address;
+            setTarget((currentTarget) => {
+              if (!currentTarget || currentTarget.osmUrl !== picked.osmUrl) return currentTarget;
+              return { ...currentTarget, address };
+            });
+          })
+          .catch(() => undefined);
       }
     },
-    [closePanels, followPin],
+    [focusSelection],
   );
-  const onPickPoi = useCallback((result: PoiResult, pan: 'always' | 'if-off-screen' = 'always') => {
-    const picked = poiResultTarget(result);
-    setTarget(picked);
-    const current = mapRef.current;
-    // A pin was tapped where it stands. A row was picked from a snapshot the
-    // map may have been panned away from since, so it is brought into view —
-    // and otherwise the map is left exactly where the user put it.
-    if (current && (pan === 'always' || !current.getBounds().contains(result.position))) {
-      current.easeTo({ center: result.position, duration: 350 });
-    }
-    if (!picked.address) {
-      const params = new URLSearchParams({
-        lat: String(result.position.lat),
-        lon: String(result.position.lng),
-      });
-      void fetch(`/api/search/reverse?${params}`)
-        .then(async (response) =>
-          response.ok ? ((await response.json()) as { result: SearchResult | null }).result : null,
-        )
-        .then((reverse) => {
-          if (!reverse?.address) return;
-          const address = reverse.address;
-          setTarget((currentTarget) => {
-            if (!currentTarget || currentTarget.osmUrl !== picked.osmUrl) return currentTarget;
-            return { ...currentTarget, address };
-          });
-        })
-        .catch(() => undefined);
-    }
-  }, []);
   const onPickPoiFromList = useCallback(
-    (result: PoiResult) => onPickPoi(result, 'if-off-screen'),
+    (result: PoiResult) => onPickPoi(result, 'list'),
     [onPickPoi],
   );
   usePoiLayer(map, viewportPois.results, onPickPoi, blockPassiveClicksRef);
@@ -1036,10 +1037,9 @@ export function App() {
       setPin(place.position);
       setTarget({ source: 'search', position: place.position, name: place.title });
       followPin(place.position);
-      const map = mapRef.current;
-      if (map) map.flyTo({ center: place.position, zoom: Math.max(map.getZoom(), 15) });
+      focusSelection(place.position, { minZoom: 15 });
     },
-    [followPin],
+    [followPin, focusSelection],
   );
 
   // Dropping, dragging or removing the pin keeps the card — and an open weather
@@ -1051,6 +1051,22 @@ export function App() {
       followPin(next);
     },
     [followPin],
+  );
+  // Dropping a pin selects the spot; dragging one leaves the map alone, since
+  // the user has just put it where they want it.
+  const onPinDrop = useCallback(
+    (at: LatLng) => {
+      onPinChange(at);
+      focusSelection(at, { mode: 'tap' });
+    },
+    [onPinChange, focusSelection],
+  );
+  const onMapSelect = useCallback(
+    (picked: PlaceTarget) => {
+      setTarget(picked);
+      focusSelection(picked.position, { mode: 'tap' });
+    },
+    [focusSelection],
   );
 
   // What the overlays say is under a click goes onto the card that click
@@ -1077,8 +1093,9 @@ export function App() {
       setPin(at);
       followPin(at);
       setTarget({ source: 'pin', position: at, identify: groups });
+      focusSelection(at, { mode: 'tap' });
     },
-    [target, followPin],
+    [target, followPin, focusSelection],
   );
   const onSatellitePick = useCallback(
     (hit: { layerId: string; noradId: number }) => {
@@ -1197,18 +1214,20 @@ export function App() {
     });
   }, [tracks]);
 
-  const showPlace = useCallback((place: PlaceRecord) => {
-    const map = mapRef.current;
-    map?.flyTo({ center: { lat: place.lat, lng: place.lng }, zoom: Math.max(map.getZoom(), 14) });
-    setTarget({
-      source: 'place',
-      position: { lat: place.lat, lng: place.lng },
-      name: place.name,
-      address: place.address || undefined,
-      category: place.category || place.notes.split('\n')[0] || undefined,
-      placeId: place.id,
-    });
-  }, []);
+  const showPlace = useCallback(
+    (place: PlaceRecord) => {
+      focusSelection({ lat: place.lat, lng: place.lng }, { minZoom: 14 });
+      setTarget({
+        source: 'place',
+        position: { lat: place.lat, lng: place.lng },
+        name: place.name,
+        address: place.address || undefined,
+        category: place.category || place.notes.split('\n')[0] || undefined,
+        placeId: place.id,
+      });
+    },
+    [focusSelection],
+  );
 
   // Every pinned place, in the order Collections draws its tiles.
   const quickAccessPlaces = useMemo(
@@ -1529,7 +1548,8 @@ export function App() {
         selected={target?.position ?? null}
         places={visiblePlaces}
         onPinChange={onPinChange}
-        onSelect={setTarget}
+        onPinDrop={onPinDrop}
+        onSelect={onMapSelect}
         onUserLocation={setUserAt}
         onMapReady={(m) => {
           mapRef.current = m;

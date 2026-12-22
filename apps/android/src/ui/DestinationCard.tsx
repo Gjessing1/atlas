@@ -156,6 +156,8 @@ export function DestinationCard({
   onPickNearby,
   onCancel,
   bottomInset = 0,
+  dockWidth,
+  onCoverChange,
   userAt,
 }: {
   target: DestinationTarget;
@@ -199,6 +201,13 @@ export function DestinationCard({
   onPickNearby: (place: NearbyPlaceArticle) => void;
   onCancel: () => void;
   bottomInset?: number;
+  /**
+   * Landscape: stand against the left edge at this width instead of across the
+   * bottom. A sideways phone is shorter than the card, so a full-width one
+   * leaves no map to show the place on.
+   */
+  dockWidth?: number;
+  onCoverChange?: (height: number) => void;
   /** Ambient fix for POI distance; null is the normal no-fix state. */
   userAt?: LatLng | null;
 }) {
@@ -503,6 +512,12 @@ export function DestinationCard({
         (potential || rankedSpotPager ? 200 : 0)
       }
       bottomInset={bottomInset}
+      sheetStyle={
+        dockWidth === undefined
+          ? undefined
+          : { right: undefined, width: dockWidth, borderTopRightRadius: 18 }
+      }
+      onCoverChange={onCoverChange}
       testID="destination-sheet"
     >
       {renderHeader(false)}

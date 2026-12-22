@@ -42,7 +42,6 @@ import {
 } from '@atlas/app-hooks';
 import {
   atlasRouteUrl,
-  bboxContains,
   centredOn,
   clampExploreRadiusM,
   haversineM,
@@ -61,6 +60,7 @@ import {
   STARLINK_ID,
   type BBox,
   type LatLng,
+  type OverlayIdentifyGroup,
   type MapAppearance,
   type NearbyPlaceArticle,
   type PoiResult,
@@ -115,6 +115,7 @@ import {
 import { DEFAULT_VIEW, MapScene } from './src/map/MapScene';
 import { useBootCamera } from './src/map/useBootCamera';
 import { useMapPress } from './src/map/useMapPress';
+import { useSelectionCamera } from './src/map/useSelectionCamera';
 import { useHuntingFields } from './src/layers/useHuntingFields';
 import { useVectorOverlay } from './src/layers/useVectorOverlay';
 import { useIceObservations } from './src/layers/useIceObservations';
@@ -378,37 +379,44 @@ function AppInner() {
   const cameraRef = useRef<CameraRef>(null);
   const mapRef = useRef<MapRef>(null);
 
-  // Bring a picked point into view. `minZoom` is a floor, never a target: with
-  // it, a place picked from a search or a list is guaranteed to be readable;
-  // without it the zoom is left exactly where the user set it (see pickOnMap —
-  // a long-press used to snap the whole map to z14 under the user's finger).
-  const flyTo = useCallback((p: LatLng, minZoom?: number) => {
-    void (async () => {
-      const current = minZoom === undefined ? undefined : await mapRef.current?.getZoom();
-      cameraRef.current?.flyTo({
-        center: [p.lng, p.lat],
-        duration: 900,
-        // Omitted entirely (not `undefined`) so the native stop keeps the zoom.
-        ...(minZoom === undefined ? {} : { zoom: Math.max(minZoom, current ?? minZoom) }),
-      });
-    })();
-  }, []);
+  // Bring a picked point into the map its card leaves open. `minZoom` is a
+  // floor, never a target: with it, a place picked from a search or a list is
+  // guaranteed to be readable; without it the zoom is left exactly where the
+  // user set it (see pickOnMap — a long-press used to snap the whole map to z14
+  // under the user's finger).
+  const selectedRef = useRef<LatLng | null>(null);
+  const selectionCamera = useSelectionCamera(
+    cameraRef,
+    mapRef,
+    selectedRef,
+    topInset,
+    bottomInset,
+    side,
+  );
+  const { focus: focusSelection, release: releaseSelection, onMapReady } = selectionCamera;
+  const flyTo = useCallback(
+    (p: LatLng, minZoom?: number) => focusSelection(p, { minZoom }),
+    [focusSelection],
+  );
 
   // Every picked point — map tap, long-press, search hit, favorite, link pin.
   const dest = useDestination(flyTo);
+  selectedRef.current = dest.destination;
   const { pickPoint, pickQuiet } = dest;
-  // A pin carried by a launch/deep link opens its card; the camera is already
-  // on its way there from the link's own view, so it must not fly again.
+  // A pin carried by a launch/deep link opens its card. The map starts at the
+  // view of a link that launched the app, and moves only if the card covers the
+  // pin; a link arriving later flies to its pin at the zoom it names.
   // A `geo:` hand-off may name its point ("Fars hytte"); the card then opens
   // under that name rather than under the coordinates.
   const onLinkPin = useCallback(
-    (pin: LatLng, label?: string) => {
+    (pin: LatLng, label?: string, zoom?: number) => {
       // The card is what the link asked for; a sheet left open would cover it.
       clearSurface();
       if (label) pickQuiet({ lat: pin.lat, lng: pin.lng, name: label, canSave: true });
       else pickPoint(pin, false);
+      focusSelection(pin, zoom === undefined ? { launch: true } : { zoom });
     },
-    [clearSurface, pickPoint, pickQuiet],
+    [clearSurface, pickPoint, pickQuiet, focusSelection],
   );
   // Another app handed over an address instead of a position (a contact's
   // street address, a calendar location): open search on it, as if typed.
@@ -451,6 +459,10 @@ function AppInner() {
   // Where the map opens, where it is now, and remembering that for next launch.
   const camera = useBootCamera(data, cameraRef, onLinkPin, onLinkQuery);
   const { initialView, viewRef, mapZoom, getBias } = camera;
+  const mapReported = camera.mapViewport !== null;
+  useEffect(() => {
+    if (mapReported) onMapReady();
+  }, [mapReported, onMapReady]);
   const currentExploreArea = useMemo<ExploreArea | null>(() => {
     if (!camera.mapViewport) return null;
     const center = {
@@ -865,10 +877,11 @@ function AppInner() {
   const { onUserGesture: onNavCameraGesture } = navCam;
   const onMapGesture = useCallback(() => {
     onNavCameraGesture();
+    releaseSelection();
     // While reviewing a spot, keep its original list through camera moves.
     // Once back in the list, panning asks for results in the new view.
     if (keptShortlist && rankedSpotIndex < 0) setSpotReview(null);
-  }, [onNavCameraGesture, keptShortlist, rankedSpotIndex]);
+  }, [onNavCameraGesture, releaseSelection, keptShortlist, rankedSpotIndex]);
   // Shrinking into the mini window re-engages the follow camera. A map left
   // panned aside or in route overview would otherwise fold into a floating
   // window that never moves — the one thing that window exists to show — and
@@ -1011,37 +1024,6 @@ function AppInner() {
     },
     [pickOnMap],
   );
-  const onPickPoiFromList = useCallback(
-    (result: PoiResult) => {
-      // The list is a snapshot, so the map may have been panned away from the
-      // row the user just picked; bring it into view only then, and otherwise
-      // leave the map exactly where they left it.
-      const bbox = camera.mapViewport?.bbox;
-      const inView =
-        bbox &&
-        bboxContains(
-          { sw: { lng: bbox[0], lat: bbox[1] }, ne: { lng: bbox[2], lat: bbox[3] } },
-          result.position,
-        );
-      if (!inView) flyTo(result.position);
-      dest.pick({
-        lat: result.position.lat,
-        lng: result.position.lng,
-        name: result.name,
-        detail: result.category,
-        kind: result.category,
-        poiCategoryId: result.categoryId,
-        address: result.address,
-        phone: result.phone,
-        openingHours: result.openingHours,
-        website: result.website,
-        osmUrl: result.osmUrl,
-        canSave: true,
-        showMapMarker: false,
-      });
-    },
-    [camera.mapViewport, dest, flyTo],
-  );
   const onPickExplore = useCallback(
     (result: SearchResult) => {
       setExploreSelection(
@@ -1099,6 +1081,14 @@ function AppInner() {
     },
     [dest, satellites, starlink, viewRef],
   );
+  // The answers can land after a trip has begun, whose follow camera then owns the map.
+  const { showIdentify: showDestinationIdentify } = dest;
+  const idle = nav.phase === 'idle';
+  const showIdentify = useCallback(
+    (at: LatLng, groups: OverlayIdentifyGroup[], sameSpotM: number) =>
+      showDestinationIdentify(at, groups, sameSpotM, idle),
+    [showDestinationIdentify, idle],
+  );
   const { onMapPress: onRegularMapPress, onPickPoint: onRegularPickPoint } = useMapPress({
     mapRef,
     nav,
@@ -1109,7 +1099,7 @@ function AppInner() {
     menuOpen: surface?.kind === 'menu',
     closeMenu: () => closeSurface('menu'),
     pickDestination: pickPressTarget,
-    showIdentify: dest.showIdentify,
+    showIdentify,
     pickSatellite: onPickSatellite,
     spots: spotsOpen ? bestSpots.spots : undefined,
     pickSpot: onPickSpotById,
@@ -1985,7 +1975,7 @@ function AppInner() {
               tooWide={viewportPois.tooWide}
               onToggleCategory={overlaysCtl.togglePoiCategory}
               onShowAll={overlaysCtl.showAllPoiCategories}
-              onPick={onPickPoiFromList}
+              onPick={onPickPoi}
               bottomInset={
                 bottomInset +
                 24 +
@@ -2378,6 +2368,8 @@ function AppInner() {
               }
               onCancel={dest.clear}
               bottomInset={bottomInset}
+              dockWidth={selectionCamera.dockWidth}
+              onCoverChange={selectionCamera.onCoverChange}
             />
           ) : null}
 

@@ -116,6 +116,8 @@ interface MapViewProps {
   /** Saved places, drawn as colour-badged emoji markers. */
   places: PlaceRecord[];
   onPinChange: (pin: LatLng | null) => void;
+  /** A new pin put down by right-click or long-press, as opposed to one dragged along. */
+  onPinDrop: (at: LatLng) => void;
   /** The user pointed at a spot (pin, saved place or POI) — App opens the place card. */
   onSelect: (target: PlaceTarget) => void;
   /** The user's own position, reported by the geolocate control. */
@@ -151,6 +153,7 @@ export function MapView({
   selected,
   places,
   onPinChange,
+  onPinDrop,
   onSelect,
   onUserLocation,
   onMapReady,
@@ -169,6 +172,8 @@ export function MapView({
   // The map is built once, so its handlers read the newest callbacks via refs.
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onPinDropRef = useRef(onPinDrop);
+  onPinDropRef.current = onPinDrop;
   const onUserLocationRef = useRef(onUserLocation);
   onUserLocationRef.current = onUserLocation;
   const geolocateRef = useRef<maplibregl.GeolocateControl | null>(null);
@@ -246,14 +251,14 @@ export function MapView({
 
     // Pin placement: right-click on desktop, long-press on touch devices.
     map.on('contextmenu', (e: MapMouseEvent) => {
-      onPinChange({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+      onPinDropRef.current({ lat: e.lngLat.lat, lng: e.lngLat.lng });
     });
     let longPressTimer: ReturnType<typeof setTimeout> | undefined;
     map.on('touchstart', (e) => {
       if (e.originalEvent.touches.length !== 1) return;
       const { lngLat } = e;
       longPressTimer = setTimeout(() => {
-        onPinChange({ lat: lngLat.lat, lng: lngLat.lng });
+        onPinDropRef.current({ lat: lngLat.lat, lng: lngLat.lng });
       }, LONG_PRESS_MS);
     });
     const cancelLongPress = () => clearTimeout(longPressTimer);

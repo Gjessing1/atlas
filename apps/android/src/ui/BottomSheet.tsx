@@ -46,6 +46,12 @@ export interface BottomSheetProps {
   testID?: string;
   onSnapChange?: (snap: SheetSnap) => void;
   /**
+   * How much of the screen's bottom the sheet covers where it is coming to rest,
+   * the system bar under it included. Reported as a move starts, so the map can
+   * move with it; 0 once the sheet is gone.
+   */
+  onCoverChange?: (height: number) => void;
+  /**
    * Hardware Back, for a sheet that is not dismissable. Return false to leave the
    * press to the app — a sheet that lives for as long as its layer is on has no
    * "closed" to go to, and consuming Back anyway traps it on the map.
@@ -89,6 +95,7 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
     sheetStyle,
     testID,
     onSnapChange,
+    onCoverChange,
     onBack,
   },
   ref,
@@ -142,12 +149,21 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
   const visibleRef = useRef(false);
   const onCloseRef = useRef(onClose);
   const onSnapChangeRef = useRef(onSnapChange);
+  const onCoverChangeRef = useRef(onCoverChange);
   const onBackRef = useRef(onBack);
   snapsRef.current = snaps;
   orderRef.current = compact ? COMPACT_SNAPS : STANDARD_SNAPS;
   onCloseRef.current = onClose;
   onSnapChangeRef.current = onSnapChange;
+  onCoverChangeRef.current = onCoverChange;
   onBackRef.current = onBack;
+  // A sheet squeezed by a keyboard on its way out is not where it will rest;
+  // the snaps change again when the keyboard has gone, and that is reported.
+  const reportCover = (snap: SheetSnap) => {
+    if (keyboardHeight === 0) onCoverChangeRef.current?.(safeBottom + snapsRef.current[snap]);
+  };
+  const reportCoverRef = useRef(reportCover);
+  reportCoverRef.current = reportCover;
 
   // Map-mode sheets are intentionally not React Native Modals, so Android
   // does not send them through Modal.onRequestClose. Consume Back here before
@@ -169,6 +185,7 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
     currentSnap.current = snap;
     setIsCompact(snap === 'compact');
     onSnapChangeRef.current?.(snap);
+    reportCoverRef.current(snap);
     Animated.spring(animatedHeight, {
       toValue: target,
       damping: 24,
@@ -189,12 +206,17 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
       setIsCompact(initialSnap === 'compact');
       currentHeight.current = snaps[initialSnap];
       animatedHeight.setValue(snaps[initialSnap]);
+      reportCoverRef.current(initialSnap);
     } else if (visible) {
       animateTo(currentSnap.current);
     }
     visibleRef.current = visible;
     // `animateTo` deliberately reads refs so this effect only tracks geometry.
   }, [animatedHeight, initialSnap, snaps, visible]);
+  useEffect(() => {
+    if (!visible) return;
+    return () => onCoverChangeRef.current?.(0);
+  }, [visible]);
 
   const panResponder = useMemo(
     () =>

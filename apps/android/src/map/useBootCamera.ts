@@ -130,7 +130,7 @@ export function parseCameraSetting(raw: string | null): MapView | null {
 export function useBootCamera(
   settings: BootCameraSettings,
   cameraRef: RefObject<CameraRef | null>,
-  onLinkPin: (pin: LatLng, label?: string) => void,
+  onLinkPin: (pin: LatLng, label?: string, zoom?: number) => void,
   onLinkQuery?: (query: string) => void,
 ): BootCamera {
   const { status, getSetting, setSetting } = settings;
@@ -183,10 +183,14 @@ export function useBootCamera(
       if (link.query) onLinkQueryRef.current?.(link.query);
       const view = link.view;
       if (!view) return;
-      if (link.pin) onLinkPinRef.current(link.pin, link.label);
       // Only when the link carries one: a plain place link says nothing about
       // the plan the user has open, so it must not close it.
       if (link.plan) setLinkPlan(link.plan);
+      // The pin's card covers part of the map, so its owner frames the pin.
+      if (link.pin) {
+        onLinkPinRef.current(link.pin, link.label, view.zoom);
+        return;
+      }
       cameraRef.current?.flyTo({
         center: [view.center.lng, view.center.lat],
         zoom: view.zoom,
