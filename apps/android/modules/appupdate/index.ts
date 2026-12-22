@@ -4,6 +4,7 @@ import { requireOptionalNativeModule, type EventSubscription } from 'expo-module
 export type InstallStatus = 'pendingUser' | 'success' | 'cancelled' | 'failed';
 
 interface AppUpdateNativeModule {
+  forgetLaunchLink(): void;
   canInstall(): boolean;
   openInstallSettings(): boolean;
   install(url: string, bytes: number, sha256: string | null): Promise<void>;
@@ -68,4 +69,9 @@ export function addInstallStatusListener(
   listener: (status: InstallStatus, message: string | null) => void,
 ): EventSubscription | null {
   return Native?.addListener('onInstallStatus', (p) => listener(p.status, p.message)) ?? null;
+}
+
+/** Forget the link the app was opened with, so a restart does not open it again. */
+export function forgetLaunchLink(): void {
+  Native?.forgetLaunchLink();
 }

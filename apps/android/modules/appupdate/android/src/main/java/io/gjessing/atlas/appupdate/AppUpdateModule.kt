@@ -68,6 +68,17 @@ class AppUpdateModule : Module() {
     }
 
     /**
+     * Forget the link Atlas was opened with. A restart into an update keeps the
+     * activity and its intent, so the new runtime would read the same link as
+     * its initial URL and open an old search or pin again.
+     */
+    Function("forgetLaunchLink") {
+      appContext.currentActivity?.let { activity ->
+        activity.intent = Intent(activity.intent).setAction(Intent.ACTION_MAIN).setData(null)
+      }
+    }
+
+    /**
      * Download [url] (exactly [bytes] long, and matching [sha256] when the
      * server gave one), then commit it to an installer session. Resolves once
      * the session is committed; what the user and the installer then do

@@ -394,7 +394,9 @@ before that destination. Also:
   the intent arrives through `onNewIntent` before React has a context, and React Native drops it.
   Force-stop does not reproduce it (that is a plain cold start, which always worked), nor does Home
   alone. Press Home, `am kill io.gjessing.atlas`, then fire the link **once**. `withLaunchLink.js`
-  fixes it; `verifyAddressLinkAfterReclaim` covers it.
+  fixes it; `verifyAddressLinkAfterReclaim` covers it. The link then _is_ the launch intent, which
+  outlives an in-app restart: the first v0.298.0 candidate reopened the search after Restart app and
+  timed out in `waitForAppReady` with `search-sheet` on screen. `forgetLaunchLink` clears it.
 - **"System UI isn't responding" can cover a working app** and make a passing check look failed. Look
   at the screenshot before believing a missing node; `settings put global hide_error_dialogs 1`
   keeps the dialog away in ad-hoc scripts.

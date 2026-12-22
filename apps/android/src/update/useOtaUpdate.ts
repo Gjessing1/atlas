@@ -2,6 +2,7 @@ import * as Updates from 'expo-updates';
 import { useCallback, useState } from 'react';
 
 import appJson from '../../app.json';
+import { forgetLaunchLink } from '../../modules/appupdate';
 import { releaseStorage } from '../db';
 
 /**
@@ -33,6 +34,7 @@ export async function relaunchIntoUpdate(): Promise<void> {
   try {
     await releaseStorage();
   } finally {
+    forgetLaunchLink();
     await Updates.reloadAsync();
   }
 }
