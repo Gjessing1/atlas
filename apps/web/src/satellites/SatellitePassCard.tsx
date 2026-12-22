@@ -202,7 +202,7 @@ export function SatellitePassCard({
         </p>
       )}
 
-      <dl className="place-card-facts satellite-facts">
+      <dl className="satellite-facts">
         <div>
           <dt>Now</dt>
           <dd>

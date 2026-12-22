@@ -1,4 +1,11 @@
-import { distanceToLineM, simplifyLine, type LatLng, type LngLatBbox } from '@atlas/core';
+import {
+  distanceToLineM,
+  drainSteps,
+  simplifyLineSteps,
+  type LatLng,
+  type LngLatBbox,
+  type Steps,
+} from '@atlas/core';
 import type { TrackData } from './model.js';
 
 /**
@@ -21,7 +28,7 @@ export interface TrackDigest {
 const DIGEST_MAX_VERTICES = 200;
 
 /** The digest of a parsed track, or null when it has no points at all. */
-export function computeTrackDigest(data: TrackData): TrackDigest | null {
+export function* trackDigestSteps(data: TrackData): Steps<TrackDigest | null> {
   const segments = data.segments.filter((segment) => segment.length > 0);
   const first = segments[0]?.[0];
   if (!first) return null;
@@ -43,10 +50,13 @@ export function computeTrackDigest(data: TrackData): TrackDigest | null {
   // 20 km ride would be 250 m off. Start much finer and coarsen until the line fits; each
   // pass thins the previous one, so a long recording is walked in full only once.
   let toleranceM = Math.max(spanM / 400, 1);
-  let simplified = segments.map((segment) => simplifyLine(segment, toleranceM));
+  let simplified: LatLng[][] = [];
+  for (const segment of segments) simplified.push(yield* simplifyLineSteps(segment, toleranceM));
   while (simplified.reduce((sum, s) => sum + s.length, 0) > DIGEST_MAX_VERTICES) {
     toleranceM *= 1.25;
-    simplified = simplified.map((segment) => simplifyLine(segment, toleranceM));
+    const coarser: LatLng[][] = [];
+    for (const segment of simplified) coarser.push(yield* simplifyLineSteps(segment, toleranceM));
+    simplified = coarser;
   }
   const round = (value: number): number => Math.round(value * 1e5) / 1e5;
   return {
@@ -54,6 +64,9 @@ export function computeTrackDigest(data: TrackData): TrackDigest | null {
     line: simplified.map((segment) => segment.map((p) => [round(p.lat), round(p.lng)])),
   };
 }
+
+export const computeTrackDigest = (data: TrackData): TrackDigest | null =>
+  drainSteps(trackDigestSteps(data));
 
 /** A stored digest read back, or null when it is not one (a corrupt or foreign value). */
 export function parseTrackDigest(value: unknown): TrackDigest | null {

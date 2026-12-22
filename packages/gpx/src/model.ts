@@ -1,4 +1,4 @@
-import { simplifyLine, type BBox } from '@atlas/core';
+import { drainSteps, simplifyLineSteps, type BBox, type Steps } from '@atlas/core';
 
 /** A single point of a recorded or planned track. */
 export interface TrackPoint {
@@ -78,9 +78,14 @@ export function trackBounds(data: TrackData): BBox | null {
  * made Android slow; the thinned copy is ink only — stats, profiles and the
  * selected track's own line keep the full geometry.
  */
-export function trackLineCoordinates(data: TrackData, toleranceM = 0): number[][][] {
-  return data.segments
-    .map((segment) => (toleranceM > 0 ? simplifyLine(segment, toleranceM) : segment))
-    .filter((segment) => segment.length >= 2)
-    .map((segment) => segment.map((p) => [p.lng, p.lat]));
+export function* trackLineSteps(data: TrackData, toleranceM = 0): Steps<number[][][]> {
+  const lines: number[][][] = [];
+  for (const segment of data.segments) {
+    const kept = toleranceM > 0 ? yield* simplifyLineSteps(segment, toleranceM) : segment;
+    if (kept.length >= 2) lines.push(kept.map((p) => [p.lng, p.lat]));
+  }
+  return lines;
 }
+
+export const trackLineCoordinates = (data: TrackData, toleranceM = 0): number[][][] =>
+  drainSteps(trackLineSteps(data, toleranceM));

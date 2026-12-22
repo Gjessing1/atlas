@@ -155,7 +155,7 @@ test('on a desktop the pin is centred beside the card, and a visible tap moves n
 
   const before = await cameraState(page);
   await page.mouse.click(width - 300, 300, { button: 'right' });
-  await expect(page.locator('.place-card')).toContainText('Remove pin');
+  await expect(page.getByRole('button', { name: 'Remove pin' })).toBeVisible();
   await settle(page);
   expect(await cameraState(page)).toEqual(before);
 

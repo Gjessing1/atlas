@@ -75,3 +75,4 @@ export {
 } from './geoproject.js';
 export { centredOn, LOCATE_CLOSE_ZOOM, locateTapZoom, metresPerPixel } from './locate.js';
 export * from './parking.js';
+export * from './steps.js';

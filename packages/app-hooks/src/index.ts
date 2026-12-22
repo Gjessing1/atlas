@@ -266,13 +266,24 @@ export {
   type CollectionDropZone,
   type CollectionDropZoneMode,
 } from './collectionDnd.js';
+export { createWorkerTransfer } from './workerTransfer.js';
+export {
+  TransferMonitor,
+  useTransferActive,
+  useTransferStatus,
+  type TransferStatus,
+} from './transferMonitor.js';
+export type { LibraryTransfer, TrackSummary } from './libraryTransfer.js';
 export {
   useUserData,
   sanitizeFileName,
   importedCount,
+  cancelledImportMessage,
+  assertFileSize,
   type ImportOptions,
   type ImportResult,
   type StorageAvailability,
+  type TransferLimits,
   type UndoableDelete,
   type UserData,
   type UserDataPlatform,
@@ -332,6 +343,7 @@ export {
   type LayerFilterSwitch,
 } from './useLayerFilters.js';
 export {
+  elevationText,
   useElevation,
   usePlaceFacts,
   type ElevationState,

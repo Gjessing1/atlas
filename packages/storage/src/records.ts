@@ -78,6 +78,11 @@ export interface TrackRecord {
    * exportable boundary; this topology is what lets the map preserve holes.
    */
   area: TrackAreaOverlay | null;
+  /**
+   * Changes only when the GPX does, unlike `updatedAt`: the key for anything cached from the
+   * parsed file. Device-local; neither synced nor exported.
+   */
+  contentVersion: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -107,6 +112,22 @@ export interface NewTrack {
   tags?: string[];
   /** Filled overlay geometry when this GPX represents an area rather than a path. */
   area?: TrackAreaOverlay | null;
+  /** The digest of this GPX when the caller already has it (see `setTrackDigest`). */
+  digest?: unknown;
+}
+
+/** Records from picked files, saved together (see AtlasStorage.importRecords). */
+export interface ImportRecords {
+  tracks: NewTrack[];
+  places: NewPlace[];
+  /** A folder to create for them; every record is filed in it. */
+  newCollection?: { name: string; parentId: string | null };
+}
+
+export interface ImportedRecords {
+  tracks: TrackRecord[];
+  places: PlaceRecord[];
+  collection: CollectionRecord | null;
 }
 
 export interface PlacePatch {
@@ -190,12 +211,15 @@ export interface DeletedRecord {
   movedChildren?: { entity: SyncEntity; id: string }[];
 }
 
+/** A track in a dump: its record with the GPX, less what only this device can use. */
+export type ExportedTrack = Omit<TrackRecord, 'contentVersion'> & { gpx: string };
+
 /** Complete dump of user data, for export-all / backup. */
 export interface ExportedData {
   exportedAt: number;
   collections: CollectionRecord[];
   places: PlaceRecord[];
-  tracks: (TrackRecord & { gpx: string })[];
+  tracks: ExportedTrack[];
   settings: Record<string, string>;
 }
 
@@ -251,9 +275,7 @@ export function parseExportedData(input: unknown): ExportedData | null {
       ) as unknown as PlaceRecord[],
     tracks: tracks
       .map(withId)
-      .filter((r) => r !== null && typeof r['gpx'] === 'string') as unknown as (TrackRecord & {
-      gpx: string;
-    })[],
+      .filter((r) => r !== null && typeof r['gpx'] === 'string') as unknown as ExportedTrack[],
     settings,
   };
 }

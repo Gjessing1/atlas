@@ -1,4 +1,6 @@
 import {
+  assertFileSize,
+  createWorkerTransfer,
   useUserData as useSharedUserData,
   sanitizeFileName,
   type UserData as SharedUserData,
@@ -21,8 +23,8 @@ function download(fileName: string, bytes: Uint8Array, type: string): void {
 
 /**
  * Web configuration of the shared useUserData (@atlas/app-hooks): SQLite-WASM
- * over OPFS (see ./db.ts), DOM `File` inputs, browser downloads for exports
- * (full export as a zip).
+ * over OPFS (see ./db.ts), DOM `File` inputs, parsing and packing in a Web
+ * Worker, browser downloads for exports (full export as a zip).
  */
 const platform: UserDataPlatform<File> = {
   openStorage,
@@ -35,7 +37,13 @@ const platform: UserDataPlatform<File> = {
       window.removeEventListener('pageshow', resume);
     };
   },
-  readFile: async (file) => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }),
+  readFile: async (file, maxBytes) => {
+    assertFileSize(file.size, maxBytes);
+    return new Uint8Array(await file.arrayBuffer());
+  },
+  transfer: createWorkerTransfer(
+    () => new Worker(new URL('./transfer.worker.ts', import.meta.url), { type: 'module' }),
+  ),
   saveTextFile: (name, body, mime) => {
     download(name, new TextEncoder().encode(body), mime);
     return Promise.resolve();

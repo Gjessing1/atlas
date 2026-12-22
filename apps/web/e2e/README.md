@@ -51,16 +51,17 @@ Locator traps (v0.222.0):
   only inside its open category, under Active, or in search results. The search field is always
   there (`searchbox` named `Search layers`), and a non-empty query replaces the Active list.
 - **The place card's icon buttons are named by `aria-label`, not by their visible text.** Two
-  buttons both _read_ "Nearby"; their names are "Photos nearby" and "Nearby places". Edit, Share
-  and Weather are icon-only with those names.
+  chips read "Photos" and "Wikipedia"; their names are "Photos nearby" and "Nearby places". Every
+  action above the divider (Directions, Departures, Save, Edit, Share, Add stop, Remove pin) is
+  icon-only since v0.301.0, so `toContainText('Remove pin')` on the card finds nothing.
 - **There is no Route button.** Open the planner the way a user does, with a right-click on the
   map and Directions on the card: `openRoutePlannerAt(page, lat, lng)` in `helpers.ts`. The
   container has no geolocation, so Directions leaves a one-stop destination and asks for the
   start; the next map click is inserted before that destination.
-- **The place card's title is no longer its only `strong`.** `Opening hours`, `More information`
+- **The place card's title is no longer its only `strong`.** `Opening hours`, `Location information`
   and `Explore nearby` are headings in the same card (v0.233.0), so `card.locator('strong')` is a
   strict-mode violation. Use `.place-card-titles > strong`.
-- **`More information` starts open for anything that is not a queried POI.** A dropped pin, a
+- **`Location information` starts open for anything that is not a queried POI, except at phone width (≤ 640 px).** A dropped pin, a
   search hit or a saved place leads with its map facts (`placeLeadsWithMapFacts`), so clicking that
   row _hides_ Elevation and Daylight instead of revealing them. Only a business POI starts folded.
 - **Today's opening hours depend on the day the suite runs.** The POI fixture opens `Mo-Sa
@@ -81,6 +82,9 @@ Locator traps (v0.222.0):
 - **Settings covers the bottom-right control column** (it always has: both are anchored right).
   A test that needs the profile or layer switcher with a drawer open must use Collections, on the
   left — a click through Settings fails with "settings-panel subtree intercepts pointer events".
+- **Give `setInputFiles` a path, not a buffer, when the file is large.** A buffer travels as base64 and
+  is decoded inside the page: 24 MB blocked it for 2.5 s before the app saw the file, which read as
+  an import that freezes (`imports.spec.ts`, v0.301.0).
 - **A collapsed track row's actions live in its ⋯ menu** (`More actions for <name>` → the
   `<name> actions` group), not as buttons on the row.
 

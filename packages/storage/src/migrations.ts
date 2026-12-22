@@ -109,7 +109,7 @@ export const MIGRATIONS: readonly string[] = [
   // A track's derived digest (start point and a thumbnail-sized line, JSON), so library rows
   // can draw and rank tracks without parsing every GPX. Local only: never in a sync payload
   // or an export, and NULL whenever the row is (re)written by a create, restore or remote
-  // change — every INSERT OR REPLACE leaves it out — so a stale digest cannot outlive its GPX.
+  // change that brings different GPX, so a stale digest cannot outlive it.
   `
   ALTER TABLE tracks ADD COLUMN digest TEXT;
   `,
@@ -128,6 +128,13 @@ export const MIGRATIONS: readonly string[] = [
   // Cleared again so they are recomputed at that detail.
   `
   UPDATE tracks SET digest = NULL;
+  `,
+  // Which version of the GPX a row holds, for caches of what was parsed from it. `updated_at`
+  // also moves on a rename or a show/hide, which is why hiding a folder used to re-parse every
+  // track in it. Local only, like the digest.
+  `
+  ALTER TABLE tracks ADD COLUMN content_version INTEGER NOT NULL DEFAULT 0;
+  UPDATE tracks SET content_version = updated_at;
   `,
 ];
 

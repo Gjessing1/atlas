@@ -1,4 +1,8 @@
+import { drainSteps, type Steps } from '@atlas/core';
 import type { TrackData } from './model.js';
+
+/** Points written between pauses. */
+const YIELD_POINTS = 1024;
 
 function escapeXml(s: string): string {
   return s
@@ -14,7 +18,8 @@ const coord = (n: number): string => String(Math.round(n * 1e7) / 1e7);
  * Serialize track data as a GPX 1.1 document — Atlas's canonical storage and
  * export format for tracks (rule: everything exportable).
  */
-export function buildGpx(data: TrackData): string {
+export function* buildGpxSteps(data: TrackData): Steps<string> {
+  let written = 0;
   const lines: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<gpx version="1.1" creator="Atlas" xmlns="http://www.topografix.com/GPX/1/1">',
@@ -28,6 +33,7 @@ export function buildGpx(data: TrackData): string {
   }
 
   for (const w of data.waypoints) {
+    if (++written % YIELD_POINTS === 0) yield 0.5;
     lines.push(`  <wpt lat="${coord(w.lat)}" lon="${coord(w.lng)}">`);
     if (w.ele !== undefined) lines.push(`    <ele>${w.ele}</ele>`);
     if (w.name) lines.push(`    <name>${escapeXml(w.name)}</name>`);
@@ -49,6 +55,7 @@ export function buildGpx(data: TrackData): string {
     for (const segment of data.segments) {
       lines.push('    <trkseg>');
       for (const p of segment) {
+        if (++written % YIELD_POINTS === 0) yield 0.5;
         const children: string[] = [];
         if (p.ele !== undefined) children.push(`<ele>${p.ele}</ele>`);
         if (p.time !== undefined) children.push(`<time>${new Date(p.time).toISOString()}</time>`);
@@ -69,11 +76,15 @@ export function buildGpx(data: TrackData): string {
   return lines.join('\n') + '\n';
 }
 
+export const buildGpx = (data: TrackData): string => drainSteps(buildGpxSteps(data));
+
 /** Placemarks for one track's waypoints and segments, at a given indent. */
-function placemarks(data: TrackData, pad: string): string[] {
+function* placemarks(data: TrackData, pad: string): Steps<string[]> {
   const lines: string[] = [];
+  let written = 0;
 
   for (const w of data.waypoints) {
+    if (++written % YIELD_POINTS === 0) yield 0.5;
     lines.push(`${pad}<Placemark>`);
     if (w.name) lines.push(`${pad}  <name>${escapeXml(w.name)}</name>`);
     if (w.address) lines.push(`${pad}  <address>${escapeXml(w.address)}</address>`);
@@ -91,11 +102,13 @@ function placemarks(data: TrackData, pad: string): string[] {
     if (data.description) {
       lines.push(`${pad}  <description>${escapeXml(data.description)}</description>`);
     }
-    const coords = segment
-      .map((p) => `${coord(p.lng)},${coord(p.lat)}${p.ele !== undefined ? `,${p.ele}` : ''}`)
-      .join(' ');
+    const coords: string[] = [];
+    for (const p of segment) {
+      if (++written % YIELD_POINTS === 0) yield 0.5;
+      coords.push(`${coord(p.lng)},${coord(p.lat)}${p.ele !== undefined ? `,${p.ele}` : ''}`);
+    }
     lines.push(
-      `${pad}  <LineString><tessellate>1</tessellate><coordinates>${coords}</coordinates></LineString>`,
+      `${pad}  <LineString><tessellate>1</tessellate><coordinates>${coords.join(' ')}</coordinates></LineString>`,
     );
     lines.push(`${pad}</Placemark>`);
   }
@@ -107,7 +120,7 @@ function placemarks(data: TrackData, pad: string): string[] {
  * Serialize track data as a KML document, for interop with Google Earth/Maps.
  * Segments become LineString placemarks; waypoints become Point placemarks.
  */
-export function buildKml(data: TrackData): string {
+export function* buildKmlSteps(data: TrackData): Steps<string> {
   const lines: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<kml xmlns="http://www.opengis.net/kml/2.2">',
@@ -115,10 +128,12 @@ export function buildKml(data: TrackData): string {
   ];
   if (data.name) lines.push(`    <name>${escapeXml(data.name)}</name>`);
   if (data.description) lines.push(`    <description>${escapeXml(data.description)}</description>`);
-  lines.push(...placemarks(data, '    '));
+  for (const line of yield* placemarks(data, '    ')) lines.push(line);
   lines.push('  </Document>', '</kml>');
   return lines.join('\n') + '\n';
 }
+
+export const buildKml = (data: TrackData): string => drainSteps(buildKmlSteps(data));
 
 /**
  * A folder of the user's library for KML export: its own tracks/waypoints plus
@@ -138,7 +153,7 @@ export interface KmlFolder {
  * (Google Earth/My Maps, Gaia, CalTopo…) receive the user's structure and not a
  * flat pile of placemarks. KMZ is this document zipped as `doc.kml`.
  */
-export function buildKmlTree(root: KmlFolder): string {
+export function* buildKmlTreeSteps(root: KmlFolder): Steps<string> {
   const lines: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<kml xmlns="http://www.opengis.net/kml/2.2">',
@@ -147,21 +162,25 @@ export function buildKmlTree(root: KmlFolder): string {
   if (root.name) lines.push(`    <name>${escapeXml(root.name)}</name>`);
   if (root.description) lines.push(`    <description>${escapeXml(root.description)}</description>`);
 
-  const folder = (node: KmlFolder, depth: number): void => {
+  function* folder(node: KmlFolder, depth: number): Steps<void> {
     const pad = '  '.repeat(depth);
     lines.push(`${pad}<Folder>`);
     if (node.name) lines.push(`${pad}  <name>${escapeXml(node.name)}</name>`);
     if (node.description) {
       lines.push(`${pad}  <description>${escapeXml(node.description)}</description>`);
     }
-    for (const item of node.items) lines.push(...placemarks(item, `${pad}  `));
-    for (const child of node.children) folder(child, depth + 1);
+    for (const item of node.items)
+      for (const line of yield* placemarks(item, `${pad}  `)) lines.push(line);
+    for (const child of node.children) yield* folder(child, depth + 1);
     lines.push(`${pad}</Folder>`);
-  };
+  }
 
-  for (const item of root.items) lines.push(...placemarks(item, '    '));
-  for (const child of root.children) folder(child, 2);
+  for (const item of root.items)
+    for (const line of yield* placemarks(item, '    ')) lines.push(line);
+  for (const child of root.children) yield* folder(child, 2);
 
   lines.push('  </Document>', '</kml>');
   return lines.join('\n') + '\n';
 }
+
+export const buildKmlTree = (root: KmlFolder): string => drainSteps(buildKmlTreeSteps(root));

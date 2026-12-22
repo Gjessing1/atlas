@@ -57,24 +57,44 @@ export function windArrow(windFromDir: number): string {
   return WIND_ARROWS[idx]!;
 }
 
+/** The day's light as a place card lays it out: a headline and what explains it. */
+export interface SunDayFacts {
+  /** How long the day is ("5 h 56 min"), or the polar case that replaces it. */
+  value: string;
+  /** Clock times, on every day the sun crosses the horizon. */
+  sunrise?: string;
+  sunset?: string;
+  /** What is happening instead, on a day it does not. */
+  note?: string;
+}
+
 /**
- * The day's light in one line: sunrise/sunset and how long the day is, or what
- * is happening instead when the sun does not cross the horizon at all. Empty
- * string when there is nothing to say, so a card can skip the row entirely.
+ * Sunrise, sunset and day length, or what is happening instead when the sun does
+ * not cross the horizon at all. Null when there is nothing to say, so a card can
+ * skip the row entirely.
  *
  * Both polar branches still check `dawn`/`dusk` rather than assuming twilight
  * exists. It does at Tromsø in December — the sun reaches about -3° at noon, so
  * there are usable hours — but not far enough north (Svalbard, deep winter),
  * where the sun stays below -6° all day and there is no twilight to name.
  */
-export function describeSunDay(sun: SunDay): string {
-  if (sun.polar === 'day') return 'Midnight sun — the sun stays up all day';
+export function sunDayFacts(sun: SunDay): SunDayFacts | null {
+  if (sun.polar === 'day') return { value: 'Midnight sun', note: 'The sun stays up all day' };
   if (sun.polar === 'night') {
-    if (!sun.dawn || !sun.dusk) return 'Polar night — no daylight or twilight';
-    return `Polar night — twilight ${fmtClock(sun.dawn.valueOf())}–${fmtClock(sun.dusk.valueOf())}`;
+    return {
+      value: 'Polar night',
+      note:
+        sun.dawn && sun.dusk
+          ? `Twilight ${fmtClock(sun.dawn.valueOf())}–${fmtClock(sun.dusk.valueOf())}`
+          : 'No daylight or twilight',
+    };
   }
-  if (!sun.sunrise || !sun.sunset) return '';
-  const hours = Math.floor(sun.daylightMs / 3600000);
-  const minutes = Math.round((sun.daylightMs % 3600000) / 60000);
-  return `↑ ${fmtClock(sun.sunrise.valueOf())} · ↓ ${fmtClock(sun.sunset.valueOf())} · ${hours} h ${minutes} min of daylight`;
+  if (!sun.sunrise || !sun.sunset) return null;
+  // Rounded before it is split, or 5 h 59.7 min would read "5 h 60 min".
+  const minutes = Math.round(sun.daylightMs / 60_000);
+  return {
+    value: `${Math.floor(minutes / 60)} h ${minutes % 60} min`,
+    sunrise: fmtClock(sun.sunrise.valueOf()),
+    sunset: fmtClock(sun.sunset.valueOf()),
+  };
 }

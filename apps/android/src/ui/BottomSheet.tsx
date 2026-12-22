@@ -63,6 +63,9 @@ export interface BottomSheetHandle {
   snapTo: (snap: SheetSnap) => void;
 }
 
+/** Material 3's extra-large corner, for every surface that rises from the bottom. */
+export const SHEET_RADIUS = 28;
+
 const STANDARD_SNAPS: readonly SheetSnap[] = ['peek', 'half', 'full'];
 const COMPACT_SNAPS: readonly SheetSnap[] = ['compact', ...STANDARD_SNAPS];
 
@@ -373,8 +376,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     overflow: 'hidden',
     backgroundColor: theme.surface,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    borderTopLeftRadius: SHEET_RADIUS,
+    borderTopRightRadius: SHEET_RADIUS,
     elevation: 16,
     shadowColor: '#000',
     shadowOpacity: 0.18,
@@ -395,7 +398,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  handle: { width: 36, height: 5, borderRadius: 3, backgroundColor: theme.handle },
+  // The text colour thinned out: solid, it was the darkest thing on the sheet.
+  handle: { width: 32, height: 4, borderRadius: 2, backgroundColor: theme.handle, opacity: 0.4 },
   content: {
     flex: 1,
     overflow: 'hidden',

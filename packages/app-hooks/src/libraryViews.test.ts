@@ -36,6 +36,7 @@ const track = (id: string, tags: string[], notes: string, createdAt: number): Tr
   collectionId: null,
   visible: true,
   area: null,
+  contentVersion: 1,
 });
 
 it('filters recordings by their recorded year and sport, not their import date', () => {

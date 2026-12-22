@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Regenerate packages/core/src/lucide-icons.generated.ts: the Lucide icons Atlas
- * offers for the user's own things, as plain path data both clients can draw.
+ * offers for the user's own things, and the glyphs of its own controls, as plain path data both clients can draw.
  *
  *   npm pack lucide-static && tar xzf lucide-static-*.tgz
  *   node scripts/build-lucide-icons.mjs package
@@ -41,6 +41,11 @@ const ICONS = `house briefcase church star heart user users baby school graduati
   car truck fuel ev-charger square-letter-p bus train-front tram-front plane luggage
   eighth-notes theater clapperboard library book-open palette gamepad-2 scissors shirt
   wrench hammer warehouse factory recycle key gift phone laptop`.split(/\s+/);
+
+/** Atlas's own controls, drawn alike by both clients. Not offered in the picker, so free to change. */
+const GLYPHS = `navigation map-pin-plus bookmark pencil share-2 train-front map-pin-x x chevron-down
+  chevron-up mountain sun sunrise sunset map-pin crosshair ruler clock globe phone map camera book-open
+  cloud-sun`.split(/\s+/);
 
 const dir = process.argv[2];
 if (!dir) throw new Error('usage: build-lucide-icons.mjs <unpacked lucide-static>');
@@ -92,12 +97,15 @@ function toPath([tag, a]) {
 }
 
 const quote = (text) => `'${text.replace(/'/g, "\\'")}'`;
-const rows = ICONS.map((id) => {
+const pathOf = (id) => {
   if (!nodes[id]) throw new Error(`Lucide has no "${id}"`);
+  return quote(nodes[id].map(toPath).join(''));
+};
+const rows = ICONS.map((id) => {
   const words = id.replace(/-\d+$/, '').replace(/-/g, ' ');
   const label = LABELS[id] ?? words[0].toUpperCase() + words.slice(1);
   const keywords = [...new Set([words, ...(tags[id] ?? [])])].join(' ').toLowerCase();
-  return `  { id: ${quote(id)}, label: ${quote(label)}, keywords: ${quote(keywords)}, path: ${quote(nodes[id].map(toPath).join(''))} },`;
+  return `  { id: ${quote(id)}, label: ${quote(label)}, keywords: ${quote(keywords)}, path: ${pathOf(id)} },`;
 });
 writeFileSync(
   join(import.meta.dirname, '../packages/core/src/lucide-icons.generated.ts'),
@@ -109,6 +117,11 @@ writeFileSync(
 export const LUCIDE_ICONS = [
 ${rows.join('\n')}
 ] as const;
+
+/** The same kind of path data, for the app's own controls. */
+export const LUCIDE_GLYPHS = {
+${GLYPHS.map((id) => `  ${quote(id)}: ${pathOf(id)},`).join('\n')}
+} as const;
 `,
 );
-console.log(`${rows.length} icons from Lucide ${version}`);
+console.log(`${rows.length} icons and ${GLYPHS.length} glyphs from Lucide ${version}`);

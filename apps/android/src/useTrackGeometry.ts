@@ -1,4 +1,5 @@
-import { parseGpx, trackLineCoordinates, type TrackData } from '@atlas/gpx';
+import { runSteps } from '@atlas/core';
+import { parseGpxSteps, trackLineCoordinates, trackLineSteps, type TrackData } from '@atlas/gpx';
 import type { AtlasStorage, TrackRecord } from '@atlas/storage';
 import { useEffect, useRef, useState } from 'react';
 
@@ -55,24 +56,37 @@ export function selectedTrackGeometry(track: TrackRecord, data: TrackData): Trac
   return { type: 'FeatureCollection', features: featuresFor(track, trackLineCoordinates(data)) };
 }
 
+/** A track's drawn line, read and thinned in slices so the JS thread stays free for taps. */
+async function loadLine(storage: AtlasStorage, id: string): Promise<number[][][]> {
+  const gpx = await storage.getTrackGpx(id);
+  if (!gpx) return [];
+  try {
+    return await runSteps(trackLineSteps(await runSteps(parseGpxSteps(gpx)), DRAW_TOLERANCE_M));
+  } catch {
+    // An unparseable body draws nothing rather than breaking the map.
+    return [];
+  }
+}
+
 /**
  * Parsed geometry for the tracks the map should draw (the caller passes only
  * effectively-visible ones), as one GeoJSON FeatureCollection for a single map
  * source — the mobile counterpart of the web's useTrackLayers.
  *
- * The parse cache lives for the whole session, keyed by id and `updatedAt`:
- * hiding a folder, toggling one track or a sync refresh used to re-read and
- * re-parse every visible GPX body, one at a time, before the map changed at
- * all — with a few hundred imported activities that was the slow app and the
- * line that "never appeared". Now only tracks not seen before are loaded, and
- * the map gets what is already parsed straight away.
+ * The parse cache lives for the whole session and is keyed by the version of the
+ * GPX itself, not of its record: hiding a folder, renaming a track or a sync
+ * refresh re-reads nothing. Only tracks not seen before are loaded, and the map
+ * gets what is already parsed straight away.
  */
 export function useTrackGeometry(
   storage: AtlasStorage | null,
   tracks: TrackRecord[],
 ): TrackGeometry {
   const [geometry, setGeometry] = useState<TrackGeometry>(EMPTY);
-  const cache = useRef(new Map<string, { updatedAt: number; coords: number[][][] }>());
+  // Holds the load, not its result, so a list that changes mid-parse joins it.
+  const cache = useRef(
+    new Map<string, { version: number; coords: number[][][] | null; load: Promise<void> }>(),
+  );
   // What the map currently shows, so an unchanged set never re-tiles the source.
   const shown = useRef('');
 
@@ -89,9 +103,9 @@ export function useTrackGeometry(
       const ids: string[] = [];
       for (const track of tracks) {
         const entry = cache.current.get(track.id);
-        if (!entry || entry.updatedAt !== track.updatedAt) continue;
+        if (!entry?.coords || entry.version !== track.contentVersion) continue;
         features.push(...featuresFor(track, entry.coords));
-        ids.push(`${track.id}@${track.updatedAt}`);
+        ids.push(`${track.id}@${track.contentVersion}`);
       }
       const key = ids.join(',');
       if (key === shown.current) return;
@@ -104,17 +118,26 @@ export function useTrackGeometry(
       let pending = 0;
       for (const track of tracks) {
         if (cancelled) return;
-        if (cache.current.get(track.id)?.updatedAt === track.updatedAt) continue;
-        const gpx = await storage.getTrackGpx(track.id);
-        let coords: number[][][] = [];
-        if (gpx) {
-          try {
-            coords = trackLineCoordinates(parseGpx(gpx), DRAW_TOLERANCE_M);
-          } catch {
-            // An unparseable body draws nothing rather than breaking the map.
-          }
+        let entry = cache.current.get(track.id);
+        if (entry?.coords && entry.version === track.contentVersion) continue;
+        if (entry?.version !== track.contentVersion) {
+          const started = {
+            version: track.contentVersion,
+            coords: null as number[][][] | null,
+            load: loadLine(storage, track.id).then(
+              (coords) => {
+                started.coords = coords;
+              },
+              // Storage closed under the read: forget it, so the next list tries again.
+              () => {
+                if (cache.current.get(track.id) === started) cache.current.delete(track.id);
+              },
+            ),
+          };
+          entry = started;
+          cache.current.set(track.id, started);
         }
-        cache.current.set(track.id, { updatedAt: track.updatedAt, coords });
+        await entry.load;
         if (++pending >= PUBLISH_EVERY && !cancelled) {
           pending = 0;
           publish();

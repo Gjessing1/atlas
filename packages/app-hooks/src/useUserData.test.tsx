@@ -4,8 +4,9 @@ import { parseGpx, parseKmz } from '@atlas/gpx';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { unzipSync } from 'fflate';
 import { describe, expect, it, vi } from 'vitest';
+import { slicedTransfer } from './libraryTransfer.js';
 import type { UserDataPlatform } from './useUserData.js';
-import { useUserData } from './useUserData.js';
+import { assertFileSize, useUserData } from './useUserData.js';
 
 /** Test file type: name + bytes, handed straight through by readFile. */
 interface MemFile {
@@ -28,7 +29,7 @@ function createPlatform(opts?: { zip?: boolean; storage?: AtlasStorage }) {
       await storage.init();
       return storage;
     },
-    readFile: (file) => Promise.resolve(file),
+    readFile: (file) => Promise.resolve(file.bytes),
     saveTextFile: (name, body, mime) => {
       savedText.push({ name, body, mime });
       return Promise.resolve();
@@ -77,7 +78,7 @@ describe('useUserData', () => {
   it('reports an error state when storage cannot open', async () => {
     const platform: UserDataPlatform<MemFile> = {
       openStorage: () => Promise.reject(new Error('OPFS unavailable')),
-      readFile: (f) => Promise.resolve(f),
+      readFile: (f) => Promise.resolve(f.bytes),
       saveTextFile: () => Promise.resolve(),
     };
     const { result } = renderHook(() => useUserData(platform));
@@ -99,7 +100,7 @@ describe('useUserData', () => {
           await storage.init();
           return storage;
         },
-        readFile: (file) => Promise.resolve(file),
+        readFile: (file) => Promise.resolve(file.bytes),
         saveTextFile: () => Promise.resolve(),
       };
       return { platform, storage, opens: () => opens };
@@ -175,7 +176,7 @@ describe('useUserData', () => {
           return storage;
         },
         awaitAvailability: () => (opens < 2 ? Promise.resolve() : released),
-        readFile: (file) => Promise.resolve(file),
+        readFile: (file) => Promise.resolve(file.bytes),
         saveTextFile: () => Promise.resolve(),
       };
 
@@ -210,7 +211,7 @@ describe('useUserData', () => {
               reject(new Error('aborted'));
             });
           }),
-        readFile: (file) => Promise.resolve(file),
+        readFile: (file) => Promise.resolve(file.bytes),
         saveTextFile: () => Promise.resolve(),
       };
 
@@ -387,10 +388,17 @@ describe('useUserData', () => {
     const { storage, platform } = createPlatform();
     const { result } = renderHook(() => useUserData(platform));
     await waitFor(() => expect(result.current.status).toBe('ready'));
+    // An import arrives with its digest; a track pulled from another device does not.
     await act(async () => {
       await result.current.importFiles([gpxFile('ride.gpx')]);
     });
-    const [track] = result.current.tracks;
+    expect(result.current.trackDigests.size).toBe(1);
+    const pulled = await storage.createTrack({
+      name: 'Pulled',
+      gpx: new TextDecoder().decode(gpxFile('ride.gpx').bytes),
+    });
+    await act(() => result.current.refreshAll());
+    const track = result.current.tracks.find(({ id }) => id === pulled.id);
     expect(result.current.trackDigests.has(track!.id)).toBe(false);
     const outbox = await storage.listOutbox();
 
@@ -564,6 +572,120 @@ describe('useUserData', () => {
     // Imported geometry is parseable back out of storage (and cached).
     const data = await result.current.getTrackData(outcome.tracks[0]!.id);
     expect(data?.segments[0]).toHaveLength(2);
+  });
+
+  it('leaves nothing behind when an import is cancelled, folder included', async () => {
+    const { platform } = createPlatform();
+    let cancel = () => {};
+    // Cancelled while the second file is being read: the first is parsed but not yet saved.
+    platform.readFile = (file) => {
+      if (file.name === 'second.gpx') cancel();
+      return Promise.resolve(file.bytes);
+    };
+    const { result } = renderHook(() => useUserData(platform));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    cancel = result.current.transfer.cancel;
+
+    let outcome!: Awaited<ReturnType<typeof result.current.importFiles>>;
+    await act(async () => {
+      outcome = await result.current.importFiles([gpxFile('first.gpx'), gpxFile('second.gpx')], {
+        newCollection: { name: 'Trip' },
+      });
+    });
+    expect(outcome).toMatchObject({ cancelled: true, tracks: [], places: [], errors: [] });
+    expect(result.current.tracks).toEqual([]);
+    expect(result.current.collections).toEqual([]);
+    expect(await result.current.storage!.countOutbox()).toBe(0);
+    expect(result.current.transfer.get()).toBeNull();
+
+    // The next import is not refused as a second one.
+    await act(async () => {
+      outcome = await result.current.importFiles([gpxFile('first.gpx')]);
+    });
+    expect(outcome.tracks).toHaveLength(1);
+  });
+
+  it('reports progress, and refuses a second transfer while one runs', async () => {
+    const { platform } = createPlatform();
+    const { result } = renderHook(() => useUserData(platform));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    const labels = new Set<string>();
+    const { transfer } = result.current;
+    transfer.subscribe(() => labels.add(transfer.get()?.label ?? '(done)'));
+
+    let second!: Awaited<ReturnType<typeof result.current.importFiles>>;
+    await act(async () => {
+      const first = result.current.importFiles([gpxFile('a.gpx'), gpxFile('b.gpx')]);
+      second = await result.current.importFiles([gpxFile('c.gpx')]);
+      await first;
+    });
+    expect(second.errors).toEqual(['Another import or export is still running']);
+    expect(result.current.tracks).toHaveLength(2);
+    expect([...labels]).toEqual([
+      'Reading files',
+      '1 of 2 · a.gpx',
+      '2 of 2 · b.gpx',
+      'Saving',
+      '(done)',
+    ]);
+  });
+
+  it('names the file that is too large and still imports the rest', async () => {
+    const { platform } = createPlatform();
+    platform.transferLimits = { fileBytes: 1024 * 1024, expandedBytes: 1024 * 1024 };
+    platform.readFile = (file, maxBytes) => {
+      assertFileSize(file.bytes.length, maxBytes);
+      return Promise.resolve(file.bytes);
+    };
+    const { result } = renderHook(() => useUserData(platform));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    let outcome!: Awaited<ReturnType<typeof result.current.importFiles>>;
+    await act(async () => {
+      outcome = await result.current.importFiles([
+        { name: 'huge.gpx', bytes: new Uint8Array(3 * 1024 * 1024) },
+        gpxFile('ride.gpx'),
+      ]);
+    });
+    expect(outcome.errors).toEqual([
+      'huge.gpx: is 3 MB; the largest file that can be imported here is 1 MB',
+    ]);
+    expect(outcome.tracks).toHaveLength(1);
+  });
+
+  it('parses a track again only when its GPX changes', async () => {
+    const { platform, storage } = createPlatform();
+    const run = vi.fn(slicedTransfer.run);
+    platform.transfer = { run: run as typeof slicedTransfer.run };
+    const { result } = renderHook(() => useUserData(platform));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    let id = '';
+    await act(async () => {
+      id = (await result.current.importFiles([gpxFile('ride.gpx')])).tracks[0]!.id;
+    });
+    const parses = () => run.mock.calls.filter(([job]) => job.kind === 'track-data').length;
+
+    // Two callers at once share one parse, and a rename keeps it.
+    await Promise.all([result.current.getTrackData(id), result.current.getTrackData(id)]);
+    await act(() => result.current.updateTrack(id, { name: 'Evening ride' }));
+    expect((await result.current.getTrackData(id))?.segments[0]).toHaveLength(2);
+    expect(parses()).toBe(1);
+
+    // Another device replaces the line.
+    await act(async () => {
+      await storage.applyRemoteChange({
+        entity: 'track',
+        id,
+        updatedAt: Date.now() + 60_000,
+        deleted: false,
+        data: {
+          name: 'Evening ride',
+          gpx: '<gpx><trk><trkseg><trkpt lat="1" lon="2"/></trkseg></trk></gpx>',
+        },
+      });
+      await result.current.refreshAll();
+    });
+    expect((await result.current.getTrackData(id))?.segments).toEqual([[{ lat: 1, lng: 2 }]]);
+    expect(parses()).toBe(2);
   });
 
   it('files imported tracks and waypoints into a newly requested collection', async () => {
@@ -897,7 +1019,7 @@ describe('useUserData', () => {
       const gate = new Promise<typeof storage>((r) => (release = r));
       const platform: UserDataPlatform<MemFile> = {
         openStorage: () => gate,
-        readFile: (file) => Promise.resolve(file),
+        readFile: (file) => Promise.resolve(file.bytes),
         saveTextFile: () => Promise.resolve(),
       };
 
@@ -919,7 +1041,7 @@ describe('useUserData', () => {
           order.push('open');
           return Promise.resolve(storage);
         },
-        readFile: (file) => Promise.resolve(file),
+        readFile: (file) => Promise.resolve(file.bytes),
         saveTextFile: () => Promise.resolve(),
       };
       vi.spyOn(storage, 'close').mockImplementation(async () => {

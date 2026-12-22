@@ -27,6 +27,12 @@ export const theme = {
   /** SVG props currently accept CSS strings rather than React Native ColorValue. */
   icon: '#8493a3',
   border: PlatformColor('?android:attr/colorForeground'),
+  /**
+   * Material 3's quiet line, for dividers and resting outlines: a translucent
+   * black or white from the platform theme, where `border` is the solid text
+   * colour and draws a frame.
+   */
+  outlineVariant: PlatformColor('?attr/colorControlHighlight'),
   accent: '#4f91ef',
   accentFaint: 'rgba(79,145,239,0.22)',
   warning: '#d08a28',

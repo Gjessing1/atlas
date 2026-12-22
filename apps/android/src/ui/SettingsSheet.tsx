@@ -34,6 +34,8 @@ import {
   type StorageAvailability,
   type ThemeModeController,
   type TransitPreferencesController,
+  type TransferMonitor,
+  useTransferActive,
 } from '@atlas/app-hooks';
 import type { UpstreamHealth } from '@atlas/core';
 import { formatLogDuration } from '@atlas/navigation';
@@ -79,6 +81,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from './icons';
 import { LayersContent } from './LayersSheet';
 import { mapProfileIcon } from './modeIcons';
 import { theme } from './theme';
+import { TransferProgress } from './TransferProgress';
 
 const STATUS_LABEL: Record<SyncState['status'], string> = {
   unavailable: 'Server has no accounts configured',
@@ -2016,6 +2019,7 @@ export function SettingsSheet({
   storageState,
   tiles,
   onExportAll,
+  transfer,
   appearance,
   mapStyleEditor,
   overlays,
@@ -2047,6 +2051,8 @@ export function SettingsSheet({
   tiles: TileSource;
   /** Share the full user-data dump as a JSON file (rule 5: everything exportable). */
   onExportAll: () => void;
+  /** The running import or export, shown beside the export button. */
+  transfer: TransferMonitor;
   appearance: ThemeModeController;
   mapStyleEditor: MapStyleEditorController;
   overlays: OverlaysController;
@@ -2075,6 +2081,7 @@ export function SettingsSheet({
   /** System nav-bar inset — keeps the Close button clear of it (edge-to-edge). */
   bottomInset?: number;
 }) {
+  const transferring = useTransferActive(transfer);
   const [section, setSection] = useState<SettingsSectionId | null>(null);
   // Only on the way *in*: while the sheet is up the user owns the drill-down,
   // so a re-render must not yank them back to where they were sent.
@@ -2427,10 +2434,16 @@ export function SettingsSheet({
             <Text style={styles.heading}>Your data</Text>
             <Text style={styles.muted}>Export everything (places, folders, tracks) as a file.</Text>
             <View style={styles.buttonRow}>
-              <Pressable style={styles.button} onPress={onExportAll} testID="export-all">
+              <Pressable
+                style={[styles.button, transferring ? styles.buttonDisabled : null]}
+                disabled={transferring}
+                onPress={onExportAll}
+                testID="export-all"
+              >
                 <Text style={styles.buttonText}>Export all data</Text>
               </Pressable>
             </View>
+            <TransferProgress transfer={transfer} />
           </>
         ) : null}
         {section === 'system' ? (

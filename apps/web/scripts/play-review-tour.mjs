@@ -36,7 +36,7 @@ export const TOUR = [
         title: 'Dropped pin and map information',
         view: pinView,
         steps: pin,
-        expect: '.place-card-facts',
+        expect: '.place-card-section',
       },
       {
         name: 'pin-share',
@@ -93,7 +93,7 @@ export const TOUR = [
           button('Oslo outings'),
           click(`.item-name:has(${libraryItem('Opera House steps')})`),
         ],
-        expect: '.place-card-facts',
+        expect: '.place-card-section',
         note: 'Synthetic review library.',
         waitForMap: true,
       },

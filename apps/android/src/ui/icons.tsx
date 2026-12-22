@@ -128,28 +128,6 @@ export function MapOverviewIcon({ color = '#1a73e8' }: { color?: string }) {
   );
 }
 
-/** Sun behind a cloud: a stable, tintable weather action glyph. */
-export function WeatherIcon({ color = theme.icon }: { color?: string }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24">
-      <Circle cx={8} cy={8} r={3.2} stroke={color} strokeWidth={1.7} fill="none" />
-      <Path
-        d="M8 2.3v1.4M8 12.3v1.4M2.3 8h1.4M12.3 8h1.4M4 4l1 1M11 11l1 1M12 4l-1 1M4 12l1-1"
-        stroke={color}
-        strokeWidth={1.6}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M7.2 18.7h10.6a3.2 3.2 0 0 0 .2-6.4 4.7 4.7 0 0 0-8.8-1.4 3.9 3.9 0 0 0-2 .6 3.7 3.7 0 0 0 0 7.2z"
-        fill="#fff"
-        stroke={color}
-        strokeWidth={1.7}
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
 /** Magnifier (ring + diagonal handle) for the collapsed search button. */
 export function SearchIcon({ color = theme.icon }: { color?: string }) {
   return (
@@ -246,44 +224,6 @@ export function ChevronLeftIcon({ color = theme.icon }: { color?: string }) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-    </Svg>
-  );
-}
-
-/** Edit — the nib and its stroke; the sheet's twin of the web panel's pencil. */
-export function PencilIcon({ color = theme.icon }: { color?: string }) {
-  return (
-    <Svg width={18} height={18} viewBox="0 0 24 24">
-      <Path
-        d="M4.5 19.5l4.2-1 9.4-9.4a1.8 1.8 0 0 0 0-2.6l-.6-.6a1.8 1.8 0 0 0-2.6 0L5.5 15.3l-1 4.2z"
-        fill="none"
-        stroke={color}
-        strokeWidth={1.7}
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M14.2 7.3l2.5 2.5"
-        fill="none"
-        stroke={color}
-        strokeWidth={1.5}
-        strokeLinecap="round"
-      />
-    </Svg>
-  );
-}
-
-/** Camera outline for photo discovery actions. */
-export function CameraIcon({ color = theme.icon }: { color?: string }) {
-  return (
-    <Svg width={18} height={18} viewBox="0 0 24 24">
-      <Path
-        d="M4 8.5h3l1.3-2h7.4l1.3 2h3v10H4z"
-        fill="none"
-        stroke={color}
-        strokeWidth={1.7}
-        strokeLinejoin="round"
-      />
-      <Circle cx={12} cy={13.5} r={3.1} fill="none" stroke={color} strokeWidth={1.7} />
     </Svg>
   );
 }

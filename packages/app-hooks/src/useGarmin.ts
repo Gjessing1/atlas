@@ -8,7 +8,7 @@ import {
   visibleOnMap,
   type GarminCourseSport,
 } from '@atlas/core';
-import { buildGpx, computeTrackStats, parseGpx } from '@atlas/gpx';
+import { buildGpx } from '@atlas/gpx';
 import { routePathToTrackData, type RoutePath, type RoutingProfile } from '@atlas/routing';
 import type { AtlasStorage, CollectionRecord, TrackRecord } from '@atlas/storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -552,8 +552,8 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
           const { gpx } = await request<{ gpx: string }>(
             `/api/garmin/activities/${activity.id}/gpx`,
           );
-          const track = parseGpx(gpx);
-          if (track.segments.every((segment) => segment.length < 2)) {
+          const track = await data.summarizeGpx(gpx);
+          if (!track.hasLine) {
             skipped++;
             continue;
           }
@@ -562,7 +562,8 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
           await storage.createTrack({
             name,
             gpx,
-            stats: computeTrackStats(track) as unknown as Record<string, number>,
+            stats: track.stats,
+            digest: track.digest,
             collectionId: folder.id,
             notes: activity.date
               ? `Recorded ${activity.date} in Garmin Connect`
@@ -577,7 +578,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
       }
       return { count: response.activities.length, imported, skipped, known, errors, sorted };
     },
-    [request],
+    [data, request],
   );
 
   /** Imports the next page of history, walking back from the newest 30 at a time. */
@@ -892,14 +893,14 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         if (!storage) throw new Error('Local storage is unavailable.');
         const course = courses?.find((item) => item.id === id);
         const { gpx } = await request<{ gpx: string }>(`/api/garmin/courses/${id}/gpx`);
-        const parsed = parseGpx(gpx);
-        if (parsed.segments.every((segment) => segment.length < 2))
-          throw new Error('Garmin returned a course without a route.');
+        const parsed = await data.summarizeGpx(gpx);
+        if (!parsed.hasLine) throw new Error('Garmin returned a course without a route.');
         const folder = await sportFolders(storage, COURSES_FOLDER).forType(course?.type ?? null);
         const track: TrackRecord = await storage.createTrack({
           name: course?.name || parsed.name || 'Garmin course',
           gpx,
-          stats: computeTrackStats(parsed) as unknown as Record<string, number>,
+          stats: parsed.stats,
+          digest: parsed.digest,
           collectionId: folder.id,
           notes: 'Copied from Garmin Connect',
           tags: [`${GARMIN_COURSE_TAG}${id}`, ...(course?.type ? [course.type] : [])],
@@ -964,10 +965,12 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
           const folder =
             old?.collectionId ??
             (await sportFolders(storage, COURSES_FOLDER).forType(edit.type)).id;
+          const { stats, digest } = await data.summarizeGpx(gpx);
           await storage.createTrack({
             name: edit.name,
             gpx,
-            stats: computeTrackStats(parseGpx(gpx)) as unknown as Record<string, number>,
+            stats,
+            digest,
             collectionId: folder,
             notes: 'Edited in Atlas and sent to Garmin Connect',
             tags: [`${GARMIN_COURSE_TAG}${newId}`, ...(edit.type ? [edit.type] : [])],

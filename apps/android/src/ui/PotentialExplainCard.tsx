@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 
+import { useCardColors } from './PlaceCardParts';
 import { theme } from './theme';
 
 /** Same three ratings the weather card colours its factor dots with. */
@@ -34,10 +35,11 @@ export function PotentialExplainCard({
     data?.standout && rank !== null && rank >= 60
       ? `${data.bandLabel} · top ${Math.max(1, 100 - rank)} % here`
       : (data ?? spot).bandLabel;
+  const colors = useCardColors();
   const summary = data ? (data.standout ? data.summary : data.contrast) : spot.reason;
 
   return (
-    <View style={styles.card} testID="potential-explain">
+    <View style={[styles.card, { backgroundColor: colors.container }]} testID="potential-explain">
       <View style={styles.head}>
         <Text style={styles.headline}>{headline}</Text>
         <Text style={styles.target}>{targetLabel ?? data?.target}</Text>
@@ -86,9 +88,8 @@ export function PotentialExplainCard({
 const styles = StyleSheet.create({
   card: {
     marginTop: 12,
-    padding: 10,
-    borderRadius: 8,
-    backgroundColor: theme.surfaceMuted,
+    padding: 14,
+    borderRadius: 16,
     gap: 6,
   },
   head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },

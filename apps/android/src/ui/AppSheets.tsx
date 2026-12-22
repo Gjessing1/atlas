@@ -202,6 +202,7 @@ export function AppSheets({
         onShowOnlyTracks={(ids) => void data.showOnlyTracks(ids)}
         onSetTracksVisible={(ids, visible) => void data.setTracksVisible(ids, visible)}
         onExportAll={() => void data.exportAll()}
+        transfer={data.transfer}
         onImport={onImportTracks}
         onImportInatur={onImportInatur}
         onDrop={(drag, target, zone) => void data.arrangeCollectionItem(drag, target, zone)}
@@ -241,6 +242,7 @@ export function AppSheets({
         storageState={data}
         tiles={tiles}
         onExportAll={() => void data.exportAll()}
+        transfer={data.transfer}
         appearance={appearance}
         mapStyleEditor={mapStyleEditor}
         overlays={overlays}

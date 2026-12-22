@@ -42,6 +42,9 @@ import {
   useCollectionTree,
   type CollectionDragItem,
   type CollectionDropZone,
+  cancelledImportMessage,
+  type TransferMonitor,
+  useTransferActive,
 } from '@atlas/app-hooks';
 import {
   fmtShortDate,
@@ -83,6 +86,7 @@ import { GarminCourses } from './GarminCourses';
 import { GarminSendSheet } from './GarminSendSheet';
 import { FolderIcon, FolderPlusIcon, LayersIcon, MapPinIcon } from './modeIcons';
 import { theme } from './theme';
+import { TransferProgress } from './TransferProgress';
 import { TrackThumb } from './TrackThumb';
 
 /** The testID each place verb has always had, so the device regression keeps its taps. */
@@ -335,14 +339,16 @@ function TagChips({ tags, onPick }: { tags: readonly string[]; onPick: (query: s
  */
 function ImportControls({
   folders,
+  transferring,
   onImport,
   onImportInatur,
 }: {
   folders: { folder: CollectionRecord; depth: number }[];
+  /** An import or export is running; only one may. */
+  transferring: boolean;
   onImport: (options?: ImportOptions) => Promise<ImportResult | null>;
   onImportInatur: (input: string, options?: ImportOptions) => Promise<ImportResult | null>;
 }) {
-  const [importing, setImporting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   // Import destination: a folder id, 'root' for no folder, or 'new' (named below).
   const [target, setTarget] = useState('root');
@@ -350,7 +356,7 @@ function ImportControls({
   const [inaturInput, setInaturInput] = useState('');
   const [inaturBusy, setInaturBusy] = useState(false);
 
-  const importDisabled = importing || (target === 'new' && !newFolder.trim());
+  const importDisabled = transferring || (target === 'new' && !newFolder.trim());
   // The new-folder guard also blocks the iNatur add, which shares the folder row.
   const inaturDisabled =
     inaturBusy || !inaturInput.trim() || (target === 'new' && !newFolder.trim());
@@ -369,6 +375,7 @@ function ImportControls({
 
   // Turn an import summary into the one-line status shown under the controls.
   const summarize = (result: ImportResult): string => {
+    if (result.cancelled) return cancelledImportMessage(result);
     const bits: string[] = [];
     if (result.tracks.length) bits.push(`${result.tracks.length} track(s)`);
     if (result.places.length) bits.push(`${result.places.length} place(s)`);
@@ -385,7 +392,6 @@ function ImportControls({
   };
 
   const runImport = async () => {
-    setImporting(true);
     setMessage(null);
     try {
       const result = await onImport(importOptions());
@@ -395,8 +401,6 @@ function ImportControls({
       }
     } catch (err) {
       setMessage(err instanceof Error ? err.message : String(err));
-    } finally {
-      setImporting(false);
     }
   };
 
@@ -466,11 +470,7 @@ function ImportControls({
         onPress={() => void runImport()}
         testID="tracks-import"
       >
-        {importing ? (
-          <ActivityIndicator color={theme.onAccent} />
-        ) : (
-          <Text style={styles.buttonText}>Choose files</Text>
-        )}
+        <Text style={styles.buttonText}>Choose files</Text>
       </Pressable>
       <Text style={styles.muted}>
         GPX, KML and KMZ tracks or waypoints use this folder. Atlas backups keep their original
@@ -564,6 +564,7 @@ export function FavoritesSheet({
   onShowOnlyTracks,
   onSetTracksVisible,
   onExportAll,
+  transfer,
   onImport,
   onImportInatur,
   onDrop,
@@ -621,6 +622,8 @@ export function FavoritesSheet({
   onSetTracksVisible: (ids: string[], visible: boolean) => void;
   /** Export everything as a file — also in Settings → Account & data. */
   onExportAll: () => void;
+  /** The running import or export; its row shows above the list even with the tools closed. */
+  transfer: TransferMonitor;
   /** Pick files and import them; returns a per-run summary (null if cancelled). */
   onImport: (options?: ImportOptions) => Promise<ImportResult | null>;
   /** Resolve an iNatur permit link/id and import its boundary as a track. */
@@ -652,6 +655,7 @@ export function FavoritesSheet({
   // The import block, folded away by default: it is four controls deep and the
   // list underneath is what the sheet is for.
   const [importOpen, setImportOpen] = useState(false);
+  const transferring = useTransferActive(transfer);
   // What the list is narrowed to. Session-only: a filter is a way of looking
   // at the list, not a property of it.
   const [filter, setFilter] = useState('');
@@ -1988,7 +1992,8 @@ export function FavoritesSheet({
         </Text>
         <View style={styles.buttonRow}>
           <Pressable
-            style={[styles.button, styles.buttonQuiet]}
+            style={[styles.button, styles.buttonQuiet, transferring ? styles.buttonDisabled : null]}
+            disabled={transferring}
             onPress={() =>
               void onImport(
                 garminLocations
@@ -2054,10 +2059,12 @@ export function FavoritesSheet({
           </Pressable>
         </View>
       </View>
+      <TransferProgress transfer={transfer} />
       {importOpen ? (
         <View>
           <ImportControls
             folders={flatFolders}
+            transferring={transferring}
             onImport={onImport}
             onImportInatur={onImportInatur}
           />
@@ -2065,7 +2072,13 @@ export function FavoritesSheet({
               it on this header, and a user who learned it there should find it
               here (rule 5 is about the data, not about one route to it). */}
           <Pressable
-            style={[styles.button, styles.buttonQuiet, styles.exportButton]}
+            style={[
+              styles.button,
+              styles.buttonQuiet,
+              styles.exportButton,
+              transferring ? styles.buttonDisabled : null,
+            ]}
+            disabled={transferring}
             onPress={onExportAll}
             testID="favorites-export-all"
           >

@@ -5,11 +5,11 @@ import {
   bestWindows,
   buildPlanner,
   compass16,
-  describeSunDay,
   forecastTable,
   pressureTrend,
   roePhenologyAt,
   sunDay,
+  sunDayFacts,
   sunPosition,
   sunTimelineEvents,
   windArrow,
@@ -97,18 +97,34 @@ describe('sun', () => {
     const day = sunDay(new Date('2026-06-21T12:00:00Z'), OSLO.lat, OSLO.lon);
     // Clock times are local to the device, so assert the shape and the numbers
     // that are timezone-independent rather than a fixed CEST string.
-    expect(describeSunDay(day)).toMatch(/^↑ \d\d:\d\d · ↓ \d\d:\d\d · 18 h \d+ min of daylight$/);
+    expect(sunDayFacts(day)).toEqual({
+      value: expect.stringMatching(/^18 h \d+ min$/),
+      sunrise: expect.stringMatching(/^\d\d:\d\d$/),
+      sunset: expect.stringMatching(/^\d\d:\d\d$/),
+    });
+  });
+
+  it('carries a rounded-up minute into the hour', () => {
+    const day = sunDay(new Date('2026-06-21T12:00:00Z'), OSLO.lat, OSLO.lon);
+    const almost = { ...day, daylightMs: 5 * 3_600_000 + 59.7 * 60_000 };
+    expect(sunDayFacts(almost)?.value).toBe('6 h 0 min');
   });
 
   it('names the polar cases instead of showing a blank where they matter most', () => {
     const polarDay = sunDay(new Date('2026-06-21T12:00:00Z'), 69.65, 18.96);
-    expect(describeSunDay(polarDay)).toBe('Midnight sun — the sun stays up all day');
-    // Tromsø in December still has usable twilight, so the line names its hours.
+    expect(sunDayFacts(polarDay)).toEqual({
+      value: 'Midnight sun',
+      note: 'The sun stays up all day',
+    });
+    // Tromsø in December still has usable twilight, so the note names its hours.
     const polarNight = sunDay(new Date('2026-12-21T12:00:00Z'), 69.65, 18.96);
-    expect(describeSunDay(polarNight)).toMatch(/^Polar night — twilight \d\d:\d\d–\d\d:\d\d$/);
+    expect(sunDayFacts(polarNight)).toEqual({
+      value: 'Polar night',
+      note: expect.stringMatching(/^Twilight \d\d:\d\d–\d\d:\d\d$/),
+    });
     // Far enough north the sun never clears -6°: there is no twilight to name.
     const svalbard = sunDay(new Date('2026-12-21T12:00:00Z'), 78.22, 15.65);
-    expect(describeSunDay(svalbard)).toBe('Polar night — no daylight or twilight');
+    expect(sunDayFacts(svalbard)?.note).toBe('No daylight or twilight');
   });
 
   it('labels compass points', () => {

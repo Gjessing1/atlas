@@ -146,28 +146,22 @@ export function StopDepartures({
 }
 
 const styles = StyleSheet.create({
-  board: {
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.border,
-  },
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  board: { paddingTop: 14 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   headerText: { flex: 1, minWidth: 0 },
   title: { color: theme.text, fontSize: 14, fontWeight: '800' },
   subtitle: { color: theme.textMuted, fontSize: 11, marginTop: 1 },
   smallButton: {
-    borderRadius: 8,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    backgroundColor: theme.surfaceMuted,
+    height: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 8,
   },
-  smallButtonText: { color: theme.text, fontSize: 11, fontWeight: '700' },
+  smallButtonText: { color: theme.accent, fontSize: 13, fontWeight: '700' },
   list: {
     maxHeight: 300,
     marginTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.border,
+    borderTopWidth: 1,
+    borderColor: theme.outlineVariant,
   },
   row: {
     minHeight: 54,
@@ -175,8 +169,8 @@ const styles = StyleSheet.create({
     gap: 7,
     alignItems: 'flex-start',
     paddingVertical: 7,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.border,
+    borderBottomWidth: 1,
+    borderColor: theme.outlineVariant,
   },
   cancelled: { backgroundColor: 'rgba(216,79,85,0.12)' },
   time: { width: 50 },

@@ -360,14 +360,14 @@ describe('AtlasStorage', () => {
   it('caches a track digest locally, outside sync and export, until the GPX is rewritten', async () => {
     const track = await storage.createTrack({ name: 'Ridge', gpx: '<gpx/>' });
     expect(await storage.listTracksWithoutDigest()).toEqual([
-      { id: track.id, updatedAt: track.updatedAt },
+      { id: track.id, contentVersion: track.contentVersion },
     ]);
     const digest = { start: { lat: 60, lng: 10 }, line: [[[60, 10]]] };
     const outboxBefore = await storage.listOutbox();
 
     // A digest computed for an older version is refused, so a raced edit is recomputed.
-    expect(await storage.setTrackDigest(track.id, track.updatedAt - 1, digest)).toBe(false);
-    expect(await storage.setTrackDigest(track.id, track.updatedAt, digest)).toBe(true);
+    expect(await storage.setTrackDigest(track.id, track.contentVersion - 1, digest)).toBe(false);
+    expect(await storage.setTrackDigest(track.id, track.contentVersion, digest)).toBe(true);
     expect(await storage.listTrackDigests()).toEqual(new Map([[track.id, digest]]));
     expect(await storage.listTracksWithoutDigest()).toEqual([]);
     // Not a user edit: no new version, nothing to push, nothing in the export.
@@ -391,9 +391,94 @@ describe('AtlasStorage', () => {
 
     // A track with no geometry is computed once, as null, not retried forever.
     const [pending] = await storage.listTracksWithoutDigest();
-    expect(await storage.setTrackDigest(track.id, pending!.updatedAt, null)).toBe(true);
+    expect(await storage.setTrackDigest(track.id, pending!.contentVersion, null)).toBe(true);
     expect(await storage.listTrackDigests()).toEqual(new Map([[track.id, null]]));
     expect(await storage.listTracksWithoutDigest()).toEqual([]);
+  });
+
+  it('moves contentVersion only when the GPX changes', async () => {
+    const track = await storage.createTrack({ name: 'Ridge', gpx: '<gpx/>', digest: null });
+    const version = async () => (await storage.listTracks())[0]!.contentVersion;
+    const remote = (gpx: string, updatedAt: number) =>
+      storage.applyRemoteChange({
+        entity: 'track',
+        id: track.id,
+        updatedAt,
+        deleted: false,
+        data: { name: 'Renamed elsewhere', gpx, createdAt: track.createdAt },
+      });
+    // The digest given at creation counts as computed.
+    expect(await storage.listTracksWithoutDigest()).toEqual([]);
+
+    await storage.updateTrack(track.id, { name: 'Ridge walk', visible: false });
+    expect(await version()).toBe(track.contentVersion);
+
+    // The same GPX in a peer's rename: nothing to parse again.
+    const later = Date.now() + 60_000;
+    expect(await remote('<gpx/>', later)).toBe('applied');
+    expect((await storage.listTracks())[0]!.name).toBe('Renamed elsewhere');
+    expect(await version()).toBe(track.contentVersion);
+    expect(await storage.listTracksWithoutDigest()).toEqual([]);
+
+    // New geometry moves it, even at an equal stamp.
+    await remote('<gpx><trk/></gpx>', later);
+    const changed = await version();
+    expect(changed).toBeGreaterThan(track.contentVersion);
+    expect(await storage.listTracksWithoutDigest()).toEqual([
+      { id: track.id, contentVersion: changed },
+    ]);
+    await remote('<gpx><rte/></gpx>', later);
+    expect(await version()).toBeGreaterThan(changed);
+    expect(JSON.stringify(await storage.exportAll())).not.toContain('contentVersion');
+    expect(JSON.stringify(await storage.readSyncRecord('track', track.id))).not.toContain(
+      'contentVersion',
+    );
+  });
+
+  describe('importRecords', () => {
+    const tracks = [{ name: 'Ridge', gpx: '<gpx/>', digest: null }];
+    const places = [{ name: 'Cabin', lat: 60, lng: 10 }];
+
+    it('files everything in the new folder and queues it all for sync', async () => {
+      const saved = await storage.importRecords({
+        tracks,
+        places,
+        newCollection: { name: 'Trip', parentId: null },
+      });
+      const folder = (await storage.listCollections())[0]!;
+      expect(saved.collection).toEqual(folder);
+      expect((await storage.listTracks()).map((t) => t.collectionId)).toEqual([folder.id]);
+      expect((await storage.listPlaces()).map((p) => p.collectionId)).toEqual([folder.id]);
+      expect((await storage.listOutbox()).map((entry) => entry.entity).sort()).toEqual([
+        'collection',
+        'place',
+        'track',
+      ]);
+    });
+
+    it('creates no folder for nothing', async () => {
+      const saved = await storage.importRecords({
+        tracks: [],
+        places: [],
+        newCollection: { name: 'Empty', parentId: null },
+      });
+      expect(saved.collection).toBeNull();
+      expect(await storage.listCollections()).toEqual([]);
+    });
+
+    it('writes nothing at all when one record is refused', async () => {
+      await expect(
+        storage.importRecords({
+          tracks,
+          places: [...places, { name: 'Broken', lat: null as unknown as number, lng: 10 }],
+          newCollection: { name: 'Trip', parentId: null },
+        }),
+      ).rejects.toThrow();
+      expect(await storage.listCollections()).toEqual([]);
+      expect(await storage.listTracks()).toEqual([]);
+      expect(await storage.listPlaces()).toEqual([]);
+      expect(await storage.listOutbox()).toEqual([]);
+    });
   });
 
   describe('undo (restore a deleted record)', () => {

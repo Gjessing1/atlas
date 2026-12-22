@@ -1,23 +1,29 @@
 import {
   buildGpx,
-  buildKml,
-  buildKmlTree,
-  computeTrackDigest,
   computeTrackStats,
-  parseGpx,
   parseTrackDigest,
-  parseTrackFile,
-  type KmlFolder,
   type TrackData,
   type TrackDigest,
 } from '@atlas/gpx';
+import {
+  sanitizeFileName,
+  slicedTransfer,
+  type LibraryTransfer,
+  type TrackSummary,
+} from './libraryTransfer.js';
+import { TransferMonitor } from './transferMonitor.js';
 import { plannedRouteMetadata, type SavedRouteMetadata } from './libraryViews.js';
-import { inaturSegments, inaturTrackName, type InaturArea } from '@atlas/core';
+import {
+  abortError,
+  inaturSegments,
+  inaturTrackName,
+  isAbortError,
+  type InaturArea,
+} from '@atlas/core';
 import type {
   AtlasStorage,
   CollectionRecord,
   DeletedRecord,
-  ExportedData,
   ImportSummary,
   NewPlace,
   NewTrack,
@@ -27,8 +33,7 @@ import type {
   TrackPatch,
   TrackRecord,
 } from '@atlas/storage';
-import { parseExportedData, storageUnavailableReason } from '@atlas/storage';
-import { unzipSync, zipSync } from 'fflate';
+import { storageUnavailableReason } from '@atlas/storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   resolveCollectionDrop,
@@ -43,7 +48,7 @@ import {
  * `TFile` is whatever the platform's picker hands the importer (a DOM `File`
  * on web, a `{ name, uri }` from expo-document-picker on Android).
  */
-export interface UserDataPlatform<TFile> {
+export interface UserDataPlatform<TFile extends { name: string }> {
   openStorage: () => Promise<AtlasStorage>;
   /**
    * Optional: resolve once a storage that was `busy` may be free again — on
@@ -61,8 +66,15 @@ export interface UserDataPlatform<TFile> {
    * do not depend on a React cleanup running before the page is frozen.
    */
   subscribeStorageLifecycle?: (callbacks: { pause: () => void; resume: () => void }) => () => void;
-  /** Read a picked/dropped file into its name + raw bytes. */
-  readFile: (file: TFile) => Promise<{ name: string; bytes: Uint8Array }>;
+  /**
+   * Read a picked/dropped file: its bytes, or its text where the platform reads that natively.
+   * One larger than `maxBytes` must be refused before it is read into memory.
+   */
+  readFile: (file: TFile, maxBytes: number) => Promise<Uint8Array | string>;
+  /** Where parsing and packing run. Defaults to slices on the calling thread. */
+  transfer?: LibraryTransfer;
+  /** What one picked file may hold, by what the platform's memory can take. */
+  transferLimits?: TransferLimits;
   /** Deliver a single exported file (browser download / OS share sheet). */
   saveTextFile: (name: string, body: string, mime: string) => Promise<void>;
   /**
@@ -72,61 +84,33 @@ export interface UserDataPlatform<TFile> {
   saveZipFile?: (name: string, bytes: Uint8Array) => Promise<void>;
 }
 
-/** The file name `exportAll` writes the dump under, inside the export zip. */
-const EXPORT_JSON_NAME = 'atlas-export.json';
+export interface TransferLimits {
+  /** Largest file read. */
+  fileBytes: number;
+  /** Most an archive may expand to. */
+  expandedBytes: number;
+}
+
+const MB = 1024 * 1024;
+const DEFAULT_LIMITS: TransferLimits = { fileBytes: 256 * MB, expandedBytes: 511 * MB };
+
+/** Refuse a file over the limit, in words the import's error line can show. */
+export function assertFileSize(size: number, maxBytes: number): void {
+  if (size > maxBytes)
+    throw new Error(
+      `is ${Math.ceil(size / MB)} MB; the largest file that can be imported here is ${Math.floor(maxBytes / MB)} MB`,
+    );
+}
 
 /**
- * The whole library as one KMZ (a zip holding `doc.kml`), so the export is not
- * only restorable into Atlas but also portable to other mapping platforms with
- * the folder structure intact. Tracks whose stored GPX no longer parses are
- * skipped — a backup must never fail over one bad row.
+ * GPX text gathered before it is saved. Everything below this is one transaction, so cancelling
+ * leaves nothing behind; a pick of hundreds of activities is saved in groups of whole files,
+ * since a phone cannot hold them all.
  */
-function buildLibraryKmz(dump: ExportedData): Uint8Array {
-  const ids = new Set(dump.collections.map((c) => c.id));
-  const itemsIn = (collectionId: string | null): TrackData[] => {
-    const inFolder = <T extends { collectionId: string | null }>(record: T): boolean =>
-      collectionId === null
-        ? record.collectionId === null || !ids.has(record.collectionId)
-        : record.collectionId === collectionId;
+const SAVE_GROUP_CHARS = 32 * MB;
 
-    const items: TrackData[] = [];
-    const waypoints = dump.places.filter(inFolder).map((p) => ({
-      lat: p.lat,
-      lng: p.lng,
-      name: p.name,
-      address: p.address || undefined,
-      // A saved hunting stand's plan lives in its notes; a file that carried
-      // only the pin's name would strip the reason it exists.
-      notes: p.notes || undefined,
-      type: p.category || undefined,
-    }));
-    if (waypoints.length > 0) items.push({ segments: [], waypoints });
-    for (const track of dump.tracks.filter(inFolder)) {
-      try {
-        items.push({ ...parseGpx(track.gpx), name: track.name });
-      } catch (err) {
-        console.error('Skipping unparseable track in KMZ export', track.id, err);
-      }
-    }
-    return items;
-  };
-
-  const asFolder = (collection: CollectionRecord): KmlFolder => ({
-    name: collection.name,
-    items: itemsIn(collection.id),
-    children: dump.collections.filter((c) => c.parentId === collection.id).map(asFolder),
-  });
-
-  const kml = buildKmlTree({
-    name: 'Atlas',
-    items: itemsIn(null),
-    // Folders with a missing parent are roots, matching how the lists render.
-    children: dump.collections
-      .filter((c) => c.parentId === null || !ids.has(c.parentId))
-      .map(asFolder),
-  });
-  return zipSync({ 'doc.kml': new TextEncoder().encode(kml) });
-}
+/** Parsed tracks kept in memory. A long recording is tens of MB as points. */
+const TRACK_CACHE_SIZE = 8;
 
 export interface ImportResult {
   tracks: TrackRecord[];
@@ -138,6 +122,8 @@ export interface ImportResult {
    * appear in `tracks`/`places` — the UI reports it separately.
    */
   restored: ImportSummary | null;
+  /** The user stopped it. What the lists hold was already saved, and stays. */
+  cancelled: boolean;
 }
 
 /** Where regular GPX/KML/KMZ records should be filed after import. */
@@ -166,31 +152,12 @@ const addSummary = (a: ImportSummary | null, b: ImportSummary): ImportSummary =>
 export const importedCount = (s: ImportSummary): number =>
   s.collections.imported + s.places.imported + s.tracks.imported + s.settings.imported;
 
-/**
- * The export dump inside a picked file, or null when it is not a backup.
- * Accepts both shapes `exportAll` produces: the bare JSON dump, and the zip
- * (which also holds GPX/KMZ copies — those are for other apps to read, the JSON
- * is the authoritative one, so the other entries are deliberately ignored here).
- */
-function readBackupFile(name: string, bytes: Uint8Array): ReturnType<typeof parseExportedData> {
-  const lower = name.toLowerCase();
-  let json: string;
-  if (lower.endsWith('.zip')) {
-    const entry = unzipSync(bytes, { filter: (f) => f.name === EXPORT_JSON_NAME })[
-      EXPORT_JSON_NAME
-    ];
-    if (!entry) return null;
-    json = new TextDecoder().decode(entry);
-  } else if (lower.endsWith('.json')) {
-    json = new TextDecoder().decode(bytes);
-  } else {
-    return null;
-  }
-  try {
-    return parseExportedData(JSON.parse(json));
-  } catch {
-    return null;
-  }
+/** What to tell the user after they stopped an import. */
+export function cancelledImportMessage(result: ImportResult): string {
+  const kept = result.tracks.length + result.places.length;
+  if (kept === 0 && !result.restored) return 'Import cancelled. Nothing was saved.';
+  const what = kept > 0 ? `${kept} item(s)` : 'A backup';
+  return `Import cancelled. ${what} saved before that stayed in your library.`;
 }
 
 /**
@@ -254,7 +221,10 @@ export interface UserData<TFile> extends StorageAvailability {
     zone: CollectionDropZone,
   ) => Promise<void>;
 
+  /** One at a time, and never two of either: see `transfer` for its progress and Cancel. */
   importFiles: (files: TFile[], options?: ImportOptions) => Promise<ImportResult>;
+  /** The import or export under way (read it with `useTransferStatus`). */
+  transfer: TransferMonitor;
   /** Save generated geometry (for example a planned route) as a synced track. */
   saveTrack: (
     data: TrackData,
@@ -269,8 +239,10 @@ export interface UserData<TFile> extends StorageAvailability {
   savePermitArea: (area: InaturArea, collectionId?: string | null) => Promise<TrackRecord | null>;
   updateTrack: (id: string, patch: TrackPatch) => Promise<void>;
   deleteTrack: (id: string) => Promise<void>;
-  /** Parsed geometry for a track (cached in memory). */
+  /** Parsed geometry for a track (the last few are kept in memory). */
   getTrackData: (id: string) => Promise<TrackData | null>;
+  /** What the library keeps about a GPX, for a caller saving one itself (Garmin). */
+  summarizeGpx: (gpx: string) => Promise<TrackSummary>;
   /**
    * Each track's start and thumbnail line, by id, for the ones computed so far — what library
    * rows draw and the Nearby sort ranks by. A track with no entry is still to be computed or
@@ -333,8 +305,7 @@ function readTrackDigests(stored: ReadonlyMap<string, unknown>): Map<string, Tra
   return digests;
 }
 
-export const sanitizeFileName = (name: string): string =>
-  name.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') || 'unnamed';
+export { sanitizeFileName };
 
 /**
  * The one permit-area persistence shape used by both apps: interoperable GPX
@@ -381,7 +352,9 @@ let storageCloseChain: Promise<unknown> = Promise.resolve();
  * Local data is authoritative — the server only syncs (ARCHITECTURE.md
  * rule 3).
  */
-export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<TFile> {
+export function useUserData<TFile extends { name: string }>(
+  platform: UserDataPlatform<TFile>,
+): UserData<TFile> {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState<string | null>(null);
   const [errorReason, setErrorReason] = useState<StorageUnavailableReason | null>(null);
@@ -399,7 +372,23 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
   const [tracks, setTracks] = useState<TrackRecord[]>([]);
   const [storage, setStorage] = useState<AtlasStorage | null>(null);
   const storageRef = useRef<AtlasStorage | null>(null);
-  const trackDataCache = useRef(new Map<string, TrackData>());
+  const tracksRef = useRef(tracks);
+  tracksRef.current = tracks;
+  const transfer = platform.transfer ?? slicedTransfer;
+  const [monitor] = useState(() => new TransferMonitor());
+  // Newest last. The promise is what is kept, so a second request joins a parse under way.
+  const trackDataCache = useRef(
+    new Map<string, { version: number | undefined; data: Promise<TrackData | null> }>(),
+  );
+  const rememberTrack = useCallback(
+    (id: string, version: number | undefined, data: Promise<TrackData | null>) => {
+      const cache = trackDataCache.current;
+      cache.delete(id);
+      cache.set(id, { version, data });
+      while (cache.size > TRACK_CACHE_SIZE) cache.delete(cache.keys().next().value!);
+    },
+    [],
+  );
   const [trackDigests, setTrackDigests] = useState<ReadonlyMap<string, TrackDigest>>(
     () => new Map(),
   );
@@ -559,6 +548,7 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
     return () => {
       cancelled = true;
       waiting.abort();
+      monitor.cancel();
       removeLifecycle();
       storageRef.current = null;
       // Close whatever this effect opened — even when the open resolves after
@@ -571,7 +561,7 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
         )
         .catch(() => undefined);
     };
-  }, [platform, attempt]);
+  }, [platform, attempt, monitor]);
 
   const refreshPlaces = useCallback(async () => {
     if (storageRef.current) setPlaces(await storageRef.current.listPlaces());
@@ -584,61 +574,57 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
     setTrackDigests(readTrackDigests(d));
   }, []);
 
-  const fillTrackDigests = useCallback((ids: readonly string[]) => {
-    const generation = ++fillGeneration.current;
-    const live = () => fillGeneration.current === generation;
-    void (async () => {
-      const s = storageRef.current;
-      if (!s || ids.length === 0) return;
-      try {
-        const missing = new Map(
-          (await s.listTracksWithoutDigest()).map((row) => [row.id, row.updatedAt]),
-        );
-        const computed = new Map<string, TrackDigest>();
-        const flush = () => {
-          if (computed.size === 0) return;
-          const batch = new Map(computed);
-          computed.clear();
-          setTrackDigests((current) => new Map([...current, ...batch]));
-        };
-        let lastFlush = Date.now();
-        for (const id of ids) {
-          if (!live()) break;
-          const updatedAt = missing.get(id);
-          if (updatedAt === undefined) continue;
-          // Parsed straight from storage rather than through getTrackData: filling a library
-          // of activities must not leave every one of them parsed in memory.
-          let data = trackDataCache.current.get(id) ?? null;
-          if (!data) {
+  const fillTrackDigests = useCallback(
+    (ids: readonly string[]) => {
+      const generation = ++fillGeneration.current;
+      const live = () => fillGeneration.current === generation;
+      void (async () => {
+        const s = storageRef.current;
+        if (!s || ids.length === 0) return;
+        try {
+          const missing = new Map(
+            (await s.listTracksWithoutDigest()).map((row) => [row.id, row.contentVersion]),
+          );
+          const computed = new Map<string, TrackDigest>();
+          const flush = () => {
+            if (computed.size === 0) return;
+            const batch = new Map(computed);
+            computed.clear();
+            setTrackDigests((current) => new Map([...current, ...batch]));
+          };
+          let lastFlush = Date.now();
+          for (const id of ids) {
+            if (!live()) break;
+            const version = missing.get(id);
+            if (version === undefined) continue;
             const gpx = await s.getTrackGpx(id);
             if (gpx === null) continue;
-            try {
-              data = parseGpx(gpx);
-            } catch {
-              data = null;
+            const digest = await transfer.run({ kind: 'track-summary', gpx }).then(
+              (summary) => summary.digest,
+              () => null,
+            );
+            if ((await s.setTrackDigest(id, version, digest)) && digest) computed.set(id, digest);
+            // A batch per ~quarter second: rows fill in visibly without a render per track.
+            if (Date.now() - lastFlush > 250) {
+              flush();
+              lastFlush = Date.now();
             }
+            await new Promise((resolve) => setTimeout(resolve, 0));
           }
-          const digest = data ? computeTrackDigest(data) : null;
-          if ((await s.setTrackDigest(id, updatedAt, digest)) && digest) computed.set(id, digest);
-          // A batch per ~quarter second: rows fill in visibly without a render per track.
-          if (Date.now() - lastFlush > 250) {
-            flush();
-            lastFlush = Date.now();
-          }
-          await new Promise((resolve) => setTimeout(resolve, 0));
+          // Flushed even when superseded: what was computed is cached already, and the newer
+          // fill skips it as done, so only this pass can put it in state.
+          flush();
+        } catch (err) {
+          // A cache that failed to fill only costs thumbnails; the list itself is unaffected.
+          console.error('Filling track digests failed', err);
         }
-        // Flushed even when superseded: what was computed is cached already, and the newer
-        // fill skips it as done, so only this pass can put it in state.
-        flush();
-      } catch (err) {
-        // A cache that failed to fill only costs thumbnails; the list itself is unaffected.
-        console.error('Filling track digests failed', err);
-      }
-    })();
-    return () => {
-      if (live()) fillGeneration.current++;
-    };
-  }, []);
+      })();
+      return () => {
+        if (live()) fillGeneration.current++;
+      };
+    },
+    [transfer],
+  );
   const refreshCollections = useCallback(async () => {
     if (storageRef.current) setCollections(await storageRef.current.listCollections());
   }, []);
@@ -749,90 +735,107 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
   const importFiles = useCallback(
     async (files: TFile[], options: ImportOptions = {}): Promise<ImportResult> => {
       const s = storageRef.current;
-      const result: ImportResult = { tracks: [], places: [], errors: [], restored: null };
+      const result: ImportResult = {
+        tracks: [],
+        places: [],
+        errors: [],
+        restored: null,
+        cancelled: false,
+      };
       if (!s) return result;
+      const signal = monitor.begin('import', 'Reading files');
+      if (!signal) {
+        result.errors.push('Another import or export is still running');
+        return result;
+      }
+      const limits = platform.transferLimits ?? DEFAULT_LIMITS;
 
-      // Create a requested destination only after finding an importable regular
-      // file. Backups restore their own hierarchy and must never be rewritten
-      // into this target (or leave an empty folder behind).
-      let targetCollectionId: string | null | undefined = options.newCollection
-        ? undefined
-        : (options.collectionId ?? null);
-      const resolveTargetCollection = async (): Promise<string | null> => {
-        if (targetCollectionId !== undefined) return targetCollectionId;
-        const name = options.newCollection?.name.trim();
-        if (!name) {
-          targetCollectionId = null;
-          return targetCollectionId;
+      // A requested folder is created with the first records filed in it. Backups restore
+      // their own hierarchy and are never rewritten into it.
+      const folderName = options.newCollection?.name.trim();
+      let newCollection = folderName
+        ? { name: folderName, parentId: options.newCollection?.parentId ?? null }
+        : undefined;
+      let collectionId = options.newCollection ? null : (options.collectionId ?? null);
+
+      const emptyGroup = () => ({
+        names: [] as string[],
+        tracks: [] as NewTrack[],
+        places: [] as NewPlace[],
+        chars: 0,
+      });
+      let group = emptyGroup();
+      const saveGroup = async (): Promise<void> => {
+        const { names, tracks: newTracks, places: newPlaces } = group;
+        group = emptyGroup();
+        if (names.length === 0) return;
+        if (signal.aborted) throw abortError();
+        monitor.update({ label: 'Saving', cancellable: false });
+        try {
+          const saved = await s.importRecords({
+            tracks: newTracks.map((track) => ({ ...track, collectionId })),
+            places: newPlaces.map((place) => ({ ...place, collectionId })),
+            newCollection,
+          });
+          if (saved.collection) {
+            collectionId = saved.collection.id;
+            newCollection = undefined;
+          }
+          result.tracks = result.tracks.concat(saved.tracks);
+          result.places = result.places.concat(saved.places);
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : String(err);
+          for (const name of names) result.errors.push(`${name}: could not be saved — ${reason}`);
         }
-        const collection = await s.createCollection(name, options.newCollection?.parentId ?? null);
-        targetCollectionId = collection.id;
-        return targetCollectionId;
+        monitor.update({ cancellable: true });
       };
 
-      for (const file of files) {
-        let name = '(unreadable file)';
-        try {
-          const read = await platform.readFile(file);
-          name = read.name;
-          const lower = read.name.toLowerCase();
-          // A .json/.zip pick is a full backup, never a track file — checked
-          // first so a restore is never mistaken for a failed GPX parse.
-          if (lower.endsWith('.json') || lower.endsWith('.zip')) {
-            const dump = readBackupFile(read.name, read.bytes);
-            if (!dump) {
-              result.errors.push(`${read.name}: not an Atlas backup file`);
+      try {
+        for (const [index, file] of files.entries()) {
+          const { name } = file;
+          const progress = (fraction: number) =>
+            monitor.update({
+              label: files.length > 1 ? `${index + 1} of ${files.length} · ${name}` : name,
+              fraction: (index + fraction) / files.length,
+            });
+          try {
+            progress(0);
+            const content = await platform.readFile(file, limits.fileBytes);
+            const contents = await transfer.run(
+              { kind: 'read-file', name, content, expandedBytes: limits.expandedBytes },
+              { signal, onProgress: progress },
+            );
+            if (contents.kind === 'backup') {
+              if (signal.aborted) throw abortError();
+              monitor.update({ label: 'Restoring backup', cancellable: false });
+              result.restored = addSummary(result.restored, await s.importAll(contents.dump));
+              monitor.update({ cancellable: true });
               continue;
             }
-            result.restored = addSummary(result.restored, await s.importAll(dump));
-            continue;
-          }
-          const data = parseTrackFile(read.name, read.bytes);
-          if (data.segments.length > 0) {
-            // Preserve original GPX byte-for-byte (extensions and all — rule 5:
-            // never trap user data); KML/KMZ are converted to canonical GPX.
-            const gpx = read.name.toLowerCase().endsWith('.gpx')
-              ? new TextDecoder().decode(read.bytes)
-              : buildGpx(data);
-            const stats = computeTrackStats(data) as unknown as Record<string, number>;
-            const track = await s.createTrack({
-              name: data.name ?? read.name,
-              gpx,
-              stats,
-              collectionId: await resolveTargetCollection(),
-            });
-            trackDataCache.current.set(track.id, data);
-            result.tracks.push(track);
-          }
-          if (data.waypoints.length > 0) {
-            // A Garmin Explore export can hold tracks and saved locations in
-            // one GPX. Keep each waypoint as a browsable place even then.
-            for (const w of data.waypoints) {
-              result.places.push(
-                await s.createPlace({
-                  name: w.name ?? `${w.lat.toFixed(5)}, ${w.lng.toFixed(5)}`,
-                  lat: w.lat,
-                  lng: w.lng,
-                  address: w.address,
-                  category: w.type,
-                  notes: w.notes,
-                  collectionId: await resolveTargetCollection(),
-                }),
-              );
+            group.names.push(name);
+            if (contents.track) {
+              group.tracks.push(contents.track);
+              group.chars += contents.track.gpx.length;
             }
+            group.places = group.places.concat(contents.places);
+          } catch (err) {
+            if (isAbortError(err)) throw err;
+            result.errors.push(`${name}: ${err instanceof Error ? err.message : String(err)}`);
           }
-          if (data.segments.length === 0 && data.waypoints.length === 0) {
-            result.errors.push(`${read.name}: no tracks or waypoints found`);
-          }
-        } catch (err) {
-          result.errors.push(`${name}: ${err instanceof Error ? err.message : String(err)}`);
+          if (group.chars >= SAVE_GROUP_CHARS) await saveGroup();
         }
+        await saveGroup();
+      } catch (err) {
+        if (!isAbortError(err)) throw err;
+        result.cancelled = true;
+      } finally {
+        monitor.end();
       }
       // A restore also brings folders (and settings) in, so refresh all three.
-      await Promise.all([refreshTracks(), refreshPlaces(), refreshCollections()]);
+      await refreshAll();
       return result;
     },
-    [platform, refreshTracks, refreshPlaces, refreshCollections],
+    [platform, transfer, monitor, refreshAll],
   );
 
   const saveTrack = useCallback(
@@ -857,7 +860,7 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
           tags: routeMetadata.tags,
           collectionId,
         });
-        trackDataCache.current.set(track.id, data);
+        rememberTrack(track.id, track.contentVersion, Promise.resolve(data));
         await refreshTracks();
         return track;
       } catch (err) {
@@ -865,7 +868,7 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
         return null;
       }
     },
-    [refreshTracks, reportWriteFailure],
+    [refreshTracks, rememberTrack, reportWriteFailure],
   );
 
   const savePermitArea = useCallback(
@@ -875,7 +878,7 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
       try {
         const { data, input } = permitTrackInput(area, collectionId);
         const track = await s.createTrack(input);
-        trackDataCache.current.set(track.id, data);
+        rememberTrack(track.id, track.contentVersion, Promise.resolve(data));
         await refreshTracks();
         return track;
       } catch (err) {
@@ -883,7 +886,7 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
         return null;
       }
     },
-    [refreshTracks, reportWriteFailure],
+    [refreshTracks, rememberTrack, reportWriteFailure],
   );
 
   const updateTrack = useCallback(
@@ -914,20 +917,36 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
     [refreshTracks, reportWriteFailure, offerUndo],
   );
 
-  const getTrackData = useCallback(async (id: string): Promise<TrackData | null> => {
-    const cached = trackDataCache.current.get(id);
-    if (cached) return cached;
-    const gpx = await storageRef.current?.getTrackGpx(id);
-    if (!gpx) return null;
-    try {
-      const data = parseGpx(gpx);
-      trackDataCache.current.set(id, data);
+  const getTrackData = useCallback(
+    (id: string): Promise<TrackData | null> => {
+      const version = tracksRef.current.find((track) => track.id === id)?.contentVersion;
+      const cached = trackDataCache.current.get(id);
+      if (cached && (version === undefined || cached.version === version)) {
+        rememberTrack(id, cached.version, cached.data);
+        return cached.data;
+      }
+      const data = (async () => {
+        const gpx = await storageRef.current?.getTrackGpx(id);
+        return gpx ? transfer.run({ kind: 'track-data', gpx }) : null;
+      })().catch((err: unknown) => {
+        console.error('Failed to parse stored track', id, err);
+        return null;
+      });
+      rememberTrack(id, version, data);
+      // A read that found nothing (storage was closing, say) is tried again next time.
+      void data.then((found) => {
+        if (!found && trackDataCache.current.get(id)?.data === data)
+          trackDataCache.current.delete(id);
+      });
       return data;
-    } catch (err) {
-      console.error('Failed to parse stored track', id, err);
-      return null;
-    }
-  }, []);
+    },
+    [transfer, rememberTrack],
+  );
+
+  const summarizeGpx = useCallback(
+    (gpx: string) => transfer.run({ kind: 'track-summary', gpx }),
+    [transfer],
+  );
 
   const exportTrack = useCallback(
     async (id: string, format: 'gpx' | 'kml') => {
@@ -936,12 +955,12 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
       const track = (await s.listTracks()).find((t) => t.id === id);
       const gpx = await s.getTrackGpx(id);
       if (!track || !gpx) return;
-      const body = format === 'gpx' ? gpx : buildKml(parseGpx(gpx));
+      const body = format === 'gpx' ? gpx : await transfer.run({ kind: 'track-kml', gpx });
       const mime =
         format === 'gpx' ? 'application/gpx+xml' : 'application/vnd.google-earth.kml+xml';
       await platform.saveTextFile(`${sanitizeFileName(track.name)}.${format}`, body, mime);
     },
-    [platform],
+    [platform, transfer],
   );
 
   const createCollection = useCallback(
@@ -1088,44 +1107,25 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
   const exportAll = useCallback(async () => {
     const s = storageRef.current;
     if (!s) return;
-    const dump = await s.exportAll();
-    const date = new Date().toISOString().slice(0, 10);
-    const json = JSON.stringify(dump, null, 2);
-    if (!platform.saveZipFile) {
-      await platform.saveTextFile(`atlas-export-${date}.json`, json, 'application/json');
-      return;
+    const signal = monitor.begin('export', 'Preparing backup');
+    if (!signal) return;
+    const control = { signal, onProgress: (fraction: number) => monitor.update({ fraction }) };
+    try {
+      const dump = await s.exportAll();
+      const name = `atlas-export-${new Date().toISOString().slice(0, 10)}`;
+      if (platform.saveZipFile) {
+        const zip = await transfer.run({ kind: 'backup-zip', dump }, control);
+        await platform.saveZipFile(`${name}.zip`, zip);
+      } else {
+        const json = await transfer.run({ kind: 'backup-json', dump }, control);
+        await platform.saveTextFile(`${name}.json`, json, 'application/json');
+      }
+    } catch (err) {
+      if (!isAbortError(err)) reportWriteFailure('Exporting', err);
+    } finally {
+      monitor.end();
     }
-    const encoder = new TextEncoder();
-    const files: Record<string, Uint8Array> = {
-      [EXPORT_JSON_NAME]: encoder.encode(json),
-      // Interop copy: the same library as KMZ, for other mapping platforms.
-      'atlas-export.kmz': buildLibraryKmz(dump),
-    };
-    if (dump.places.length > 0) {
-      files['places.gpx'] = encoder.encode(
-        buildGpx({
-          name: 'Atlas places',
-          segments: [],
-          waypoints: dump.places.map((p) => ({
-            lat: p.lat,
-            lng: p.lng,
-            name: p.name,
-            address: p.address || undefined,
-            notes: p.notes || undefined,
-            type: p.category || undefined,
-          })),
-        }),
-      );
-    }
-    const used = new Set<string>();
-    for (const track of dump.tracks) {
-      let base = sanitizeFileName(track.name);
-      if (used.has(base)) base = `${base}-${track.id.slice(0, 8)}`;
-      used.add(base);
-      files[`tracks/${base}.gpx`] = encoder.encode(track.gpx);
-    }
-    await platform.saveZipFile(`atlas-export-${date}.zip`, zipSync(files));
-  }, [platform]);
+  }, [platform, transfer, monitor, reportWriteFailure]);
 
   const getSetting = useCallback(
     (key: string) => storageRef.current?.getSetting(key) ?? Promise.resolve(null),
@@ -1172,11 +1172,13 @@ export function useUserData<TFile>(platform: UserDataPlatform<TFile>): UserData<
     reorderCollections,
     arrangeCollectionItem,
     importFiles,
+    transfer: monitor,
     saveTrack,
     savePermitArea,
     updateTrack,
     deleteTrack,
     getTrackData,
+    summarizeGpx,
     trackDigests,
     fillTrackDigests,
     exportTrack,

@@ -133,7 +133,7 @@ export {
   type HuntConditionsInput,
   type HuntConditionsProfile,
 } from './conditions.js';
-export { describeSunDay, symbolEmoji, windArrow } from './display.js';
+export { sunDayFacts, symbolEmoji, windArrow, type SunDayFacts } from './display.js';
 export { roePhenologyAt, type RoePhenology, type RoePhenologyPhase } from './phenology.js';
 export {
   forecastTable,

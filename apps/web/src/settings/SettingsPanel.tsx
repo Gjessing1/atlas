@@ -16,7 +16,10 @@ import {
   type ThemeModeController,
   type TransitPreferencesController,
   type VehicleProfileController,
+  type TransferMonitor,
+  useTransferActive,
 } from '@atlas/app-hooks';
+import { TransferProgress } from '../TransferProgress.js';
 import {
   layersForProfile,
   mapProfile,
@@ -74,6 +77,8 @@ interface SettingsPanelProps {
   onPickProfile: (id: string) => void;
   /** Export everything (rule 5) — also offered on the Collections header. */
   onExportAll: () => void;
+  /** The running import or export, shown beside the export button. */
+  transfer: TransferMonitor;
   /** Open Collections at a saved item — a Garmin course just copied into Atlas. */
   onClose: () => void;
 }
@@ -786,8 +791,10 @@ export function SettingsPanel({
   activeProfileId,
   onPickProfile,
   onExportAll,
+  transfer,
   onClose,
 }: SettingsPanelProps) {
+  const transferring = useTransferActive(transfer);
   const [tab, setTab] = useState<SettingsSectionId>(section ?? 'appearance');
   // Do not wake every upstream status row until the user opens System.
   const status = useStatus('', tab === 'system');
@@ -1106,9 +1113,14 @@ export function SettingsPanel({
                 <p className="settings-note">
                   Export everything — places, folders, tracks and settings — as a file.
                 </p>
-                <button type="button" onClick={onExportAll} disabled={storage.status !== 'ready'}>
+                <button
+                  type="button"
+                  onClick={onExportAll}
+                  disabled={transferring || storage.status !== 'ready'}
+                >
                   Export all data
                 </button>
+                <TransferProgress transfer={transfer} />
               </section>
             </>
           )}

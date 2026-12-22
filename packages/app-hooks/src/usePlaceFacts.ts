@@ -15,7 +15,7 @@
  * at sea off Denmark) is deliberately not the same state as "the lookup broke".
  */
 
-import { describeSunDay, sunDay } from '@atlas/conditions';
+import { sunDay, sunDayFacts, type SunDayFacts } from '@atlas/conditions';
 import type { ElevationResponse, LatLng } from '@atlas/core';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -25,10 +25,17 @@ export interface ElevationState {
   elevationM: number | null;
 }
 
+/** The height as every card words it: "no data here" is not "the lookup broke". */
+export function elevationText({ status, elevationM }: ElevationState): string {
+  if (status === 'error') return 'unavailable';
+  if (status !== 'ready') return '…';
+  return elevationM === null ? 'no data here' : `${Math.round(elevationM)} m`;
+}
+
 export interface PlaceFacts {
   elevation: ElevationState;
-  /** One line about the day's light, or '' when there is nothing to say. */
-  light: string;
+  /** The day's light, or null when there is nothing to say. */
+  light: SunDayFacts | null;
 }
 
 const IDLE: ElevationState = { status: 'idle', elevationM: null };
@@ -76,14 +83,14 @@ export function useElevation(origin: string, target: LatLng | null): ElevationSt
 
 /**
  * Both facts for one point. `at` may be null (no card open), which parks the
- * elevation lookup at `idle` and leaves the light line empty.
+ * elevation lookup at `idle` and leaves the light out.
  */
 export function usePlaceFacts(origin: string, at: LatLng | null): PlaceFacts {
   const elevation = useElevation(origin, at);
   // Recomputed per position, and per day only in the sense that a card is
   // short-lived — a card left open past midnight is not a case worth a timer.
   const light = useMemo(
-    () => (at ? describeSunDay(sunDay(new Date(), at.lat, at.lng)) : ''),
+    () => (at ? sunDayFacts(sunDay(new Date(), at.lat, at.lng)) : null),
     [at?.lat, at?.lng],
   );
   return { elevation, light };

@@ -1633,7 +1633,9 @@ function AppInner() {
   const importInatur = useCallback(
     async (input: string, options?: ImportOptions) => {
       const track = await savePermit(input, options);
-      return track ? { tracks: [track], places: [], errors: [], restored: null } : null;
+      return track
+        ? { tracks: [track], places: [], errors: [], restored: null, cancelled: false }
+        : null;
     },
     [savePermit],
   );

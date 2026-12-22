@@ -35,7 +35,10 @@ import {
   type LibraryTrackVerb,
   tagQuery,
   useCollectionTree,
+  cancelledImportMessage,
+  useTransferActive,
 } from '@atlas/app-hooks';
+import { TransferProgress } from './TransferProgress.js';
 import {
   folderHasPinLabels,
   tagHasPinLabels,
@@ -261,7 +264,8 @@ export function Sidebar({
 }: SidebarProps) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [importErrors, setImportErrors] = useState<string[]>([]);
-  const [importing, setImporting] = useState(false);
+  // A running export blocks an import too: one transfer at a time.
+  const importing = useTransferActive(data.transfer);
   const [importOpen, setImportOpen] = useState(false);
   const [importTarget, setImportTarget] = useState('root');
   const [importFolderName, setImportFolderName] = useState('');
@@ -582,14 +586,14 @@ export function Sidebar({
 
   const onImportFiles = async (files: FileList | null, options = importOptions()) => {
     if (!files || files.length === 0) return;
-    setImporting(true);
     try {
       const result = await data.importFiles([...files], options);
-      setImportErrors(result.errors);
+      setImportErrors(
+        result.cancelled ? [cancelledImportMessage(result), ...result.errors] : result.errors,
+      );
       setRestored(result.restored);
       onImported(result);
     } finally {
-      setImporting(false);
       setImportOpen(false);
       setImportFolderName('');
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -1276,7 +1280,7 @@ export function Sidebar({
               title="Import GPX/KML/KMZ into a folder, or restore an Atlas backup (.json/.zip)"
               aria-expanded={importOpen}
             >
-              {importing ? 'Importing…' : 'Import'}
+              Import
             </button>
             <button
               type="button"
@@ -1293,7 +1297,7 @@ export function Sidebar({
             <button
               type="button"
               onClick={() => void data.exportAll()}
-              disabled={data.status !== 'ready'}
+              disabled={importing || data.status !== 'ready'}
             >
               Export all
             </button>
@@ -1608,6 +1612,7 @@ export function Sidebar({
           </small>
         </div>
       )}
+      <TransferProgress transfer={data.transfer} />
       {restored && (
         <div className="sidebar-notice">
           <p>{describeRestore(restored)}</p>

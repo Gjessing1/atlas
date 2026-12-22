@@ -238,20 +238,6 @@ export function StarIcon(props: IconProps) {
   );
 }
 
-export function RouteIcon(props: IconProps) {
-  return (
-    <IconFrame {...props}>
-      <path
-        d="M4 6h13m0 0-3-3m3 3-3 3M20 18H7m0 0 3-3m-3 3 3 3"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </IconFrame>
-  );
-}
-
 export function SunIcon(props: IconProps) {
   return (
     <IconFrame {...props}>
@@ -635,21 +621,6 @@ export function ShareIcon(props: IconProps) {
         strokeWidth="1.7"
         strokeLinecap="round"
       />
-    </IconFrame>
-  );
-}
-
-/** Camera outline for photo discovery actions. */
-export function CameraIcon(props: IconProps) {
-  return (
-    <IconFrame {...props}>
-      <path
-        d="M4 8.5h3l1.3-2h7.4l1.3 2h3v10H4z"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinejoin="round"
-      />
-      <circle cx="12" cy="13.5" r="3.1" stroke="currentColor" strokeWidth="1.7" />
     </IconFrame>
   );
 }

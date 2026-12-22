@@ -41,7 +41,8 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
   the link closes the plan, or offers the address as a stop.
 
 - Web: a theme chosen just before a reload is sometimes lost (about 1 in 3 runs of `core.spec.ts`'s
-  dark mode test, on v0.297.0 too). Find whether the write or the read at startup is the one that
+  dark mode test, on v0.297.0 too). The direction-arrow choice is lost the same way: 3 runs in 12 on
+  both v0.300.0 and v0.301.0, despite a 250 ms wait. Find whether the write or the read at startup is the one that
   loses, and make the setting survive an immediate reload.
 - Web: the planner blinks away on the first route of a session. The elevation profile is lazy-loaded
   inside the same `Suspense` in `App.tsx`, so React hides every sibling until it arrives (and focus
@@ -57,57 +58,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 - Submarine landslides: NGU MarinGeofarerWMS publishes an *Undersjøiske skred* group (slides and
   slide scarps on and under the seabed, Ov/Reg/Det scale bands) that no catalog row draws — a
   Curiosities row of its own, found by the 2026-11 register audit (DATA-SOURCES.md).
-
----
-
-## Fish & Hunt — shore and freshwater field checks (N6)
-
-*Ships as:* field validation first. The coastal pilot covers a few Outer Oslofjord shores.
-
-- [ ] **Walk the coastal pilot sites.** Check the casting positions and actual approaches at
-      Tollstranda, Åsgårdstrand and Klokkertangen. Compare current speed and direction at
-      Larkollsundet with local observations before using currents in ranking.
-- [ ] **Field-check the lake and river shortlists near Oslo and Asker.** Use Semsvannet
-      (digital contours) and Dikemark's Verkensvannet (shore model, scanned survey only) as
-      the lake comparison. Choose a locally fishable river reach and compare the mapped
-      picks with fishable banks and actual walk-ins.
-- [ ] **Field-check beaver dam habitat.** Walk a few top-ranked reaches near Halden or
-      Lillestrøm and note dams, gnawed trees, and wood the map missed. Bank dens on larger
-      rivers stay unmodelled until dam habitat has been checked.
-
----
-
-## Fish & Hunt — ground-level stand visibility (N5)
-
-*Ships as:* field validation first. Any model correction can ship with a potential-model release.
-
-- [ ] Check the model at eye level through forest edges and narrow gaps, including low vegetation
-      and trunks beneath canopy. Record false-open and false-closed observations separately.
-      The aerial footprint comparison is recorded in [FISH-HUNT-ENGINE.md](./FISH-HUNT-ENGINE.md).
-
----
-
-## B13. Large imports off the UI thread (DR5)
-
-*Why together:* one seam, its checklist is the batch. *Ships as:* OTA, or native if Android
-gets a native background path.
-
-- [ ] **DR5 — Move large library transfers behind a bounded asynchronous background seam.** Move
-      GPX/KML/KMZ parsing, statistics, backup recognition, archive expansion/construction, and
-      compression out of React orchestration and off the UI/JS thread where the platform permits.
-      Keep file picking/saving platform-specific and return domain import operations to storage.
-      Make Android's track cache persist across track-array changes and invalidate by content
-      version.
-
-      - [ ] Add realistic large and high-expansion-ratio fixtures before choosing limits.
-      - [ ] Bound input bytes, expanded archive bytes, entry count, and per-entry size.
-      - [ ] Report progress and support cancellation without leaving partial records or empty
-            destination folders.
-      - [ ] Keep web interaction responsive during the large-file fixture; give Android an
-            equivalent background/native path or a measured cooperative fallback.
-      - [ ] Simplify display geometry where profiling shows it is needed.
-      - [ ] Remove synchronous zip primitives and file-format parsing from `useUserData`.
-      - [ ] Change coarse full-list refreshes only where profiling proves they are material.
 
 ---
 
@@ -166,7 +116,7 @@ Scotland pack. *Ships as:* host (+ CI workflow change).
 
 ## B15. Marine — shoreline fishing (N6)
 
-*Why together:* extend the Outer Oslofjord pilot to the coast after its field checks.
+*Why together:* extend the Outer Oslofjord pilot to the rest of the coast.
 *Ships as:* backend + OTA + offline packs.
 
 - [ ] **Add shoreline fishing as a fourth potential surface.** Fish & Hunt must distinguish

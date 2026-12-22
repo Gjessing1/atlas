@@ -3,6 +3,7 @@
  * Mercator scaling, and the GeoJSON shapes the map scenes feed to their
  * sources.
  */
+import { drainSteps, type Steps } from './steps.js';
 
 /** WGS84 coordinate. */
 export interface LatLng {
@@ -306,36 +307,84 @@ export function distanceToLineM(p: LatLng, line: readonly LatLng[]): number {
   return best;
 }
 
+/** Vertices one Douglas–Peucker pass looks at; a longer line is simplified a block at a time. */
+const SIMPLIFY_BLOCK = 1024;
+
 /**
  * Douglas–Peucker, for *drawn* copies of a line only — vertices that are ink,
  * not evidence. The traffic corridor table drops from 32 877 to 5 200 vertices
  * at 10 m, and a 1 Hz running track loses most of its points at a few metres;
  * anything that measures along the line (matching, stats, profiles) keeps the
  * full geometry.
+ *
+ * A long line is cut into blocks whose end vertices always stay. The algorithm is quadratic on
+ * a winding line: 100 000 recorded points at 3 m took 7.5 s whole. The result is within the same
+ * tolerance, at a cost of at most one extra vertex per block.
  */
-export function simplifyLine(points: readonly LatLng[], toleranceM: number): LatLng[] {
-  if (points.length < 3) return [...points];
-  const keep = new Uint8Array(points.length);
+export function* simplifyLineSteps<T extends LatLng>(
+  points: readonly T[],
+  toleranceM: number,
+): Steps<T[]> {
+  const count = points.length;
+  if (count < 3) return [...points];
+  const lat = new Float64Array(count);
+  const lng = new Float64Array(count);
+  const cos = new Float64Array(count);
+  for (let i = 0; i < count; i++) {
+    const p = points[i]!;
+    lat[i] = p.lat;
+    lng[i] = p.lng;
+    cos[i] = Math.cos((p.lat * Math.PI) / 180);
+    if (i % 8192 === 8191) yield 0;
+  }
+  // Compared squared and in degrees, so the inner loop has no square root.
+  const limit = (toleranceM / 111_320) ** 2;
+  const keep = new Uint8Array(count);
   keep[0] = 1;
-  keep[points.length - 1] = 1;
-  // Iterative rather than recursive: a 603-vertex corridor is fine either way,
-  // but the stack depth of this algorithm is data-dependent by nature.
-  const spans: Array<[number, number]> = [[0, points.length - 1]];
-  while (spans.length > 0) {
-    const [lo, hi] = spans.pop()!;
-    let farthest = -1;
-    let worst = toleranceM;
-    for (let i = lo + 1; i < hi; i++) {
-      const distance = perpendicularM(points[i]!, points[lo]!, points[hi]!);
-      if (distance > worst) {
-        worst = distance;
-        farthest = i;
+  // Iterative rather than recursive: the stack depth is data-dependent by nature.
+  const spans: number[] = [];
+  for (let start = 0; start < count - 1; start += SIMPLIFY_BLOCK) {
+    // A short tail joins the last block instead of pinning a vertex of its own.
+    const rest = count - 1 - start;
+    const end = rest < SIMPLIFY_BLOCK * 2 ? count - 1 : start + SIMPLIFY_BLOCK;
+    keep[end] = 1;
+    spans.push(start, end);
+    while (spans.length > 0) {
+      const hi = spans.pop()!;
+      const lo = spans.pop()!;
+      const loLat = lat[lo]!;
+      const loLng = lng[lo]!;
+      const dy = lat[hi]! - loLat;
+      const dLng = lng[hi]! - loLng;
+      let farthest = -1;
+      let worst = limit;
+      for (let i = lo + 1; i < hi; i++) {
+        const cosLat = cos[i]!;
+        const ax = (loLng - lng[i]!) * cosLat;
+        const ay = loLat - lat[i]!;
+        const dx = dLng * cosLat;
+        const denom = dx * dx + dy * dy;
+        const along = denom === 0 ? 0 : -(ax * dx + ay * dy) / denom;
+        const t = along < 0 ? 0 : along > 1 ? 1 : along;
+        const x = ax + t * dx;
+        const y = ay + t * dy;
+        const distance = x * x + y * y;
+        if (distance > worst) {
+          worst = distance;
+          farthest = i;
+        }
+      }
+      if (farthest > 0) {
+        keep[farthest] = 1;
+        spans.push(lo, farthest, farthest, hi);
       }
     }
-    if (farthest > 0) {
-      keep[farthest] = 1;
-      spans.push([lo, farthest], [farthest, hi]);
-    }
+    if (end === count - 1) break;
+    yield end / count;
   }
   return points.filter((_, index) => keep[index] === 1);
+}
+
+export function simplifyLine<T extends LatLng>(points: readonly T[], toleranceM: number): T[] {
+  return drainSteps(simplifyLineSteps(points, toleranceM));
 }

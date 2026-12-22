@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { usePlaceFacts } from './usePlaceFacts.js';
+import { elevationText, usePlaceFacts } from './usePlaceFacts.js';
 
 const OSLO = { lat: 59.9139, lng: 10.7522 };
 /** Same point nudged by ~1 cm — inside the proxy's own cache grid. */
@@ -38,6 +38,7 @@ describe('usePlaceFacts', () => {
     const { result } = renderHook(() => usePlaceFacts('', ATLANTIC));
     await waitFor(() => expect(result.current.elevation.status).toBe('ready'));
     expect(result.current.elevation.elevationM).toBeNull();
+    expect(elevationText(result.current.elevation)).toBe('no data here');
 
     vi.stubGlobal(
       'fetch',
@@ -46,6 +47,7 @@ describe('usePlaceFacts', () => {
     const failed = renderHook(() => usePlaceFacts('', OSLO));
     await waitFor(() => expect(failed.result.current.elevation.status).toBe('error'));
     expect(failed.result.current.elevation.elevationM).toBeNull();
+    expect(elevationText(failed.result.current.elevation)).toBe('unavailable');
   });
 
   it('does not re-fetch for a marker dragged by centimetres', async () => {
@@ -61,7 +63,7 @@ describe('usePlaceFacts', () => {
   it('has both facts idle and empty with no card open', () => {
     const { result } = renderHook(() => usePlaceFacts('', null));
     expect(result.current.elevation).toEqual({ status: 'idle', elevationM: null });
-    expect(result.current.light).toBe('');
+    expect(result.current.light).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -72,6 +74,6 @@ describe('usePlaceFacts', () => {
     );
     const { result } = renderHook(() => usePlaceFacts('', OSLO));
     expect(result.current.elevation.status).toBe('loading');
-    expect(result.current.light).not.toBe('');
+    expect(result.current.light?.value).toBeTruthy();
   });
 });

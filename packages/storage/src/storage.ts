@@ -16,6 +16,8 @@ import type {
   CollectionRecord,
   DeletedRecord,
   ExportedData,
+  ImportedRecords,
+  ImportRecords,
   ImportSummary,
   NewPlace,
   NewTrack,
@@ -177,13 +179,20 @@ function rowToTrack(r: SqlRow): TrackRecord {
     tags: parseTags(r['tags']),
     visible: Number(r['visible']) !== 0,
     area: parseTrackArea(r['area']),
+    contentVersion: Number(r['content_version']),
     createdAt: Number(r['created_at']),
     updatedAt: Number(r['updated_at']),
   };
 }
 
 const TRACK_COLUMNS =
-  'id, name, stats, collection_id, notes, tags, visible, area, created_at, updated_at';
+  'id, name, stats, collection_id, notes, tags, visible, area, content_version, created_at, updated_at';
+
+/** A record about to be written, with the statements that write it. */
+interface Created<T> {
+  record: T;
+  statements: SqlStatement[];
+}
 
 /**
  * The user-data repository: collections (folders), places (favorites/pins),
@@ -262,6 +271,12 @@ export class AtlasStorage {
   }
 
   async createCollection(name: string, parentId: string | null = null): Promise<CollectionRecord> {
+    const { record, statements } = this.newCollection(name, parentId);
+    await this.driver.batch(statements);
+    return record;
+  }
+
+  private newCollection(name: string, parentId: string | null): Created<CollectionRecord> {
     const now = this.tick();
     const record: CollectionRecord = {
       id: crypto.randomUUID(),
@@ -273,7 +288,7 @@ export class AtlasStorage {
       createdAt: now,
       updatedAt: now,
     };
-    await this.driver.batch([
+    const statements = [
       {
         sql: `INSERT INTO collections (id, name, parent_id, created_at, updated_at, visible, sort_index)
               VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -288,8 +303,8 @@ export class AtlasStorage {
         ],
       },
       this.enqueueStmt('collection', record.id, 'upsert', now),
-    ]);
-    return record;
+    ];
+    return { record, statements };
   }
 
   async renameCollection(id: string, name: string): Promise<void> {
@@ -400,6 +415,12 @@ export class AtlasStorage {
   }
 
   async createPlace(input: NewPlace): Promise<PlaceRecord> {
+    const { record, statements } = this.newPlace(input);
+    await this.driver.batch(statements);
+    return record;
+  }
+
+  private newPlace(input: NewPlace): Created<PlaceRecord> {
     const now = this.tick();
     const record: PlaceRecord = {
       id: crypto.randomUUID(),
@@ -420,7 +441,7 @@ export class AtlasStorage {
       createdAt: now,
       updatedAt: now,
     };
-    await this.driver.batch([
+    const statements = [
       {
         sql: `INSERT INTO places (id, name, lat, lng, address, collection_id, notes, tags,
                                   created_at, updated_at, icon, color, visible, sort_index, stand,
@@ -446,8 +467,8 @@ export class AtlasStorage {
         ],
       },
       this.enqueueStmt('place', record.id, 'upsert', now),
-    ]);
-    return record;
+    ];
+    return { record, statements };
   }
 
   async updatePlace(id: string, patch: PlacePatch): Promise<void> {
@@ -540,31 +561,42 @@ export class AtlasStorage {
   }
 
   /** Tracks whose digest is still to be computed, with the version it must be computed for. */
-  async listTracksWithoutDigest(): Promise<{ id: string; updatedAt: number }[]> {
-    const rows = await this.driver.query('SELECT id, updated_at FROM tracks WHERE digest IS NULL');
-    return rows.map((row) => ({ id: String(row['id']), updatedAt: Number(row['updated_at']) }));
+  async listTracksWithoutDigest(): Promise<{ id: string; contentVersion: number }[]> {
+    const rows = await this.driver.query(
+      'SELECT id, content_version FROM tracks WHERE digest IS NULL',
+    );
+    return rows.map((row) => ({
+      id: String(row['id']),
+      contentVersion: Number(row['content_version']),
+    }));
   }
 
   /**
-   * Cache a digest computed from the GPX of version `updatedAt`. Not a user edit: it neither
-   * stamps `updated_at` nor enters the outbox. Refused (false) when the row has changed
+   * Cache a digest computed from the GPX of version `contentVersion`. Not a user edit: it neither
+   * stamps `updated_at` nor enters the outbox. Refused (false) when the GPX has changed
    * since — a remote change or a delete raced the computation — so it is computed again.
    */
-  async setTrackDigest(id: string, updatedAt: number, digest: unknown): Promise<boolean> {
+  async setTrackDigest(id: string, contentVersion: number, digest: unknown): Promise<boolean> {
     await this.driver.batch([
       {
-        sql: 'UPDATE tracks SET digest = ? WHERE id = ? AND updated_at = ?',
-        params: [JSON.stringify(digest ?? null), id, updatedAt],
+        sql: 'UPDATE tracks SET digest = ? WHERE id = ? AND content_version = ?',
+        params: [JSON.stringify(digest ?? null), id, contentVersion],
       },
     ]);
     const rows = await this.driver.query(
-      'SELECT 1 FROM tracks WHERE id = ? AND updated_at = ? AND digest IS NOT NULL',
-      [id, updatedAt],
+      'SELECT 1 FROM tracks WHERE id = ? AND content_version = ? AND digest IS NOT NULL',
+      [id, contentVersion],
     );
     return rows.length > 0;
   }
 
   async createTrack(input: NewTrack): Promise<TrackRecord> {
+    const { record, statements } = this.newTrack(input);
+    await this.driver.batch(statements);
+    return record;
+  }
+
+  private newTrack(input: NewTrack): Created<TrackRecord> {
     const now = this.tick();
     const record: TrackRecord = {
       id: crypto.randomUUID(),
@@ -575,14 +607,15 @@ export class AtlasStorage {
       tags: input.tags ?? [],
       visible: true,
       area: input.area ?? null,
+      contentVersion: now,
       createdAt: now,
       updatedAt: now,
     };
-    await this.driver.batch([
+    const statements = [
       {
         sql: `INSERT INTO tracks (id, name, gpx, stats, collection_id, notes, tags,
-                                  visible, area, created_at, updated_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                  visible, area, created_at, updated_at, content_version, digest)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         params: [
           record.id,
           record.name,
@@ -595,11 +628,36 @@ export class AtlasStorage {
           input.area ? JSON.stringify(input.area) : null,
           record.createdAt,
           record.updatedAt,
+          record.contentVersion,
+          input.digest === undefined ? null : JSON.stringify(input.digest),
         ],
       },
       this.enqueueStmt('track', record.id, 'upsert', now),
-    ]);
-    return record;
+    ];
+    return { record, statements };
+  }
+
+  /**
+   * Save the records read from picked files in one transaction, with the folder they were to
+   * be filed in: all of them or none, and never an empty folder left by an import that failed.
+   */
+  async importRecords(input: ImportRecords): Promise<ImportedRecords> {
+    const statements: SqlStatement[] = [];
+    const add = <T>(created: Created<T>): T => {
+      statements.push(...created.statements);
+      return created.record;
+    };
+    const { newCollection } = input;
+    const collection =
+      newCollection && input.tracks.length + input.places.length > 0
+        ? add(this.newCollection(newCollection.name, newCollection.parentId))
+        : null;
+    const filed = <T extends { collectionId?: string | null }>(record: T): T =>
+      collection ? { ...record, collectionId: collection.id } : record;
+    const tracks = input.tracks.map((track) => add(this.newTrack(filed(track))));
+    const places = input.places.map((place) => add(this.newPlace(filed(place))));
+    if (statements.length > 0) await this.driver.batch(statements);
+    return { tracks, places, collection };
   }
 
   async updateTrack(id: string, patch: TrackPatch): Promise<void> {
@@ -734,7 +792,10 @@ export class AtlasStorage {
       exportedAt: Date.now(),
       collections,
       places,
-      tracks: trackRows.map((r) => ({ ...rowToTrack(r), gpx: String(r['gpx']) })),
+      tracks: trackRows.map((r) => {
+        const { contentVersion: _local, ...track } = rowToTrack(r);
+        return { ...track, gpx: String(r['gpx']) };
+      }),
       settings,
     };
   }
@@ -1137,10 +1198,20 @@ export class AtlasStorage {
         };
       case 'track':
         return {
-          sql: `INSERT OR REPLACE INTO tracks
+          // A rename made on another device arrives as a whole record. When its GPX is the one
+          // already here, what was cached from it still holds.
+          sql: `WITH incoming (id, name, gpx, stats, collection_id, notes, tags,
+                               visible, area, created_at, updated_at) AS
+                  (VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?))
+                INSERT OR REPLACE INTO tracks
                   (id, name, gpx, stats, collection_id, notes, tags,
-                   visible, area, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                   visible, area, created_at, updated_at, content_version, digest)
+                SELECT i.*,
+                  CASE WHEN old.id IS NULL THEN i.updated_at
+                       WHEN old.gpx = i.gpx THEN old.content_version
+                       ELSE MAX(i.updated_at, old.content_version + 1) END,
+                  CASE WHEN old.gpx = i.gpx THEN old.digest END
+                FROM incoming i LEFT JOIN tracks old ON old.id = i.id`,
           params: [
             change.id,
             str('name', '(unnamed)'),

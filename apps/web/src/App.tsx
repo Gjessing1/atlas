@@ -2107,6 +2107,7 @@ export function App() {
             activeProfileId={profiles.profile.id}
             onPickProfile={onPickProfile}
             onExportAll={() => void userData.exportAll()}
+            transfer={userData.transfer}
             onClose={closePanels}
           />
         )}

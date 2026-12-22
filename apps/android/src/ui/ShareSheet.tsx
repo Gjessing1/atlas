@@ -5,6 +5,7 @@ import { Pressable } from './Pressable';
 import { getServerOrigin } from '../serverOrigin';
 import { copyToClipboard } from './clipboard';
 import { useSideInsets } from './insets';
+import { SHEET_RADIUS } from './BottomSheet';
 import { theme } from './theme';
 
 export interface ShareTarget extends LatLng {
@@ -113,8 +114,8 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: theme.backdrop, justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: theme.surface,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    borderTopLeftRadius: SHEET_RADIUS,
+    borderTopRightRadius: SHEET_RADIUS,
     paddingHorizontal: 20,
     paddingTop: 18,
     gap: 8,

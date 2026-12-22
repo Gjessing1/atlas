@@ -13,6 +13,7 @@ const track = (over: Partial<TrackRecord> = {}): TrackRecord => ({
   tags: ['iNatur permit'],
   visible: true,
   area: null,
+  contentVersion: 1,
   createdAt: 1,
   updatedAt: 1,
   ...over,

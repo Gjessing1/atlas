@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLucideIconId, LUCIDE_ICONS, searchLucideIcons } from './lucide-icons.js';
+import { isLucideIconId, LUCIDE_GLYPHS, LUCIDE_ICONS, searchLucideIcons } from './lucide-icons.js';
 
 const ARGS: Record<string, number> = { m: 2, l: 2, h: 1, v: 1, c: 6, s: 4, q: 4, t: 2, a: 7, z: 0 };
 
@@ -26,6 +26,7 @@ function pathError(path: string): string | null {
 describe('Lucide icons', () => {
   it('bakes only well-formed paths, under unique ids', () => {
     expect(LUCIDE_ICONS.filter((icon) => pathError(icon.path)).map((icon) => icon.id)).toEqual([]);
+    expect(Object.entries(LUCIDE_GLYPHS).filter(([, path]) => pathError(path))).toEqual([]);
     expect(new Set(LUCIDE_ICONS.map((icon) => icon.id)).size).toBe(LUCIDE_ICONS.length);
     expect(pathError('M15 2l1v-8')).toBe('l1');
   });

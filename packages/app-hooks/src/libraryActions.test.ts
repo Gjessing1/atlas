@@ -18,6 +18,7 @@ const track = (tags: string[], extra: Partial<TrackRecord> = {}): TrackRecord =>
   collectionId: null,
   visible: true,
   area: null,
+  contentVersion: 1,
   ...extra,
 });
 

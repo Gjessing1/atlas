@@ -8,6 +8,12 @@
   --text: #262b31;
   --text-muted: #686d73;
   --border: #d8d8d4;
+  /* A place card's Material 3 roles: the tinted box its facts sit in, the quiet
+     line between them, and the round secondary action. */
+  --card-container: #f2f3f3;
+  --card-outline: #e2e4e6;
+  --card-tonal: #e2e9f2;
+  --card-on-tonal: #3f566d;
   /* 4.7:1 on --surface-selected: the lighter Google blue was 3.96 there. */
   --accent: #1967d2;
   --accent-hover: #1558b0;
@@ -62,6 +68,10 @@
   --text: #eef2f5;
   --text-muted: #aeb7bf;
   --border: #485159;
+  --card-container: #2f373d;
+  --card-outline: #414a52;
+  --card-tonal: #3a4b5d;
+  --card-on-tonal: #dbe8f6;
   --accent: #67a8ff;
   --accent-hover: #89bbff;
   --danger: #ff9da2;
@@ -297,9 +307,9 @@ button {
   border: var(--floating-border);
   border-radius: var(--floating-radius);
   box-shadow: var(--floating-shadow);
-  padding: 10px 12px;
+  padding: 12px 16px 0;
   max-height: min(76vh, 620px);
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .place-card-shifted {
@@ -315,13 +325,26 @@ button {
 .place-card-titles {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 2px;
   min-width: 0;
+  min-height: 36px;
   flex: 1;
 }
 
+.place-card-head > .icon-button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-right: -8px;
+  padding: 0;
+  border-radius: 50%;
+}
+
 .place-card-titles strong {
-  font-size: 15px;
+  font-size: 18px;
+  line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -344,87 +367,144 @@ button {
   color: var(--danger);
 }
 
-.place-card-address {
+/* The heading and the actions stay put; everything under the divider scrolls. */
+.place-card-body {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--text);
-  font-size: 12px;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px -16px 0;
+  padding: 0 16px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
-.place-card-address > span:first-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
+/* A block that scrolls on its own would otherwise be squeezed before the body
+   scrolls, and "Show more" could not make it taller. */
+.place-card-body > * {
+  flex-shrink: 0;
 }
 
-.place-card-address > span:last-child {
-  flex: 0 0 auto;
-  color: var(--text-muted);
+.place-card-body::before {
+  content: '';
+  flex: 0 0 1px;
+  background: var(--card-outline);
 }
 
-.place-card-coords {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-/* Facts about the spot itself, between the heading and the action row. Label
-   and value share a line; the value wraps under a fixed-width label rather than
-   letting a long light line ragged-edge the whole block. */
-.place-card-facts {
+.place-card-section-head {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 0;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.place-card-facts > div {
-  display: flex;
-  gap: 4px;
-}
-
-.place-card-facts dt {
-  flex: 0 0 auto;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.place-card-facts dd {
-  margin: 0;
-  min-width: 0;
-}
-
-.place-card-info-section {
-  border-top: 1px solid var(--border);
-  padding-top: 7px;
-  font-size: 12px;
-}
-
-.place-card-info-section > button {
+  align-items: center;
+  gap: 10px;
   width: 100%;
-  display: flex;
-  justify-content: space-between;
-  border: 0;
+  min-height: 40px;
   padding: 0;
-  background: transparent;
-  color: inherit;
+  border: 0;
+  background: none;
+  color: var(--text);
   font: inherit;
+  text-align: left;
+}
+
+button.place-card-section-head {
   cursor: pointer;
 }
 
-.place-card-info-summary,
-.place-card-hours-week > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 4px;
+.place-card-section-head strong {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
 }
 
-.place-card-info-summary > span,
-.place-card-hours-week > div > span:first-child {
+.place-card-section-head span {
+  font-size: 13px;
+  text-align: right;
+}
+
+.place-card-section-head svg {
+  flex: 0 0 auto;
   color: var(--text-muted);
+}
+
+/* The tinted box a section's rows sit in, with a hairline between them. */
+.place-card-group {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--card-container);
+  font-size: 14px;
+}
+
+.place-card-group > div {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 6px 0;
+}
+
+.place-card-group > div + div:not(.half) {
+  border-top: 1px solid var(--card-outline);
+}
+
+.place-card-group dt {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.place-card-group dt svg {
+  color: var(--text-muted);
+}
+
+.place-card-group dd {
+  margin: 0;
+  min-width: 0;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.place-card-group dd a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.place-card-group dd a:hover {
+  text-decoration: underline;
+}
+
+.place-card-group dd small {
+  display: block;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* Sunrise and sunset, side by side under the day they belong to. */
+.place-card-group > .half {
+  flex: 1 0 50%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 0 0 10px 30px;
+}
+
+.place-card-group > .half dt {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.place-card-group > .half dd {
+  padding-left: 30px;
+}
+
+.place-card-hours-week > div {
+  min-height: 32px;
 }
 
 .place-card-hours-week .today {
@@ -432,28 +512,26 @@ button {
   font-weight: 700;
 }
 
-.place-card-contact {
-  display: grid;
-  border-top: 1px solid var(--border);
-}
-
-.place-card-contact a {
+/* Previous and Next through a stand shortlist. */
+.place-card-pager {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 7px 0;
-  color: inherit;
-  text-decoration: none;
+  gap: 8px;
 }
 
-.place-card-contact small {
+.place-card-pager button {
+  padding: 6px 12px;
+  border: 1px solid var(--card-outline);
+  border-radius: 10px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.place-card-pager button:disabled {
   color: var(--text-muted);
-}
-
-.place-card-nearby-heading {
-  display: block;
-  margin-bottom: 5px;
-  font-size: 12px;
+  cursor: default;
 }
 
 /* --- Satellite pass card -------------------------------------------------
@@ -463,10 +541,32 @@ button {
 .satellite-card {
   width: min(380px, calc(100vw - 24px));
   max-height: min(82vh, 700px);
+  padding-bottom: 12px;
+  overflow-y: auto;
+}
+
+.satellite-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.satellite-facts > div {
+  display: flex;
+  gap: 4px;
 }
 
 .satellite-facts dt {
-  flex-basis: 58px;
+  flex: 0 0 58px;
+  font-weight: 600;
+}
+
+.satellite-facts dd {
+  margin: 0;
+  min-width: 0;
 }
 
 .satellite-stale {
@@ -874,9 +974,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+  padding-top: 4px;
 }
 
 .place-card-share button {
@@ -885,9 +983,9 @@ button {
   align-items: flex-start;
   gap: 1px;
   padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface-muted);
+  border-radius: 12px;
+  border: 0;
+  background: var(--card-container);
   color: var(--text);
   text-align: left;
   cursor: pointer;
@@ -919,8 +1017,7 @@ button {
    "what leaves near here?" starts with a point, not a route. The row stays a
    compact three-column board: time, recognisable line pill, destination. */
 .stop-departures {
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+  padding-top: 4px;
 }
 
 .stop-departures-head {
@@ -1179,38 +1276,37 @@ button {
 .place-card-nearby-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
-.place-card-nearby-toggle {
-  padding: 3px 9px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-selected);
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.place-card-nearby-toggle[aria-expanded='true'] {
-  border-color: var(--accent);
-}
-
-.place-card-nearby-weather {
+/* Material 3 assist chip: an outline at rest, tonal while what it opened shows. */
+.place-card-chip {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  margin-left: auto;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--surface-muted);
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 11px 0 8px;
+  border: 1px solid var(--card-outline);
+  border-radius: 10px;
+  background: none;
   color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+}
+
+.place-card-chip svg {
+  color: var(--text-muted);
+}
+
+.place-card-chip:hover {
+  background: var(--card-container);
+}
+
+.place-card-chip[aria-expanded='true'] {
+  border-color: transparent;
+  background: var(--card-tonal);
 }
 
 .place-card-nearby ul {
@@ -1277,54 +1373,46 @@ button {
 .place-card-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  /* A long article — now with a photo above it — can outrun the card's max
-     height. Pin the actions to the bottom of the scroll so Directions never
-     ends up below the fold. */
-  position: sticky;
-  bottom: 0;
-  padding-top: 6px;
-  background: var(--surface);
+  gap: 8px;
 }
 
+/* 44 px is also the touch floor, and six of them (a pin during planning) still
+   fit one row of the narrowest card. */
 .place-card-actions button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--surface-muted);
-  font: inherit;
-  font-size: 13px;
+  flex: 0 0 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--card-tonal);
+  color: var(--card-on-tonal);
   cursor: pointer;
 }
 
-.place-card-actions button.icon-only {
-  width: 36px;
-  height: 36px;
-  justify-content: center;
-  padding: 0;
-}
-
-.place-card-actions button.tertiary {
-  border-color: transparent;
-  background: transparent;
-  color: var(--text-muted);
-}
-
 .place-card-actions button:hover {
-  background: var(--surface-muted);
+  filter: brightness(0.95);
+}
+
+.place-card-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.place-card-actions button[aria-expanded='true'] {
+  background: var(--card-on-tonal);
+  color: var(--card-tonal);
 }
 
 .place-card-actions button.primary {
-  border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--surface);
 }
 
 .place-card-actions button.primary:hover {
   background: var(--accent-hover);
+  filter: none;
 }
 
 /* Colour-badged teardrop map marker (saved places, dropped pin) — the twin of
@@ -1516,6 +1604,33 @@ button {
 .sidebar-import small {
   color: var(--text-muted);
   line-height: 1.35;
+}
+
+.transfer-progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.transfer-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-progress progress {
+  grid-row: 2;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+
+.transfer-progress button {
+  grid-row: 1 / span 2;
+  grid-column: 2;
 }
 
 .sidebar-body {
@@ -8318,6 +8433,11 @@ button.transit-notice-summary {
     right: 8px;
     bottom: 34px;
     width: auto;
+    border-radius: 28px;
+  }
+
+  .place-card-titles {
+    min-height: 44px;
   }
 
   /* On a phone there is no room beside the sidebar to shift into; the card

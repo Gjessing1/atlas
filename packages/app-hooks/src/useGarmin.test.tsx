@@ -3,9 +3,12 @@ import { AtlasStorage, type TrackRecord } from '@atlas/storage';
 import { createNodeSqlDriver } from '@atlas/storage/node';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
+import { slicedTransfer } from './libraryTransfer.js';
 import { garminResendDevice, useGarmin } from './useGarmin.js';
 import type { SyncState } from './useSync.js';
 import type { UserData } from './useUserData.js';
+
+const summarizeGpx = (gpx: string) => slicedTransfer.run({ kind: 'track-summary', gpx });
 
 const GPX = `<?xml version="1.0"?><gpx><trk><name>Morning run</name><trkseg>
 <trkpt lat="59.9" lon="10.7"/><trkpt lat="59.91" lon="10.71"/>
@@ -32,6 +35,7 @@ it('imports GPS activities into sport folders and deduplicates by Garmin id', as
   const settings = new Map<string, string>();
   const data = {
     storage,
+    summarizeGpx,
     refreshAll,
     getSetting: vi.fn(async (key: string) => settings.get(key)),
     setSetting: vi.fn(async (key: string, value: string) => {
@@ -88,6 +92,7 @@ it('continues activity history in batches and can restart at the newest activity
   const sync = { email: 'history@example.com', accountRequest } as unknown as SyncState;
   const data = {
     storage,
+    summarizeGpx,
     refreshAll: vi.fn(async () => {}),
     getSetting: vi.fn(async (key: string) => settings.get(key)),
     setSetting: vi.fn(async (key: string, value: string) => {
@@ -119,6 +124,7 @@ function fakeData(storage: AtlasStorage, tracks: { current: TrackRecord[] }) {
     get tracks() {
       return tracks.current;
     },
+    summarizeGpx,
     refreshAll: vi.fn(async () => {
       tracks.current = await storage.listTracks();
     }),
@@ -413,6 +419,7 @@ it('checks for new activities from the newest until it reaches known ones, on a 
     } as unknown as SyncState;
     const data = {
       storage,
+      summarizeGpx,
       refreshAll: vi.fn(async () => {}),
       getSetting: vi.fn(async (key: string) => settings.get(key)),
       setSetting: vi.fn(async (key: string, value: string) => {
@@ -481,6 +488,7 @@ it('fills in older history a few pages per check until it reaches the oldest', a
   } as unknown as SyncState;
   const data = {
     storage,
+    summarizeGpx,
     refreshAll: vi.fn(async () => {}),
     getSetting: vi.fn(async (key: string) => settings.get(key)),
     setSetting: vi.fn(async (key: string, value: string) => {
@@ -525,6 +533,7 @@ it('reads its schedule once local storage has opened, not before', async () => {
   const data = (ready: boolean) =>
     ({
       storage: ready ? storage : null,
+      summarizeGpx,
       refreshAll: vi.fn(async () => {}),
       getSetting,
       setSetting: vi.fn(async () => true),

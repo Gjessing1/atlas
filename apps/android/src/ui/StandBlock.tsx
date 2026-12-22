@@ -3,6 +3,7 @@ import { standCardModel, standRose, type LatLng, type PlaceStand } from '@atlas/
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 
+import { useCardColors } from './PlaceCardParts';
 import { theme } from './theme';
 
 /** Rendered at 100×100 user units and scaled by the view box, as the web card is. */
@@ -73,9 +74,10 @@ export function StandBlock({
 }) {
   const wind = useStandWind(origin, at, stand);
   const model = standCardModel(stand);
+  const colors = useCardColors();
   const approachStyle = model.approachRisk ? APPROACH_STYLE[model.approachRisk] : undefined;
   return (
-    <View style={styles.card} testID="destination-stand">
+    <View style={[styles.card, { backgroundColor: colors.container }]} testID="destination-stand">
       <View style={styles.head}>
         <Text style={styles.title}>{model.title}</Text>
         {!preview && model.savedNote ? <Text style={styles.saved}>{model.savedNote}</Text> : null}
@@ -132,9 +134,8 @@ export function StandBlock({
 const styles = StyleSheet.create({
   card: {
     marginTop: 12,
-    padding: 10,
-    borderRadius: 8,
-    backgroundColor: theme.surfaceMuted,
+    padding: 14,
+    borderRadius: 16,
     gap: 6,
   },
   head: { gap: 1 },

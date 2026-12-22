@@ -10,6 +10,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./transfer-worker": {
+      "types": "./dist/transferWorker.d.ts",
+      "default": "./dist/transferWorker.js"
     }
   },
   "scripts": {
@@ -27,14 +31,14 @@
     "@atlas/storage": "*",
     "@atlas/sync": "*",
     "@atlas/traffic": "*",
-    "@atlas/transit": "*",
-    "fflate": "^0.8.2"
+    "@atlas/transit": "*"
   },
   "peerDependencies": {
     "react": ">=19"
   },
   "devDependencies": {
     "@testing-library/react": "^16.1.0",
+    "fflate": "^0.8.2",
     "jsdom": "^26.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

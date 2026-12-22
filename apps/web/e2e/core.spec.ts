@@ -502,11 +502,13 @@ test('right-click drops a pin and opens the place card', async ({ page }) => {
   await expect(nearbyActions.nth(0)).toHaveAccessibleName('Photos nearby');
   await expect(nearbyActions.nth(1)).toHaveAccessibleName('Nearby places');
   await expect(nearbyActions.nth(2)).toHaveAccessibleName('Weather');
-  // The Light row is offline maths, so it is always there and always 24-hour.
+  // The actions show icons only; their names are for a screen reader and the tooltip.
+  await expect(card.locator('.place-card-actions')).toHaveText('');
+  // The daylight rows are offline maths, so they are always there and always 24-hour.
   // Elevation is deliberately not asserted: it comes from a live upstream, and a
   // Geonorge outage should fail this suite's *own* subject, not this test.
   await expect(card.locator('.place-card-facts')).toContainText(
-    /↑ \d{2}:\d{2} · ↓ \d{2}:\d{2} · \d+ h \d+ min of daylight/,
+    /Daylight\d+ h \d+ minSunrise\d{2}:\d{2}Sunset\d{2}:\d{2}/,
   );
   // Weather opens the forecast on this spot rather than on the map centre.
   await card.getByRole('button', { name: 'Weather' }).click();

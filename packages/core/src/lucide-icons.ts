@@ -1,8 +1,9 @@
-/** Icons the user can put on their own things — see scripts/build-lucide-icons.mjs. */
+/** Icons the user can put on their own things, and the glyphs of the app's own controls. */
 
-import { LUCIDE_ICONS } from './lucide-icons.generated.js';
+import { LUCIDE_GLYPHS, LUCIDE_ICONS } from './lucide-icons.generated.js';
 
-export { LUCIDE_ICONS };
+export { LUCIDE_GLYPHS, LUCIDE_ICONS };
+export type LucideGlyphId = keyof typeof LUCIDE_GLYPHS;
 export type LucideIcon = (typeof LUCIDE_ICONS)[number];
 export type LucideIconId = LucideIcon['id'];
 

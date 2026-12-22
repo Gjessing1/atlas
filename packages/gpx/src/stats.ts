@@ -1,4 +1,4 @@
-import { haversineM } from '@atlas/core';
+import { drainSteps, haversineM, type Steps } from '@atlas/core';
 import type { TrackData, TrackStats } from './model.js';
 
 /**
@@ -8,7 +8,7 @@ import type { TrackData, TrackStats } from './model.js';
 const ELEVATION_HYSTERESIS_M = 2;
 
 /** Compute summary statistics over all segments of a track. */
-export function computeTrackStats(data: TrackData): TrackStats {
+export function* trackStatsSteps(data: TrackData): Steps<TrackStats> {
   let points = 0;
   let distanceM = 0;
   let ascentM = 0;
@@ -23,6 +23,7 @@ export function computeTrackStats(data: TrackData): TrackStats {
     for (let i = 0; i < segment.length; i++) {
       const p = segment[i]!;
       points++;
+      if (points % 2048 === 0) yield 0.5;
       if (i > 0) distanceM += haversineM(segment[i - 1]!, p);
 
       if (p.ele !== undefined) {
@@ -57,3 +58,5 @@ export function computeTrackStats(data: TrackData): TrackStats {
   }
   return stats;
 }
+
+export const computeTrackStats = (data: TrackData): TrackStats => drainSteps(trackStatsSteps(data));

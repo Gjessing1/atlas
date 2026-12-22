@@ -20,6 +20,7 @@ const track = (id: string, name: string, tags: string[] = []): TrackRecord => ({
   stats: {},
   collectionId: null,
   area: null,
+  contentVersion: 1,
   visible: false,
   createdAt: 0,
   updatedAt: 0,

@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Pressable } from '../ui/Pressable';
 
-import { BottomSheet } from '../ui/BottomSheet';
+import { BottomSheet, SHEET_RADIUS } from '../ui/BottomSheet';
 import { PROFILE_ICON } from '../ui/modeIcons';
 import { theme } from '../ui/theme';
 
@@ -58,7 +58,7 @@ export function RoutePreview({ nav, bottomInset }: { nav: NavController; bottomI
           ? {
               right: undefined,
               width: Math.min(420, Math.round(win.width * 0.45)),
-              borderTopRightRadius: 18,
+              borderTopRightRadius: SHEET_RADIUS,
             }
           : undefined
       }

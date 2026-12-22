@@ -395,6 +395,15 @@ before that destination. Also:
   signature files, `zipalign -p 4` and debug-sign it (~1 min). Uninstall the app first (other key), and
   again afterwards, or the regression's install fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
   The app then offers the published OTA; don't tap it. For looking only, never for the release run.
+  **Look at everything in that first launch:** the OTA downloads by itself, so a force-stop and
+  relaunch shows the published version instead of yours (v0.301.0's second look was at 0.300.0).
+  To look again, uninstall and install again: `install -r` keeps the downloaded OTA.
+  Export with `--clear` after a temporary edit, because Metro can reuse the previous entry file, and
+  check that the bundle holds your change. `apksigner` needs `JAVA_HOME=/home/gjessing/android-sdk/jdk`.
+- **`-gpu swangle` drops the top strip of a sheet at full height** (handle and half the title) and
+  leaves a sliver under it, though UiAutomator reports the right bounds. v0.300.0 does the same.
+- **The place card opens on its header, icons and one heading.** Anything lower (facts, contact,
+  Explore chips) is in `destination-body`, which scrolls: raise the sheet by its handle first.
 - **Pointing the app at a local backend:** Settings → Server → `http://10.0.2.2:<port>` (the host
   from inside the emulator). Plain HTTP is allowed (`usesCleartextTraffic`).
 

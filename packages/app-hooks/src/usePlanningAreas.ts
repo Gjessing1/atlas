@@ -79,7 +79,8 @@ export function usePlanningAreas(
       const found: PlanningArea[] = [];
       for (const track of tracks) {
         if (!track.visible) continue;
-        const data = track.area ? null : await getTrackData(track.id);
+        // Only a legacy permit needs its GPX; parsing every visible activity here was wasted.
+        const data = track.area || !isAreaTrack(track) ? null : await getTrackData(track.id);
         const area = planningArea(track, data);
         if (area) found.push(area);
       }

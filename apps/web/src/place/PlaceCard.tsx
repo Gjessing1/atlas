@@ -1,4 +1,4 @@
-import { usePlaceFacts } from '@atlas/app-hooks';
+import { elevationText, usePlaceFacts } from '@atlas/app-hooks';
 import {
   fmtCoords,
   fmtDistanceM,
@@ -14,6 +14,7 @@ import {
   shareFormats,
   websiteDisplayName,
   type LatLng,
+  type LucideGlyphId,
   type NearbyPlaceArticle,
   type PlaceContent,
   type PlacePhoto,
@@ -27,8 +28,8 @@ import {
   type PotentialSpot,
 } from '@atlas/potential';
 import type { PlaceRecord } from '@atlas/storage';
-import { useEffect, useRef, useState } from 'react';
-import { CameraIcon, PencilIcon, RouteIcon, ShareIcon, SunIcon, TrainIcon } from '../icons.js';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Glyph } from '../LucideIcon.js';
 import { PotentialExplain } from '../potential/PotentialExplain.js';
 import { PlaceArticle, WikiBadge } from './PlaceArticle.js';
 import { StandBlock } from './StandBlock.js';
@@ -86,11 +87,106 @@ interface PlaceCardProps {
   onClose: () => void;
 }
 
-/**
- * The Wikipedia "W" — the same mark on the article head and on every nearby row,
- * so "there is something to read here" is one recognisable thing across the card
- * (and, in the nearby list, tells the described places from the rest at a glance).
- */
+/** One of the round icon-only actions above the card's divider. */
+function CardAction({
+  glyph,
+  label,
+  title = label,
+  primary = false,
+  expanded,
+  disabled,
+  onClick,
+}: {
+  glyph: LucideGlyphId;
+  /** The accessible name; the button itself shows no words. */
+  label: string;
+  title?: string;
+  primary?: boolean;
+  /** For an action that opens something in the card. */
+  expanded?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={primary ? 'primary' : undefined}
+      aria-label={label}
+      title={title}
+      aria-expanded={expanded}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <Glyph name={glyph} filled={primary} />
+    </button>
+  );
+}
+
+/** A heading that folds its contents away, with an optional answer on its own line. */
+function CardSection({
+  title,
+  value,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  value?: string;
+  open: boolean;
+  /** Left out, the heading is only a heading. */
+  onToggle?: () => void;
+  children: ReactNode;
+}) {
+  const head = (
+    <>
+      <strong>{title}</strong>
+      {value && <span>{value}</span>}
+      {onToggle && <Glyph name={open ? 'chevron-up' : 'chevron-down'} />}
+    </>
+  );
+  return (
+    <section className="place-card-section">
+      {onToggle ? (
+        <button
+          type="button"
+          className="place-card-section-head"
+          aria-expanded={open}
+          onClick={onToggle}
+        >
+          {head}
+        </button>
+      ) : (
+        <div className="place-card-section-head">{head}</div>
+      )}
+      {open && children}
+    </section>
+  );
+}
+
+/** Icon, label and value on one line of a section's box. */
+function CardRow({
+  glyph,
+  label,
+  half,
+  children,
+}: {
+  glyph: LucideGlyphId;
+  label: string;
+  /** Shares its line with the next one, the value under the label. */
+  half?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className={half ? 'half' : undefined}>
+      <dt>
+        <Glyph name={glyph} />
+        {label}
+      </dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
 /**
  * Photos taken *near* this spot, from Wikimedia Commons.
  *
@@ -174,35 +270,31 @@ function NearbyFeatures({
   }, [at.lat, at.lng]);
 
   return (
-    <section className="place-card-nearby">
-      <strong className="place-card-nearby-heading">Explore nearby</strong>
+    <section className="place-card-section place-card-nearby">
+      <div className="place-card-section-head">
+        <strong>Explore nearby</strong>
+      </div>
       <div className="place-card-nearby-buttons">
         <button
           type="button"
-          className="place-card-nearby-toggle"
+          className="place-card-chip"
           aria-expanded={photosOpen}
           aria-label="Photos nearby"
           onClick={() => setPhotosOpen((value) => !value)}
         >
-          <CameraIcon size={15} /> Photos
+          <Glyph name="camera" size={18} /> Photos
         </button>
         <button
           type="button"
-          className="place-card-nearby-toggle"
+          className="place-card-chip"
           aria-expanded={placesOpen}
           aria-label="Nearby places"
           onClick={() => setPlacesOpen((value) => !value)}
         >
-          <WikiBadge /> Wikipedia
+          <Glyph name="book-open" size={18} /> Wikipedia
         </button>
-        <button
-          type="button"
-          className="place-card-nearby-weather"
-          onClick={onWeather}
-          aria-label="Weather"
-          title="Weather"
-        >
-          <SunIcon size={17} />
+        <button type="button" className="place-card-chip" onClick={onWeather}>
+          <Glyph name="cloud-sun" size={18} /> Weather
         </button>
       </div>
       {photosOpen && photos.status === 'loading' && !hasPhotos && (
@@ -407,6 +499,11 @@ function ShareChooser({
  * be shared. The actions are the same set every time; only the ones that cannot
  * apply are left out.
  *
+ * Three zones. Above the divider, what the place is and the quick actions, as
+ * icons only; these stay put. Below it everything scrolls and carries its words:
+ * the answers about this exact point, then location information, then what is
+ * around it.
+ *
  * Like the Android card, it deliberately does **not** choose a travel mode:
  * "Directions" opens the route planner with this point as the destination, and
  * every mode decision — including public transport, which needs a journey board
@@ -433,6 +530,7 @@ export function PlaceCard({
   onShowNearby,
   onClose,
 }: PlaceCardProps) {
+  const body = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [departuresOpen, setDeparturesOpen] = useState(false);
@@ -441,7 +539,9 @@ export function PlaceCard({
     ? spotStandRecord(standReview.spot, { targetLabel: potentialTarget })
     : saved?.stand;
   const factsLead = placeLeadsWithMapFacts(target.poiCategoryId);
-  const [moreOpen, setMoreOpen] = useState(factsLead);
+  // On a phone the card lies over the map, so there the facts wait for a tap.
+  const factsOpen = factsLead && !window.matchMedia('(max-width: 640px)').matches;
+  const [moreOpen, setMoreOpen] = useState(factsOpen);
   // Clear the "Copied" confirmation; a second copy restarts the timer.
   useEffect(() => {
     if (!copied) return;
@@ -456,7 +556,9 @@ export function PlaceCard({
     setHoursOpen(false);
     // A peak leads with its map facts, so they open with the card; a restaurant
     // leads with its hours and keeps them tucked away.
-    setMoreOpen(factsLead);
+    setMoreOpen(factsOpen);
+    body.current?.scrollTo({ top: 0 });
+    // Not on `factsOpen`: turning the phone must not reset what the user opened.
   }, [factsLead, target.position.lat, target.position.lng]);
 
   const coords = fmtCoords(target.position);
@@ -484,75 +586,61 @@ export function PlaceCard({
 
   const actions = (
     <div className="place-card-actions">
-      <button type="button" className="primary" onClick={onDirections}>
-        <RouteIcon size={17} /> Directions
-      </button>
-      {routeActive && (
-        <button type="button" onClick={onAddStop}>
-          Add stop
-        </button>
+      <CardAction glyph="navigation" label="Directions" primary onClick={onDirections} />
+      {routeActive && <CardAction glyph="map-pin-plus" label="Add stop" onClick={onAddStop} />}
+      {transitCoversPoint(target.position) && (
+        <CardAction
+          glyph="train-front"
+          label="Departures"
+          expanded={departuresOpen}
+          onClick={() => {
+            setDeparturesOpen(!departuresOpen);
+            body.current?.scrollTo({ top: 0 });
+          }}
+        />
       )}
       {/* Already saved: the useful action is editing *this* place — renaming
           it, filing it, adding a note — not being shown that it exists. */}
       {saved ? (
-        <button
-          type="button"
-          className="icon-only tertiary"
-          onClick={() => onEdit(saved)}
-          aria-label="Edit"
-          title="Edit"
-        >
-          <PencilIcon size={17} />
-        </button>
+        <CardAction glyph="pencil" label="Edit" onClick={() => onEdit(saved)} />
       ) : (
-        <button
-          type="button"
-          onClick={onSave}
+        <CardAction
+          glyph="bookmark"
+          label="Save"
+          title={saveEnabled ? 'Save' : 'Opening your collections…'}
           disabled={!saveEnabled}
-          title={saveEnabled ? undefined : 'Opening your collections…'}
-        >
-          Save
-        </button>
+          onClick={onSave}
+        />
       )}
-      {transitCoversPoint(target.position) && (
-        <button
-          type="button"
-          aria-expanded={departuresOpen}
-          onClick={() => setDeparturesOpen((open) => !open)}
-        >
-          <TrainIcon size={17} /> Departures
-        </button>
-      )}
-      <button
-        type="button"
-        className="icon-only"
-        aria-expanded={shareOpen}
-        onClick={() => setShareOpen((open) => !open)}
-        aria-label={copied ? 'Link copied' : 'Share'}
-        title={copied ? 'Copied' : 'Share'}
-      >
-        <ShareIcon size={17} />
-      </button>
+      <CardAction
+        glyph="share-2"
+        label={copied ? 'Link copied' : 'Share'}
+        expanded={shareOpen}
+        onClick={() => {
+          setShareOpen(!shareOpen);
+          body.current?.scrollTo({ top: 0 });
+        }}
+      />
       {target.source === 'pin' && (
-        <button type="button" onClick={onRemovePin}>
-          Remove pin
-        </button>
+        <CardAction glyph="map-pin-x" label="Remove pin" onClick={onRemovePin} />
       )}
     </div>
   );
 
+  const addressRow = target.address && (
+    <CardRow glyph="map-pin" label="Address">
+      {target.address}
+    </CardRow>
+  );
   const hoursSection = (opening || hoursComment) && (
-    <section className="place-card-info-section">
-      <button type="button" onClick={() => setHoursOpen((open) => !open)}>
-        <strong>Opening hours</strong>
-        <span>{hoursOpen ? '⌃' : '›'}</span>
-      </button>
-      <div className="place-card-info-summary">
-        <span>Today</span>
-        <strong>{opening?.todayHours ?? hoursComment}</strong>
-      </div>
-      {hoursOpen && opening && (
-        <div className="place-card-hours-week">
+    <CardSection
+      title="Opening hours"
+      value={opening?.todayHours ?? hoursComment ?? undefined}
+      open={hoursOpen}
+      onToggle={opening ? () => setHoursOpen(!hoursOpen) : undefined}
+    >
+      {opening && (
+        <div className="place-card-group place-card-hours-week">
           {opening.weeklyHours.map((day) => (
             <div key={day.day} className={day.today ? 'today' : ''}>
               <span>{day.today ? 'Today' : day.label}</span>
@@ -561,63 +649,76 @@ export function PlaceCard({
           ))}
         </div>
       )}
-    </section>
+    </CardSection>
   );
-  const contactSection = (websiteUrl || target.phone) && (
-    <div className="place-card-contact">
-      {websiteUrl && (
-        <a href={websiteUrl} target="_blank" rel="noreferrer">
-          <small>Website</small>
-          <strong>{websiteLabel} ↗</strong>
-        </a>
-      )}
-      {target.phone && (
-        <a href={`tel:${target.phone}`}>
-          <small>Phone</small>
-          <strong>{target.phone}</strong>
-        </a>
-      )}
-    </div>
+  // Where a business is belongs with how to reach it; elsewhere the address is
+  // one more fact about the location.
+  const contactSection = (websiteUrl || target.phone || (addressRow && !factsLead)) && (
+    <CardSection title="Contact" open>
+      <dl className="place-card-group">
+        {!factsLead && addressRow}
+        {websiteUrl && (
+          <CardRow glyph="globe" label="Website">
+            <a href={websiteUrl} target="_blank" rel="noreferrer">
+              {websiteLabel} ↗
+            </a>
+          </CardRow>
+        )}
+        {target.phone && (
+          <CardRow glyph="phone" label="Phone">
+            <a href={`tel:${target.phone}`}>{target.phone}</a>
+          </CardRow>
+        )}
+      </dl>
+    </CardSection>
   );
-  const moreSection = (
-    <section className="place-card-info-section">
-      <button type="button" onClick={() => setMoreOpen((open) => !open)}>
-        <strong>More information</strong>
-        <span>{moreOpen ? '⌃' : '⌄'}</span>
-      </button>
-      {moreOpen && (
-        <dl className="place-card-facts">
-          <div>
-            <dt>Elevation</dt>
-            <dd>
-              {elevation.status === 'loading'
-                ? '…'
-                : elevation.status === 'error'
-                  ? 'unavailable'
-                  : elevation.status === 'ready' && elevation.elevationM !== null
-                    ? `${Math.round(elevation.elevationM)} m`
-                    : 'no data here'}
-            </dd>
-          </div>
-          {light && (
-            <div>
-              <dt>Daylight</dt>
-              <dd>{light}</dd>
-            </div>
-          )}
-          {target.osmUrl && (
-            <div>
-              <dt>Source</dt>
-              <dd>
-                <a href={target.osmUrl} target="_blank" rel="noreferrer">
-                  OpenStreetMap ↗
-                </a>
-              </dd>
-            </div>
-          )}
-        </dl>
-      )}
-    </section>
+  const locationSection = (
+    <CardSection
+      title="Location information"
+      open={moreOpen}
+      onToggle={() => setMoreOpen(!moreOpen)}
+    >
+      <dl className="place-card-group place-card-facts">
+        {factsLead && addressRow}
+        {/* Beside the category when there is one: see the heading. */}
+        {distance && !target.category && (
+          <CardRow glyph="ruler" label="Distance">
+            {distance}
+          </CardRow>
+        )}
+        <CardRow glyph="mountain" label="Elevation">
+          {elevationText(elevation)}
+        </CardRow>
+        {light && (
+          <CardRow glyph="sun" label="Daylight">
+            {light.value}
+            {light.note && <small>{light.note}</small>}
+          </CardRow>
+        )}
+        {light?.sunrise && light.sunset && (
+          <>
+            <CardRow glyph="sunrise" label="Sunrise" half>
+              {light.sunrise}
+            </CardRow>
+            <CardRow glyph="sunset" label="Sunset" half>
+              {light.sunset}
+            </CardRow>
+          </>
+        )}
+        {showCoords && (
+          <CardRow glyph="crosshair" label="Coordinates">
+            {coords}
+          </CardRow>
+        )}
+        {target.osmUrl && (
+          <CardRow glyph="map" label="Source">
+            <a href={target.osmUrl} target="_blank" rel="noreferrer">
+              OpenStreetMap ↗
+            </a>
+          </CardRow>
+        )}
+      </dl>
+    </CardSection>
   );
 
   return (
@@ -629,104 +730,110 @@ export function PlaceCard({
       <div className="place-card-head">
         <div className="place-card-titles">
           <strong>{title}</strong>
-          {target.category && <span className="place-card-sub">{target.category}</span>}
+          {target.category && (
+            <span className="place-card-sub">
+              {[target.category, distance].filter(Boolean).join(' · ')}
+            </span>
+          )}
           {opening && (
             <span className={`place-card-status ${opening.isOpen ? 'open' : 'closed'}`}>
               ● {opening.statusText}
               {opening.nextOpenOrClose ? ` · ${opening.nextOpenOrClose}` : ''}
             </span>
           )}
-          {(target.address || distance) && (
-            <span className="place-card-address">
-              <span>{target.address}</span>
-              {distance && <span>{distance}</span>}
-            </span>
-          )}
-          {showCoords && <code className="place-card-coords">{coords}</code>}
         </div>
         <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
-          ✕
+          <Glyph name="x" />
         </button>
       </div>
       {actions}
-      {/* Ordered by kind, not by category: the one rule in `@atlas/core` says
-          which half of the card a place is here for, and the other half follows
-          it rather than being hidden. */}
-      {factsLead ? (
-        <>
-          {moreSection}
-          {hoursSection}
-          {contactSection}
-        </>
-      ) : (
-        <>
-          {hoursSection}
-          {contactSection}
-          {moreSection}
-        </>
-      )}
-      {/* Why the derived surface scores this spot the way it does. Above the
+      <div className="place-card-body" ref={body}>
+        {departuresOpen && (
+          <StopDepartures
+            location={{
+              ...target.position,
+              ...(target.transitStopId ? { stopId: target.transitStopId } : {}),
+            }}
+          />
+        )}
+        {shareOpen && (
+          <ShareChooser
+            // Built when the chooser opens rather than per render: the link
+            // carries the camera's zoom, which changes under an open card.
+            formats={shareFormats(target.position, target.name, shareUrl())}
+            onPick={(format) => {
+              setShareOpen(false);
+              void onShare(format).then((how) => {
+                if (how === 'copied') setCopied(true);
+              });
+            }}
+            onClose={() => setShareOpen(false)}
+          />
+        )}
+        {/* Why the derived surface scores this spot the way it does. Above the
           encyclopaedia content on purpose: the user tapped the water they were
           looking at, and the answer to *that* comes before a Wikipedia article
           about the lake. */}
-      {/* And above that again when this pin *is* a stand: the surface explains
+        {/* And above that again when this pin *is* a stand: the surface explains
           the ground, but the reason the user saved this exact point — which way
           to face, and whether the walk in burns it — is the stand plan, and it
           is the answer they came back for. */}
-      {standReview && (
-        <div className="place-card-actions" aria-label="Stand shortlist">
-          <button type="button" onClick={standReview.onPrevious} disabled={!standReview.onPrevious}>
-            Previous stand
-          </button>
-          <button type="button" onClick={standReview.onNext} disabled={!standReview.onNext}>
-            Next stand
-          </button>
-        </div>
-      )}
-      {stand && <StandBlock stand={stand} at={target.position} preview={Boolean(standReview)} />}
-      {standReview ? (
-        <PotentialExplain spot={standReview.spot} targetLabel={potentialTarget} />
-      ) : (
-        potential && <PotentialExplain data={potential} targetLabel={potentialTarget} />
-      )}
-      {/* And above the overlays' own answers, for the same reason. */}
-      <IdentifyBlock groups={target.identify} />
-      {placeContent.status === 'loading' && target.name ? (
-        <div className="place-card-content place-card-content-loading">Looking up local guide…</div>
-      ) : null}
-      {placeContent.content.map((article) => (
-        <PlaceArticle key={`${article.source}/${article.url}`} article={article} />
-      ))}
-      {/* Images stay behind their own deliberate action: opening a marker card
+        {standReview && (
+          <div className="place-card-pager" role="group" aria-label="Stand shortlist">
+            <button
+              type="button"
+              onClick={standReview.onPrevious}
+              disabled={!standReview.onPrevious}
+            >
+              Previous stand
+            </button>
+            <button type="button" onClick={standReview.onNext} disabled={!standReview.onNext}>
+              Next stand
+            </button>
+          </div>
+        )}
+        {stand && <StandBlock stand={stand} at={target.position} preview={Boolean(standReview)} />}
+        {standReview ? (
+          <PotentialExplain spot={standReview.spot} targetLabel={potentialTarget} />
+        ) : (
+          potential && <PotentialExplain data={potential} targetLabel={potentialTarget} />
+        )}
+        {/* And above the overlays' own answers, for the same reason. */}
+        <IdentifyBlock groups={target.identify} />
+        {/* Ordered by kind, not by category: the one rule in `@atlas/core` says
+          which half of the card a place is here for, and the other half follows
+          it rather than being hidden. */}
+        {factsLead ? (
+          <>
+            {locationSection}
+            {hoursSection}
+            {contactSection}
+          </>
+        ) : (
+          <>
+            {hoursSection}
+            {contactSection}
+            {locationSection}
+          </>
+        )}
+        {/* Images stay behind their own deliberate action: opening a marker card
           no longer spends bandwidth or lets a photo push its actions away. */}
-      <NearbyFeatures
-        at={target.position}
-        articles={placeContent.content}
-        onWeather={onWeather}
-        onShowNearby={onShowNearby}
-      />
-      {departuresOpen && (
-        <StopDepartures
-          location={{
-            ...target.position,
-            ...(target.transitStopId ? { stopId: target.transitStopId } : {}),
-          }}
+        <NearbyFeatures
+          at={target.position}
+          articles={placeContent.content}
+          onWeather={onWeather}
+          onShowNearby={onShowNearby}
         />
-      )}
-      {shareOpen && (
-        <ShareChooser
-          // Built when the chooser opens rather than per render: the link
-          // carries the camera's zoom, which changes under an open card.
-          formats={shareFormats(target.position, target.name, shareUrl())}
-          onPick={(format) => {
-            setShareOpen(false);
-            void onShare(format).then((how) => {
-              if (how === 'copied') setCopied(true);
-            });
-          }}
-          onClose={() => setShareOpen(false)}
-        />
-      )}
+        {/* Arrives after the card has opened, so it goes where it moves nothing. */}
+        {placeContent.status === 'loading' && target.name ? (
+          <div className="place-card-content place-card-content-loading">
+            Looking up local guide…
+          </div>
+        ) : null}
+        {placeContent.content.map((article) => (
+          <PlaceArticle key={`${article.source}/${article.url}`} article={article} />
+        ))}
+      </div>
     </div>
   );
 }

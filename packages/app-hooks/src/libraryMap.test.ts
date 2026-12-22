@@ -14,6 +14,7 @@ const track = (id: string, distanceM = 1000): TrackRecord => ({
   collectionId: null,
   visible: false,
   area: null,
+  contentVersion: 1,
 });
 const digest = (...line: [number, number][][]): TrackDigest => ({
   start: { lat: line[0]![0]![0], lng: line[0]![0]![1] },

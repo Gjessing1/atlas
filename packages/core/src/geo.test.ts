@@ -9,6 +9,7 @@ import {
   MARKER_SCALE_ICON_SIZE,
   markerScaleForZoom,
   metersPerPixel,
+  distanceToLineM,
   simplifyLine,
   pathLengthM,
   scaleBarFor,
@@ -167,6 +168,21 @@ describe('line simplification', () => {
     ];
     expect(simplifyLine(points, 10)).toHaveLength(3);
     expect(simplifyLine(points, 200)).toHaveLength(2);
+  });
+
+  it('keeps a long winding line within the tolerance, quickly', () => {
+    const points: LatLng[] = Array.from({ length: 30_000 }, (_, i) => ({
+      lat: 59.9 + i * 1e-5 + Math.sin(i / 40) * 3e-4,
+      lng: 10.7 + Math.cos(i / 300) * 3e-3,
+    }));
+    const started = performance.now();
+    const simplified = simplifyLine(points, 5);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(simplified.length).toBeLessThan(points.length / 4);
+    expect(simplified[0]).toBe(points[0]);
+    expect(simplified.at(-1)).toBe(points.at(-1));
+    for (let i = 0; i < points.length; i += 97)
+      expect(distanceToLineM(points[i]!, simplified)).toBeLessThan(5.01);
   });
 
   it('returns short lines untouched', () => {
