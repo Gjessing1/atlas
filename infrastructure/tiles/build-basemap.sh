@@ -20,21 +20,21 @@
 # the region. A missing polygon is a hard failure here — building unclipped is
 # the bug, not a fallback.
 #
-# **Where it runs.** Here, unless ATLAS_TILES_BACKEND says otherwise. With `auto` the Ally-X
-# worker takes the build when it is awake, plugged in and idle, and this host does otherwise, at
-# once — a scheduled night run never waits for a handheld. `local` stays the default until one
-# full country has been built and timed on the worker. Both
-# run the same tiler digest over the same bytes: this host downloads the sources, keeps them,
-# and publishes the archive, and the worker's copies are thrown away. The move happens only
-# before the worker has started. A build that started there and failed is a failed build.
+# **Where it runs.** With `auto`, the default, the Ally-X worker takes the build when it is
+# awake, plugged in and idle, and this host does otherwise, at once — a scheduled night run never
+# waits for a handheld. Great Britain took 23 minutes there with 3 GB of transfers included,
+# against 41 here, and the two archives were byte-identical (2026-12-22). Both run the same tiler
+# digest over the same bytes: this host downloads the sources, keeps them, and publishes the
+# archive, and the worker's copies are thrown away. The move happens only before the worker has
+# started. A build that started there and failed is a failed build.
 # build-outdoor.sh stays local on purpose: it takes 3 minutes here, less than the transfer.
 #
 # Usage:
 #   ./build-basemap.sh [area]              # default area: norway
-#   ATLAS_TILES_BACKEND=auto ./build-basemap.sh great-britain
+#   ATLAS_TILES_BACKEND=local ./build-basemap.sh great-britain
 #   PLANETILER_CPUS=1 ./build-basemap.sh   # leave the rest of the box usable
 #
-# Env: ATLAS_TILES_BACKEND local (default) | auto | ally-x (the worker or fail).
+# Env: ATLAS_TILES_BACKEND auto (default) | local | ally-x (the worker or fail).
 #      Local builds only: PLANETILER_CPUS (default 2), PLANETILER_MEMORY (6g),
 #      PLANETILER_XMX (3g), PLANETILER_THREADS (defaults to PLANETILER_CPUS),
 #      PLANETILER_TMP_DIR (~/.cache/atlas-planetiler; needs ~6x the extract, on an SSD).
@@ -50,7 +50,7 @@ TILES_DIR="$DATA_DIR/tiles"
 LOG_DIR="$CACHE_DIR/logs"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-BACKEND="${ATLAS_TILES_BACKEND:-local}"
+BACKEND="${ATLAS_TILES_BACKEND:-auto}"
 case "$BACKEND" in
   auto | ally-x | local) ;;
   *) echo "ATLAS_TILES_BACKEND must be auto, ally-x or local, not '$BACKEND'" >&2; exit 2 ;;
@@ -170,6 +170,8 @@ build_on_worker() {
     echo "!! the archive copied back from Ally-X does not match what it built" >&2
     return 1
   fi
+  # A copy from Windows arrives with a mode of its own (0605 once), and the backend serves this.
+  chmod 644 "$job/out.pmtiles" || return 1
   mv -f "$job/out.pmtiles" "$OUTPUT" || return 1
   rm -rf "$job"
 }

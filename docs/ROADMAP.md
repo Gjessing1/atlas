@@ -61,22 +61,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## B14. Ally-X jobs — prove them on the worker
-
-*Why together:* both only need the worker plugged in and idle for about an hour.
-*Ships as:* host.
-
-- [~] **Time a full basemap on the worker, then make `auto` the default.** The tile job is built and
-      passes with a stand-in client on SOYO, but has not yet run on the Ally-X. Run
-      `ATLAS_TILES_BACKEND=ally-x infrastructure/tiles/build-basemap.sh great-britain`, compare it
-      with SOYO's time in `planetiler/logs/`, and switch the default if it wins with transfers
-      included (3.6 GB in, at ~10 MB/s).
-- [~] **Finish one candidate APK on the worker.** Its three blockers are fixed (ABI selection, missing
-      Valhalla prebuilts, unbuilt shared packages) and the same job passes on SOYO from a clean
-      copy. Run `scripts/build-apk-ally-x.sh` there once, then use it for the next OTA.
-
----
-
 ## B15. Marine — shoreline fishing (N6)
 
 *Why together:* extend the Outer Oslofjord pilot to the rest of the coast.

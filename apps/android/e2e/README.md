@@ -542,9 +542,9 @@ The default remains 3199; the selected port must be free. Check for a listener f
 Worker APK (2026-12-22): the remote build died at three things in turn, all fixed. The Valhalla
 module always built arm64 too (it now follows `reactNativeArchitectures`); the worker holds no
 Valhalla prebuilts (`scripts/build-apk-ally-x.sh` sends the x86_64 ones with the source); and Metro
-found no `@atlas/*` `dist/` in a clean copy (`build-apk.sh` now builds the packages). The same job
-passes on SOYO from a clean copy, but has not yet completed on the worker itself. Its APK is
-`app-release-x86_64.apk`, for an emulator only.
+found no `@atlas/*` `dist/` in a clean copy (`build-apk.sh` now builds the packages). The first
+complete run on the worker took 8 min 50 s with transfers and signing (Gradle itself 6 min 49 s),
+and left this host free. Its APK is `app-release-x86_64.apk`, for an emulator only.
 
 The review helpers also accept `UIAUTOMATOR2_URL` from the existing Ally-X session wrapper,
 using its warm hierarchy reader and releasing that session on exit; a failed server falls back
