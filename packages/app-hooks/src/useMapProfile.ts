@@ -1,16 +1,28 @@
-import { DEFAULT_MAP_PROFILE, canonicalProfileId, mapProfile, type MapProfile } from '@atlas/core';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  DEFAULT_MAP_PROFILE,
+  canonicalProfileId,
+  defineSetting,
+  mapProfile,
+  type MapProfile,
+} from '@atlas/core';
+import { useCallback, useMemo } from 'react';
+import { usePersistedSetting, type SettingsAccess } from './usePersistedSetting.js';
 
 // Which activity you're doing is a per-device choice, like the layer panel
 // state — a phone in a ski bag and a desktop planning a drive disagree on
 // purpose, so this never syncs (`local.` keys are excluded from sync).
-const PROFILE_SETTING = 'local.map.profile';
+const PROFILE_SETTING = defineSetting<string>({
+  key: 'local.map.profile',
+  scope: 'local',
+  defaultValue: DEFAULT_MAP_PROFILE,
+  // An unknown id (downgrade, hand-edited setting) falls back to Explore
+  // rather than hiding the contextual catalog behind a dead profile; a
+  // retired one (Run) resolves to its successor.
+  decode: (raw) => canonicalProfileId(raw) ?? undefined,
+  encode: (id) => id,
+});
 
-export interface MapProfileSettings {
-  status: string;
-  getSetting: (key: string) => Promise<string | null>;
-  setSetting: (key: string, value: string) => void;
-}
+export type MapProfileSettings = SettingsAccess;
 
 export interface MapProfileController {
   profile: MapProfile;
@@ -35,32 +47,13 @@ export function useMapProfile(
   settings: MapProfileSettings,
   profiles: readonly MapProfile[] = [],
 ): MapProfileController {
-  const [id, setId] = useState<string>(DEFAULT_MAP_PROFILE);
-  const { status, getSetting, setSetting } = settings;
-
-  useEffect(() => {
-    if (status !== 'ready') return;
-    let cancelled = false;
-    void getSetting(PROFILE_SETTING).then((raw) => {
-      // An unknown id (downgrade, hand-edited setting) falls back to Explore
-      // rather than hiding the contextual catalog behind a dead profile; a
-      // retired one (Run) resolves to its successor.
-      const canonical = canonicalProfileId(raw);
-      if (!cancelled && canonical) setId(canonical);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [status, getSetting]);
-
+  const { value: id, setValue } = usePersistedSetting(settings, PROFILE_SETTING);
   const setProfile = useCallback(
     (next: string) => {
       const canonical = canonicalProfileId(next);
-      if (!canonical) return;
-      setId(canonical);
-      setSetting(PROFILE_SETTING, canonical);
+      if (canonical) void setValue(canonical);
     },
-    [setSetting],
+    [setValue],
   );
 
   const profile = useMemo(

@@ -1,20 +1,37 @@
 import {
   defaultNavWidgetsFor,
+  defineSetting,
   isNavWidgetId,
   MAX_NAV_WIDGETS,
   type NavWidgetId,
 } from '@atlas/core';
 import type { RoutingProfile } from '@atlas/routing';
 import type { HeadingSource } from '@atlas/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import { usePersistedSetting, type SettingsAccess } from './usePersistedSetting.js';
 
 /**
  * Navigation preferences that survive across trips. Device-local by design —
  * a phone mounted in a car and a desktop planning the same drive disagree on
  * purpose, and `local.` keys are excluded from sync.
  */
-const MUTED_SETTING = 'local.nav.muted';
-const FOLLOW_SETTING = 'local.nav.follow';
+/** Null until the traveller has touched the switch: the controller's own default stands. */
+const MUTED_SETTING = defineSetting<boolean | null>({
+  key: 'local.nav.muted',
+  scope: 'local',
+  defaultValue: null,
+  decode: (raw) => raw === 'true',
+  encode: String,
+});
+const followSetting = (key: string, defaultValue: NavFollowMode) =>
+  defineSetting<NavFollowMode>({
+    key,
+    scope: 'local',
+    defaultValue,
+    decode: (raw) => (raw === 'north' || raw === 'course' ? raw : undefined),
+    encode: (mode) => mode,
+  });
+const FOLLOW_SETTING = followSetting('local.nav.follow', 'course');
 /**
  * Walking modes keep their own orientation preference: OsmAnd defaults
  * pedestrians to north-up (the walker turns on the spot constantly — a map
@@ -22,9 +39,22 @@ const FOLLOW_SETTING = 'local.nav.follow';
  * driving default, and one shared key would make each trip clobber the other
  * mode's choice.
  */
-const FOLLOW_WALK_SETTING = 'local.nav.follow.walk';
-const WIDGETS_SETTING = 'local.nav.widgets';
-const HEADING_SOURCE_SETTING = 'local.nav.heading-source';
+const FOLLOW_WALK_SETTING = followSetting('local.nav.follow.walk', 'north');
+/** The user's saved strip, or null while the mode's defaults apply. */
+const WIDGETS_SETTING = defineSetting<NavWidgetId[] | null>({
+  key: 'local.nav.widgets',
+  scope: 'local',
+  defaultValue: null,
+  decode: parseStoredWidgets,
+  encode: (widgets) => JSON.stringify(widgets),
+});
+const HEADING_SOURCE_SETTING = defineSetting<HeadingSource>({
+  key: 'local.nav.heading-source',
+  scope: 'local',
+  defaultValue: 'auto',
+  decode: (raw) => (raw === 'auto' || raw === 'compass' || raw === 'gps' ? raw : undefined),
+  encode: (source) => source,
+});
 
 export type NavFollowMode = 'course' | 'north';
 
@@ -32,11 +62,7 @@ export type NavFollowMode = 'course' | 'north';
 const isWalking = (profile: RoutingProfile): boolean =>
   profile === 'foot' || profile === 'hike' || profile === 'run';
 
-export interface NavPrefsSettings {
-  status: string;
-  getSetting: (key: string) => Promise<string | null>;
-  setSetting: (key: string, value: string) => void;
-}
+export type NavPrefsSettings = SettingsAccess;
 
 /** The slice of a navigation controller these preferences own or read. */
 export interface NavPrefsTarget {
@@ -61,15 +87,8 @@ export interface NavPrefsController {
   toggleWidget: (widget: NavWidgetId) => void;
 }
 
-const parseFollow = (raw: string | null): NavFollowMode | null =>
-  raw === 'north' || raw === 'course' ? raw : null;
-
-const parseHeadingSource = (raw: string | null): HeadingSource | null =>
-  raw === 'auto' || raw === 'compass' || raw === 'gps' ? raw : null;
-
 /** Parse a stored widget strip; null when nothing (valid) was ever saved. */
-function parseStoredWidgets(raw: string | null): NavWidgetId[] | null {
-  if (!raw) return null;
+function parseStoredWidgets(raw: string): NavWidgetId[] | null {
   try {
     const value = JSON.parse(raw) as unknown;
     if (!Array.isArray(value)) return null;
@@ -98,111 +117,76 @@ function parseStoredWidgets(raw: string | null): NavWidgetId[] | null {
  * track the trip's mode (a hike leads with climb, not speed).
  */
 export function useNavPrefs(settings: NavPrefsSettings, nav: NavPrefsTarget): NavPrefsController {
-  const { status, getSetting, setSetting } = settings;
-  const [driveFollow, setDriveFollow] = useState<NavFollowMode>('course');
-  const [walkFollow, setWalkFollow] = useState<NavFollowMode>('north');
-  /** The user's saved strip, or null while the defaults apply. */
-  const [customWidgets, setCustomWidgets] = useState<NavWidgetId[] | null>(null);
+  const driveFollow = usePersistedSetting(settings, FOLLOW_SETTING);
+  const walkFollow = usePersistedSetting(settings, FOLLOW_WALK_SETTING);
+  const customWidgets = usePersistedSetting(settings, WIDGETS_SETTING);
+  const headingSource = usePersistedSetting(settings, HEADING_SOURCE_SETTING);
+  const muted = usePersistedSetting(settings, MUTED_SETTING);
 
-  const walking = isWalking(nav.profile);
-  const followMode = walking ? walkFollow : driveFollow;
-  const widgets = customWidgets ?? defaultNavWidgetsFor(nav.profile);
+  const { value: followMode, setValue: setFollow } = isWalking(nav.profile)
+    ? walkFollow
+    : driveFollow;
+  const widgets = customWidgets.value ?? defaultNavWidgetsFor(nav.profile);
 
   // Read through a ref: a controller that hands out a fresh setMuted each
-  // render would otherwise re-run the load effect and clobber a live toggle.
-  const setMutedRef = useRef(nav.setMuted);
-  setMutedRef.current = nav.setMuted;
-  const setHeadingSourceRef = useRef(nav.setHeadingSource);
-  setHeadingSourceRef.current = nav.setHeadingSource;
+  // render would otherwise re-run the restore effects and clobber a live toggle.
+  const navRef = useRef(nav);
+  navRef.current = nav;
 
+  // The controller owns these two; hand it the stored value once it is known.
+  // An edit made before that is already part of the value (it was replayed onto
+  // the stored row), so this cannot undo what the user just did.
+  const storedMuted = useRef(muted.value);
+  storedMuted.current = muted.value;
   useEffect(() => {
-    if (status !== 'ready') return;
-    let cancelled = false;
-    void getSetting(MUTED_SETTING).then((raw) => {
-      if (!cancelled && raw != null) setMutedRef.current(raw === 'true');
-    });
-    void getSetting(FOLLOW_SETTING).then((raw) => {
-      const mode = parseFollow(raw);
-      if (!cancelled && mode) setDriveFollow(mode);
-    });
-    void getSetting(FOLLOW_WALK_SETTING).then((raw) => {
-      const mode = parseFollow(raw);
-      if (!cancelled && mode) setWalkFollow(mode);
-    });
-    void getSetting(WIDGETS_SETTING).then((raw) => {
-      if (!cancelled) setCustomWidgets(parseStoredWidgets(raw));
-    });
-    void getSetting(HEADING_SOURCE_SETTING).then((raw) => {
-      const source = parseHeadingSource(raw);
-      if (!cancelled && source) setHeadingSourceRef.current(source);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [status, getSetting]);
+    if (muted.loaded && storedMuted.current !== null) navRef.current.setMuted(storedMuted.current);
+  }, [muted.loaded]);
+  const storedHeading = useRef(headingSource.value);
+  storedHeading.current = headingSource.value;
+  useEffect(() => {
+    if (headingSource.loaded) navRef.current.setHeadingSource(storedHeading.current);
+  }, [headingSource.loaded]);
 
-  const walkingRef = useRef(walking);
-  walkingRef.current = walking;
-
-  const setFollowMode = useCallback(
-    (mode: NavFollowMode) => {
-      if (walkingRef.current) {
-        setWalkFollow(mode);
-        setSetting(FOLLOW_WALK_SETTING, mode);
-      } else {
-        setDriveFollow(mode);
-        setSetting(FOLLOW_SETTING, mode);
-      }
-    },
-    [setSetting],
+  const setFollowMode = useCallback((mode: NavFollowMode) => void setFollow(mode), [setFollow]);
+  const toggleFollowMode = useCallback(
+    () => void setFollow((mode) => (mode === 'course' ? 'north' : 'course')),
+    [setFollow],
   );
 
-  const toggleFollowMode = useCallback(() => {
-    const apply = (setState: typeof setDriveFollow, key: string) =>
-      setState((mode) => {
-        const next = mode === 'course' ? 'north' : 'course';
-        setSetting(key, next);
-        return next;
-      });
-    if (walkingRef.current) apply(setWalkFollow, FOLLOW_WALK_SETTING);
-    else apply(setDriveFollow, FOLLOW_SETTING);
-  }, [setSetting]);
-
+  const { setValue: saveHeadingSource } = headingSource;
   const setHeadingSource = useCallback(
     (source: HeadingSource) => {
-      setHeadingSourceRef.current(source);
-      setSetting(HEADING_SOURCE_SETTING, source);
+      navRef.current.setHeadingSource(source);
+      void saveHeadingSource(source);
     },
-    [setSetting],
+    [saveHeadingSource],
   );
 
   // The first toggle materialises the mode's defaults as a saved strip; from
   // then on the one curated strip applies to every mode.
-  const widgetsRef = useRef(widgets);
-  widgetsRef.current = widgets;
+  const { setValue: saveWidgets } = customWidgets;
   const toggleWidget = useCallback(
     (widget: NavWidgetId) => {
-      const current = widgetsRef.current;
-      const next = current.includes(widget)
-        ? current.filter((item) => item !== widget)
-        : current.length < MAX_NAV_WIDGETS
-          ? [...current, widget]
-          : current;
-      setCustomWidgets(next);
-      setSetting(WIDGETS_SETTING, JSON.stringify(next));
+      const { profile } = navRef.current;
+      void saveWidgets((saved) => {
+        const current = saved ?? defaultNavWidgetsFor(profile);
+        if (current.includes(widget)) return current.filter((item) => item !== widget);
+        return current.length < MAX_NAV_WIDGETS ? [...current, widget] : [...current];
+      });
     },
-    [setSetting],
+    [saveWidgets],
   );
 
   // Mute is toggled through the controller (banner button); persist the result
   // rather than wrapping every caller. Skip the initial value so a restored
   // preference isn't immediately written back over itself.
   const prevMuted = useRef(nav.muted);
+  const { setValue: saveMuted } = muted;
   useEffect(() => {
     if (prevMuted.current === nav.muted) return;
     prevMuted.current = nav.muted;
-    if (status === 'ready') setSetting(MUTED_SETTING, String(nav.muted));
-  }, [nav.muted, status, setSetting]);
+    if (storedMuted.current !== nav.muted) void saveMuted(nav.muted);
+  }, [nav.muted, saveMuted]);
 
   return {
     followMode,

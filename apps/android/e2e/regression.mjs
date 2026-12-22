@@ -1132,9 +1132,38 @@ async function editRouteOnMap() {
   await waitForId('route-navigate');
 }
 
+/**
+ * A place another app hands over while a plan is open: search, or the place's
+ * card, takes the planner's place, and closing it brings the plan back whole.
+ */
+async function openLinksOverPlan() {
+  const planIsBack = (what) =>
+    waitFor(
+      `the plan to come back after ${what}`,
+      hierarchy,
+      (xml) => Boolean(visibleNode(xml, 'route-sheet')) && stopCount(xml) === 2,
+    );
+  openAddressLink('Storgata 9');
+  await waitForId('search-sheet');
+  await waitForId('route-sheet', false);
+  await dismissKeyboard();
+  await tap('search-close');
+  await planIsBack('an address link');
+
+  shell(
+    ...['am', 'start', '-W', '-a', 'android.intent.action.VIEW'],
+    ...['-p', PACKAGE, '-d', `'geo:0,0?q=${ORIGIN_LAT},${ORIGIN_LNG}(Hytta)'`],
+  );
+  await waitForId('destination-sheet');
+  await waitForId('route-sheet', false);
+  await tap('destination-cancel');
+  await planIsBack('a place link');
+}
+
 async function planRoadRoute(folderId, placeId) {
   await openRouteFromSavedPlace(placeId);
   await editRouteOnMap();
+  await openLinksOverPlan();
   // This route-only control is the first stable signal that the detailed road
   // result has landed; the alternatives are asserted later in the navigation
   // preview, where both choices are shown. It needs a computed path to exist,

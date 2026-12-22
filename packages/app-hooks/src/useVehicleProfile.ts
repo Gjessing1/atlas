@@ -1,10 +1,12 @@
+import { defineSetting, jsonSetting } from '@atlas/core';
 import {
   normalizeTollVehicle,
   normalizeVehicle,
   type TollVehicle,
   type VehicleProfile,
 } from '@atlas/routing';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
+import { usePersistedSetting, type SettingsAccess } from './usePersistedSetting.js';
 
 /**
  * The described vehicle, saved per account rather than per device.
@@ -14,20 +16,34 @@ import { useCallback, useEffect, useState } from 'react';
  * windscreen mount. A route planned at the kitchen table has to make the same
  * assumptions the one being driven does, or the plan is worthless.
  */
-const VEHICLE_SETTING = 'route.vehicle';
+const VEHICLE_SETTING = defineSetting<VehicleProfile | null>({
+  key: 'route.vehicle',
+  scope: 'synced',
+  defaultValue: null,
+  // A corrupt setting means "an ordinary car", never a guessed clearance.
+  decode: (raw) => {
+    try {
+      return normalizeVehicle(JSON.parse(raw) as unknown);
+    } catch {
+      return null;
+    }
+  },
+  encode: (vehicle) => (vehicle ? JSON.stringify(vehicle) : ''),
+});
 /**
  * What toll stations charge: size class, fuel, AutoPASS agreement. A key of
  * its own because every car has one, while only a tall or slow vehicle has a
  * routing profile — an ordinary electric car must not be given a speed cap to
  * get an EV toll price. Synced for the same reason as the vehicle.
  */
-const TOLL_VEHICLE_SETTING = 'route.tollVehicle';
+const TOLL_VEHICLE_SETTING = jsonSetting<TollVehicle>({
+  key: 'route.tollVehicle',
+  scope: 'synced',
+  defaultValue: normalizeTollVehicle(null),
+  parse: normalizeTollVehicle,
+});
 
-export interface VehicleProfileSettings {
-  status: string;
-  getSetting: (key: string) => Promise<string | null>;
-  setSetting: (key: string, value: string) => void;
-}
+export type VehicleProfileSettings = SettingsAccess;
 
 export interface VehicleProfileController {
   /** The saved vehicle, or null while driving an ordinary car. */
@@ -41,71 +57,29 @@ export interface VehicleProfileController {
   loaded: boolean;
 }
 
-function parseStored(raw: string | null): VehicleProfile | null {
-  if (!raw) return null;
-  try {
-    return normalizeVehicle(JSON.parse(raw) as unknown);
-  } catch {
-    // A corrupt setting means "an ordinary car", never a guessed clearance.
-    return null;
-  }
-}
-
-function parseToll(raw: string | null): TollVehicle {
-  if (!raw) return normalizeTollVehicle(null);
-  try {
-    return normalizeTollVehicle(JSON.parse(raw) as unknown);
-  } catch {
-    return normalizeTollVehicle(null);
-  }
-}
-
 /** Loads and persists the described vehicle used for driving routes. */
 export function useVehicleProfile(settings: VehicleProfileSettings): VehicleProfileController {
-  const { status, getSetting, setSetting } = settings;
-  const [vehicle, setVehicleState] = useState<VehicleProfile | null>(null);
-  const [tollVehicle, setTollVehicleState] = useState<TollVehicle>(() =>
-    normalizeTollVehicle(null),
-  );
-  const [loaded, setLoaded] = useState(false);
+  const vehicle = usePersistedSetting(settings, VEHICLE_SETTING);
+  const toll = usePersistedSetting(settings, TOLL_VEHICLE_SETTING);
+  const { setValue: saveVehicle } = vehicle;
+  const { setValue: saveToll } = toll;
 
-  useEffect(() => {
-    if (status !== 'ready') return;
-    let cancelled = false;
-    void (async () => {
-      const [raw, rawToll] = await Promise.all([
-        getSetting(VEHICLE_SETTING),
-        getSetting(TOLL_VEHICLE_SETTING),
-      ]);
-      if (cancelled) return;
-      setVehicleState(parseStored(raw));
-      setTollVehicleState(parseToll(rawToll));
-      setLoaded(true);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [status, getSetting]);
-
+  // Normalise on the way in as well as out: the editor works in free text, and
+  // a clamped value must be what is stored, shown and routed on.
   const setVehicle = useCallback(
-    (next: VehicleProfile | null) => {
-      // Normalise on the way in as well as out: the editor works in free text,
-      // and a clamped value must be what is stored, shown and routed on.
-      const clean = next ? normalizeVehicle(next) : null;
-      setVehicleState(clean);
-      setSetting(VEHICLE_SETTING, clean ? JSON.stringify(clean) : '');
-    },
-    [setSetting],
+    (next: VehicleProfile | null) => void saveVehicle(next ? normalizeVehicle(next) : null),
+    [saveVehicle],
   );
-
   const setTollVehicle = useCallback(
-    (next: TollVehicle) => {
-      const clean = normalizeTollVehicle(next);
-      setTollVehicleState(clean);
-      setSetting(TOLL_VEHICLE_SETTING, JSON.stringify(clean));
-    },
-    [setSetting],
+    (next: TollVehicle) => void saveToll(normalizeTollVehicle(next)),
+    [saveToll],
   );
 
-  return { vehicle, setVehicle, tollVehicle, setTollVehicle, loaded };
+  return {
+    vehicle: vehicle.value,
+    setVehicle,
+    tollVehicle: toll.value,
+    setTollVehicle,
+    loaded: vehicle.loaded && toll.loaded,
+  };
 }

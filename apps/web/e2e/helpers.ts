@@ -21,6 +21,64 @@ export async function waitForMap(page: Page): Promise<void> {
   );
 }
 
+/**
+ * Report every data source as free of alerts.
+ *
+ * The test server probes the real upstreams, and one that fails twice badges
+ * Settings: the button gets another name and the panel opens on System. A
+ * Norwegian map service being down is not what these tests are about.
+ */
+export async function quietStatus(page: Page): Promise<void> {
+  await page.route('**/api/status', async (route) => {
+    const response = await route.fetch();
+    const data = (await response.json()) as { sources: { alert: string | null }[] };
+    for (const source of data.sources) source.alert = null;
+    await route.fulfill({ response, json: data });
+  });
+}
+
+/**
+ * Note every setting written to the database from here on; call before `goto`.
+ *
+ * The map is usable before the database has opened, and a setting changed in
+ * between is saved once it has. A test that reloads must wait for that write
+ * (`settingWritten`), not for a guessed number of milliseconds.
+ */
+export async function trackSettingWrites(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const written = new Set<string>();
+    (window as unknown as { __settingWrites: Set<string> }).__settingWrites = written;
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, message: unknown, ...rest: unknown[]) {
+      const { kind, statements } = message as {
+        kind?: string;
+        statements?: { sql: string; params?: unknown[] }[];
+      };
+      if (kind === 'batch') {
+        const id = (message as { id: number }).id;
+        const keys = (statements ?? [])
+          .filter((statement) => statement.sql.includes('INTO settings'))
+          .map((statement) => String(statement.params?.[0]));
+        this.addEventListener('message', (event: MessageEvent<{ type: string; id?: number }>) => {
+          if (event.data.type === 'result' && event.data.id === id) {
+            for (const key of keys) written.add(key);
+          }
+        });
+      }
+      return Reflect.apply(post, this, [message, ...rest]) as void;
+    };
+  });
+}
+
+/** Wait until a setting has reached the database (see `trackSettingWrites`). */
+export async function settingWritten(page: Page, key: string): Promise<void> {
+  await page.waitForFunction(
+    (wanted) => (window as unknown as { __settingWrites: Set<string> }).__settingWrites.has(wanted),
+    key,
+    { timeout: 15_000 },
+  );
+}
+
 /** Screen pixel of a lat/lng through the live map's projection. */
 export async function project(page: Page, lat: number, lng: number): Promise<[number, number]> {
   return page.evaluate(

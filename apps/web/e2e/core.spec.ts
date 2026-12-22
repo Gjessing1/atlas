@@ -10,7 +10,12 @@ import {
   switchQuickLayer,
   project,
   waitForMap,
+  settingWritten,
+  trackSettingWrites,
+  quietStatus,
 } from './helpers';
+
+test.beforeEach(({ page }) => quietStatus(page));
 
 test('cold load shows the map at the default Oslo view', async ({ page }) => {
   await page.goto('/');
@@ -49,6 +54,7 @@ test('Explore finds practical categories and saves its shortcuts', async ({ page
 });
 
 test('direction-arrow source is selectable and persists on this device', async ({ page }) => {
+  await trackSettingWrites(page);
   await page.goto('/');
   await waitForMap(page);
   await page.getByRole('button', { name: 'Settings' }).click();
@@ -56,15 +62,36 @@ test('direction-arrow source is selectable and persists on this device', async (
   await expect(page.getByRole('radio', { name: 'Auto' })).toBeChecked();
   await page.getByRole('radio', { name: 'GPS course' }).click();
   await expect(page.getByRole('radio', { name: 'GPS course' })).toBeChecked();
-  // Settings writes are asynchronous through the OPFS worker; give the click's
-  // transaction a turn before deliberately tearing the page down.
-  await page.waitForTimeout(250);
+  await settingWritten(page, 'local.nav.heading-source');
 
   await page.reload();
   await waitForMap(page);
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('tab', { name: 'Navigation' }).click();
   await expect(page.getByRole('radio', { name: 'GPS course' })).toBeChecked();
+});
+
+test('a theme picked before the database has opened is kept', async ({ page }) => {
+  await trackSettingWrites(page);
+  // Hold the database's worker back, as a slow phone or a first visit does.
+  let open: () => void = () => undefined;
+  const opened = new Promise<void>((resolve) => (open = resolve));
+  await page.route('**/storage.worker*', async (route) => {
+    await opened;
+    await route.continue();
+  });
+  await page.goto('/');
+  await waitForMap(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('radio', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  open();
+  await settingWritten(page, 'local.appearance.theme');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await page.reload();
+  await waitForMap(page);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
 const POI_MARKET = {
@@ -293,6 +320,7 @@ test('dark mode themes the UI and basemap, persists, and profiles change map emp
       }),
     }),
   );
+  await trackSettingWrites(page);
   await page.goto('/');
   await waitForMap(page);
   await page.getByRole('button', { name: 'Settings' }).click();
@@ -346,6 +374,7 @@ test('dark mode themes the UI and basemap, persists, and profiles change map emp
     )
     .toBe(12.5);
 
+  await settingWritten(page, 'local.map.style-overrides');
   await page.reload();
   await waitForMap(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

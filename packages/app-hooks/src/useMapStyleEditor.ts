@@ -1,17 +1,20 @@
 import {
   DEFAULT_MAP_STYLE_OVERRIDES,
+  jsonSetting,
   sanitizeMapStyleOverrides,
   type MapStyleOverrides,
 } from '@atlas/core';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
+import { usePersistedSetting, type SettingsAccess } from './usePersistedSetting.js';
 
-const STYLE_SETTING = 'local.map.style-overrides';
+const STYLE_SETTING = jsonSetting<MapStyleOverrides>({
+  key: 'local.map.style-overrides',
+  scope: 'local',
+  defaultValue: DEFAULT_MAP_STYLE_OVERRIDES,
+  parse: sanitizeMapStyleOverrides,
+});
 
-export interface MapStyleSettings {
-  status: string;
-  getSetting: (key: string) => Promise<string | null>;
-  setSetting: (key: string, value: string) => void;
-}
+export type MapStyleSettings = SettingsAccess;
 
 export interface MapStyleEditorController {
   value: MapStyleOverrides;
@@ -26,34 +29,12 @@ export interface MapStyleEditorController {
 
 /** Persisted, per-device map-style edits shared by the web and Android adapters. */
 export function useMapStyleEditor(settings: MapStyleSettings): MapStyleEditorController {
-  const [value, setValue] = useState<MapStyleOverrides>({ ...DEFAULT_MAP_STYLE_OVERRIDES });
-  const { status, getSetting, setSetting } = settings;
-
-  useEffect(() => {
-    if (status !== 'ready') return;
-    let cancelled = false;
-    void getSetting(STYLE_SETTING).then((stored) => {
-      if (cancelled || !stored) return;
-      try {
-        setValue(sanitizeMapStyleOverrides(JSON.parse(stored)));
-      } catch {
-        // Corrupt local preference: retain Atlas defaults.
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [status, getSetting]);
+  const { value, setValue } = usePersistedSetting(settings, STYLE_SETTING);
 
   const update = useCallback(
-    (mutate: (current: MapStyleOverrides) => MapStyleOverrides) => {
-      setValue((current) => {
-        const next = sanitizeMapStyleOverrides(mutate(current));
-        setSetting(STYLE_SETTING, JSON.stringify(next));
-        return next;
-      });
-    },
-    [setSetting],
+    (mutate: (current: MapStyleOverrides) => MapStyleOverrides) =>
+      void setValue((current) => sanitizeMapStyleOverrides(mutate(current))),
+    [setValue],
   );
 
   const setColor = useCallback(
@@ -75,11 +56,7 @@ export function useMapStyleEditor(settings: MapStyleSettings): MapStyleEditorCon
     (poiScale: number) => update((current) => ({ ...current, poiScale })),
     [update],
   );
-  const reset = useCallback(() => {
-    const next = { ...DEFAULT_MAP_STYLE_OVERRIDES };
-    setValue(next);
-    setSetting(STYLE_SETTING, JSON.stringify(next));
-  }, [setSetting]);
+  const reset = useCallback(() => void setValue({ ...DEFAULT_MAP_STYLE_OVERRIDES }), [setValue]);
 
   return { value, setColor, setLabelScale, setPoiScale, reset };
 }

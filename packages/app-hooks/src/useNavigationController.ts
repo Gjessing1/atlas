@@ -1128,7 +1128,13 @@ export function useNavigationController(platform: NavPlatform): NavController {
         // trip's total, the trimmed stops become the plan, and any faster-route
         // offer, measured against the route that just died, lapses with it.
         const bankedM = lastStateRef.current?.traveledM ?? 0;
-        dispatch({ type: 'route-replaced', path, vias: remainingVias, bankedM });
+        dispatch({
+          type: 'route-replaced',
+          path,
+          vias: remainingVias,
+          bankedM,
+          ...(reason === 'off-route' ? { strayedAtMs: Date.now() } : {}),
+        });
         setRouteAlternatives(
           prof === 'car' ? inDriveAlternatives(path, choices, path.timeMs, remainingVias) : [],
         );

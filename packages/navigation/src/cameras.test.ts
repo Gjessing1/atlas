@@ -97,6 +97,17 @@ describe('point camera guidance', () => {
     const { prompts } = drive(session, 1020, 1500, 20, T0 + 51_000);
     expect(prompts.filter((p) => p.text.startsWith('Speed camera'))).toHaveLength(0);
   });
+
+  it('keeps cameras that arrived after the last fix when the signal is then lost', () => {
+    // Parked: one fix, then the camera request resolves, then no more GPS.
+    const session = new NavigationSession(path);
+    drive(session, 0, 0);
+    session.setCameras(pointCamera(500), T0);
+    expect(session.tick(T0 + 60_000)!.state).toMatchObject({
+      fix: 'lost',
+      speedCamera: { distanceM: 500 },
+    });
+  });
 });
 
 describe('average-speed section guidance', () => {

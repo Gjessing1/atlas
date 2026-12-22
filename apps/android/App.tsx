@@ -113,7 +113,7 @@ import {
 } from 'react-native-safe-area-context';
 
 import { DEFAULT_VIEW, MapScene } from './src/map/MapScene';
-import { useBootCamera } from './src/map/useBootCamera';
+import { useBootCamera, type LinkPin } from './src/map/useBootCamera';
 import { useMapPress } from './src/map/useMapPress';
 import { useSelectionCamera } from './src/map/useSelectionCamera';
 import { useHuntingFields } from './src/layers/useHuntingFields';
@@ -403,15 +403,28 @@ function AppInner() {
   const dest = useDestination(flyTo);
   selectedRef.current = dest.destination;
   const { pickPoint, pickQuiet } = dest;
+  // Route planning owns the bottom of the screen and repurposes map taps to add
+  // stops, so it can't share the screen with a destination card or search. A
+  // place another app hands over still has to be seen: the plan steps aside,
+  // unchanged, until that card or search is gone. Directions on the card adds
+  // the place to the plan. Set even with no plan open yet, because the plan
+  // saved on the device is restored after the link that launched the app.
+  const [planAside, setPlanAside] = useState(false);
+  const planning = route.active && !planAside;
+  const linkShowing = surface !== null || dest.destination !== null;
+  useEffect(() => {
+    if (!linkShowing) setPlanAside(false);
+  }, [linkShowing]);
   // A pin carried by a launch/deep link opens its card. The map starts at the
   // view of a link that launched the app, and moves only if the card covers the
   // pin; a link arriving later flies to its pin at the zoom it names.
   // A `geo:` hand-off may name its point ("Fars hytte"); the card then opens
   // under that name rather than under the coordinates.
   const onLinkPin = useCallback(
-    (pin: LatLng, label?: string, zoom?: number) => {
+    (pin: LatLng, { label, zoom, withPlan }: LinkPin) => {
       // The card is what the link asked for; a sheet left open would cover it.
       clearSurface();
+      setPlanAside(!withPlan);
       if (label) pickQuiet({ lat: pin.lat, lng: pin.lng, name: label, canSave: true });
       else pickPoint(pin, false);
       focusSelection(pin, zoom === undefined ? { launch: true } : { zoom });
@@ -427,6 +440,7 @@ function AppInner() {
       // A card or the ruler would otherwise share the bottom of the screen with it.
       clearDestination();
       setMeasuring(false);
+      setPlanAside(true);
       openSurface({ kind: 'search', query });
     },
     [clearDestination, setMeasuring, openSurface],
@@ -1093,6 +1107,7 @@ function AppInner() {
     mapRef,
     nav,
     route,
+    planning,
     places: visiblePlaces,
     overlays,
     origin: serverOrigin,
@@ -1325,9 +1340,6 @@ function AppInner() {
     void cancelTransitAlarms();
   }, [transit.stopGuidance]);
 
-  // Route planning owns the bottom of the screen and repurposes map taps to add
-  // stops, so it can't share the screen with a destination card.
-  const planning = route.active;
   // Keep the selected route in the map that remains above/beside the planner,
   // instead of fitting it to pixels hidden behind the sheet.
   useEffect(() => {

@@ -209,6 +209,41 @@ describe('nav lifecycle — rerouting', () => {
     expect(navMayReroute(step(failed, { type: 'reroute-forced' }), 0)).toBe(true);
   });
 
+  /** An automatic reroute that succeeded, `atMs` into the trip. */
+  const strayed = (atMs: number): NavEvent[] => [
+    { type: 'reroute-started' },
+    { type: 'route-replaced', path: path(), vias: [], bankedM: 0, strayedAtMs: atMs },
+    { type: 'reroute-settled' },
+  ];
+
+  it('spaces out reroutes on a road the map does not have', () => {
+    // Off the new line one second after every reroute, as on the E18 roadworks.
+    let trip = run(...guiding);
+    const reroutedAt: number[] = [];
+    for (let nowMs = 0; nowMs <= 60_000; nowMs += 1_000) {
+      if (!navMayReroute(trip, nowMs)) continue;
+      reroutedAt.push(nowMs);
+      for (const event of strayed(nowMs)) trip = step(trip, event);
+    }
+    expect(reroutedAt).toEqual([0, 1_000, 6_000, 16_000, 36_000]);
+  });
+
+  it('answers a second missed turn at once after the new line was followed a while', () => {
+    const settled = run(...guiding, ...strayed(0), ...strayed(1_000), ...strayed(40_000));
+    expect(settled.stage).toMatchObject({ reroute: { strays: 0, backoffUntilMs: 0 } });
+    expect(navMayReroute(settled, 41_000)).toBe(true);
+  });
+
+  it('forgets the strays when the line was replaced for any other reason', () => {
+    const trip = run(...guiding, ...strayed(0), ...strayed(1_000), {
+      type: 'route-replaced',
+      path: path(),
+      vias: [],
+      bankedM: 0,
+    });
+    expect(navMayReroute(trip, 1_000)).toBe(true);
+  });
+
   it('clears the “can’t reroute” notice back on the line without forgiving the backoff', () => {
     const failed = run(
       ...guiding,

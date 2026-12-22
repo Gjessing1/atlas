@@ -36,6 +36,14 @@ under 44 px, then checks the keyboard paths. A new screen worth keeping accessib
 its `SCREENS` table. Three shards of the suite at once is too much for four cores of software
 WebGL: tests run out their 60 s on a correct app. Rerun a timeout alone before believing it.
 
+**Restart the server after rebuilding the web app.** It keeps serving the bundle it started with, so
+a rebuild alone tests the old code and says nothing about it (2026-12-22: a full run lost). Compare
+`curl -s 127.0.0.1:3199/ | grep -o 'index-[^"]*js'` with `apps/web/dist/index.html` before a run.
+
+**The test server probes the real upstreams.** One that is down badges Settings, which renames its
+button and opens it on System. `quietStatus(page)` (a `beforeEach` in `core` and `panels`) removes
+the alerts; use it in any spec that opens Settings.
+
 Locator traps (v0.222.0):
 
 - **The search field and the planner's stop fields are `combobox`, their matches `option`**
@@ -96,9 +104,10 @@ Known flake: `core.spec.ts` "day and night shades the map" reads the shade bands
 the sun marker appears, and found none on 2026-12-22 with another browser running beside it. It
 passed alone.
 
-Known flake: `core.spec.ts` "direction-arrow source is selectable and persists" gives the OPFS
-write 250 ms before reloading and can read the old value when it runs mid-suite. It passes on its
-own; re-run it alone before suspecting settings persistence.
+**Never reload on a timer after changing a setting.** The map is usable before the database has
+opened, and until v0.301.1 a setting changed in that window was dropped, which read here as a flake
+("direction-arrow source", dark mode). It is now saved once the database opens, so a test calls
+`trackSettingWrites(page)` before `goto` and `settingWritten(page, key)` before the reload.
 
 `weather.spec.ts` can miss its minimum animation sample count under host load. On 2026-11-29,
 both the candidate and deployed v0.278.0 recorded only 38 samples in nine seconds while radar
@@ -109,12 +118,8 @@ advanced through four time steps and minimum coverage stayed above 0.88. Compare
 the same timestamp. A fixture timestamp from the host clock can make the forecast unavailable
 to the page even when the route fulfilled correctly.
 
-Observed 2026-10-04: `nav.spec.ts` "navigate to a dropped pin" reached its route line,
-alternative ETA chip and speed limit, then timed out waiting for `.nav-camera-chip` twice,
-including a single-test rerun. The mocked camera response or its delivery to the session needs
-investigation; do not infer that a route-choice UI failure caused this later assertion.
-Still open on 2026-11-23: deployed v0.269.0 failed this step 5 times out of 5 (`E2E_PORT=3100`
-runs the spec against the deployed build, a quick baseline for "did my change do this?").
+`E2E_PORT=3100` runs a spec against the deployed build, a quick baseline for "did my change do
+this?".
 
 The profile switcher is not rendered during guidance, so a test cannot read the trip's profile
 from it. To prove the switch happened, reload mid-trip: the resume card comes up with the switcher

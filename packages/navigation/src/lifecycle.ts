@@ -115,8 +115,12 @@ export interface NavRerouteState {
   failed: boolean;
   /** Consecutive failures, driving the backoff exponent. */
   failures: number;
-  /** Earliest time (epoch ms) a failed reroute may be retried. */
+  /** Earliest time (epoch ms) the next automatic reroute may run. */
   backoffUntilMs: number;
+  /** When the followed line was last replaced because the traveller left it; null if it never was. */
+  strayedAtMs: number | null;
+  /** Consecutive automatic reroutes the traveller left again almost at once. */
+  strays: number;
 }
 
 const IDLE_REROUTE: NavRerouteState = {
@@ -124,6 +128,8 @@ const IDLE_REROUTE: NavRerouteState = {
   failed: false,
   failures: 0,
   backoffUntilMs: 0,
+  strayedAtMs: null,
+  strays: 0,
 };
 
 /** The route offer's payload; the public controller shows its reason and saving. */
@@ -274,8 +280,15 @@ export type NavEvent =
    * a continuation past a stop. `bankedM` is the accounting adjustment: the
    * dying session's distance for a route that starts here, or that distance
    * minus the already-traversed prefix when selecting a preview-born line.
+   * `strayedAtMs` is set only when it was replaced because the traveller left it.
    */
-  | { type: 'route-replaced'; path: RoutePath; vias: LatLng[]; bankedM: number }
+  | {
+      type: 'route-replaced';
+      path: RoutePath;
+      vias: LatLng[];
+      bankedM: number;
+      strayedAtMs?: number;
+    }
   | { type: 'reroute-failed'; atMs: number }
   | { type: 'reroute-settled' }
   /** Back on the drawn line: a lingering "can't reroute" notice is stale. */
@@ -407,6 +420,33 @@ function bank(accounting: NavAccounting, atMs: number): NavAccounting {
 /** A failed reroute waits 5 s, 10 s, 20 s … capped at a minute. */
 function backoffMs(failures: number): number {
   return Math.min(60_000, 5_000 * 2 ** Math.max(0, failures - 1));
+}
+
+/** A new line left again within this long of being allowed was never really followed. */
+const STRAY_WINDOW_MS = 15_000;
+const MAX_STRAY_BACKOFF_MS = 30_000;
+
+/**
+ * The reroute state behind a line that replaced one the traveller left.
+ *
+ * A successful reroute can still be useless: on a road the map does not have,
+ * the new line starts beside the car, is off-route from its first fix and asks
+ * for the next one. Measured on the E18 roadworks (2026-12-20) that was eleven
+ * routes in 21 s, each announcing "Drive southwest" to a driver heading
+ * north-east. The first repeat waits 5 s, then 10, 20 and at most 30: a driver
+ * who really does miss two turns in a row barely notices, and holding the new
+ * line for a while clears the count.
+ */
+function rerouteAfterStray(previous: NavRerouteState, atMs: number): NavRerouteState {
+  const allowedSinceMs = Math.max(previous.strayedAtMs ?? -Infinity, previous.backoffUntilMs);
+  const again = previous.strayedAtMs !== null && atMs - allowedSinceMs < STRAY_WINDOW_MS;
+  const strays = again ? previous.strays + 1 : 0;
+  return {
+    ...IDLE_REROUTE,
+    strayedAtMs: atMs,
+    strays,
+    backoffUntilMs: again ? atMs + Math.min(MAX_STRAY_BACKOFF_MS, backoffMs(strays)) : 0,
+  };
 }
 
 /**
@@ -562,7 +602,10 @@ export function navLifecycleReducer(state: NavLifecycle, event: NavEvent): NavLi
             ...stage.accounting,
             traveledBaseM: stage.accounting.traveledBaseM + event.bankedM,
           },
-          reroute: IDLE_REROUTE,
+          reroute:
+            event.strayedAtMs === undefined
+              ? IDLE_REROUTE
+              : rerouteAfterStray(stage.reroute, event.strayedAtMs),
           // Any offer was measured against the route that just died.
           offer: null,
         },
@@ -576,6 +619,7 @@ export function navLifecycleReducer(state: NavLifecycle, event: NavEvent): NavLi
         stage: {
           ...stage,
           reroute: {
+            ...stage.reroute,
             inFlight: false,
             failed: true,
             failures,

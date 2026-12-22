@@ -80,6 +80,8 @@ export interface MapPressOptions {
   mapRef: RefObject<MapRef | null>;
   nav: NavController;
   route: RoutePlanner;
+  /** The planner is on screen, so taps add stops (it may be open but set aside). */
+  planning: boolean;
   places: PlaceRecord[];
   /** Overlays currently drawn — the identify-capable ones answer map taps. */
   overlays: ActiveOverlay[];
@@ -141,6 +143,7 @@ export function useMapPress({
   mapRef,
   nav,
   route,
+  planning,
   places,
   overlays,
   origin,
@@ -229,7 +232,7 @@ export function useMapPress({
         };
       };
 
-      if (route.active) {
+      if (planning) {
         void (async () => {
           // Tap on the selected line: insert a via there (web parity — the
           // shared viaInsertIndex picks the leg the tapped point belongs to).
@@ -466,6 +469,7 @@ export function useMapPress({
       closeMenu,
       nav,
       route,
+      planning,
       places,
       overlays,
       origin,

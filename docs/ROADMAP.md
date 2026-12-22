@@ -36,17 +36,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
   draw either kind and existing emoji must keep working. Folders have no icon at all: a new synced
   column.
 
-- A `geo:` address link that arrives while a route plan is open (including one restored at launch)
-  searches behind the planner, so nothing visible happens until the plan is closed. Decide whether
-  the link closes the plan, or offers the address as a stop.
-
-- Web: a theme chosen just before a reload is sometimes lost (about 1 in 3 runs of `core.spec.ts`'s
-  dark mode test, on v0.297.0 too). The direction-arrow choice is lost the same way: 3 runs in 12 on
-  both v0.300.0 and v0.301.0, despite a 250 ms wait. Find whether the write or the read at startup is the one that
-  loses, and make the setting survive an immediate reload.
-- Web: the planner blinks away on the first route of a session. The elevation profile is lazy-loaded
-  inside the same `Suspense` in `App.tsx`, so React hides every sibling until it arrives (and focus
-  leaves the stop field). Give each lazy panel its own boundary.
 - Waterway flow chevrons trust OSM line direction blindly; a stream digitised upstream draws
   backwards arrows. Terrain already decides direction for the river model (`orientDownstream`
   on Elvenett) — check OSM waterways the same way (DTM at both ends) in the tile build, or at
@@ -58,6 +47,10 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 - Submarine landslides: NGU MarinGeofarerWMS publishes an *Undersjøiske skred* group (slides and
   slide scarps on and under the seabed, Ov/Reg/Det scale bands) that no catalog row draws — a
   Curiosities row of its own, found by the 2026-11 register audit (DATA-SOURCES.md).
+- A web page restored from the back/forward cache once showed no Collections content for 30 s after
+  the other window closed (`persistence.spec.ts` "a BFCache page hands storage over", 2026-12-22,
+  one failure in about 40 runs of v0.301.1, none in 8 of v0.301.0). Not reproduced; save the page
+  snapshot when it recurs.
 
 ---
 

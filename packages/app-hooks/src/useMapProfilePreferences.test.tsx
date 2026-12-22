@@ -34,7 +34,7 @@ describe('useMapProfilePreferences', () => {
     expect(result.current.customizedLayers('hike')).toBe(true);
   });
 
-  it('keeps at least one quick profile and persists edits as a synced setting', () => {
+  it('keeps at least one quick profile and persists edits as a synced setting', async () => {
     const store = settings(null);
     const { result } = renderHook(() => useMapProfilePreferences(store));
 
@@ -46,13 +46,15 @@ describe('useMapProfilePreferences', () => {
 
     act(() => result.current.setPreferredLayers('drive', ['traffic']));
     expect(result.current.preferredLayers('drive')).toEqual(['traffic']);
-    expect(store.setSetting).toHaveBeenLastCalledWith(
-      'map.profile-preferences',
-      expect.stringContaining('"drive":["traffic"]'),
+    await waitFor(() =>
+      expect(store.setSetting).toHaveBeenLastCalledWith(
+        'map.profile-preferences',
+        expect.stringContaining('"drive":["traffic"]'),
+      ),
     );
   });
 
-  it('reorders the switcher and keeps the order within bounds', () => {
+  it('reorders the switcher and keeps the order within bounds', async () => {
     const store = settings(null);
     const { result } = renderHook(() => useMapProfilePreferences(store));
 
@@ -61,9 +63,11 @@ describe('useMapProfilePreferences', () => {
     // Already first: nothing moves.
     act(() => result.current.move('explore', -1));
     expect(result.current.value.order[0]).toBe('explore');
-    expect(store.setSetting).toHaveBeenLastCalledWith(
-      'map.profile-preferences',
-      expect.stringContaining('"order":["explore","drive","bike","ski","hike"'),
+    await waitFor(() =>
+      expect(store.setSetting).toHaveBeenLastCalledWith(
+        'map.profile-preferences',
+        expect.stringContaining('"order":["explore","drive","bike","ski","hike"'),
+      ),
     );
   });
 

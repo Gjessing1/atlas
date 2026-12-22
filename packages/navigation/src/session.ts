@@ -330,13 +330,18 @@ export class NavigationSession {
   setCameras(cameras: RouteCameras | null, nowMs: number = Date.now()): NavState | null {
     this.cameras = cameras;
     this.sectionEntry = null;
-    if (this.lastState && this.lastState.status !== 'arrived') {
-      this.lastState = {
-        ...this.lastState,
-        speedCamera: this.speedCameraState(this.lastState.traveledM),
-        sectionControl: this.sectionControlState(this.lastState.traveledM, nowMs),
-      };
-    }
+    const refresh = (state: NavState): NavState =>
+      state.status === 'arrived'
+        ? state
+        : {
+            ...state,
+            speedCamera: this.speedCameraState(state.traveledM),
+            sectionControl: this.sectionControlState(state.traveledM, nowMs),
+          };
+    // Both, because losing the signal falls back to the last measured state: a
+    // camera missing from that one vanishes from the banner with the GPS.
+    if (this.lastMeasuredState) this.lastMeasuredState = refresh(this.lastMeasuredState);
+    if (this.lastState) this.lastState = refresh(this.lastState);
     return this.lastState;
   }
 

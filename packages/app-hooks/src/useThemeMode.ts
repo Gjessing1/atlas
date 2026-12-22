@@ -1,13 +1,16 @@
-import { isThemeMode, type ColorScheme, type ThemeMode } from '@atlas/core';
-import { useCallback, useEffect, useState } from 'react';
+import { defineSetting, isThemeMode, type ColorScheme, type ThemeMode } from '@atlas/core';
+import { useCallback } from 'react';
+import { usePersistedSetting, type SettingsAccess } from './usePersistedSetting.js';
 
-const THEME_SETTING = 'local.appearance.theme';
+const THEME_SETTING = defineSetting<ThemeMode>({
+  key: 'local.appearance.theme',
+  scope: 'local',
+  defaultValue: 'system',
+  decode: (raw) => (isThemeMode(raw) ? raw : undefined),
+  encode: (mode) => mode,
+});
 
-export interface ThemeModeSettings {
-  status: string;
-  getSetting: (key: string) => Promise<string | null>;
-  setSetting: (key: string, value: string) => void;
-}
+export type ThemeModeSettings = SettingsAccess;
 
 export interface ThemeModeController {
   mode: ThemeMode;
@@ -20,27 +23,8 @@ export function useThemeMode(
   settings: ThemeModeSettings,
   systemColorScheme: ColorScheme,
 ): ThemeModeController {
-  const [mode, setModeState] = useState<ThemeMode>('system');
-  const { status, getSetting, setSetting } = settings;
-
-  useEffect(() => {
-    if (status !== 'ready') return;
-    let cancelled = false;
-    void getSetting(THEME_SETTING).then((stored) => {
-      if (!cancelled && isThemeMode(stored)) setModeState(stored);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [status, getSetting]);
-
-  const setMode = useCallback(
-    (next: ThemeMode) => {
-      setModeState(next);
-      setSetting(THEME_SETTING, next);
-    },
-    [setSetting],
-  );
+  const { value: mode, setValue } = usePersistedSetting(settings, THEME_SETTING);
+  const setMode = useCallback((next: ThemeMode) => void setValue(next), [setValue]);
 
   return {
     mode,

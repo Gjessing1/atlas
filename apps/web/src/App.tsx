@@ -2023,6 +2023,9 @@ export function App() {
           </button>
         </div>
       )}
+      {/* One boundary per lazy panel: a shared one hides every panel already on
+          screen while the next one's code loads, so the first route of a session
+          made the planner blink away and dropped focus from its stop field. */}
       <Suspense fallback={null}>
         {weatherTarget && (
           <WeatherPanel
@@ -2033,6 +2036,8 @@ export function App() {
             onClose={() => weatherAt.setTarget(null)}
           />
         )}
+      </Suspense>
+      <Suspense fallback={null}>
         {route.active && (
           <RoutePanel
             route={route}
@@ -2054,9 +2059,11 @@ export function App() {
             }
           />
         )}
-        {transit.guidanceTrip && (
-          <TransitGuidance trip={transit.guidanceTrip} onStop={transit.stopGuidance} />
-        )}
+      </Suspense>
+      {transit.guidanceTrip && (
+        <TransitGuidance trip={transit.guidanceTrip} onStop={transit.stopGuidance} />
+      )}
+      <Suspense fallback={null}>
         {sidebarOpen && (
           <Sidebar
             data={userData}
@@ -2086,6 +2093,8 @@ export function App() {
             onClose={closePanels}
           />
         )}
+      </Suspense>
+      <Suspense fallback={null}>
         {settingsOpen && (
           <SettingsPanel
             // A deep link while Settings is already open (Customise profiles)
@@ -2111,6 +2120,8 @@ export function App() {
             onClose={closePanels}
           />
         )}
+      </Suspense>
+      <Suspense fallback={null}>
         {/* Route detail samples terrain heights; outside coverage, skip the
             profile rather than draw an empty chart. */}
         {routePath &&

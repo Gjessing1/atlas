@@ -1652,6 +1652,18 @@ describe('useNavigationController — the diagnostic log', () => {
     expect(typeof match.seg).toBe('number');
   });
 
+  it('does not reroute on every fix along a road the map does not have', async () => {
+    const { h, events } = recording();
+    await drive(h);
+    // Every answer is the same line again, which the car is still not on.
+    for (let i = 0; i < 4; i++) {
+      goOffRoute(h);
+      await act(async () => undefined);
+    }
+    const strays = events('route-request').filter((record) => record.reason === 'off-route');
+    expect(strays).toHaveLength(2);
+  });
+
   it('does nothing at all on a platform that keeps no log', async () => {
     const h = harness();
     const hook = await drive(h);

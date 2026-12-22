@@ -3,6 +3,7 @@ import {
   MAX_PROFILE_LABEL,
   baseProfileId,
   defaultMapProfilePreferences,
+  jsonSetting,
   newCustomProfileId,
   preferredLayersForProfile,
   resolveMapProfiles,
@@ -11,17 +12,19 @@ import {
   type MapProfileIcon,
   type MapProfilePreferences,
 } from '@atlas/core';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
+import { usePersistedSetting, type SettingsAccess } from './usePersistedSetting.js';
 
 // Unlike the active `local.map.profile`, layout preferences intentionally sync:
 // a signed-in user's switcher order, own profiles and profile overlays follow them.
-const PREFERENCES_SETTING = 'map.profile-preferences';
+const PREFERENCES_SETTING = jsonSetting<MapProfilePreferences>({
+  key: 'map.profile-preferences',
+  scope: 'synced',
+  defaultValue: defaultMapProfilePreferences(),
+  parse: sanitizeMapProfilePreferences,
+});
 
-export interface MapProfilePreferenceSettings {
-  status: string;
-  getSetting: (key: string) => Promise<string | null>;
-  setSetting: (key: string, value: string) => void;
-}
+export type MapProfilePreferenceSettings = SettingsAccess;
 
 export interface NewMapProfile {
   label: string;
@@ -56,34 +59,12 @@ export interface MapProfilePreferencesController {
 export function useMapProfilePreferences(
   settings: MapProfilePreferenceSettings,
 ): MapProfilePreferencesController {
-  const [value, setValue] = useState<MapProfilePreferences>(defaultMapProfilePreferences);
-  const { status, getSetting, setSetting } = settings;
-
-  useEffect(() => {
-    if (status !== 'ready') return;
-    let cancelled = false;
-    void getSetting(PREFERENCES_SETTING).then((stored) => {
-      if (cancelled || !stored) return;
-      try {
-        setValue(sanitizeMapProfilePreferences(JSON.parse(stored)));
-      } catch {
-        // Corrupt synced preference: retain Atlas defaults.
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [status, getSetting]);
+  const { value, setValue } = usePersistedSetting(settings, PREFERENCES_SETTING);
 
   const update = useCallback(
-    (mutate: (current: MapProfilePreferences) => MapProfilePreferences) => {
-      setValue((current) => {
-        const next = sanitizeMapProfilePreferences(mutate(current));
-        setSetting(PREFERENCES_SETTING, JSON.stringify(next));
-        return next;
-      });
-    },
-    [setSetting],
+    (mutate: (current: MapProfilePreferences) => MapProfilePreferences) =>
+      void setValue((current) => sanitizeMapProfilePreferences(mutate(current))),
+    [setValue],
   );
 
   const setVisible = useCallback(
@@ -201,11 +182,7 @@ export function useMapProfilePreferences(
     [update],
   );
 
-  const reset = useCallback(() => {
-    const next = defaultMapProfilePreferences();
-    setValue(next);
-    setSetting(PREFERENCES_SETTING, JSON.stringify(next));
-  }, [setSetting]);
+  const reset = useCallback(() => void setValue(defaultMapProfilePreferences()), [setValue]);
 
   const profiles = useMemo(() => resolveMapProfiles(value), [value]);
   const visibleProfiles = useMemo(

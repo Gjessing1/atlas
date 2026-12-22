@@ -44,6 +44,26 @@ test('map planner adds, inserts, drags, removes and undoes points', async ({ pag
   await expect(page.locator('.route-leg-tag')).toHaveCount(1);
 });
 
+test('the planner stays put while the elevation chart loads', async ({ page }) => {
+  await mockRouting(page);
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/ElevationProfile-*.js', async (route) => {
+    await held;
+    await route.continue();
+  });
+  const chartRequested = page.waitForRequest('**/ElevationProfile-*.js');
+  await page.goto('/#map=14/59.91/10.75&route=hike/59.905,10.745/59.913,10.752');
+  await waitForMap(page);
+  await chartRequested;
+  await expect(page.locator('.route-stats')).toBeVisible();
+  await expect(page.locator('.route-panel')).toBeVisible();
+  await expect(page.locator('.elevation-panel')).toHaveCount(0);
+  release();
+  await expect(page.locator('.elevation-panel')).toBeVisible();
+  await expect(page.locator('.route-panel')).toBeVisible();
+});
+
 test('a 390 px map builds and trims a ten-point plan', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockRouting(page);

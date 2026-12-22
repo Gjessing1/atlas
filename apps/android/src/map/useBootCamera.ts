@@ -102,6 +102,15 @@ export function readLink(url: string): LinkIntent | null {
   return { query: geo.query };
 }
 
+/** What came with a link's pin. */
+export interface LinkPin {
+  label?: string;
+  /** The zoom to fly to; absent for a launch link, whose view the map opens at. */
+  zoom?: number;
+  /** The link also carries a route plan, which is then what it is about. */
+  withPlan: boolean;
+}
+
 /** Parse a persisted camera setting; null when absent or malformed. */
 export function parseCameraSetting(raw: string | null): MapView | null {
   if (!raw) return null;
@@ -130,7 +139,7 @@ export function parseCameraSetting(raw: string | null): MapView | null {
 export function useBootCamera(
   settings: BootCameraSettings,
   cameraRef: RefObject<CameraRef | null>,
-  onLinkPin: (pin: LatLng, label?: string, zoom?: number) => void,
+  onLinkPin: (pin: LatLng, link: LinkPin) => void,
   onLinkQuery?: (query: string) => void,
 ): BootCamera {
   const { status, getSetting, setSetting } = settings;
@@ -164,7 +173,12 @@ export function useBootCamera(
       if (launch?.query) onLinkQueryRef.current?.(launch.query);
       if (launch?.view) {
         setInitialView(launch.view);
-        if (launch.pin) onLinkPinRef.current(launch.pin, launch.label);
+        if (launch.pin) {
+          onLinkPinRef.current(launch.pin, {
+            label: launch.label,
+            withPlan: Boolean(launch.plan),
+          });
+        }
         return;
       }
       const saved = parseCameraSetting(await getSetting(CAMERA_SETTING));
@@ -188,7 +202,11 @@ export function useBootCamera(
       if (link.plan) setLinkPlan(link.plan);
       // The pin's card covers part of the map, so its owner frames the pin.
       if (link.pin) {
-        onLinkPinRef.current(link.pin, link.label, view.zoom);
+        onLinkPinRef.current(link.pin, {
+          label: link.label,
+          zoom: view.zoom,
+          withPlan: Boolean(link.plan),
+        });
         return;
       }
       cameraRef.current?.flyTo({

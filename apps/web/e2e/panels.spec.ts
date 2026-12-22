@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cameraState, project, waitForMap } from './helpers';
+import { cameraState, project, waitForMap, quietStatus } from './helpers';
 
 /** Drop a pin with a right-click at a screen point; returns where it landed. */
 async function dropPinAt(page: Page, x: number, y: number): Promise<{ lat: number; lng: number }> {
@@ -8,6 +8,8 @@ async function dropPinAt(page: Page, x: number, y: number): Promise<{ lat: numbe
   await expect(page.locator('.place-card')).toBeVisible();
   return { lat: at.lat, lng: at.lng };
 }
+
+test.beforeEach(({ page }) => quietStatus(page));
 
 test('Layers opens beside its desktop button with a fixed header while filtering', async ({
   page,
@@ -196,11 +198,12 @@ test('Customise profiles reorders, hides and adds profiles in the switcher', asy
 test('a source raising an alert badges Settings, which opens on System and lists it', async ({
   page,
 }) => {
-  // The real status, with one source alerting as the backend would after two
-  // failures in a row.
+  // The real status, with exactly one source alerting as the backend would after
+  // two failures in a row.
   await page.route('**/api/status', async (route) => {
     const res = await route.fetch();
     const data = await res.json();
+    for (const source of data.sources) source.alert = null;
     data.sources[0] = {
       ...data.sources[0],
       health: 'down',
