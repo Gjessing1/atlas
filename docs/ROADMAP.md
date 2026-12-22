@@ -61,56 +61,19 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## B14. The Ally-X worker takes the heavy jobs
+## B14. Ally-X jobs — prove them on the worker
 
-*Why together:* all three put work on the same worker behind one health gate and one-session
-lock; the Great Britain basemap is the tile-job mode's first customer and finishes DR7's
-Scotland pack. *Ships as:* host (+ CI workflow change).
+*Why together:* both only need the worker plugged in and idle for about an hour.
+*Ships as:* host.
 
-- [ ] **Align the Ally-X APK build's Valhalla ABIs with its x86_64 candidate.** The worker
-      requests x86_64, but the Valhalla library module still builds ARM64 too and fails on its
-      missing `valhalla-arm64-v8a/lib/libvalhalla.a`. Respect the candidate ABI selection or
-      provision the matching prebuilts; keep release signing on this host. Until then, use the
-      local APK builder. Failure details are in `apps/android/e2e/README.md`.
-
-- [ ] **Run CPU-bound batch jobs on the Ally-X worker — first-time and refresh tile builds.**
-      The Windows worker (`~/projects/tooling/sysadmin/ally-x-worker`, 8 cores / 16 threads, WHPX)
-      already takes the Android regression from SOYO, behind a health check, a one-session lock
-      and a "fall back only before anything ran" rule. Planetiler is the next customer:
-      `build-basemap.sh` caps it at 2 of SOYO's 4 cores and 6 GB, so a first build (Great
-      Britain for the Scotland pack; any new region) takes hours. Add a `job` mode to the worker
-      client that copies inputs to `C:\soyo\work`, runs one command under the same lock and health
-      gate, and copies outputs back, then let the tile scripts use it when the worker is healthy
-      and fall back to the local container otherwise — including scheduled night refreshes, which
-      must not wait on a sleeping or busy handheld.
-
-      - Provenance must survive the move: the tile archive records the tiler by the
-        digest pinned in `infrastructure/tools.json`, so the worker needs the matching Planetiler
-        jar pinned the same way (it already has a pinned JDK 21), not "whatever is newest".
-      - Memory is the constraint there, not CPU: the Ally-X has 16 GB with ~7 GB free, so size
-        `-Xmx`/threads from its health report, and refuse a Europe-scale area it cannot hold.
-      - SOYO keeps the authoritative outputs; the worker's copy is disposable, like its AVDs.
-      - **First job — DR7's Scotland pack:** it needs `tiles/great-britain.pmtiles`
-        (`build-basemap.sh great-britain`). Routing is ready: the graph rebuilt 2026-09-08, with
-        `admins.sqlite` back in place, covers the British Isles (Edinburgh→Glasgow routes).
-        Measure this build on both hosts before switching the default.
-
-- [ ] **Run CI's build-and-test job on the Ally-X.** Every push spends CI time on SOYO's 4-core
-      N150 (`npm ci`, `test:all`, image build), and the load it causes is behind most local-AVD
-      flakes. Time one run on the worker before committing to it. Shape:
-
-      - forgejo-runner + Docker inside WSL2 on the worker, under its own runner label.
-      - Split `.forgejo/workflows`: build, test and push the image to the Forgejo registry on the
-        worker; a small deploy job stays on SOYO (`docker compose up` must run here).
-      - Fallback is the hard part: Forgejo has no "prefer this runner", and the handheld may be
-        asleep, on battery or gaming. A push must still deploy when it is away, e.g. a SOYO job
-        that takes over when the worker's job has not started within a few minutes, or a health
-        check before the job is offered — never a push that stalls until the handheld wakes.
-      - Share the worker's health gate and one-session lock with the Android regression and the
-        tile-build `job` mode above, so CI, emulator and Planetiler never fight over its 16 GB.
-      - Candidate after tiles: release APK builds (Gradle + clang, load ~16 on SOYO), which
-        would need Node, the NDK and the signing keystore on the worker — weigh that secret's
-        placement before doing it.
+- [~] **Time a full basemap on the worker, then make `auto` the default.** The tile job is built and
+      passes with a stand-in client on SOYO, but has not yet run on the Ally-X. Run
+      `ATLAS_TILES_BACKEND=ally-x infrastructure/tiles/build-basemap.sh great-britain`, compare it
+      with SOYO's time in `planetiler/logs/`, and switch the default if it wins with transfers
+      included (3.6 GB in, at ~10 MB/s).
+- [~] **Finish one candidate APK on the worker.** Its three blockers are fixed (ABI selection, missing
+      Valhalla prebuilts, unbuilt shared packages) and the same job passes on SOYO from a clean
+      copy. Run `scripts/build-apk-ally-x.sh` there once, then use it for the next OTA.
 
 ---
 

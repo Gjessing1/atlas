@@ -18,12 +18,26 @@ trap 'rm -rf "$work"' EXIT
 archive="$work/source.tar.gz"
 unsigned="$work/app-release-unsigned.apk"
 aligned="$work/app-release-aligned.apk"
-signed="$PWD/apps/android/android/app/build/outputs/apk/release/app-release.apk"
+# Not app-release.apk: that is the path a native release is published from, and this APK holds
+# no arm64 code, so no phone could install it.
+signed="$PWD/apps/android/android/app/build/outputs/apk/release/app-release-x86_64.apk"
 signed_tmp="$work/app-release.apk"
 
 # Include tracked worktree edits while developing the worker flow; no ignored
 # node_modules, Gradle state or signing material crosses to the worker.
-git ls-files -z | tar --null -T - -cf - | gzip -1 >"$archive"
+# The prebuilt libvalhalla goes along each time instead of living on the worker: it is not in
+# git, and a stale copy there would link a different routing engine without anyone noticing.
+abi=x86_64
+deps="${VALHALLA_ANDROID_DEPS:-$HOME/valhalla-android/deps}"
+for lib in "valhalla-$abi/lib/libvalhalla.a" "android-$abi/lib/libprotobuf-lite.a"; do
+  [[ -f "$deps/$lib" ]] || { echo "missing Valhalla prebuilt: $deps/$lib" >&2; exit 1; }
+done
+git ls-files -z >"$work/files"
+tar -cf "$work/source.tar" --null -T "$work/files"
+tar -rf "$work/source.tar" -C "$deps" --transform 's,^,.valhalla-deps/,' \
+  "valhalla-$abi" "android-$abi" boost_1_86_0
+gzip -1 <"$work/source.tar" >"$archive"
+rm "$work/source.tar"
 bash "$client" --input "$archive" --output "$unsigned" \
   --script scripts/ci-worker-apk.sh
 

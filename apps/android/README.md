@@ -103,10 +103,10 @@ APKs signed with the v2/v3 scheme only).
 To offload the CPU-heavy build of an OTA regression candidate, run
 `scripts/build-apk-ally-x.sh` from the repo root. It builds an unsigned x86_64 release APK in
 Ally-X's WSL2 environment, then aligns and release-signs it on SOYO. The signing keystore stays
-on SOYO. Pass the resulting `apps/android/android/app/build/outputs/apk/release/app-release.apk`
+on SOYO. Pass the resulting `apps/android/android/app/build/outputs/apk/release/app-release-x86_64.apk`
 as `ATLAS_ANDROID_REGRESSION_APK` to `publish-update.sh`; set
 `ATLAS_ANDROID_BACKEND=ally-x` to require the worker for the regression. This x86_64 candidate
-is for the worker's emulator, not for publishing as a full device APK.
+is for the emulator only: the APK publish scripts refuse one without arm64 libraries.
 
 ## Self-update / publishing a build
 

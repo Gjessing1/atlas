@@ -17,6 +17,7 @@ export ANDROID_HOME=/root/android-sdk
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
 export ATLAS_UNSIGNED_RELEASE=1
 export ATLAS_ANDROID_ABIS=x86_64
+export VALHALLA_ANDROID_DEPS="$work/.valhalla-deps"
 export ATLAS_GRADLE_MAX_WORKERS=2
 export ATLAS_GRADLE_USER_HOME=/root/.gradle/atlas
 export NODE_OPTIONS=--max-old-space-size=3072

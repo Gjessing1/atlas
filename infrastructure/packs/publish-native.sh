@@ -31,6 +31,14 @@ if [[ "$package_line" != *"name='io.gjessing.atlas'"* || "$package_line" != *"ve
   exit 1
 fi
 
+# A phone needs arm64. The Ally-X regression candidate is x86_64 only and passes the emulator
+# regression just as well, so check before spending it.
+apk_entries="$("$aapt" list "$apk")"
+if ! grep -qx 'lib/arm64-v8a/libvalhalla_jni.so' <<<"$apk_entries"; then
+  echo "$apk has no arm64 libraries: an emulator candidate, not a release" >&2
+  exit 1
+fi
+
 cd "$root"
 if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
   echo "Commit the release source before publication" >&2

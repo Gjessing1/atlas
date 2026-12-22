@@ -50,6 +50,10 @@ fi
 
 [ -d ../../node_modules ] || (cd ../.. && npm install)
 
+# Metro bundles the shared packages from their dist/, which a fresh clone (or the Ally-X
+# worker's copy of the source) does not have. Incremental, so 2 s when nothing changed.
+(cd ../.. && npm run build:packages)
+
 # prebuild refreshes android/ in place and re-runs config plugins; without
 # node_modules changes this is fast and idempotent
 npx expo prebuild --platform android --no-install

@@ -16,7 +16,7 @@ ATLAS_ANDROID_REGRESSION_APK=$PWD/apps/android/android/app/build/outputs/apk/rel
 # Optionally offload the CPU-heavy candidate build to Ally-X; it is signed here:
 scripts/build-apk-ally-x.sh
 ATLAS_ANDROID_BACKEND=ally-x \
-  ATLAS_ANDROID_REGRESSION_APK=$PWD/apps/android/android/app/build/outputs/apk/release/app-release.apk \
+  ATLAS_ANDROID_REGRESSION_APK=$PWD/apps/android/android/app/build/outputs/apk/release/app-release-x86_64.apk \
   infrastructure/packs/publish-update.sh
 ```
 
@@ -539,11 +539,12 @@ Do not stop it to publish Atlas. The regression now carries the fixture server's
 `ATLAS_E2E_PORT=3198 ATLAS_ANDROID_BACKEND=ally-x infrastructure/packs/publish-update.sh`.
 The default remains 3199; the selected port must be free. Check for a listener first.
 
-Worker APK trap (2026-11-13): `build-apk-ally-x.sh` failed in
-`:valhalla:buildCMakeRelWithDebInfo[arm64-v8a]` because the worker has only x86_64 Valhalla
-prebuilts while that library module explicitly builds both 64-bit ABIs. This is separate from
-app JS or the review runner. Until worker/module ABI selection is aligned, build the candidate
-locally with `apps/android/build-apk.sh`; do not retry the identical remote build.
+Worker APK (2026-12-22): the remote build died at three things in turn, all fixed. The Valhalla
+module always built arm64 too (it now follows `reactNativeArchitectures`); the worker holds no
+Valhalla prebuilts (`scripts/build-apk-ally-x.sh` sends the x86_64 ones with the source); and Metro
+found no `@atlas/*` `dist/` in a clean copy (`build-apk.sh` now builds the packages). The same job
+passes on SOYO from a clean copy, but has not yet completed on the worker itself. Its APK is
+`app-release-x86_64.apk`, for an emulator only.
 
 The review helpers also accept `UIAUTOMATOR2_URL` from the existing Ally-X session wrapper,
 using its warm hierarchy reader and releasing that session on exit; a failed server falls back

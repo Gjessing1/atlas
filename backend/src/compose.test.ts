@@ -161,15 +161,24 @@ describe('regional Valhalla builds', () => {
       path.join(repoRoot, 'infrastructure/tiles/build-outdoor.sh'),
       'utf8',
     );
+    const workerPlanetiler = readFileSync(
+      path.join(repoRoot, 'infrastructure/tiles/worker-planetiler.sh'),
+      'utf8',
+    );
     for (const [name, script] of Object.entries({
       packBuilder,
       refreshOutdoor,
       imageryBuilder,
       basemapBuilder,
       outdoorBuilder,
+      workerPlanetiler,
     })) {
       expect(script, `${name} pins its images`).not.toMatch(/[a-z0-9/.-]+:latest/);
     }
+    // A basemap cut on the Ally-X worker must be the same artifact as one cut here: the
+    // digest travels with the job, and the worker refuses an image that is not one.
+    expect(basemapBuilder).toMatch(/printf '%s' "\$PLANETILER_IMAGE" >"\$job\/image"/);
+    expect(workerPlanetiler).toContain('*@sha256:*');
     expect(adminBuilder).toContain("jq -er '.osmium.image'");
     expect(adminBuilder).toContain('$DATA_DIR/osm');
   });

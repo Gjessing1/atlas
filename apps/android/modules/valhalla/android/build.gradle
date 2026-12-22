@@ -10,6 +10,18 @@ version = '0.1.0'
 // are hundreds of MB across ABIs.
 def valhallaDeps = System.getenv('VALHALLA_ANDROID_DEPS') ?: "${System.properties['user.home']}/valhalla-android/deps"
 
+// libvalhalla is prebuilt for 64-bit only. Within that, build the ABIs the app is being built
+// for (React Native's own property, set by plugins/withAndroidAbis.js): a single-ABI candidate
+// must not need prebuilts for an ABI it will never ship.
+def valhallaAbis = ['arm64-v8a', 'x86_64']
+def requestedAbis = (findProperty('reactNativeArchitectures') ?: valhallaAbis.join(','))
+  .toString().split(',').collect { it.trim() }.findAll { it }
+def buildAbis = valhallaAbis.findAll { requestedAbis.contains(it) }
+if (buildAbis.isEmpty()) {
+  throw new GradleException(
+    "valhalla: none of the requested ABIs (${requestedAbis.join(', ')}) has a prebuilt libvalhalla")
+}
+
 android {
   namespace = 'io.gjessing.atlas.valhalla'
 
@@ -18,9 +30,7 @@ android {
     versionCode 1
     versionName '0.1.0'
     ndk {
-      // libvalhalla is built for 64-bit only; the app restricts itself to the
-      // same ABIs (plugins/withAndroidAbis.js).
-      abiFilters 'arm64-v8a', 'x86_64'
+      abiFilters(*buildAbis)
     }
     externalNativeBuild {
       cmake {
