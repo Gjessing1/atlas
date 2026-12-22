@@ -30,6 +30,14 @@ async function importLibrary(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Oslo outings', exact: true }).click();
 }
 
+/** Point the first search shortcut at a saved place, leaving its summary open. */
+async function fillShortcut(page: Page): Promise<void> {
+  await importLibrary(page);
+  await page.getByRole('combobox', { name: 'Search places' }).click();
+  await page.getByRole('button', { name: 'Add a shortcut' }).first().click();
+  await page.getByRole('group', { name: 'Saved places' }).getByRole('button').first().click();
+}
+
 const settings = (tab: string) => async (page: Page) => {
   await page.getByRole('button', { name: /^Settings/ }).click();
   await page.getByRole('tab', { name: tab, exact: true }).click();
@@ -40,6 +48,15 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
   'search results': async (page) => {
     await page.getByRole('combobox', { name: 'Search places' }).fill('Preike');
     await page.getByRole('option', { name: /Preikestolen/ }).waitFor();
+  },
+  'the shortcut icon picker': async (page) => {
+    await fillShortcut(page);
+    await page.getByRole('button', { name: /^Icon/ }).click();
+  },
+  'search shortcuts being edited': async (page) => {
+    await fillShortcut(page);
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit shortcuts' }).click();
   },
   'a place card with its share options': async (page) => {
     await page.mouse.click(195, 260, { button: 'right' });

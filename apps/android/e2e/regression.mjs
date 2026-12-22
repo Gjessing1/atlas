@@ -1335,6 +1335,73 @@ async function verifyRoutesInView(trackId) {
   await waitForId(`track-${trackId}`);
 }
 
+/** The saved-place row under the empty search box: fill a slot by tapping, then open it. */
+async function verifySearchShortcuts(placeId) {
+  // The keyboard lifts the sheet as it opens; a tap read before that lands on the map.
+  const openWithKeyboard = async (slot) => {
+    await tap('search-open');
+    await waitFor('the search keyboard to open', keyboardShown, (shown) => shown);
+    await waitForSettled(slot);
+  };
+  await openWithKeyboard('search-shortcut-0');
+  // An empty slot asks for its place first, then shows the compact summary.
+  await tap('search-shortcut-0');
+  await tap(`search-shortcut-place-${placeId}`);
+  await waitForSettled('search-shortcut-remove');
+  await tap('search-shortcut-icon');
+  await tap('icon-picker-heart');
+  await waitFor('the chosen icon in the summary', hierarchy, (xml) =>
+    xml.includes('content-desc="Icon: Heart"'),
+  );
+  await waitForSettled('search-shortcut-done');
+  keepScreenshot('search-shortcut-editor.png');
+  await tap('search-shortcut-done');
+  await waitForId('search-shortcut-editor', false);
+  // A long press edits the row; dragging there needs no further hold.
+  await waitForSettled('search-shortcut-0');
+  await longPress('search-shortcut-0');
+  const xml = await waitForSettled('search-shortcuts-done');
+  const from = visibleNode(xml, 'search-shortcut-0').bounds;
+  const to = visibleNode(xml, 'search-shortcut-1').bounds;
+  const [x, y, toX] = [from.left + from.right, from.top + from.bottom, to.left + to.right].map(
+    (sum) => Math.round(sum / 2),
+  );
+  shell('input', 'swipe', String(x), String(y), String(toX), String(y), '600');
+  await waitFor('the shortcut to be dragged to the second slot', hierarchy, (value) =>
+    nodeForId(value, 'search-shortcut-1')?.includes('content-desc="Edit the E2E Saved Place'),
+  );
+  keepScreenshot('search-shortcuts.png');
+  await tap('search-shortcuts-done');
+  await tap('search-close');
+  // Reopened with the keyboard up, as a user meets it: one tap opens the place
+  // and takes the keyboard with it.
+  await openWithKeyboard('search-shortcut-1');
+  await tap('search-shortcut-1');
+  await waitForId('destination-sheet');
+  await waitFor('the shortcut to hide the keyboard', keyboardShown, (shown) => !shown);
+  await tap('destination-cancel');
+  await waitForId('destination-sheet', false);
+}
+
+/** The slot survived a process restart; edit mode opens it, and Remove empties it. */
+async function verifySearchShortcutPersistence() {
+  await tap('search-open');
+  await waitFor('the saved shortcut after a restart', hierarchy, (xml) =>
+    nodeForId(xml, 'search-shortcut-1')?.includes('content-desc="Show E2E Saved Place on the map"'),
+  );
+  await waitForSettled('search-shortcut-1');
+  await longPress('search-shortcut-1');
+  await waitForSettled('search-shortcuts-done');
+  await tap('search-shortcut-1');
+  await waitForSettled('search-shortcut-remove');
+  await tap('search-shortcut-remove');
+  await waitFor('the removed shortcut to leave an empty slot', hierarchy, (xml) =>
+    nodeForId(xml, 'search-shortcut-1')?.includes('content-desc="Add a shortcut'),
+  );
+  await tap('search-close');
+  await waitForId('search-sheet', false);
+}
+
 async function verifySavedCollectionSearch({ folderId, trackId }) {
   for (const [query, rowId] of [
     ['regression folder', `folder-row-${folderId}`],
@@ -1522,6 +1589,8 @@ async function main() {
   console.log('Android regression: Places, Quick access, sorting and hold-to-reorder');
   await verifyCollectionBrowsing(ids);
   await tap('favorites-close');
+  console.log('Android regression: search shortcuts');
+  await verifySearchShortcuts(ids.placeId);
   console.log('Android regression: road planning, sheet snaps, and navigation hand-off');
   await planRoadRoute(ids.folderId, ids.placeId);
   console.log('Android regression: transit planning and guidance hand-off');
@@ -1535,6 +1604,7 @@ async function main() {
   await expectNoWriteError('Saving the theme after the update relaunch failed');
   const trackId = await recordTrackId(ids.folderId);
   await verifyPersistence({ ...ids, trackId });
+  await verifySearchShortcutPersistence();
   console.log('Android regression: main search reveals saved folder and track');
   await verifySavedCollectionSearch({ folderId: ids.folderId, trackId });
   await tap('search-open');

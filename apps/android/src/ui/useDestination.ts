@@ -5,6 +5,7 @@ import {
   type OverlayIdentifyGroup,
   type SearchResult,
 } from '@atlas/core';
+import type { PlaceRecord } from '@atlas/storage';
 import { useCallback, useState } from 'react';
 
 import type { DestinationTarget } from './DestinationCard';
@@ -53,6 +54,17 @@ export interface DestinationController {
   onMoved: (at: LatLng) => void;
   clear: () => void;
 }
+
+/** The card for one of the user's own saved places, from wherever it was picked. */
+export const savedPlaceTarget = (place: PlaceRecord): DestinationTarget => ({
+  lat: place.lat,
+  lng: place.lng,
+  name: place.name,
+  address: place.address || undefined,
+  detail: place.category || undefined,
+  placeId: place.id,
+  canSave: false,
+});
 
 const coordName = (p: LatLng) => `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`;
 

@@ -1590,6 +1590,7 @@ export function App() {
           folders={userData.collections}
           quickAccess={quickAccessPlaces}
           onPickPlace={showQuickAccessPlace}
+          settings={userData}
         />
         <button
           type="button"

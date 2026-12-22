@@ -9952,3 +9952,155 @@ button.transit-notice-summary {
     border-radius: 22px;
   }
 }
+
+/* Four saved places, one click from the empty search box. */
+.search-shortcuts {
+  flex: none;
+  border-bottom: 1px solid var(--border);
+}
+
+.search-shortcuts-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: 4px 6px;
+}
+
+.search-shortcuts-row button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.search-shortcut {
+  flex: 1;
+  min-width: 0;
+}
+
+.search-shortcuts-row .search-shortcut {
+  color: var(--accent);
+}
+
+.search-shortcuts-row .search-shortcut.empty,
+.search-shortcuts-row .search-shortcuts-edit {
+  color: var(--text-muted);
+}
+
+.search-shortcuts-row button:hover {
+  background: var(--surface-muted);
+}
+
+/* Only while editing: it shows what can be picked up, and that the mode is on. */
+.search-shortcuts-row.editing .search-shortcut {
+  background: var(--surface-selected);
+  touch-action: none;
+  user-select: none;
+}
+
+.search-shortcuts-row .search-shortcut.dragged {
+  position: relative;
+  z-index: 1;
+  opacity: 0.8;
+  cursor: grabbing;
+}
+
+.search-shortcuts-edit {
+  flex: none;
+  width: 44px;
+}
+
+.search-shortcuts-hint {
+  padding: 0 12px 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.shortcut-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shortcut-choice:hover,
+.lucide-icon-grid button:hover {
+  background: var(--surface-muted);
+}
+
+.shortcut-choice.current,
+.lucide-icon-grid button.current {
+  background: var(--surface-selected);
+  color: var(--accent);
+}
+
+.shortcut-choice.danger {
+  font-size: 14px;
+  color: var(--danger);
+}
+
+.shortcut-choice > svg {
+  flex: none;
+}
+
+.shortcut-choice-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.shortcut-choice-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shortcut-choice-text > span:first-child {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.shortcut-choice-text > span + span {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.shortcut-choice-list,
+.lucide-icon-grid {
+  margin-top: 8px;
+  height: min(360px, 50dvh);
+  overflow-y: auto;
+}
+
+.lucide-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-content: start;
+}
+
+.lucide-icon-grid button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}

@@ -3,6 +3,7 @@ import {
   MAX_RECENT_SEARCHES,
   parseRecentSearches,
   pushRecentSearch,
+  recentSearchesBesides,
   serializeRecentSearches,
 } from './recent-searches.js';
 import type { SearchResult } from './search.js';
@@ -83,5 +84,13 @@ describe('recent searches', () => {
   it('round-trips through storage', () => {
     const list = pushRecentSearch([hit('Bogdan og Ada')], hit('Semsvannet', 59.858, 10.42));
     expect(parseRecentSearches(serializeRecentSearches(list))).toEqual(list);
+  });
+
+  it('leaves out destinations that already have a button, by position', () => {
+    const list = [hit('Hjem'), hit('Storgata 1', 59.91005), hit('Oslo S', 59.912)];
+    expect(recentSearchesBesides(list, [{ lat: 59.91, lng: 10.75 }]).map((r) => r.name)).toEqual([
+      'Oslo S',
+    ]);
+    expect(recentSearchesBesides(list, [])).toEqual(list);
   });
 });

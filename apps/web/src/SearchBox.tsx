@@ -4,20 +4,24 @@ import {
   SAVED_SEARCH_KINDS,
   useRecentSearches,
   useSearch,
+  useSearchShortcuts,
   type SavedSearchKind,
   type SearchFn,
+  type SettingsAccess,
 } from '@atlas/app-hooks';
 import {
   isCollectionSearchResult,
+  recentSearchesBesides,
   type LatLng,
   type MainSearchResult,
   type SearchableFolder,
-  type SearchablePlace,
   type SearchResult,
 } from '@atlas/core';
 import type { PlaceRecord, TrackRecord } from '@atlas/storage';
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { PlayIcon } from './icons.js';
+import { SearchShortcutEditor } from './SearchShortcutEditor.js';
+import { SearchShortcutRow } from './SearchShortcutRow.js';
 
 interface SearchBoxProps {
   /** Called when the user picks a result. */
@@ -26,7 +30,7 @@ interface SearchBoxProps {
   /** Current map center, used to bias results towards the viewport. */
   getBias: () => LatLng | null;
   /** The user's saved places, matched locally and offered above geocoder hits. */
-  places: SearchablePlace[];
+  places: PlaceRecord[];
   tracks: TrackRecord[];
   folders: SearchableFolder[];
   /**
@@ -35,8 +39,10 @@ interface SearchBoxProps {
    * detour for anyone who starts from the search box.
    */
   quickAccess: readonly PlaceRecord[];
-  /** Show a Quick access place, as its tile in Collections does. */
+  /** Show a Quick access or shortcut place, as its tile in Collections does. */
   onPickPlace: (place: PlaceRecord) => void;
+  /** Where the four shortcuts are kept; they sync with the account. */
+  settings: SettingsAccess;
 }
 
 /** A row the empty-box dropdown can land on: a Quick access place or a recent pick. */
@@ -61,6 +67,7 @@ export function SearchBox({
   folders,
   quickAccess,
   onPickPlace,
+  settings,
 }: SearchBoxProps) {
   const fetchSearch = useCallback<SearchFn>(
     async ({ text, signal }) => {
@@ -93,16 +100,25 @@ export function SearchBox({
       [],
     ),
   );
+  const shortcuts = useSearchShortcuts(settings, places);
+  const [editingSlot, setEditingSlot] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
 
   // An empty (or too-short) query shows the recent picks instead of results.
   const showingRecent = search.query.trim().length < 2;
   const showFilters = !showingRecent || search.kind !== null || search.sport !== null;
+  // Without storage there is nothing to open and nowhere to keep a choice.
+  const showShortcuts = showingRecent && settings.status !== 'error';
+  // A place with a button of its own is not listed again below it.
+  const shortcutPlaces = shortcuts.slots.flatMap((slot) => (slot ? [slot.place] : []));
   const quick: ResultEntry[] = showingRecent
-    ? quickAccess.map((place) => ({ kind: 'quick', place }))
+    ? quickAccess
+        .filter(({ id }) => !shortcutPlaces.some((place) => place.id === id))
+        .map((place) => ({ kind: 'quick', place }))
     : [];
-  const results = (showingRecent ? recent : search.results).map((result) => {
+  const freshRecent = recentSearchesBesides(recent, shortcutPlaces);
+  const results = (showingRecent ? freshRecent : search.results).map((result) => {
     const entry: ResultEntry = { kind: 'result', result };
     const track = search.followableTrack(result);
     const follow: Entry | null = track ? { kind: 'follow', track } : null;
@@ -113,9 +129,10 @@ export function SearchBox({
     ...results.flatMap(({ entry, follow }) => (follow ? [entry, follow] : [entry])),
   ];
   const activeIndex = Math.min(highlighted, shown.length - 1);
+  const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
   const optionId = (index: number) => `${listId}-${index}`;
-  const expanded = open && (shown.length > 0 || showFilters);
+  const expanded = open && (shown.length > 0 || showFilters || showShortcuts);
   const activeId = expanded && activeIndex >= 0 ? optionId(activeIndex) : undefined;
   // Focus stays in the field while the arrows move the highlight, so the
   // browser does not scroll a long list along with it.
@@ -243,10 +260,14 @@ export function SearchBox({
     <div
       className="searchbox"
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        // The editor is a dialog elsewhere in the page, opened from this box:
+        // moving into it must not close what it returns to.
+        if (editingSlot === null && !event.currentTarget.contains(event.relatedTarget))
+          setOpen(false);
       }}
     >
       <input
+        ref={inputRef}
         type="search"
         role="combobox"
         aria-expanded={expanded}
@@ -261,11 +282,27 @@ export function SearchBox({
           setOpen(true);
         }}
         onKeyDown={onKeyDown}
-        onFocus={() => (shown.length > 0 || showFilters) && setOpen(true)}
+        onFocus={() => (shown.length > 0 || showFilters || showShortcuts) && setOpen(true)}
         aria-label="Search places"
       />
       {expanded && (
         <div className="searchbox-dropdown">
+          {showShortcuts && (
+            <SearchShortcutRow
+              shortcuts={shortcuts}
+              onOpen={(place) => {
+                setOpen(false);
+                // The box stays empty, so the shortcuts are there the next time too.
+                search.settle('');
+                onPickPlace(place);
+              }}
+              onEditSlot={setEditingSlot}
+              onEscape={() => {
+                inputRef.current?.focus();
+                setOpen(false);
+              }}
+            />
+          )}
           {showFilters && (
             <div className="searchbox-filters" aria-label="Saved results filters" role="group">
               <select
@@ -307,7 +344,7 @@ export function SearchBox({
               </li>
             )}
             {quick.map((entry, i) => renderEntry(entry, i))}
-            {showingRecent && recent.length > 0 && (
+            {showingRecent && freshRecent.length > 0 && (
               <li className="searchbox-tag" role="presentation">
                 <span>Recent</span>
               </li>
@@ -320,7 +357,7 @@ export function SearchBox({
             {results.map(({ entry, follow }) => renderEntry(entry, shown.indexOf(entry), follow))}
           </ul>
           {/* Beside the list, not in it: a listbox may hold only its options. */}
-          {showingRecent && recent.length > 0 && (
+          {showingRecent && freshRecent.length > 0 && (
             <div className="searchbox-tag searchbox-clear">
               <button
                 type="button"
@@ -332,6 +369,14 @@ export function SearchBox({
             </div>
           )}
         </div>
+      )}
+      {editingSlot !== null && (
+        <SearchShortcutEditor
+          shortcuts={shortcuts}
+          index={editingSlot}
+          places={places}
+          onClose={() => setEditingSlot(null)}
+        />
       )}
     </div>
   );

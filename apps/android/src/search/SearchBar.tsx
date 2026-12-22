@@ -3,16 +3,18 @@ import {
   SAVED_SEARCH_KINDS,
   useRecentSearches,
   useSearch,
+  useSearchShortcuts,
   type SearchFn,
+  type SettingsAccess,
 } from '@atlas/app-hooks';
 import {
   RECENT_SEARCHES_SETTING,
   isCollectionSearchResult,
+  recentSearchesBesides,
   type MainSearchResult,
   type SearchableFolder,
-  type SearchablePlace,
 } from '@atlas/core';
-import type { TrackRecord } from '@atlas/storage';
+import type { PlaceRecord, TrackRecord } from '@atlas/storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Pressable } from '../ui/Pressable';
@@ -23,6 +25,7 @@ import { FilterMenu } from '../ui/FilterMenu';
 import { NavArrowIcon } from '../ui/icons';
 import { theme } from '../ui/theme';
 import { geoSearch, type SearchBias } from './geoSearch';
+import { SearchShortcutRow } from './SearchShortcutRow';
 
 /**
  * Geocoding box: the server's Photon proxy (/api/search) when online, the
@@ -30,7 +33,8 @@ import { geoSearch, type SearchBias } from './geoSearch';
  * bottom sheet only — App owns the round search button and the open state.
  * Android's adjustResize keeps the sheet above the keyboard while the common
  * snap model keeps the input and results in the thumb-reachable lower screen.
- * While the input is empty it lists the recent picks (device-local setting).
+ * While the input is empty it offers the user's four saved-place shortcuts and
+ * lists the recent picks (device-local setting).
  */
 export function SearchBar({
   packs,
@@ -39,31 +43,33 @@ export function SearchBar({
   folders,
   getBias,
   onPick,
+  onPickPlace,
   onFollowTrack,
   onClose,
   initialQuery,
   bottomInset = 0,
-  getSetting,
-  setSetting,
+  settings,
 }: {
   packs: LocalPack[];
   /** The user's saved places, matched locally and offered above geocoder hits. */
-  places: SearchablePlace[];
+  places: PlaceRecord[];
   tracks: TrackRecord[];
   folders: SearchableFolder[];
   /** Current map centre, to bias results towards the viewport (web parity). */
   getBias: SearchBias;
   onPick: (result: MainSearchResult) => void;
+  /** A shortcut's saved place: show it on the map with its card. */
+  onPickPlace: (place: PlaceRecord) => void;
   onFollowTrack: (track: TrackRecord) => void;
   onClose: () => void;
   /** Text to open with, already searched — an address another app handed over. */
   initialQuery?: string;
   /** System nav-bar inset — supplied with Atlas's zero-inset fallback. */
   bottomInset?: number;
-  /** Settings accessors, for the persisted recent-searches list. */
-  getSetting: (key: string) => Promise<string | null>;
-  setSetting: (key: string, value: string) => void;
+  /** For the recent-searches list and the shortcuts. */
+  settings: SettingsAccess;
 }) {
+  const { getSetting, setSetting } = settings;
   const input = useRef<TextInput>(null);
   const fetchSearch = useCallback<SearchFn>(
     async ({ text, signal }) => geoSearch(packs, text, getBias, { signal }),
@@ -78,12 +84,15 @@ export function SearchBar({
   } = useRecentSearches(
     useMemo(
       () => ({
-        load: () => getSetting(RECENT_SEARCHES_SETTING),
-        save: (raw: string) => setSetting(RECENT_SEARCHES_SETTING, raw),
+        load: async () => (await getSetting(RECENT_SEARCHES_SETTING)) ?? null,
+        save: (raw: string) => void setSetting(RECENT_SEARCHES_SETTING, raw),
       }),
       [getSetting, setSetting],
     ),
   );
+
+  const shortcuts = useSearchShortcuts(settings, places);
+  const [editingShortcuts, setEditingShortcuts] = useState(false);
 
   // Once, on mount: the text is a starting point the user may then edit.
   const opening = useRef(initialQuery);
@@ -115,28 +124,35 @@ export function SearchBar({
    */
   const [leaving, setLeaving] = useState(false);
   const leave = useRef<() => void>(undefined);
+  const afterKeyboard = useCallback((action: () => void) => {
+    if (leave.current) return;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      leave.current?.();
+      leave.current = undefined;
+      action();
+    };
+    const hidden = Keyboard.addListener('keyboardDidHide', finish);
+    const timer = setTimeout(finish, 400);
+    leave.current = () => {
+      hidden.remove();
+      clearTimeout(timer);
+    };
+    input.current?.blur();
+    if (!Keyboard.isVisible()) finish();
+  }, []);
   const finishAfterKeyboard = useCallback(
     (action: () => void) => {
       if (leave.current) return;
       setLeaving(true);
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        leave.current?.();
+      afterKeyboard(() => {
         close();
         action();
-      };
-      const hidden = Keyboard.addListener('keyboardDidHide', finish);
-      const timer = setTimeout(finish, 400);
-      leave.current = () => {
-        hidden.remove();
-        clearTimeout(timer);
-      };
-      input.current?.blur();
-      if (!Keyboard.isVisible()) finish();
+      });
     },
-    [close],
+    [afterKeyboard, close],
   );
   const pick = (result: MainSearchResult) => {
     if (!isCollectionSearchResult(result)) remember(result);
@@ -156,43 +172,74 @@ export function SearchBar({
   // An empty input shows the recent picks so frequent trips are two taps.
   const showingRecent = search.query.trim().length < 2;
   const showFilters = !showingRecent || search.kind !== null || search.sport !== null;
-  const shown = showingRecent ? recent : search.results;
+  const freshRecent = useMemo(
+    () =>
+      recentSearchesBesides(
+        recent,
+        shortcuts.slots.flatMap((slot) => (slot ? [slot.place] : [])),
+      ),
+    [recent, shortcuts.slots],
+  );
+  const shown = showingRecent ? freshRecent : search.results;
 
   return (
     <BottomSheet
       visible
       mode="map"
       onClose={close}
+      onBack={() => {
+        if (editingShortcuts) setEditingShortcuts(false);
+        else close();
+        return true;
+      }}
       initialSnap="half"
       peekHeight={116}
       bottomInset={bottomInset}
       sheetStyle={leaving ? styles.leaving : undefined}
       testID="search-sheet"
     >
-      <View style={styles.inputRow}>
-        <TextInput
-          ref={input}
-          style={styles.input}
-          placeholder="Search places, tracks or folders"
-          accessibilityLabel="Search places, tracks or folders"
-          value={search.query}
-          onChangeText={search.setQuery}
-          autoCorrect={false}
-          // Android otherwise opens its fullscreen "extract" editor in
-          // landscape, making this look like two separate search fields.
-          disableFullscreenUI
-          autoFocus
-          testID="search-input"
-        />
-        <Pressable
-          style={styles.closeButton}
-          onPress={close}
-          accessibilityLabel="Close search"
-          hitSlop={6}
-          testID="search-close"
-        >
-          <Text style={styles.closeText}>✕</Text>
-        </Pressable>
+      <View style={styles.inputCard}>
+        <View style={styles.inputRow}>
+          <TextInput
+            ref={input}
+            style={styles.input}
+            placeholder="Search places, tracks or folders"
+            accessibilityLabel="Search places, tracks or folders"
+            value={search.query}
+            onChangeText={(text) => {
+              setEditingShortcuts(false);
+              search.setQuery(text);
+            }}
+            autoCorrect={false}
+            // Android otherwise opens its fullscreen "extract" editor in
+            // landscape, making this look like two separate search fields.
+            disableFullscreenUI
+            autoFocus
+            testID="search-input"
+          />
+          <Pressable
+            style={styles.closeButton}
+            onPress={close}
+            accessibilityLabel="Close search"
+            hitSlop={6}
+            testID="search-close"
+          >
+            <Text style={styles.closeText}>✕</Text>
+          </Pressable>
+        </View>
+        {/* Gone once there is a query: the room belongs to its results. */}
+        {/* Without storage there is nothing to open and nowhere to keep a choice. */}
+        {showingRecent && settings.status !== 'error' ? (
+          <SearchShortcutRow
+            shortcuts={shortcuts}
+            places={places}
+            editing={editingShortcuts}
+            onEditingChange={setEditingShortcuts}
+            bottomInset={bottomInset}
+            onOpen={(place) => finishAfterKeyboard(() => onPickPlace(place))}
+            afterKeyboard={afterKeyboard}
+          />
+        ) : null}
       </View>
       {showFilters ? (
         <View style={styles.filters}>
@@ -269,13 +316,8 @@ export function SearchBar({
 
 const styles = StyleSheet.create({
   leaving: { opacity: 0, pointerEvents: 'none' },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.surface,
-    borderRadius: 10,
-    elevation: 4,
-  },
+  inputCard: { backgroundColor: theme.surface, borderRadius: 10, elevation: 4 },
+  inputRow: { flexDirection: 'row', alignItems: 'center' },
   input: {
     flex: 1,
     paddingHorizontal: 14,

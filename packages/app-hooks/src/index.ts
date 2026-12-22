@@ -170,6 +170,12 @@ export {
   type RecentSearchStore,
 } from './useRecentSearches.js';
 export {
+  searchShortcutChoices,
+  useSearchShortcuts,
+  type SearchShortcuts,
+  type SearchShortcutSlot,
+} from './useSearchShortcuts.js';
+export {
   useExplore,
   EXPLORE_EMPTY,
   EXPLORE_ERROR,

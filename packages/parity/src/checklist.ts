@@ -773,6 +773,17 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     android: { file: 'apps/android/src/search/SearchBar.tsx', contains: 'useRecentSearches' },
   },
   {
+    id: 'search-place-shortcuts',
+    surface: 'search',
+    capability: 'Open a chosen saved place straight from the empty search box',
+    web: { file: 'apps/web/src/SearchShortcutRow.tsx', contains: 'SearchShortcuts' },
+    android: {
+      file: 'apps/android/src/search/SearchShortcutRow.tsx',
+      contains: 'SearchShortcuts',
+    },
+    note: 'The same four synced slots. Web enters edit mode from a pencil, the phone from a long press; web also lists the places pinned to Quick access by name, for which the phone has no room above its keyboard.',
+  },
+  {
     id: 'search-honest-state',
     surface: 'search',
     capability: 'Distinguish loading, no match, offline data and server failure',

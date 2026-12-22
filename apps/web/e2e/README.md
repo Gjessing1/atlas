@@ -88,6 +88,10 @@ Known flake: `core.spec.ts` "a freshly launched batch is drawn as a purple train
 satellite dot that keeps orbiting between the projection and the click; it failed once mid-suite
 and passed alone on 2026-10-31.
 
+Known flake: `core.spec.ts` "day and night shades the map" reads the shade bands once, right after
+the sun marker appears, and found none on 2026-12-22 with another browser running beside it. It
+passed alone.
+
 Known flake: `core.spec.ts` "direction-arrow source is selectable and persists" gives the OPFS
 write 250 ms before reloading and can read the old value when it runs mid-suite. It passes on its
 own; re-run it alone before suspecting settings persistence.

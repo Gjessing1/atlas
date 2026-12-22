@@ -181,7 +181,7 @@ import { cancelTransitAlarms, scheduleTransitAlarms } from './modules/transitgui
 import { AppSheets } from './src/ui/AppSheets';
 import { DestinationCard, type DestinationTarget } from './src/ui/DestinationCard';
 import { ExploreSheet } from './src/ui/ExploreSheet';
-import { useDestination } from './src/ui/useDestination';
+import { savedPlaceTarget, useDestination } from './src/ui/useDestination';
 import { CloudOffIcon, CrosshairIcon } from './src/ui/icons';
 import { useSideInsets } from './src/ui/insets';
 import { theme } from './src/ui/theme';
@@ -1913,6 +1913,7 @@ function AppInner() {
                   dest.pickResult(result);
                 }
               }}
+              onPickPlace={(place) => dest.pick(savedPlaceTarget(place))}
               onClose={() => closeSurface('search')}
               onFollowTrack={(track) => {
                 dest.clear();
@@ -1923,8 +1924,7 @@ function AppInner() {
               key={surface.query ?? 'search'}
               initialQuery={surface.query ?? undefined}
               bottomInset={bottomInset}
-              getSetting={data.getSetting}
-              setSetting={data.setSetting}
+              settings={data}
             />
           ) : null}
 

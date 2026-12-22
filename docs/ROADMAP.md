@@ -30,6 +30,12 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ## Inbox — untriaged
 
+- Lucide icons for saved places and folders. The set (`LUCIDE_ICONS` in core) and a
+  `LucideIconPicker` in each app are ready to reuse; search shortcuts are their first user. Places
+  store an emoji that both clients draw on the map pin (Android from baked bitmaps), so a pin must
+  draw either kind and existing emoji must keep working. Folders have no icon at all: a new synced
+  column.
+
 - A `geo:` address link that arrives while a route plan is open (including one restored at launch)
   searches behind the planner, so nothing visible happens until the plan is closed. Decide whether
   the link closes the plan, or offers the address as a stop.

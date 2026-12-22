@@ -29,6 +29,7 @@ import { LayersSheet, type KeepOfflineControls } from './LayersSheet';
 import type { PrimarySurface, PrimarySurfaceKind } from './primarySurface';
 import { SettingsSheet } from './SettingsSheet';
 import type { ShareTarget } from './ShareSheet';
+import { savedPlaceTarget } from './useDestination';
 
 interface AppSheetsProps {
   data: UserData;
@@ -171,17 +172,7 @@ export function AppSheets({
         fillTrackDigests={data.fillTrackDigests}
         collections={data.collections}
         pinLabels={pinLabels}
-        onFlyTo={(place) =>
-          onPickDestination({
-            lat: place.lat,
-            lng: place.lng,
-            name: place.name,
-            address: place.address || undefined,
-            detail: place.category || undefined,
-            placeId: place.id,
-            canSave: false,
-          })
-        }
+        onFlyTo={(place) => onPickDestination(savedPlaceTarget(place))}
         onNavigate={(p) => {
           closeCollections();
           onDirectionsTo({ lat: p.lat, lng: p.lng }, p.name);

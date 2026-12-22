@@ -387,6 +387,14 @@ before that destination. Also:
   step waits for `settings-sheet` to disappear (a fresh runtime opens no sheet) and then watches for
   `write-error-banner`. The theme write after it is the relaunched runtime's first, and
   `verifyPersistence`'s cold start is what proves it reached the file.
+- **Search opens, then rises with its keyboard.** A control under the search field read right after
+  `search-open` is tapped where it was, on the map or a key, and nothing happens (v0.299.0's preview:
+  the shortcut editor never opened). Wait for `keyboardShown`, then `waitForSettled` on the control.
+- **Looking at a JS-only change needs no Gradle build.** Copy the last release APK, replace
+  `assets/index.android.bundle` with the `.hbc` from `npx expo export --platform android`, drop its
+  signature files, `zipalign -p 4` and debug-sign it (~1 min). Uninstall the app first (other key), and
+  again afterwards, or the regression's install fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
+  The app then offers the published OTA; don't tap it. For looking only, never for the release run.
 - **Pointing the app at a local backend:** Settings → Server → `http://10.0.2.2:<port>` (the host
   from inside the emulator). Plain HTTP is allowed (`usesCleartextTraffic`).
 

@@ -37,6 +37,8 @@ export * from './place-content.js';
 export * from './satellite-article.js';
 export * from './profiles.js';
 export * from './recent-searches.js';
+export * from './lucide-icons.js';
+export * from './search-shortcuts.js';
 export * from './routelabels.js';
 export * from './search.js';
 export * from './settings.js';

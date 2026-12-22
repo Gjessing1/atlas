@@ -7,6 +7,7 @@
  * the cap live here so the two boxes cannot drift apart again.
  */
 
+import { haversineM, type LatLng } from './geo.js';
 import type { SearchResult } from './search.js';
 
 /** Android's settings key. `local.` keys never sync — see AtlasStorage. */
@@ -66,4 +67,21 @@ export function pushRecentSearch(
     `${r.name}@${r.position.lat.toFixed(5)},${r.position.lng.toFixed(5)}`;
   const pickKey = key(pick);
   return [pick, ...list.filter((r) => key(r) !== pickKey)].slice(0, MAX_RECENT_SEARCHES);
+}
+
+/** Two points this near are one destination, whatever each source calls it. */
+const SAME_DESTINATION_M = 15;
+
+/**
+ * The recents worth showing beside a set of pinned places: a place that already
+ * has a button is not listed again. The stored list keeps it, so it comes back
+ * when the button goes.
+ */
+export function recentSearchesBesides(
+  list: readonly SearchResult[],
+  pinned: readonly LatLng[],
+): SearchResult[] {
+  return list.filter(
+    ({ position }) => !pinned.some((at) => haversineM(at, position) <= SAME_DESTINATION_M),
+  );
 }
