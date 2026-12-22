@@ -435,7 +435,7 @@ export function NavBanner({
         </div>
         <div className={`nav-actions${canDeclareArrival ? ' nav-actions-arrival' : ''}`}>
           {moving ? (
-            <div className="nav-widgets" aria-label="Navigation widgets">
+            <div className="nav-widgets" role="group" tabIndex={0} aria-label="Navigation widgets">
               {showSpeed ? (
                 <span className="nav-speed-cluster">
                   <span className="nav-speed-reading">

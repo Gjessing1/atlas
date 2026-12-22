@@ -1,6 +1,7 @@
 import type { ResumableTrip } from '@atlas/app-hooks';
 import { fmtDistanceM } from '@atlas/core';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Pressable';
 
 import { theme } from '../ui/theme';
 

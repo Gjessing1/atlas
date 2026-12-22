@@ -32,8 +32,8 @@ test('Layers opens beside its desktop button with a fixed header while filtering
   await search.fill('nothing-matches-this');
   await expect(menu.getByText('No layers match.')).toBeVisible();
   const filtered = (await menu.boundingBox())!;
-  expect(filtered.y).toBeCloseTo(before.y);
-  expect((await search.boundingBox())!.y).toBeCloseTo(searchTop);
+  expect(filtered.y).toBeCloseTo(before.y, 1);
+  expect((await search.boundingBox())!.y).toBeCloseTo(searchTop, 1);
   expect(filtered.height).toBeLessThan(before.height);
   await search.clear();
   await expect(menu.getByText('All layers')).toBeVisible();

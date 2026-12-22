@@ -2,6 +2,7 @@ import { buildCollectionTree, flattenCollectionTree, garminCourseIdOf } from '@a
 import type { GarminState } from '@atlas/app-hooks';
 import type { CollectionRecord, TrackRecord } from '@atlas/storage';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useModalFocus } from '../useModalFocus.js';
 
 /** The backdrop and box every row dialog shares with ConfirmDialog; Escape and a click outside close it. */
 function RowDialog({
@@ -15,6 +16,7 @@ function RowDialog({
   children: ReactNode;
   testId: string;
 }) {
+  const dialogRef = useModalFocus<HTMLDivElement>();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -28,6 +30,8 @@ function RowDialog({
   return (
     <div className="confirm-backdrop" onClick={onClose}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="confirm-dialog row-dialog"
         role="dialog"
         aria-modal="true"

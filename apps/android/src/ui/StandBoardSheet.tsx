@@ -1,7 +1,8 @@
 import type { StandBoardRow, StandBoardState } from '@atlas/app-hooks';
 import { standCellSummary, type StandDayCell, type StandSit } from '@atlas/conditions';
 import { fmtDayLabel } from '@atlas/core';
-import { Pressable, ScrollView, StyleSheet, Text, View, type ColorValue } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, type ColorValue } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { BottomSheet } from './BottomSheet';
 import { theme } from './theme';
@@ -123,7 +124,12 @@ export function StandBoardSheet({
             {selectedDay === undefined ? 'saved plans' : fmtDayLabel(selectedDay)}
           </Text>
         </View>
-        <Pressable onPress={onClose} hitSlop={10} testID="stand-board-close">
+        <Pressable
+          onPress={onClose}
+          accessibilityLabel="Close"
+          hitSlop={16}
+          testID="stand-board-close"
+        >
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>

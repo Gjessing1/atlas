@@ -373,12 +373,16 @@ function ShareChooser({
   onClose: () => void;
 }) {
   return (
-    <div className="place-card-share" role="menu" data-testid="place-card-share">
+    <div
+      className="place-card-share"
+      role="group"
+      aria-label="Share"
+      data-testid="place-card-share"
+    >
       {formats.map((format) => (
         <button
           key={format.key}
           type="button"
-          role="menuitem"
           onClick={() => onPick(format)}
           data-testid={`share-${format.key}`}
         >
@@ -617,7 +621,11 @@ export function PlaceCard({
   );
 
   return (
-    <div className={`place-card${shifted ? ' place-card-shifted' : ''}`} role="dialog">
+    <div
+      className={`place-card${shifted ? ' place-card-shifted' : ''}`}
+      role="dialog"
+      aria-label={title}
+    >
       <div className="place-card-head">
         <div className="place-card-titles">
           <strong>{title}</strong>

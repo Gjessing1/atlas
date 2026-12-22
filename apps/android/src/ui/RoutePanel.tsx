@@ -48,13 +48,13 @@ import {
   BackHandler,
   Keyboard,
   Linking,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Pressable } from './Pressable';
 
 import type { LocalPack } from '../regions/packs';
 import type { RoutePlanner } from '../routing/useRoute';
@@ -134,6 +134,7 @@ function StopSearch({
               Keyboard.dismiss();
               onCancel();
             }}
+            accessibilityLabel="Cancel edit"
             testID="route-stop-cancel"
           >
             <Text style={styles.iconText}>✕</Text>
@@ -576,7 +577,12 @@ export function RoutePanel({
         ) : route.loading ? (
           <Text style={styles.muted}>Routing…</Text>
         ) : null}
-        <Pressable style={styles.closeX} onPress={route.stop} testID="route-close">
+        <Pressable
+          style={styles.closeX}
+          onPress={route.stop}
+          accessibilityLabel="Close route planning"
+          testID="route-close"
+        >
           <Text style={styles.closeXText}>✕</Text>
         </Pressable>
       </View>
@@ -839,6 +845,7 @@ export function RoutePanel({
             <ReorderableList
               items={route.waypoints}
               keyOf={(waypoint) => String(waypoint.id)}
+              labelOf={stopTitle}
               onDragActive={(active) => {
                 setReorderingStops(active);
                 if (active) setEditing(null);
@@ -912,6 +919,7 @@ export function RoutePanel({
                       <Pressable
                         style={styles.iconButton}
                         onPress={() => route.removeWaypoint(w.id)}
+                        accessibilityLabel={`Remove ${stopTitle(w)}`}
                         testID={`route-wp-remove-${w.id}`}
                       >
                         <Text style={styles.iconText}>✕</Text>
@@ -930,6 +938,7 @@ export function RoutePanel({
                 return (
                   <View style={styles.wpActionList}>
                     <Pressable
+                      style={styles.wpAction}
                       accessibilityRole="button"
                       onPress={() => {
                         route.removeWaypoint(point.id);
@@ -939,8 +948,26 @@ export function RoutePanel({
                     >
                       <Text style={styles.buttonQuietText}>Remove</Text>
                     </Pressable>
+                    {([-1, 1] as const).map((step) =>
+                      route.waypoints[index + step] ? (
+                        <Pressable
+                          key={step}
+                          style={styles.wpAction}
+                          onPress={() => {
+                            route.reorderWaypoint(index, index + step);
+                            close();
+                          }}
+                          testID={`route-list-point-${step < 0 ? 'earlier' : 'later'}`}
+                        >
+                          <Text style={styles.buttonQuietText}>
+                            {step < 0 ? 'Move earlier' : 'Move later'}
+                          </Text>
+                        </Pressable>
+                      ) : null,
+                    )}
                     {index > 0 ? (
                       <Pressable
+                        style={styles.wpAction}
                         accessibilityRole="button"
                         onPress={() => {
                           route.makeStart(point.id);
@@ -954,6 +981,7 @@ export function RoutePanel({
                     {index < route.waypoints.length - 1 ? (
                       <>
                         <Pressable
+                          style={styles.wpAction}
                           accessibilityRole="button"
                           onPress={() => {
                             route.makeFinish(point.id);
@@ -965,6 +993,7 @@ export function RoutePanel({
                         </Pressable>
                         {!route.roundTrip ? (
                           <Pressable
+                            style={styles.wpAction}
                             accessibilityRole="button"
                             onPress={() => {
                               route.setLegStraight(point.id, !point.straightAfter);
@@ -981,6 +1010,7 @@ export function RoutePanel({
                         ) : null}
                         {!route.roundTrip && point.trackAfter ? (
                           <Pressable
+                            style={styles.wpAction}
                             accessibilityRole="button"
                             onPress={() => {
                               route.setLegStraight(point.id, false);
@@ -1001,6 +1031,7 @@ export function RoutePanel({
                       testID="route-list-point-name"
                     />
                     <Pressable
+                      style={styles.wpAction}
                       accessibilityRole="button"
                       onPress={() => {
                         route.renameWaypoint(point.id, pointName);
@@ -1418,7 +1449,7 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   heading: { fontSize: 15, fontWeight: '700', color: theme.text, flexGrow: 1 },
   muted: { fontSize: 13, color: theme.textMuted },
-  closeX: { paddingHorizontal: 6, paddingVertical: 2 },
+  closeX: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   closeXText: { fontSize: 18, color: theme.text },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
@@ -1584,7 +1615,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   navigateText: { color: theme.onAccent, fontWeight: '700', fontSize: 15 },
-  iconButton: { paddingHorizontal: 6, paddingVertical: 2 },
+  iconButton: { minWidth: 44, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  wpAction: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
   iconText: { fontSize: 16, color: theme.text },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   /* Square glyph buttons at Android's 44dp minimum: these are pressed with a

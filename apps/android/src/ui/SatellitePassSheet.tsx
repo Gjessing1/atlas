@@ -11,7 +11,8 @@ import {
   type SatelliteTrain,
 } from '@atlas/satellites';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { useSatelliteContent } from '../place/useSatelliteContent';
 import { BottomSheet } from './BottomSheet';
@@ -342,7 +343,7 @@ const styles = StyleSheet.create({
   },
   chips: { flexDirection: 'row', gap: 6, marginTop: 7 },
   chip: {
-    minHeight: 34,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 11,
     borderWidth: StyleSheet.hairlineWidth,

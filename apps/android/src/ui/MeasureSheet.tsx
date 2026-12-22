@@ -1,6 +1,7 @@
 import type { MeasureController } from '@atlas/app-hooks';
 import { fmtRadius, MEASURE_RADII_M } from '@atlas/core';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { BottomSheet } from './BottomSheet';
 import { theme } from './theme';
@@ -44,7 +45,12 @@ export function MeasureSheet({
     >
       <View style={styles.header}>
         <Text style={styles.heading}>Measure</Text>
-        <Pressable onPress={() => measure.setOpen(false)} hitSlop={10} testID="measure-close">
+        <Pressable
+          onPress={() => measure.setOpen(false)}
+          accessibilityLabel="Close"
+          hitSlop={16}
+          testID="measure-close"
+        >
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>
@@ -139,7 +145,7 @@ const styles = StyleSheet.create({
   modeTextOn: { color: theme.accent, fontWeight: '800' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: {
-    minHeight: 36,
+    minHeight: 48,
     paddingHorizontal: 12,
     justifyContent: 'center',
     borderRadius: 999,

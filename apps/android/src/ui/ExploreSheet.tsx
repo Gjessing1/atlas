@@ -16,7 +16,8 @@ import {
   type SearchResult,
 } from '@atlas/core';
 import { useCallback, useEffect, useState } from 'react';
-import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import type { LocalPack } from '../regions/packs';
 import { geoExplore } from '../search/geoExplore';
@@ -96,7 +97,7 @@ export function ExploreSheet({
           <Text style={styles.heading}>{EXPLORE_TITLE}</Text>
           <Text style={styles.muted}>{explore.subtitle}</Text>
         </View>
-        <Pressable onPress={onClose} hitSlop={10}>
+        <Pressable onPress={onClose} accessibilityLabel="Close" hitSlop={16}>
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>

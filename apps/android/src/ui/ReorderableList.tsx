@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, PanResponder, StyleSheet, Text, View } from 'react-native';
 
 import { theme } from './theme';
 
@@ -15,6 +15,7 @@ export function ReorderableList<T>({
   showHandles = true,
   holdToDrag = false,
   keyOf,
+  labelOf,
   renderRow,
   onMove,
   onDragActive,
@@ -24,6 +25,8 @@ export function ReorderableList<T>({
   showHandles?: boolean;
   holdToDrag?: boolean;
   keyOf: (item: T) => string;
+  /** What a screen reader calls the row its handle moves. */
+  labelOf?: (item: T) => string;
   /** Render one row; place `handle` where the drag grip should sit. */
   renderRow: (item: T, handle: React.ReactNode) => React.ReactNode;
   /** A sibling row was crossed; the shared collection model resolves the move. */
@@ -131,6 +134,17 @@ export function ReorderableList<T>({
     return responder;
   };
 
+  /** The neighbour a screen-reader move crosses, or undefined at either end of the list. */
+  const moveBy = (index: number, step: -1 | 1) => {
+    const item = items[index];
+    const target = items[index + step];
+    if (!item || !target) return;
+    onMove(item, target, step < 0 ? 'before' : 'after');
+    AccessibilityInfo.announceForAccessibility(
+      `Moved to position ${index + step + 1} of ${items.length}`,
+    );
+  };
+
   const shiftFor = (index: number): number => {
     if (!drag || index === drag.from) return 0;
     const draggedHeight = heightsRef.current[drag.from] ?? 0;
@@ -199,6 +213,29 @@ export function ReorderableList<T>({
                 <View
                   {...responderFor(key).panHandlers}
                   style={styles.handle}
+                  // Dragging needs sight and a steady finger. TalkBack and Switch
+                  // Access get the same move as named actions on the handle.
+                  accessible
+                  accessibilityRole="adjustable"
+                  accessibilityLabel={`Reorder ${labelOf?.(item) ?? 'item'}`}
+                  accessibilityValue={{ text: `Position ${index + 1} of ${items.length}` }}
+                  accessibilityActions={[
+                    ...(index > 0
+                      ? [
+                          { name: 'moveUp', label: 'Move up' },
+                          { name: 'decrement', label: 'Move up' },
+                        ]
+                      : []),
+                    ...(index < items.length - 1
+                      ? [
+                          { name: 'moveDown', label: 'Move down' },
+                          { name: 'increment', label: 'Move down' },
+                        ]
+                      : []),
+                  ]}
+                  onAccessibilityAction={({ nativeEvent: { actionName } }) =>
+                    moveBy(index, actionName === 'moveUp' || actionName === 'decrement' ? -1 : 1)
+                  }
                   testID={`drag-${key}`}
                 >
                   <Text style={styles.handleText}>⠿</Text>
@@ -224,8 +261,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   handle: {
-    paddingHorizontal: 6,
-    paddingVertical: 8,
+    minWidth: 44,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },

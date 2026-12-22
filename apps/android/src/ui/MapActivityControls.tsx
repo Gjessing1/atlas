@@ -7,7 +7,6 @@ import { groupLayerCatalog, searchLayerGroups, type LayerMeta, type MapProfile }
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,6 +14,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Pressable } from './Pressable';
 
 import type { OverlaysController } from '../layers/useOverlays';
 import { useSideInsets } from './insets';
@@ -930,8 +930,8 @@ const styles = StyleSheet.create({
   },
   layerMenuTitle: { color: theme.text, fontSize: 16, fontWeight: '700' },
   layerSearchButton: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',

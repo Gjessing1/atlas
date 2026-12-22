@@ -1,6 +1,7 @@
 import { transitGuidanceAt, type TransitTrip } from '@atlas/transit';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { theme } from './theme';
 

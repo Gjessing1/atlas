@@ -47,7 +47,8 @@ import {
 import type { PlaceRecord } from '@atlas/storage';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Pressable, TextInput } from 'react-native';
+import { Pressable } from '../ui/Pressable';
+import { TextInput } from 'react-native';
 import type { RoutePath } from '@atlas/routing';
 
 import type { HuntingFields } from '../layers/useHuntingFields';

@@ -390,6 +390,31 @@ before that destination. Also:
 - **Pointing the app at a local backend:** Settings → Server → `http://10.0.2.2:<port>` (the host
   from inside the emulator). Plain HTTP is allowed (`usesCleartextTraffic`).
 
+- **A link to an app Android reclaimed in the background is its own case.** The task survives, so
+  the intent arrives through `onNewIntent` before React has a context, and React Native drops it.
+  Force-stop does not reproduce it (that is a plain cold start, which always worked), nor does Home
+  alone. Press Home, `am kill io.gjessing.atlas`, then fire the link **once**. `withLaunchLink.js`
+  fixes it; `verifyAddressLinkAfterReclaim` covers it.
+- **"System UI isn't responding" can cover a working app** and make a passing check look failed. Look
+  at the screenshot before believing a missing node; `settings put global hide_error_dialogs 1`
+  keeps the dialog away in ad-hoc scripts.
+
+## TalkBack spot check
+
+Names, roles and sizes are tested (`accessibility.test.ts`, `touchTarget.test.ts`); how they sound
+is not. After changing a sheet's structure, turn TalkBack on on a phone and check that:
+
+1. Swiping across the idle map reads Search, Menu, the profile, Layers, 3D and My location, each
+   followed by "button".
+2. Opening the menu and then a destination moves focus into the new sheet, and Back returns to the
+   map in one press.
+3. In search, each result reads its name before its address.
+4. In the planner, a stop's handle reads "Reorder …, Position 2 of 3", the actions menu offers Move
+   up / Move down, and the new position is spoken after a move. The same in Collections → Reorder.
+5. A folder row, its eye and its ⋯ are three separate stops with different names.
+6. During guidance the next turn is read once, and Pause and End can be found without exploring by
+   touch.
+
 ## Looking at the Garmin screens without a Garmin account
 
 `ATLAS_E2E_GARMIN=1 node apps/android/e2e/fixture-server.mjs` adds a signed-in account to the

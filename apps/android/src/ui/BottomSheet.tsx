@@ -13,13 +13,13 @@ import {
   Keyboard,
   Modal,
   PanResponder,
-  Pressable,
   StyleSheet,
   useWindowDimensions,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { Pressable } from './Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { theme } from './theme';
@@ -267,6 +267,9 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
         <Pressable
           style={styles.handleButton}
           onPress={cycleSnap}
+          // The strip is 28 dp tall; reach into the content's empty top edge, where
+          // any control of its own still wins the touch.
+          hitSlop={{ bottom: 20, left: 24, right: 24 }}
           accessibilityRole="button"
           accessibilityLabel="Resize sheet"
           accessibilityHint={

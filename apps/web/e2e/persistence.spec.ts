@@ -6,8 +6,8 @@ import { closePlaceEditor, waitForMap } from './helpers';
 // deliberately break the one-page rule — being second is a state the app has to
 // explain and recover from, not one it may leave the user stuck in, and it must
 // do so without burning the machine down while it waits.
-// A pin saved from the place card is named by its coordinates.
-const COORDS = /^-?\d+\.\d{5}, -?\d+\.\d{5}$/;
+/** The library's name for a pin that was saved without one: bare coordinates are not a name. */
+const UNNAMED = 'Saved place';
 
 /** Right-click the map centre and save the resulting pin. */
 async function saveCentrePin(page: Page): Promise<void> {
@@ -27,14 +27,14 @@ test('a saved pin survives closing the tab and reopening', async ({ page, contex
   await saveCentrePin(page);
   // The card confirms in place; the sidebar has to be opened to see the row.
   await page.getByRole('button', { name: 'Collections', exact: true }).click();
-  await expect(page.locator('.item-name')).toContainText(COORDS);
+  await expect(page.locator('.item-name')).toContainText(UNNAMED);
   await page.close();
 
   const page2 = await context.newPage();
   await page2.goto('/');
   await waitForMap(page2);
   await page2.getByRole('button', { name: 'Collections' }).click();
-  await expect(page2.locator('.item-name')).toContainText(COORDS);
+  await expect(page2.locator('.item-name')).toContainText(UNNAMED);
   // The saved place is also drawn as a marker.
   await expect(page2.locator('.place-marker')).toBeVisible();
 });
@@ -127,7 +127,7 @@ test('a page locked out by handles nobody owns backs off instead of hammering', 
   await holder.close();
   await expect(banner).toBeHidden({ timeout: 30_000 });
   await app.getByRole('button', { name: 'Collections', exact: true }).click();
-  await expect(app.locator('.item-name')).toContainText(COORDS);
+  await expect(app.locator('.item-name')).toContainText(UNNAMED);
 });
 
 test('a second tab explains itself and takes over when the first closes', async ({
@@ -154,7 +154,7 @@ test('a second tab explains itself and takes over when the first closes', async 
   // No reload and no button press: the lock is released and this page opens it.
   await expect(banner).toBeHidden({ timeout: 20_000 });
   await second.getByRole('button', { name: 'Collections', exact: true }).click();
-  await expect(second.locator('.item-name')).toContainText(COORDS);
+  await expect(second.locator('.item-name')).toContainText(UNNAMED);
 });
 
 test('a BFCache page hands storage over and reacquires it when restored', async ({
@@ -183,7 +183,7 @@ test('a BFCache page hands storage over and reacquires it when restored', async 
   await expect(second.getByRole('button', { name: 'New folder' })).toBeEnabled({
     timeout: 30_000,
   });
-  await expect(second.locator('.item-name')).toContainText(COORDS, { timeout: 30_000 });
+  await expect(second.locator('.item-name')).toContainText(UNNAMED, { timeout: 30_000 });
 
   // Restoring the first document while the second owns OPFS is a normal busy
   // state, not data loss. It waits, then resumes itself when the owner closes.
@@ -196,5 +196,5 @@ test('a BFCache page hands storage over and reacquires it when restored', async 
   await page.getByRole('button', { name: 'Collections', exact: true }).click();
   await expect(page.getByRole('button', { name: 'New folder' })).toBeEnabled({ timeout: 30_000 });
   await expect(page.locator('.storage-banner')).toBeHidden();
-  await expect(page.locator('.item-name')).toContainText(COORDS, { timeout: 30_000 });
+  await expect(page.locator('.item-name')).toContainText(UNNAMED, { timeout: 30_000 });
 });

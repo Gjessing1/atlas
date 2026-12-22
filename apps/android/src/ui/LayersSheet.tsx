@@ -7,7 +7,8 @@ import {
   type LayerOption,
 } from '@atlas/core';
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import type { OverlaysController } from '../layers/useOverlays';
 import { BottomSheet } from './BottomSheet';
@@ -357,8 +358,8 @@ const styles = StyleSheet.create({
   },
   searchTitle: { fontSize: 12, color: theme.textMuted },
   searchButton: {
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 44,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',

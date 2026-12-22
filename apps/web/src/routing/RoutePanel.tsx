@@ -43,8 +43,9 @@ import {
 import type { CollectionRecord, PlaceRecord } from '@atlas/storage';
 import type { TransitTrip } from '@atlas/transit';
 import { formatRoadWeatherWarning } from '@atlas/traffic';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useBottomSheet } from '../BottomSheet.js';
+import { ReorderHandle } from '../Reorder.js';
 import {
   CarIcon,
   CrosshairIcon,
@@ -105,6 +106,35 @@ function StopSearch({
     transit,
   });
   const input = useRef<HTMLInputElement>(null);
+  const listId = useId();
+  const [highlighted, setHighlighted] = useState(0);
+  const active = Math.min(highlighted, hits.length - 1);
+  const pick = (hit: (typeof hits)[number]) => {
+    onPick(hit.position, hit.name, hit.transitStopId);
+    reset();
+    setHighlighted(0);
+    // Stay in the box: picking a result moves focus to the button
+    // that then disappears, so every further stop cost a click
+    // back into the field before it could be typed. A trip with
+    // five stops is five stops, not five stops and five clicks.
+    // (Not while re-pointing an existing stop — that editor closes.)
+    if (!onCancel) input.current?.focus();
+  };
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'Escape' && onCancel) {
+      event.preventDefault();
+      onCancel();
+    } else if (event.key === 'ArrowDown' && hits.length > 0) {
+      event.preventDefault();
+      setHighlighted(Math.min(active + 1, hits.length - 1));
+    } else if (event.key === 'ArrowUp' && hits.length > 0) {
+      event.preventDefault();
+      setHighlighted(Math.max(active - 1, 0));
+    } else if (event.key === 'Enter' && hits[active]) {
+      event.preventDefault();
+      pick(hits[active]);
+    }
+  };
 
   return (
     <div className="route-stop-search">
@@ -114,7 +144,16 @@ function StopSearch({
           type="search"
           placeholder={placeholder}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setHighlighted(0);
+          }}
+          onKeyDown={onKeyDown}
+          role="combobox"
+          aria-expanded={hits.length > 0}
+          aria-controls={hits.length > 0 ? listId : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={hits.length > 0 ? `${listId}-${active}` : undefined}
           aria-label={ariaLabel}
           autoFocus={autoFocus}
           onFocus={autoFocus ? (e) => e.currentTarget.select() : undefined}
@@ -125,23 +164,23 @@ function StopSearch({
           </button>
         )}
       </div>
-      {(hits.length > 0 || statusText) && (
-        <ul>
-          {statusText && <li className="route-stop-status">{statusText}</li>}
+      {statusText && (
+        <p className="route-stop-status" role="status">
+          {statusText}
+        </p>
+      )}
+      {hits.length > 0 && (
+        <ul role="listbox" id={listId} aria-label={`${ariaLabel}: matches`}>
           {hits.map((hit, i) => (
-            <li key={`${hit.position.lat}/${hit.position.lng}/${i}`}>
+            <li key={`${hit.position.lat}/${hit.position.lng}/${i}`} role="presentation">
               <button
                 type="button"
-                onClick={() => {
-                  onPick(hit.position, hit.name, hit.transitStopId);
-                  reset();
-                  // Stay in the box: picking a result moves focus to the button
-                  // that then disappears, so every further stop cost a click
-                  // back into the field before it could be typed. A trip with
-                  // five stops is five stops, not five stops and five clicks.
-                  // (Not while re-pointing an existing stop — that editor closes.)
-                  if (!onCancel) input.current?.focus();
-                }}
+                role="option"
+                id={`${listId}-${i}`}
+                aria-selected={i === active}
+                className={i === active ? 'highlighted' : undefined}
+                onMouseEnter={() => setHighlighted(i)}
+                onClick={() => pick(hit)}
               >
                 <span className="result-name">
                   {hit.saved ? '★ ' : ''}
@@ -674,9 +713,13 @@ export function RoutePanel({
                 >
                   {/* Named ends read as a plan ("From … To …"); a multi-stop road
                     route keeps the lettered markers that match the map pins. */}
-                  <span className="route-wp-handle" aria-hidden="true">
-                    ⠿
-                  </span>
+                  <ReorderHandle
+                    className="route-wp-handle"
+                    name={stopTitle(w)}
+                    index={i}
+                    count={route.waypoints.length}
+                    onMove={(step) => route.reorderWaypoint(i, i + step)}
+                  />
                   {!route.roundTrip && w.straightAfter && (
                     <span className="route-leg-tag">Direct →</span>
                   )}
@@ -773,6 +816,22 @@ export function RoutePanel({
                 >
                   Remove
                 </button>
+                {/* Dragging a row needs a mouse; these are the same move for touch. */}
+                {([-1, 1] as const).map(
+                  (step) =>
+                    route.waypoints[index + step] && (
+                      <button
+                        key={step}
+                        type="button"
+                        onClick={() => {
+                          route.reorderWaypoint(index, index + step);
+                          close();
+                        }}
+                      >
+                        {step < 0 ? 'Move earlier' : 'Move later'}
+                      </button>
+                    ),
+                )}
                 {index > 0 && (
                   <button
                     type="button"

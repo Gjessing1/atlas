@@ -407,6 +407,77 @@ async function verifyGeoHandOff() {
   await waitForId('destination-sheet', false);
 }
 
+/** Every primary surface: how the menu opens it, and the sheet that must then be alone. */
+const PRIMARY_SURFACES = {
+  'open-explore': 'explore-sheet',
+  'open-favorites': 'favorites-sheet',
+  'open-layers': 'layers-sheet',
+  'open-weather': 'weather-sheet',
+  'open-settings': 'settings-sheet',
+};
+const PRIMARY_SHEETS = ['main-menu-sheet', 'search-sheet', ...Object.values(PRIMARY_SURFACES)];
+
+async function expectOnlySurface(sheet) {
+  await waitFor(
+    `${sheet} to be the only primary surface`,
+    hierarchy,
+    (xml) => PRIMARY_SHEETS.filter((id) => nodeForId(xml, id)).join() === sheet,
+  );
+}
+
+function openAddressLink(address) {
+  const query = encodeURIComponent(address);
+  shell(
+    ...['am', 'start', '-W', '-a', 'android.intent.action.VIEW'],
+    ...['-p', PACKAGE, '-d', `'geo:0,0?q=${query}'`],
+  );
+}
+
+/**
+ * The menu leaves for each surface, and an address link replaces whichever one is
+ * open: the two ways a second sheet could end up on top of the first.
+ */
+async function verifyOnePrimarySurface() {
+  for (const [entry, sheet] of Object.entries(PRIMARY_SURFACES)) {
+    await openMenuItem(entry);
+    await expectOnlySurface(sheet);
+    openAddressLink(`Storgata ${Object.keys(PRIMARY_SURFACES).indexOf(entry) + 1}`);
+    await expectOnlySurface('search-sheet');
+    await dismissKeyboard();
+    await tap('search-close');
+    await waitForId('search-sheet', false);
+  }
+}
+
+/**
+ * An address shared to Atlas after Android has reclaimed its process in the
+ * background. The task is still there, so the link arrives as a new intent
+ * before React has started — which used to drop it, and only a second tap
+ * searched. `am kill` reclaims a process the way low memory does; force-stop
+ * would clear the task as well and test the plain cold start instead.
+ */
+async function verifyAddressLinkAfterReclaim() {
+  shell('input', 'keyevent', 'KEYCODE_HOME');
+  await waitFor(
+    'Android to reclaim Atlas in the background',
+    () => {
+      shell('am', 'kill', PACKAGE);
+      return spawnSync(adb, ['shell', 'pidof', PACKAGE], { encoding: 'utf8' }).stdout.trim();
+    },
+    (pid) => pid === '',
+  );
+  openAddressLink('Karl Johans gate 1');
+  await waitFor(
+    'the first tap on an address link to search for it',
+    hierarchy,
+    (xml) => Boolean(nodeForId(xml, 'search-sheet')) && xml.includes('text="Karl Johans gate 1"'),
+    90_000,
+  );
+  await dismissKeyboard();
+  await tap('search-close');
+  await waitForId('search-sheet', false);
+}
+
 async function verifyPoiCategoryDock() {
   await tap('layer-quick-toggle');
   // Search and its IME are a separate, opt-in check. This scenario is about
@@ -1414,6 +1485,12 @@ async function main() {
 
   console.log('Android regression: geo: hand-off from another app');
   await verifyGeoHandOff();
+
+  console.log('Android regression: an address link after the process was reclaimed');
+  await verifyAddressLinkAfterReclaim();
+
+  console.log('Android regression: one primary surface at a time');
+  await verifyOnePrimarySurface();
 
   // Before the fixture, which serves an empty layer catalog: the Layers button
   // only exists while the catalog does, so the built-in POI switch is out of

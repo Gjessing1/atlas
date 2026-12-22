@@ -49,7 +49,6 @@ import {
   ActivityIndicator,
   Alert,
   Keyboard,
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -57,6 +56,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Pressable } from './Pressable';
 
 import type { TileSource } from '../map/useTileSource';
 import type { OverlaysController } from '../layers/useOverlays';
@@ -2564,15 +2564,15 @@ const styles = StyleSheet.create({
   styleColorInput: { width: 124, marginBottom: 0, fontFamily: 'monospace' },
   mapColorPalette: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   mapColorSwatch: {
-    width: 30,
-    height: 30,
+    width: 44,
+    height: 44,
     borderRadius: 9,
     borderWidth: 1,
     borderColor: theme.border,
   },
   mapColorSwatchOn: { borderWidth: 3, borderColor: theme.accent },
   mapColorDefault: {
-    minHeight: 30,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 9,
     borderRadius: 9,
@@ -2610,8 +2610,8 @@ const styles = StyleSheet.create({
   profileNameText: { flex: 1, minWidth: 0 },
   profileOrder: { flexDirection: 'row', gap: 4 },
   profileOrderButton: {
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 44,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',

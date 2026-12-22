@@ -1,5 +1,6 @@
 import { atlasShareUrl, shareFormats, type LatLng, type ShareFormat } from '@atlas/core';
-import { Linking, Modal, Pressable, Share, StyleSheet, Text } from 'react-native';
+import { Linking, Modal, Share, StyleSheet, Text } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { getServerOrigin } from '../serverOrigin';
 import { copyToClipboard } from './clipboard';
@@ -63,9 +64,17 @@ export function ShareSheet({
       navigationBarTranslucent
       onRequestClose={onClose}
     >
-      <Pressable style={styles.backdrop} onPress={onClose} testID="share-backdrop">
+      {/* `accessible={false}`: these only catch taps. As controls they would swallow
+          everything inside them into one element for TalkBack; Back closes the sheet. */}
+      <Pressable
+        accessible={false}
+        style={styles.backdrop}
+        onPress={onClose}
+        testID="share-backdrop"
+      >
         {/* Stop taps on the card itself from dismissing the sheet. */}
         <Pressable
+          accessible={false}
           style={[
             styles.sheet,
             {

@@ -1,6 +1,7 @@
 import { NAV_STOP_CATEGORIES, type NavAddStop } from '@atlas/app-hooks';
 import { fmtDistanceM, fmtKm } from '@atlas/core';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Pressable';
 
 import { BottomSheet } from '../ui/BottomSheet';
 import { theme } from '../ui/theme';
@@ -25,7 +26,7 @@ export function AddStopSheet({ ctl, bottomInset }: { ctl: NavAddStop; bottomInse
           <Text style={styles.heading}>Add a stop</Text>
           <Text style={styles.muted}>Ahead on the route, nearest first</Text>
         </View>
-        <Pressable onPress={() => ctl.setOpen(false)} hitSlop={10}>
+        <Pressable onPress={() => ctl.setOpen(false)} accessibilityLabel="Close" hitSlop={16}>
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>
@@ -170,10 +171,10 @@ const styles = StyleSheet.create({
   },
   tapTitle: { flex: 1, minWidth: 0, color: theme.text, fontSize: 14, fontWeight: '700' },
   tapAdd: {
-    minHeight: 38,
+    minHeight: 48,
     justifyContent: 'center',
     backgroundColor: theme.accent,
-    borderRadius: 19,
+    borderRadius: 24,
     paddingHorizontal: 16,
   },
   tapAddText: { color: '#fff', fontWeight: '700', fontSize: 13 },

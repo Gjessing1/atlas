@@ -8,8 +8,9 @@
   --text: #262b31;
   --text-muted: #686d73;
   --border: #d8d8d4;
-  --accent: #1a73e8;
-  --accent-hover: #1765cc;
+  /* 4.7:1 on --surface-selected: the lighter Google blue was 3.96 there. */
+  --accent: #1967d2;
+  --accent-hover: #1558b0;
   --danger: #a4262c;
   --danger-bg: #fdecea;
   --success-bg: #eaf5ec;
@@ -132,10 +133,18 @@ button {
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  /* On a phone the bar spans the width, over the map and the credits' ⓘ. */
+  pointer-events: none;
+}
+
+.topbar > * {
+  pointer-events: auto;
 }
 
 .searchbox {
   position: relative;
+  /* On a phone the buttons wrap under the bar; the results open over them. */
+  z-index: 1;
   width: min(320px, calc(100vw - 160px));
 }
 
@@ -7304,6 +7313,8 @@ button.transit-notice-summary {
 
 .settings-tabs {
   display: flex;
+  /* A long section must scroll, not squeeze the tabs to a sliver. */
+  flex-shrink: 0;
   gap: 3px;
   padding: 7px 8px;
   overflow-x: auto;
@@ -7571,6 +7582,7 @@ button.transit-notice-summary {
 }
 
 .explore-more {
+  flex: none;
   max-height: 210px;
   overflow-y: auto;
   border: 1px solid var(--border);
@@ -8206,8 +8218,8 @@ button.transit-notice-summary {
     left: 8px;
     right: 8px;
     width: auto;
-    top: 104px;
-    max-height: calc(100% - 116px);
+    top: 116px;
+    max-height: calc(100% - 128px);
   }
 
   /* Same treatment for the derived-surface column — it clears the two-row
@@ -8216,8 +8228,8 @@ button.transit-notice-summary {
     left: 8px;
     right: 8px;
     width: auto;
-    top: 104px;
-    max-height: calc(100% - 200px);
+    top: 116px;
+    max-height: calc(100% - 212px);
   }
 
   /* The planner docks to the bottom as a draggable sheet rather than floating
@@ -9798,4 +9810,145 @@ button.transit-notice-summary {
 .profile-settings-add {
   display: block;
   margin-bottom: 10px;
+}
+
+/* ---- Accessibility baseline ----
+   Checked by e2e/a11y.spec.ts; what a screen reader needs is in the markup. */
+
+/* One keyboard focus ring for every control. `:where` keeps it at zero
+   specificity, so a component that draws its own ring still does. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.explore-category-tabs {
+  display: contents;
+}
+
+.searchbox-clear {
+  border-top: 1px solid var(--border);
+  justify-content: flex-end;
+}
+
+.route-stop-search button.highlighted {
+  background: var(--surface-selected);
+}
+
+/* The credits' ⓘ sits in the top-right corner, in line with the search bar. */
+.maplibregl-ctrl-top-right .maplibregl-ctrl-attrib {
+  margin: 14px 12px 0 0;
+}
+
+/* Fingers: every control is at least 44 px each way on the phone layout and on
+   any touch screen. Links inside a sentence are exempt, as in WCAG 2.5.8, and
+   sliders and checkboxes are covered by the label or row around them. */
+@media (max-width: 640px), (pointer: coarse) {
+  :root {
+    --control-size: 44px;
+  }
+
+  /* A floor, so it wins over any component's own smaller size. */
+  main button,
+  .collection-menu-panel button,
+  main select,
+  main summary,
+  main input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+  main textarea,
+  main [role='button'],
+  main label:has(> input[type='checkbox'], > input[type='radio'], > input[type='range']) {
+    min-height: 44px !important;
+  }
+
+  main button,
+  main summary,
+  main [role='button'] {
+    min-width: 44px !important;
+  }
+
+  main .icon-button,
+  main [role='button'] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  main .route-profiles button {
+    justify-content: center;
+  }
+
+  main summary {
+    align-content: center;
+  }
+
+  /* The grip's extra width hangs into the panel's padding, not the name. */
+  main .route-wp-handle,
+  main .reorder-grip {
+    margin-left: -14px;
+  }
+
+  /* The whole strip above the planner drags; it reaches down over the heading,
+     whose own buttons stay on top. */
+  main .sheet-grabber {
+    position: relative;
+    z-index: 1;
+    align-items: flex-start;
+    min-height: 44px;
+    margin-bottom: -22px;
+  }
+
+  main .route-header button {
+    position: relative;
+    z-index: 2;
+  }
+
+  main label:has(> input[type='checkbox'], > input[type='radio']) {
+    align-items: center;
+  }
+
+  main input[type='range'] {
+    min-height: 44px;
+  }
+}
+
+/* The phone's search bar fills the top edge in two rows: the ⓘ goes to the end
+   of the second, beside the buttons. */
+@media (max-width: 640px) {
+  .maplibregl-ctrl-top-right .maplibregl-ctrl-attrib {
+    margin: 70px 12px 0 0;
+  }
+}
+
+.searchbox-clear button {
+  border: none;
+  background: none;
+  padding: 6px 12px;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .maplibregl-ctrl-attrib.maplibregl-compact {
+    min-height: 44px;
+    border-radius: 22px;
+  }
+
+  .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) {
+    width: 44px;
+    padding: 0;
+  }
+
+  .maplibregl-ctrl-attrib.maplibregl-compact-show {
+    padding: 2px 48px 2px 14px;
+  }
+
+  .maplibregl-ctrl-attrib-button {
+    width: 44px;
+    height: 44px;
+    background-position: center;
+    background-repeat: no-repeat;
+    border-radius: 22px;
+  }
 }

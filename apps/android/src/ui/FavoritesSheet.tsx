@@ -63,7 +63,6 @@ import type { TrackDigest } from '@atlas/gpx';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -71,6 +70,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Pressable } from './Pressable';
 
 import type { ImportOptions, ImportResult } from '../useUserData';
 import { BottomSheet, type SheetSnap } from './BottomSheet';
@@ -198,7 +198,12 @@ export function PlaceEditSheet({
     >
       <View style={styles.headerRow}>
         <Text style={styles.heading}>Edit place</Text>
-        <Pressable onPress={onClose} hitSlop={10} testID="place-edit-close">
+        <Pressable
+          onPress={onClose}
+          accessibilityLabel="Close"
+          hitSlop={16}
+          testID="place-edit-close"
+        >
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>
@@ -1293,6 +1298,7 @@ export function FavoritesSheet({
             showHandles={reordering && !filtered.active}
             items={shown}
             keyOf={(place) => place.id}
+            labelOf={(place) => place.name}
             onMove={(place, target, zone) =>
               onDrop({ kind: 'place', id: place.id }, { kind: 'place', id: target.id }, zone)
             }
@@ -1387,6 +1393,7 @@ export function FavoritesSheet({
         showHandles={reordering && !filtered.active}
         items={level}
         keyOf={(folder) => folder.id}
+        labelOf={(folder) => folder.name}
         onMove={(folder, target, zone) =>
           onDrop({ kind: 'folder', id: folder.id }, { kind: 'folder', id: target.id }, zone)
         }

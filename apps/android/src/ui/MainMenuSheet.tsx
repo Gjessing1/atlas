@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { BottomSheet } from './BottomSheet';
 import { theme } from './theme';
@@ -93,7 +94,7 @@ export function MainMenuSheet({
     >
       <View style={styles.header}>
         <Text style={styles.heading}>Atlas</Text>
-        <Pressable onPress={onClose} hitSlop={10} testID="menu-close">
+        <Pressable onPress={onClose} accessibilityLabel="Close" hitSlop={16} testID="menu-close">
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>

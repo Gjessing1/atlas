@@ -11,7 +11,8 @@ import {
   type CollectionRevealTarget,
 } from '@atlas/core';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { FilterMenu } from './FilterMenu';
 import { GarminReplaceConfirm } from './GarminCourseEdit';
 import { theme } from './theme';
@@ -346,10 +347,10 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
   filterRow: { flexDirection: 'row', marginBottom: 8 },
   chip: {
-    minHeight: 36,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 12,
-    borderRadius: 18,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: theme.accentFaint,
   },

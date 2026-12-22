@@ -67,7 +67,6 @@ import {
   type PoiTileResults,
   type SearchResult,
   type MainSearchResult,
-  type CollectionRevealTarget,
   type SettingsSectionId,
 } from '@atlas/core';
 import {
@@ -99,8 +98,6 @@ import {
   Alert,
   Animated,
   Appearance,
-  BackHandler,
-  Pressable,
   Share,
   StyleSheet,
   Text,
@@ -108,6 +105,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Pressable } from './src/ui/Pressable';
 import {
   initialWindowMetrics,
   SafeAreaProvider,
@@ -194,6 +192,7 @@ import { MapActivityControls } from './src/ui/MapActivityControls';
 import { WeatherDock } from './src/ui/WeatherDock';
 import { POI_SHEET_PEEK, PoiListSheet } from './src/ui/PoiListSheet';
 import { OfflineRegionDrawControls } from './src/ui/OfflineRegionDrawControls';
+import { replacesMapChrome, usePrimarySurface, type FieldSheet } from './src/ui/primarySurface';
 import { PromptModal } from './src/ui/PromptModal';
 import { RoutePanel } from './src/ui/RoutePanel';
 import { TransitGuidance } from './src/ui/TransitGuidance';
@@ -313,44 +312,29 @@ function AppInner() {
   const regionJobs = useRegionPackJobs(data, serverOrigin);
 
   const [packs, setPacks] = useState<LocalPack[]>([]);
-  const [menuOpen, setMenuOpen] = useState(false);
-  // The expanded search overlay (the 🔍 button in the bottom-left cluster opens it).
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [exploreOpen, setExploreOpen] = useState(false);
+  // The one sheet that owns the screen. Taps, links and finished requests all
+  // go through this coordinator, so two can never be open together.
+  const primary = usePrimarySurface();
+  const { surface } = primary;
   const [exploreResults, setExploreResults] = useState<SearchResult[]>([]);
   const [exploreSelection, setExploreSelection] = useState<string | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  // Which section Settings drills into on open. Only ever set by a deep link
-  // from elsewhere — the sheet owns the drill-down once it is up.
-  const [settingsSection, setSettingsSection] = useState<SettingsSectionId | null>(null);
-  /**
-   * Open Settings, optionally straight into one section. Every caller goes
-   * through this: the sheet stays mounted between opens, so an opener that only
-   * flipped `settingsOpen` would inherit whichever section a *previous* deep
-   * link left behind.
-   */
-  const openSettings = useCallback((section: SettingsSectionId | null = null) => {
-    setSettingsSection(section);
-    setSettingsOpen(true);
-  }, []);
+  /** Open Settings, optionally straight into one section; the sheet owns the drill-down after. */
+  const { open: openSurface, close: closeSurface, clear: clearSurface } = primary;
+  const openSettings = useCallback(
+    (section: SettingsSectionId | null = null) => openSurface({ kind: 'settings', section }),
+    [openSurface],
+  );
   const openVehicleSettings = useCallback(() => openSettings('navigation'), [openSettings]);
   // Data sources that failed twice in a row, carry a finding, or are near
   // their quota — badged on the menu so nobody has to open Settings to learn
   // a layer died. GET /api/status never probes an upstream, so polling is free.
   const statusAlerts = useStatusAlerts(serverOrigin, true);
-  const [layersOpen, setLayersOpen] = useState(false);
-  const [favoritesOpen, setFavoritesOpen] = useState(false);
   // What an open, narrowed Collections list marks on the map.
   const [libraryMatches, setLibraryMatches] = useState<LibraryMatches | null>(null);
   const libraryMatchGeo = useMemo(
     () => libraryMatchFeatures(libraryMatches, data.trackDigests),
     [libraryMatches, data.trackDigests],
   );
-  const [revealCollectionItem, setRevealCollectionItem] = useState<CollectionRevealTarget | null>(
-    null,
-  );
-  // Place whose focused editor should open (map pin → Edit).
-  const [editPlaceId, setEditPlaceId] = useState<string | null>(null);
   // The track whose elevation profile is open, with the geometry the row tap
   // already loaded to frame it — one gesture, map *and* profile.
   const [trackProfile, setTrackProfile] = useState<{
@@ -384,7 +368,7 @@ function AppInner() {
   );
   const [keeping, setKeeping] = useState(false);
   // Point the weather & conditions sheet is showing (null = closed).
-  const [weatherTarget, setWeatherTarget] = useState<LatLng | null>(null);
+  const weatherTarget = surface?.kind === 'weather' ? surface.at : null;
   const weather = useWeather(weatherTarget);
   // Point whose share-format chooser is open (null = closed).
   const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
@@ -419,23 +403,26 @@ function AppInner() {
   // under that name rather than under the coordinates.
   const onLinkPin = useCallback(
     (pin: LatLng, label?: string) => {
+      // The card is what the link asked for; a sheet left open would cover it.
+      clearSurface();
       if (label) pickQuiet({ lat: pin.lat, lng: pin.lng, name: label, canSave: true });
       else pickPoint(pin, false);
     },
-    [pickPoint, pickQuiet],
+    [clearSurface, pickPoint, pickQuiet],
   );
   // Another app handed over an address instead of a position (a contact's
   // street address, a calendar location): open search on it, as if typed.
-  const [linkQuery, setLinkQuery] = useState<string | null>(null);
-  const onLinkQuery = useCallback((query: string) => {
-    setLinkQuery(query);
-    setSearchOpen(true);
-  }, []);
-  // The handed-over text belongs to that one opening of search; however it
-  // closes, the next opening starts empty.
-  useEffect(() => {
-    if (!searchOpen) setLinkQuery(null);
-  }, [searchOpen]);
+  const { clear: clearDestination } = dest;
+  const { setOpen: setMeasuring } = measure;
+  const onLinkQuery = useCallback(
+    (query: string) => {
+      // A card or the ruler would otherwise share the bottom of the screen with it.
+      clearDestination();
+      setMeasuring(false);
+      openSurface({ kind: 'search', query });
+    },
+    [clearDestination, setMeasuring, openSurface],
+  );
   // With the weather sheet open, picking or dragging a pin re-aims the forecast.
   // Placing a pin somewhere is the user pointing at a place; leaving the sheet
   // describing the previous one is simply the wrong answer. Only while it is
@@ -454,12 +441,13 @@ function AppInner() {
     }
     return savedPlaceAt(data.places, { lat: at.lat, lng: at.lng });
   }, [dest.destination, data.places]);
+  const { aimWeather } = primary;
   const pickedLat = dest.destination?.lat;
   const pickedLng = dest.destination?.lng;
   useEffect(() => {
     if (pickedLat === undefined || pickedLng === undefined) return;
-    setWeatherTarget((cur) => (cur ? { lat: pickedLat, lng: pickedLng } : cur));
-  }, [pickedLat, pickedLng]);
+    aimWeather({ lat: pickedLat, lng: pickedLng });
+  }, [pickedLat, pickedLng, aimWeather]);
   // Where the map opens, where it is now, and remembering that for next launch.
   const camera = useBootCamera(data, cameraRef, onLinkPin, onLinkQuery);
   const { initialView, viewRef, mapZoom, getBias } = camera;
@@ -555,12 +543,20 @@ function AppInner() {
   // Derived potential surfaces: prepare the cells under the viewport and
   // say what is happening while they build. `readyKey` rides into the raster
   // source id below, so a cell that lands appears without a pan.
-  const [spotsOpen, setSpotsOpen] = useState(false);
-  const [shoreOpen, setShoreOpen] = useState(false);
+  // The Fish & Hunt lists take turns in one slot. Not a primary surface: a list
+  // keeps its place while the menu or Layers is up, and beside a picked card.
+  const [fieldSheet, setFieldSheet] = useState<FieldSheet | null>(null);
+  const spotsOpen = fieldSheet === 'spots';
+  const shoreOpen = fieldSheet === 'shore';
+  const standBoardOpen = fieldSheet === 'stands';
+  const closeFieldSheet = useCallback(
+    (sheet: FieldSheet) => setFieldSheet((current) => (current === sheet ? null : current)),
+    [],
+  );
   const shoreAvailable = profiles.profile.id === 'fishhunt';
   useEffect(() => {
-    if (!shoreAvailable) setShoreOpen(false);
-  }, [shoreAvailable]);
+    if (!shoreAvailable) closeFieldSheet('shore');
+  }, [shoreAvailable, closeFieldSheet]);
   const preparation = usePotential(
     serverOrigin,
     overlaysCtl.derived,
@@ -641,8 +637,8 @@ function AppInner() {
   const spotTarget = overlaysCtl.derived?.target;
   useEffect(() => setSpotReview(null), [spotLayer, spotTarget]);
   useEffect(() => {
-    if (!overlaysCtl.derived) setSpotsOpen(false);
-  }, [overlaysCtl.derived]);
+    if (!overlaysCtl.derived) closeFieldSheet('spots');
+  }, [overlaysCtl.derived, closeFieldSheet]);
   const keptShortlist = spotsOpen ? spotReview : null;
   const spotsBlocked = potential.status === 'zoom-in' || potential.status === 'outside';
   const liveSpots = useBestSpots(serverOrigin, overlaysCtl.derived, fishingLake.view, {
@@ -671,7 +667,6 @@ function AppInner() {
   // The other half of a hunting season: not "where should I sit" but "which of
   // the stands I already have is on tonight". Opened by hand for the same reason
   // the shortlist is — it reads a forecast per stand.
-  const [standBoardOpen, setStandBoardOpen] = useState(false);
   const standBoard = useStandBoard(serverOrigin, data.places, {
     enabled: standBoardOpen,
     near: camera.mapViewport
@@ -695,11 +690,11 @@ function AppInner() {
       onKeep: () => {
         // The sheet covers the map it is about to pack; close it so the naming
         // prompt sits over the area being kept.
-        setLayersOpen(false);
+        closeSurface('layers');
         setKeepArea({ layer: derived.layer, target: derived.target, bbox: viewBbox(view.bbox) });
       },
     };
-  }, [overlaysCtl.derived, camera.mapViewport, keeping, coveredView]);
+  }, [overlaysCtl.derived, camera.mapViewport, keeping, coveredView, closeSurface]);
   const huntingFields = useHuntingFields(overlays, serverOrigin);
   const publicToilets = useVectorOverlay(overlays, serverOrigin, PUBLIC_TOILETS_ID);
   const heightRestrictions = useVectorOverlay(overlays, serverOrigin, HEIGHT_RESTRICTIONS_ID);
@@ -796,18 +791,6 @@ function AppInner() {
     [serverOrigin],
   );
   const transitVehicles = useTransitVehicles(overlays, serverOrigin, camera.mapViewport);
-
-  // The system consumes the first Back press while the keyboard is visible.
-  // Once it is hidden, keep the next press inside Atlas by closing the search
-  // overlay instead of letting Android background the whole activity.
-  useEffect(() => {
-    if (!searchOpen) return;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setSearchOpen(false);
-      return true;
-    });
-    return () => subscription.remove();
-  }, [searchOpen]);
 
   // While a trip is active the nav banner owns the top of the screen, so drop
   // the search bar + button column below its measured height (issue: the banner
@@ -918,10 +901,7 @@ function AppInner() {
   // A bottom sheet owns the lower screen while open. Hide the idle map chrome
   // below it instead of letting later-rendered buttons float over its content.
   const idleSheetOpen =
-    searchOpen ||
-    exploreOpen ||
-    favoritesOpen ||
-    menuOpen ||
+    replacesMapChrome(surface) ||
     measure.open ||
     dest.destination !== null ||
     satelliteSelection !== null ||
@@ -991,7 +971,7 @@ function AppInner() {
   );
   const onPickShore = useCallback(
     (spot: ShoreSpot) => {
-      setShoreOpen(false);
+      closeFieldSheet('shore');
       pickQuiet({
         lat: spot.position.lat,
         lng: spot.position.lng,
@@ -1001,7 +981,7 @@ function AppInner() {
       });
       flyTo(spot.position, 15);
     },
-    [flyTo, pickQuiet],
+    [closeFieldSheet, flyTo, pickQuiet],
   );
   const onPickSpotById = useCallback(
     (id: string) => {
@@ -1067,10 +1047,10 @@ function AppInner() {
       setExploreSelection(
         `${result.name}/${result.position.lat.toFixed(6)}/${result.position.lng.toFixed(6)}`,
       );
-      setExploreOpen(false);
+      closeSurface('explore');
       dest.pickResult(result);
     },
-    [dest],
+    [closeSurface, dest],
   );
   useEffect(() => {
     if (!exploreSelection) return;
@@ -1081,6 +1061,14 @@ function AppInner() {
     setExploreSelection(null);
     setExploreResults([]);
   }, [dest.destination, exploreSelection]);
+  // A link can replace Explore without its own close button being pressed; its
+  // pins go with it, unless a picked result is still being shown.
+  const exploring = surface?.kind === 'explore';
+  useEffect(() => {
+    if (!exploring && !exploreSelection) {
+      setExploreResults((current) => (current.length > 0 ? [] : current));
+    }
+  }, [exploring, exploreSelection]);
   // A spot saved from the shortlist keeps its reasoning in the notes: the pin
   // syncs and comes along offline, where the surface that produced it will not.
   const onSaveSpot = useCallback(
@@ -1118,8 +1106,8 @@ function AppInner() {
     places: visiblePlaces,
     overlays,
     origin: serverOrigin,
-    menuOpen,
-    closeMenu: () => setMenuOpen(false),
+    menuOpen: surface?.kind === 'menu',
+    closeMenu: () => closeSurface('menu'),
     pickDestination: pickPressTarget,
     showIdentify: dest.showIdentify,
     pickSatellite: onPickSatellite,
@@ -1172,10 +1160,17 @@ function AppInner() {
       }
       // Collections stands over a live map: a tap past it closes it, as the dimmed backdrop
       // used to, and still does what a tap on the map does.
-      setFavoritesOpen(false);
+      closeSurface('collections');
       onRegularMapPress(point, pixel);
     },
-    [measuring, addMeasurePoint, offlineRegion, onRegularMapPress, selectOfflineRegionPoint],
+    [
+      measuring,
+      addMeasurePoint,
+      offlineRegion,
+      onRegularMapPress,
+      selectOfflineRegionPoint,
+      closeSurface,
+    ],
   );
   const onPickPoint = useCallback(
     (point: LatLng) => {
@@ -1190,10 +1185,18 @@ function AppInner() {
         selectOfflineRegionPoint(point);
         return;
       }
-      setFavoritesOpen(false);
+      closeSurface('collections');
+      closeSurface('menu');
       onRegularPickPoint(point);
     },
-    [measuring, addMeasurePoint, offlineRegion, onRegularPickPoint, selectOfflineRegionPoint],
+    [
+      measuring,
+      addMeasurePoint,
+      offlineRegion,
+      onRegularPickPoint,
+      selectOfflineRegionPoint,
+      closeSurface,
+    ],
   );
 
   // A described place picked from the card's nearby list becomes the card's new
@@ -1386,6 +1389,8 @@ function AppInner() {
   // The planner and guidance own the map and draw above Collections; it is modal over them.
   const favoritesOverMap = !planning && !navActive && transit.guidanceTrip === null;
   const showIdleChrome = !planning && !navActive && !idleSheetOpen;
+  // One bottom sheet at a time: the list waits under a primary one, and comes back.
+  const fieldSheetShown = !planning && !navActive && !replacesMapChrome(surface);
   // MapActivityControls stacks a row per quarry and filter switch over its
   // bottom row; the weather dock sits above all of them, and the scale bar and
   // compass step up over the dock.
@@ -1498,10 +1503,10 @@ function AppInner() {
     (id: string) => {
       const track = data.tracks.find((candidate) => candidate.id === id);
       // Picked past an open Collections sheet: the profile takes its place.
-      setFavoritesOpen(false);
+      closeSurface('collections');
       if (track) showTrack(track, false);
     },
-    [data.tracks, showTrack],
+    [closeSurface, data.tracks, showTrack],
   );
   const { pick: pickDestinationTarget } = dest;
   const pickLibraryMatch = useCallback(
@@ -1512,7 +1517,7 @@ function AppInner() {
       }
       const place = data.places.find((candidate) => candidate.id === id);
       if (!place) return;
-      setFavoritesOpen(false);
+      closeSurface('collections');
       pickDestinationTarget({
         lat: place.lat,
         lng: place.lng,
@@ -1523,7 +1528,7 @@ function AppInner() {
         canSave: false,
       });
     },
-    [data.places, selectMapTrack, pickDestinationTarget],
+    [closeSurface, data.places, selectMapTrack, pickDestinationTarget],
   );
 
   // Follow the record while the profile is up: a rename shows through, and a
@@ -1893,7 +1898,7 @@ function AppInner() {
 
           {/* Search shares the bottom-sheet model and stays above the keyboard;
           hidden while navigating because the guidance UI owns the screen. */}
-          {searchOpen && !navActive && !planning ? (
+          {surface?.kind === 'search' && !navActive && !planning ? (
             <SearchBar
               packs={packs}
               places={data.places}
@@ -1902,22 +1907,21 @@ function AppInner() {
               getBias={getBias}
               onPick={(result: MainSearchResult) => {
                 if ('collectionTarget' in result) {
-                  setRevealCollectionItem(result.collectionTarget);
-                  setFavoritesOpen(true);
+                  openSurface({ kind: 'collections', reveal: result.collectionTarget });
                   dest.clear();
                 } else {
                   dest.pickResult(result);
                 }
               }}
-              onClose={() => setSearchOpen(false)}
+              onClose={() => closeSurface('search')}
               onFollowTrack={(track) => {
                 dest.clear();
                 void followTrack(track);
               }}
               // Keyed so a second hand-off while search is open starts over
               // with the new text instead of being ignored.
-              key={linkQuery ?? 'search'}
-              initialQuery={linkQuery ?? undefined}
+              key={surface.query ?? 'search'}
+              initialQuery={surface.query ?? undefined}
               bottomInset={bottomInset}
               getSetting={data.getSetting}
               setSetting={data.setSetting}
@@ -1935,6 +1939,8 @@ function AppInner() {
               <Pressable
                 style={({ pressed }) => [styles.roundButton, pressed && styles.roundButtonPressed]}
                 onPress={() => void locate()}
+                accessibilityLabel="My location"
+                hitSlop={2}
                 testID="locate"
               >
                 <CrosshairIcon />
@@ -1948,10 +1954,10 @@ function AppInner() {
           {showIdleChrome ? (
             <MenuCluster
               bottomInset={bottomInset}
-              onToggleMenu={() => setMenuOpen((o) => !o)}
+              onToggleMenu={() => openSurface({ kind: 'menu' })}
               alertCount={statusAlerts.length}
               following={following}
-              onOpenSearch={() => setSearchOpen(true)}
+              onOpenSearch={() => openSurface({ kind: 'search', query: null })}
               onExplore={startExplorer}
             />
           ) : null}
@@ -2112,7 +2118,7 @@ function AppInner() {
             <SpotsButton
               top={topInset + 60 + (potentialPillVisible(potential) ? 40 : 0)}
               left={side.left + 12}
-              onPress={() => setSpotsOpen(true)}
+              onPress={() => setFieldSheet('spots')}
               vocabulary={potentialVocabulary}
             />
           ) : null}
@@ -2131,14 +2137,14 @@ function AppInner() {
                 (overlaysCtl.derived?.meta.derived?.vocabulary === 'hunt' ? 40 : 0)
               }
               left={side.left + 12}
-              onPress={() => setShoreOpen(true)}
+              onPress={() => setFieldSheet('shore')}
             />
           ) : null}
-          {shoreAvailable && shoreOpen && !planning && !navActive ? (
+          {shoreAvailable && shoreOpen && fieldSheetShown ? (
             <ShoreSheet
               origin={serverOrigin}
               bottomInset={bottomInset}
-              onClose={() => setShoreOpen(false)}
+              onClose={() => closeFieldSheet('shore')}
               onPick={onPickShore}
             />
           ) : null}
@@ -2156,20 +2162,20 @@ function AppInner() {
             <StandBoardButton
               top={topInset + 60 + (potentialPillVisible(potential) ? 40 : 0) + 40}
               left={side.left + 12}
-              onPress={() => setStandBoardOpen(true)}
+              onPress={() => setFieldSheet('stands')}
             />
           ) : null}
 
           <StandBoardSheet
-            visible={standBoardOpen && !planning && !navActive}
+            visible={standBoardOpen && fieldSheetShown}
             state={standBoard}
             onPick={onPickStand}
-            onClose={() => setStandBoardOpen(false)}
+            onClose={() => closeFieldSheet('stands')}
             bottomInset={bottomInset}
           />
 
           <SpotsSheet
-            visible={spotsOpen && !rankedSpotPager && !planning && !navActive}
+            visible={spotsOpen && !rankedSpotPager && fieldSheetShown}
             state={bestSpots}
             blockedReason={
               !keptShortlist && liveSpots.status === 'off' && spotsBlocked
@@ -2193,7 +2199,7 @@ function AppInner() {
                 : undefined
             }
             onClose={() => {
-              setSpotsOpen(false);
+              closeFieldSheet('spots');
               setSpotReview(null);
             }}
             bottomInset={bottomInset}
@@ -2234,18 +2240,16 @@ function AppInner() {
           />
 
           <MainMenuSheet
-            visible={menuOpen && !planning && !navActive}
-            onClose={() => setMenuOpen(false)}
-            onOpenFavorites={() => setFavoritesOpen(true)}
-            onOpenLayers={() => setLayersOpen(true)}
-            onOpenWeather={() => {
-              void getBias().then((center) =>
-                setWeatherTarget(center ?? viewRef.current?.center ?? DEFAULT_VIEW.center),
-              );
-            }}
+            visible={surface?.kind === 'menu' && !planning && !navActive}
+            onClose={() => closeSurface('menu')}
+            onOpenFavorites={() => openSurface({ kind: 'collections', reveal: null })}
+            onOpenLayers={() => openSurface({ kind: 'layers' })}
+            onOpenWeather={() =>
+              openSurface({ kind: 'weather', at: viewRef.current?.center ?? DEFAULT_VIEW.center })
+            }
             onOpenExplore={() => {
               setExploreSelection(null);
-              setExploreOpen(true);
+              openSurface({ kind: 'explore' });
             }}
             onOpenMeasure={() => measure.setOpen(true)}
             // The badge points at the data sources: open on them while it shows.
@@ -2343,7 +2347,7 @@ function AppInner() {
                           // become Edit.
                           if (place && destination.unnamed) {
                             dest.clear();
-                            setEditPlaceId(place.id);
+                            primary.openIfIdle({ kind: 'edit-place', placeId: place.id });
                           }
                         });
                     }
@@ -2352,7 +2356,7 @@ function AppInner() {
               onEdit={
                 savedAtDestination
                   ? () => {
-                      setEditPlaceId(savedAtDestination.id);
+                      openSurface({ kind: 'edit-place', placeId: savedAtDestination.id });
                       dest.clear();
                     }
                   : undefined
@@ -2366,7 +2370,12 @@ function AppInner() {
                   name: destination.name,
                 })
               }
-              onWeather={() => setWeatherTarget({ lat: destination.lat, lng: destination.lng })}
+              onWeather={() =>
+                openSurface({
+                  kind: 'weather',
+                  at: { lat: destination.lat, lng: destination.lng },
+                })
+              }
               onCancel={dest.clear}
               bottomInset={bottomInset}
             />
@@ -2375,7 +2384,7 @@ function AppInner() {
           <WeatherSheet
             origin={serverOrigin}
             visible={weatherTarget !== null}
-            onClose={() => setWeatherTarget(null)}
+            onClose={() => closeSurface('weather')}
             target={weatherTarget}
             weather={weather}
             data={data}
@@ -2384,7 +2393,7 @@ function AppInner() {
 
           <ExploreSheet
             key={profiles.profile.id}
-            visible={exploreOpen && !planning && !navActive}
+            visible={surface?.kind === 'explore' && !planning && !navActive}
             packs={packs}
             getCenter={getBias}
             currentArea={currentExploreArea}
@@ -2394,7 +2403,7 @@ function AppInner() {
             onPick={onPickExplore}
             onResultsChange={setExploreResults}
             onClose={() => {
-              setExploreOpen(false);
+              closeSurface('explore');
               setExploreSelection(null);
               setExploreResults([]);
             }}
@@ -2418,35 +2427,25 @@ function AppInner() {
             onPacksChanged={refreshPacks}
             bottomInset={bottomInset}
             getMapCenter={getBias}
-            favoritesOpen={favoritesOpen}
+            surface={surface}
+            onCloseSurface={closeSurface}
             favoritesOverMap={favoritesOverMap}
             mapBbox={camera.mapViewport?.bbox ?? null}
             onLibraryMatchesChange={setLibraryMatches}
-            revealCollectionItem={revealCollectionItem}
-            onRevealedCollectionItem={() => setRevealCollectionItem(null)}
-            onRevealCollectionItem={(target) => {
-              setSettingsOpen(false);
-              setRevealCollectionItem(target);
-              setFavoritesOpen(true);
-            }}
+            onRevealedCollectionItem={primary.revealed}
+            onRevealCollectionItem={(target) =>
+              openSurface({ kind: 'collections', reveal: target })
+            }
             onShowSavedTrack={(id) => {
-              setSettingsOpen(false);
+              clearSurface();
               setShowTrackId(id);
             }}
-            onCloseFavorites={() => setFavoritesOpen(false)}
-            editPlaceId={editPlaceId}
-            onCloseEditPlace={() => setEditPlaceId(null)}
-            layersOpen={layersOpen}
-            onCloseLayers={() => setLayersOpen(false)}
             keepOffline={keepOfflineControls}
             overlays={overlaysCtl}
             profilePreferences={profilePreferences}
             activeProfileId={profiles.profile.id}
             onPickProfile={onPickMapProfile}
             tiles={tiles}
-            settingsOpen={settingsOpen}
-            settingsSection={settingsSection}
-            onCloseSettings={() => setSettingsOpen(false)}
             appearance={appearance}
             mapStyleEditor={mapStyleEditor}
             navPrefs={navPrefs}
@@ -2459,7 +2458,7 @@ function AppInner() {
             downloads={downloads}
             offlinePrefs={offlinePrefs}
             onDrawRegion={() => {
-              setSettingsOpen(false);
+              closeSurface('settings');
               setOfflineRegion({ corner: null, bbox: null });
             }}
             onPickDestination={dest.pick}
@@ -2493,9 +2492,10 @@ function AppInner() {
               })
                 .then((manifest) => {
                   // Straight into the same background download every pack uses,
-                  // and into the screen that shows its progress.
+                  // and into the screen that shows its progress — unless the user
+                  // has opened something else while the pack was being prepared.
                   downloads.start(manifest);
-                  openSettings('offline');
+                  primary.openIfIdle({ kind: 'settings', section: 'offline' });
                 })
                 .catch((error: unknown) =>
                   Alert.alert(

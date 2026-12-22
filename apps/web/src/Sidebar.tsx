@@ -66,6 +66,7 @@ import { ItemEditor } from './sidebar/ItemEditor.js';
 import { TrackThumb } from './sidebar/TrackThumb.js';
 import { useMapInView } from './sidebar/useMapInView.js';
 import { useSidebarDnd } from './sidebar/useSidebarDnd.js';
+import { ReorderHandle } from './Reorder.js';
 import type { ImportOptions, ImportResult, UserData } from './storage/useUserData.js';
 
 interface SidebarProps {
@@ -678,6 +679,35 @@ export function Sidebar({
     }
   };
 
+  /** The keyboard's way to do what dragging a row past its neighbour does. */
+  const reorderProps = (kind: 'place' | 'folder', id: string, name: string) => {
+    const siblings =
+      kind === 'folder'
+        ? (tree.byParent.get(tree.byId.get(id)?.folder.parentId ?? null) ?? []).map(
+            ({ folder }) => folder.id,
+          )
+        : (
+            tree.byId.get(data.places.find((place) => place.id === id)?.collectionId ?? '')
+              ?.places ?? tree.places
+          ).map((place) => place.id);
+    const index = siblings.indexOf(id);
+    return {
+      className: 'reorder-grip',
+      name,
+      index,
+      count: siblings.length,
+      onMove: (step: -1 | 1) => {
+        const target = siblings[index + step];
+        if (target)
+          void data.arrangeCollectionItem(
+            { kind, id },
+            { kind, id: target },
+            step < 0 ? 'before' : 'after',
+          );
+      },
+    };
+  };
+
   /**
    * A place row: its pin, name and where it is filed, and the eye. Clicking the name shows it
    * on the map with its card, where Directions is an explicit choice; the occasional actions
@@ -709,11 +739,7 @@ export function Sidebar({
             (zone) => dropOnPlace(place, zone),
           )}
         >
-          {reordering && (
-            <span className="reorder-grip" aria-label="Drag to reorder">
-              ⠿
-            </span>
-          )}
+          {reordering && <ReorderHandle {...reorderProps('place', place.id, place.name)} />}
           <span className="item-icon place-icon" style={{ color: place.color }} title={place.name}>
             {place.icon}
           </span>
@@ -952,9 +978,7 @@ export function Sidebar({
                 )}
               >
                 {reordering && (
-                  <span className="reorder-grip" aria-label="Drag to reorder">
-                    ⠿
-                  </span>
+                  <ReorderHandle {...reorderProps('folder', folder.id, folder.name)} />
                 )}
                 <button
                   type="button"

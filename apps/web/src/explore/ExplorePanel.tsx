@@ -72,19 +72,21 @@ export function ExplorePanel({
           ✕
         </button>
       </div>
-      <div className="explore-categories" role="tablist" aria-label="Place category">
-        {categories.map((item) => (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={explore.category === item.id}
-            className={explore.category === item.id ? 'selected' : undefined}
-            onClick={() => explore.setCategory(item.id)}
-            key={item.id}
-          >
-            {item.label}
-          </button>
-        ))}
+      <div className="explore-categories">
+        <div className="explore-category-tabs" role="tablist" aria-label="Place category">
+          {categories.map((item) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={explore.category === item.id}
+              className={explore.category === item.id ? 'selected' : undefined}
+              onClick={() => explore.setCategory(item.id)}
+              key={item.id}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
         <button type="button" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>
           More…
         </button>

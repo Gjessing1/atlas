@@ -30,16 +30,16 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ## Inbox — untriaged
 
-- **Android bug:** Tapping a `geo:` link in another app launches Atlas, but the location search
-  only runs after tapping the link a second time. Run the search on the first tap, including
-  when Atlas starts from a closed state.
+- A `geo:` address link that arrives while a route plan is open (including one restored at launch)
+  searches behind the planner, so nothing visible happens until the plan is closed. Decide whether
+  the link closes the plan, or offers the address as a stop.
 
-- Web map attribution: move MapLibre's attribution control to the top-right corner and start it
-  collapsed (just the ⓘ toggle). MapLibre 5's `compact` mode opens expanded on load and only
-  collapses on the first drag, and the stock control starts with an empty style, so it needs an
-  explicit collapse once the real style's attribution arrives. Check it against App's top-right
-  button grid in Playwright (desktop and ≤640 px).
-
+- Web: a theme chosen just before a reload is sometimes lost (about 1 in 3 runs of `core.spec.ts`'s
+  dark mode test, on v0.297.0 too). Find whether the write or the read at startup is the one that
+  loses, and make the setting survive an immediate reload.
+- Web: the planner blinks away on the first route of a session. The elevation profile is lazy-loaded
+  inside the same `Suspense` in `App.tsx`, so React hides every sibling until it arrives (and focus
+  leaves the stop field). Give each lazy panel its own boundary.
 - Waterway flow chevrons trust OSM line direction blindly; a stream digitised upstream draws
   backwards arrows. Terrain already decides direction for the river model (`orientDownstream`
   on Elvenett) — check OSM waterways the same way (DTM at both ends) in the tile build, or at
@@ -78,37 +78,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 - [ ] Check the model at eye level through forest edges and narrow gaps, including low vegetation
       and trunks beneath canopy. Record false-open and false-closed observations separately.
       The aerial footprint comparison is recorded in [FISH-HUNT-ENGINE.md](./FISH-HUNT-ENGINE.md).
-
----
-
-## B12. Android surfaces and accessibility
-
-*Why together:* DR6 restructures every primary Android sheet, and the accessibility baseline
-touches the same sheets' semantics and hit areas — doing them apart means visiting each sheet
-twice and running two full regressions. Do not combine with DR2. *Ships as:* OTA.
-`DR` labels come from the [2026-08-31 architectural review](./reviews/2026-08-31-dan-abramov.md);
-what it found must be preserved is in ARCHITECTURE.md → *What stays as it is*.
-
-- [ ] **DR6 — Give Android one primary-surface state instead of independent sheet booleans.**
-      Define a platform-specific `PrimarySurface` union with payload-bearing variants for menu,
-      search, Explore, Collections, Layers, Settings, and other mutually exclusive
-      idle-map destinations. Keep navigation, transient prompts, and cards separate where they may
-      genuinely coexist.
-
-      - [ ] No mutually exclusive primary sheet has its own `*Open` boolean.
-      - [ ] Deep links and async completions open surfaces through the same coordinator as taps.
-      - [ ] Settings section and focused-record identities live on the relevant union variants.
-      - [ ] Android regression coverage proves switching between every primary surface leaves
-            exactly one visible.
-
-- [ ] **Set an interaction-accessibility baseline for both web and Android.** At 390×844, most web
-      controls are below comfortable touch sizes. Standardise 44 CSS px / 48 dp hit areas,
-      visible keyboard focus and accessible names/state. Complete combobox and dialog semantics,
-      add keyboard/touch alternatives to drag-only reordering, and cover the baseline with axe,
-      keyboard tests and a TalkBack spot-check list. Route stops became drag-only on Android in
-      v0.222.0 (the ▲/▼ buttons gave way to a handle, matching web), so the planner's stop list
-      is now the most-used place without a non-drag alternative — give `ReorderableList` rows
-      TalkBack move-up/move-down `accessibilityActions` and the web rows a keyboard equivalent.
 
 ---
 

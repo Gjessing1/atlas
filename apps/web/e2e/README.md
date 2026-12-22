@@ -31,7 +31,19 @@ Run the specs a change touches before releasing, e.g.
 Stop the server afterwards — by its PID from `ss -ltnp 'sport = :3199'` — because
 `infrastructure/packs/publish-update.sh` refuses to start while port 3199 is taken.
 
+`a11y.spec.ts` (v0.298.0) opens the main phone screens and fails on any axe violation or any control
+under 44 px, then checks the keyboard paths. A new screen worth keeping accessible is one line in
+its `SCREENS` table. Three shards of the suite at once is too much for four cores of software
+WebGL: tests run out their 60 s on a correct app. Rerun a timeout alone before believing it.
+
 Locator traps (v0.222.0):
+
+- **The search field and the planner's stop fields are `combobox`, their matches `option`**
+  (v0.298.0; they were `searchbox` and `button`). The layer and library filters are still
+  `searchbox`.
+- **MapLibre credits a source only after it has been drawn, and on the next change after that.** The
+  suite has no tile archive, so a test that needs the credits must add a credited source and then
+  change something once the map has rendered.
 
 - **Layer rows are `role="switch"`**, not buttons: `getByRole('switch', { name: 'Lake depth' })`.
   Since v0.278.0 the quick switcher opens on Active layers plus one **button per category**
@@ -191,7 +203,7 @@ place card, planner and navigation, the layer quick switcher and catalog, repres
 overlays, the activity profile switcher and Settings.
 
 Review locator trap (2026-11-13): the search input is `type="search"`, whose implicit role is
-`searchbox`, not `textbox`. Use its accessible label (`Search places`) in review steps.
+`combobox`, not `textbox`. Use its accessible label (`Search places`) in review steps.
 
 The Layers switcher opens beside its button on desktop and above the controls on phone-sized
 portrait viewports. The menu scrolls below the title and **Search layers** field. Filtered recipes

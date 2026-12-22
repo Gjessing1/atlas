@@ -1,7 +1,8 @@
 import { garminCourseIdOf, type GarminState } from '@atlas/app-hooks';
 import type { TrackRecord } from '@atlas/storage';
 import { useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { useSideInsets } from './insets';
 import { theme } from './theme';
@@ -157,10 +158,10 @@ const styles = StyleSheet.create({
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
-    minHeight: 36,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 12,
-    borderRadius: 18,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: theme.border,
   },

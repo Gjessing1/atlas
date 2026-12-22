@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { useSideInsets } from './insets';
 import { theme } from './theme';
@@ -69,12 +70,15 @@ export function FilterMenu<K extends string | number>({
       </View>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable
+          accessible={false}
           style={[styles.backdrop, { paddingLeft: 24 + side.left, paddingRight: 24 + side.right }]}
           onPress={() => setOpen(false)}
           accessibilityLabel="Close menu"
         >
-          {/* A Pressable that does nothing keeps taps inside the card off the backdrop. */}
-          <Pressable style={styles.card} onPress={() => {}}>
+          {/* A Pressable that does nothing keeps taps inside the card off the backdrop.
+              Neither is `accessible`: as controls they would swallow the options into one
+              element for TalkBack. Back closes the menu. */}
+          <Pressable accessible={false} style={styles.card} onPress={() => {}}>
             <Text style={styles.title}>{label}</Text>
             <ScrollView style={styles.list}>
               {[{ key: null, label: allLabel } as const, ...options].map((option) => {
@@ -187,11 +191,12 @@ export function ActionSheet({
   return (
     <Modal visible={actions !== null} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable
+        accessible={false}
         style={[styles.backdrop, { paddingLeft: 24 + side.left, paddingRight: 24 + side.right }]}
         onPress={onClose}
         accessibilityLabel="Close menu"
       >
-        <Pressable style={styles.card} onPress={() => {}}>
+        <Pressable accessible={false} style={styles.card} onPress={() => {}}>
           <Text style={styles.title} numberOfLines={1}>
             {title}
           </Text>
@@ -222,8 +227,8 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 36,
-    borderRadius: 18,
+    minHeight: 48,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: theme.border,
   },
@@ -235,12 +240,12 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingLeft: 12,
     paddingRight: 10,
-    minHeight: 36,
+    minHeight: 48,
   },
   pillText: { fontSize: 14, color: theme.text, fontWeight: '600' },
   pillTextOn: { color: theme.accent },
   caret: { fontSize: 12, color: theme.textMuted },
-  clear: { paddingLeft: 2, paddingRight: 12, minHeight: 36, justifyContent: 'center' },
+  clear: { paddingLeft: 8, paddingRight: 14, minHeight: 48, justifyContent: 'center' },
   backdrop: { flex: 1, backgroundColor: theme.backdrop, justifyContent: 'center' },
   card: {
     backgroundColor: theme.surface,

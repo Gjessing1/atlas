@@ -20,6 +20,7 @@ import type { PlaceRecord } from '@atlas/storage';
 import maplibregl, { type MapMouseEvent, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Protocol } from 'pmtiles';
+import { collapsedAttribution } from './map/collapsedAttribution.js';
 import { useEffect, useRef, useState } from 'react';
 
 // The current style template sources tiles from the backend's merged
@@ -181,7 +182,9 @@ export function MapView({
       style: { version: 8, sources: {}, layers: [] },
       center: initialView.center,
       zoom: initialView.zoom,
+      attributionControl: false,
     });
+    map.addControl(collapsedAttribution(), 'top-right');
     // Location puck + accuracy circle with a locate/recenter button; keeps
     // following until the user pans away (web-nav prerequisite, Android parity).
     // Its stock button is hidden: App's grid owns the visible placement.

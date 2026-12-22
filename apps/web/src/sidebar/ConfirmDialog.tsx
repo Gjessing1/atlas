@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useModalFocus } from '../useModalFocus.js';
 
 export interface ConfirmRequest {
   title: string;
@@ -20,6 +21,7 @@ export function ConfirmDialog({
   request: ConfirmRequest;
   onCancel: () => void;
 }) {
+  const dialogRef = useModalFocus<HTMLDivElement>();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -37,6 +39,8 @@ export function ConfirmDialog({
   return (
     <div className="confirm-backdrop" onClick={onCancel}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="confirm-dialog"
         role="alertdialog"
         aria-modal="true"

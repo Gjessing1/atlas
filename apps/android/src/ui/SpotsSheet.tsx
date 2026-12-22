@@ -15,7 +15,8 @@ import {
   type SurfaceVocabulary,
 } from '@atlas/potential';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { BottomSheet } from './BottomSheet';
 import { theme } from './theme';
@@ -125,7 +126,7 @@ export function SpotsSheet({
           <Text style={styles.heading}>{heading}</Text>
           {targetLabel ? <Text style={styles.muted}>{targetLabel}</Text> : null}
         </View>
-        <Pressable onPress={onClose} hitSlop={10} testID="spots-close">
+        <Pressable onPress={onClose} accessibilityLabel="Close" hitSlop={16} testID="spots-close">
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>

@@ -13,7 +13,8 @@ import {
 import { formatExitSign, ROUTING_PROFILES, type RouteLane } from '@atlas/routing';
 import { formatRoadWeatherWarning } from '@atlas/traffic';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Pressable';
 import Svg, { Path } from 'react-native-svg';
 
 import { MapOverviewIcon, NavArrowIcon } from '../ui/icons';

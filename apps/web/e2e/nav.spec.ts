@@ -719,7 +719,7 @@ test('a saved Garmin course starts guidance from map search in three taps', asyn
   await expect(sidebar.getByRole('button', { name: 'Follow track · Zigzag trail' })).toBeVisible();
   await sidebar.getByRole('button', { name: 'Close panel' }).click();
 
-  const search = page.getByRole('searchbox', { name: 'Search places' });
+  const search = page.getByRole('combobox', { name: 'Search places' });
   await search.click();
   await search.fill('Zigzag trail');
   await expect(

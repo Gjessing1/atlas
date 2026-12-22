@@ -499,7 +499,7 @@ test('Places offers Quick access, human context, sorting, and clear inherited vi
   await expect(quick).toContainText('Home with a long and recognizable place name');
   // The same shortcut waits in the main search box before anything is typed, so it is not
   // only discoverable from Collections; picking it shows the place's card.
-  await page.getByRole('searchbox', { name: 'Search places' }).click();
+  await page.getByRole('combobox', { name: 'Search places' }).click();
   const quickResult = page.locator('.searchbox-results .searchbox-quick');
   await expect(quickResult).toHaveText([/Home with a long and recognizable place name/]);
   await quickResult.click();

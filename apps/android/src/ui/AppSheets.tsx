@@ -12,7 +12,7 @@ import type {
   LibraryMatches,
 } from '@atlas/app-hooks';
 import { libraryPlaceName, libraryTrackStart } from '@atlas/app-hooks';
-import type { CollectionRevealTarget, LatLng, LngLatBbox, SettingsSectionId } from '@atlas/core';
+import type { CollectionRevealTarget, LatLng, LngLatBbox } from '@atlas/core';
 import type { TrackRecord } from '@atlas/storage';
 
 import type { OverlaysController } from '../layers/useOverlays';
@@ -26,6 +26,7 @@ import type { ImportOptions, ImportResult, UserData } from '../useUserData';
 import type { DestinationTarget } from './DestinationCard';
 import { FavoritesSheet, PlaceEditSheet } from './FavoritesSheet';
 import { LayersSheet, type KeepOfflineControls } from './LayersSheet';
+import type { PrimarySurface, PrimarySurfaceKind } from './primarySurface';
 import { SettingsSheet } from './SettingsSheet';
 import type { ShareTarget } from './ShareSheet';
 
@@ -39,23 +40,18 @@ interface AppSheetsProps {
   /** The map view's centre, which Collections' Nearby place sort measures from. */
   getMapCenter: () => Promise<LatLng | null>;
 
-  favoritesOpen: boolean;
+  /** The open primary surface; each sheet here shows only for its own kind. */
+  surface: PrimarySurface | null;
+  onCloseSurface: (kind: PrimarySurfaceKind) => void;
   /** Collections leaves the map usable behind it (see FavoritesSheet). */
   favoritesOverMap: boolean;
   mapBbox: LngLatBbox | null;
   onLibraryMatchesChange: (matches: LibraryMatches | null) => void;
-  revealCollectionItem: CollectionRevealTarget | null;
   onRevealedCollectionItem: () => void;
   /** Open Collections at an item from elsewhere (Settings › Garmin courses). */
   onRevealCollectionItem: (target: CollectionRevealTarget) => void;
   /** Show a saved track on the map by id — it may have been created a moment ago. */
   onShowSavedTrack: (trackId: string) => void;
-  onCloseFavorites: () => void;
-  /** Place whose focused editor should open (map pin → Edit). */
-  editPlaceId: string | null;
-  onCloseEditPlace: () => void;
-  layersOpen: boolean;
-  onCloseLayers: () => void;
   /** "Keep this area offline" for the switched-on derived surface. */
   keepOffline?: KeepOfflineControls;
   /** Overlay catalog + per-device state for the Layers sheet. */
@@ -64,10 +60,6 @@ interface AppSheetsProps {
   /** The profile on the map now, so deleting it in Settings can fall back to its base. */
   activeProfileId: string;
   onPickProfile: (id: string) => void;
-  settingsOpen: boolean;
-  /** Which section Settings should drill into when it opens (deep links). */
-  settingsSection?: SettingsSectionId | null;
-  onCloseSettings: () => void;
   /** Basemap tile source — Settings owns the "stream tiles anyway" switch. */
   tiles: TileSource;
   appearance: ThemeModeController;
@@ -117,27 +109,19 @@ export function AppSheets({
   onPacksChanged,
   bottomInset,
   getMapCenter,
-  favoritesOpen,
+  surface,
+  onCloseSurface,
   favoritesOverMap,
   mapBbox,
   onLibraryMatchesChange,
-  revealCollectionItem,
   onRevealedCollectionItem,
   onRevealCollectionItem,
   onShowSavedTrack,
-  onCloseFavorites,
-  editPlaceId,
-  onCloseEditPlace,
-  layersOpen,
-  onCloseLayers,
   keepOffline,
   overlays,
   profilePreferences,
   activeProfileId,
   onPickProfile,
-  settingsOpen,
-  settingsSection,
-  onCloseSettings,
   tiles,
   appearance,
   mapStyleEditor,
@@ -161,24 +145,26 @@ export function AppSheets({
   onImportTracks,
   onImportInatur,
 }: AppSheetsProps) {
+  const closeCollections = () => onCloseSurface('collections');
+  const editPlaceId = surface?.kind === 'edit-place' ? surface.placeId : null;
   const editPlace = data.places.find((place) => place.id === editPlaceId) ?? null;
   return (
     <>
       <FavoritesSheet
-        visible={favoritesOpen}
+        visible={surface?.kind === 'collections'}
         garmin={garmin}
         onRevealGarminItem={onRevealCollectionItem}
         onShowGarminTrack={(id) => {
-          onCloseFavorites();
+          closeCollections();
           onShowSavedTrack(id);
         }}
         onEditGarminCourse={(id) => {
-          onCloseFavorites();
+          closeCollections();
           onEditGarminCourse(id);
         }}
-        revealItem={revealCollectionItem}
+        revealItem={surface?.kind === 'collections' ? surface.reveal : null}
         onRevealed={onRevealedCollectionItem}
-        onClose={onCloseFavorites}
+        onClose={closeCollections}
         places={data.places}
         tracks={data.tracks}
         trackDigests={data.trackDigests}
@@ -197,7 +183,7 @@ export function AppSheets({
           })
         }
         onNavigate={(p) => {
-          onCloseFavorites();
+          closeCollections();
           onDirectionsTo({ lat: p.lat, lng: p.lng }, p.name);
         }}
         onNavigateTrackStart={(track) =>
@@ -242,20 +228,20 @@ export function AppSheets({
         tracks={data.tracks}
         onPatch={(id, patch) => void data.updatePlace(id, patch)}
         onDelete={(id) => void data.deletePlace(id)}
-        onClose={onCloseEditPlace}
+        onClose={() => onCloseSurface('edit-place')}
         bottomInset={bottomInset}
       />
       <LayersSheet
-        visible={layersOpen}
-        onClose={onCloseLayers}
+        visible={surface?.kind === 'layers'}
+        onClose={() => onCloseSurface('layers')}
         overlays={overlays}
         keepOffline={keepOffline}
         bottomInset={bottomInset}
       />
       <SettingsSheet
-        visible={settingsOpen}
-        section={settingsSection}
-        onClose={onCloseSettings}
+        visible={surface?.kind === 'settings'}
+        section={surface?.kind === 'settings' ? surface.section : null}
+        onClose={() => onCloseSurface('settings')}
         sync={sync}
         garmin={garmin}
         packs={packs}

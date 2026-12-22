@@ -16,7 +16,7 @@ import {
   type SearchResult,
 } from '@atlas/core';
 import type { PlaceRecord, TrackRecord } from '@atlas/storage';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { PlayIcon } from './icons.js';
 
 interface SearchBoxProps {
@@ -113,6 +113,15 @@ export function SearchBox({
     ...results.flatMap(({ entry, follow }) => (follow ? [entry, follow] : [entry])),
   ];
   const activeIndex = Math.min(highlighted, shown.length - 1);
+  const listId = useId();
+  const optionId = (index: number) => `${listId}-${index}`;
+  const expanded = open && (shown.length > 0 || showFilters);
+  const activeId = expanded && activeIndex >= 0 ? optionId(activeIndex) : undefined;
+  // Focus stays in the field while the arrows move the highlight, so the
+  // browser does not scroll a long list along with it.
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
+  }, [activeId]);
 
   const pick = (entry: Entry) => {
     setOpen(false);
@@ -188,6 +197,7 @@ export function SearchBox({
         <button
           type="button"
           role="option"
+          id={optionId(i)}
           tabIndex={-1}
           aria-selected={i === activeIndex}
           className={`searchbox-result${i === activeIndex ? ' highlighted' : ''}`}
@@ -213,6 +223,7 @@ export function SearchBox({
           <button
             type="button"
             role="option"
+            id={optionId(i + 1)}
             aria-label={`${FOLLOW_TRACK_LABEL} · ${name}`}
             aria-selected={i + 1 === activeIndex}
             className={`searchbox-follow${i + 1 === activeIndex ? ' highlighted' : ''}`}
@@ -237,6 +248,11 @@ export function SearchBox({
     >
       <input
         type="search"
+        role="combobox"
+        aria-expanded={expanded}
+        aria-controls={expanded ? listId : undefined}
+        aria-autocomplete="list"
+        aria-activedescendant={activeId}
         placeholder="Search places, tracks, folders or coordinates…"
         value={search.query}
         onChange={(e) => {
@@ -248,7 +264,7 @@ export function SearchBox({
         onFocus={() => (shown.length > 0 || showFilters) && setOpen(true)}
         aria-label="Search places"
       />
-      {open && (shown.length > 0 || showFilters) && (
+      {expanded && (
         <div className="searchbox-dropdown">
           {showFilters && (
             <div className="searchbox-filters" aria-label="Saved results filters" role="group">
@@ -284,7 +300,7 @@ export function SearchBox({
               )}
             </div>
           )}
-          <ul className="searchbox-results" role="listbox">
+          <ul className="searchbox-results" role="listbox" id={listId} aria-label="Search results">
             {quick.length > 0 && (
               <li className="searchbox-tag" role="presentation">
                 <span>Quick access</span>
@@ -294,15 +310,6 @@ export function SearchBox({
             {showingRecent && recent.length > 0 && (
               <li className="searchbox-tag" role="presentation">
                 <span>Recent</span>
-                <button
-                  type="button"
-                  onMouseDown={(e) => {
-                    e.preventDefault(); // keep input focus
-                    clearRecent();
-                  }}
-                >
-                  Clear
-                </button>
               </li>
             )}
             {!showingRecent && search.statusText && (
@@ -312,6 +319,18 @@ export function SearchBox({
             )}
             {results.map(({ entry, follow }) => renderEntry(entry, shown.indexOf(entry), follow))}
           </ul>
+          {/* Beside the list, not in it: a listbox may hold only its options. */}
+          {showingRecent && recent.length > 0 && (
+            <div className="searchbox-tag searchbox-clear">
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()} // keep input focus
+                onClick={clearRecent}
+              >
+                Clear recent
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

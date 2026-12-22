@@ -3,8 +3,8 @@
     "name": "Atlas",
     "slug": "atlas",
     "scheme": "atlas",
-    "version": "0.297.0",
-    "runtimeVersion": "28",
+    "version": "0.298.0",
+    "runtimeVersion": "29",
     "updates": {
       "url": "https://atlas.gjessing.io/api/app/manifest",
       "enabled": true,
@@ -16,7 +16,7 @@
     "userInterfaceStyle": "light",
     "android": {
       "package": "io.gjessing.atlas",
-      "versionCode": 40,
+      "versionCode": 41,
       "permissions": ["android.permission.POST_NOTIFICATIONS"],
       "intentFilters": [
         {
@@ -53,6 +53,7 @@
       "./plugins/withReleaseSigning.js",
       "./plugins/withAndroidAbis.js",
       "./plugins/withPictureInPicture.js",
+      "./plugins/withLaunchLink.js",
       "expo-dev-client",
       "expo-sqlite",
       "@maplibre/maplibre-react-native",

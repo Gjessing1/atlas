@@ -1387,7 +1387,7 @@ test('sharing a place hands out the pin, the coordinates and the Atlas link', as
   // Android sheet. The `geo:` hand-off is deliberately absent on the web.
   await card.getByRole('button', { name: 'Share' }).click();
   const chooser = card.getByTestId('place-card-share');
-  await expect(chooser.getByRole('menuitem')).toHaveText([
+  await expect(chooser.locator('button:not(.place-card-share-cancel)')).toHaveText([
     /Atlas link/,
     /Copy coordinates59\.50000, 10\.50000/,
   ]);
@@ -1534,7 +1534,7 @@ test('route planning: two map clicks produce a route with stats', async ({ page 
   await page.goto('/#map=12/59.91/10.75');
   await waitForMap(page);
   await openRoutePlannerAt(page, 59.905, 10.74);
-  await expect(page.getByRole('searchbox', { name: 'Search for a start' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Search for a start' })).toBeVisible();
   const routed = page.waitForRequest(
     (request) => request.url().endsWith('/api/route') && request.method() === 'POST',
   );
@@ -1655,17 +1655,17 @@ test('transit stop search plans exact stops and starts guided transit', async ({
 
   await page.locator('.route-wp-tap').click();
   const editSearch = page.locator('.route-wp-edit');
-  await editSearch.getByRole('searchbox', { name: 'Change this stop' }).fill('National');
+  await editSearch.getByRole('combobox', { name: 'Change this stop' }).fill('National');
   await expect(editSearch.locator('li').first()).toContainText('Train · Tram · Oslo');
   await editSearch
-    .getByRole('button', { name: /Nationaltheatret/ })
+    .getByRole('option', { name: /Nationaltheatret/ })
     .first()
     .click();
 
   const search = page.locator('.route-stop-search');
-  await search.getByRole('searchbox', { name: 'Search for a start' }).fill('Oslo');
+  await search.getByRole('combobox', { name: 'Search for a start' }).fill('Oslo');
   await expect(search.locator('li').first()).toContainText('Bus · Train · Oslo');
-  await search.getByRole('button', { name: /Oslo S/ }).click();
+  await search.getByRole('option', { name: /Oslo S/ }).click();
 
   await expect
     .poll(() => transitBody)

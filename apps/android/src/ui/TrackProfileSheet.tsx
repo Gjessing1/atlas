@@ -1,7 +1,8 @@
 import { fmtDuration, fmtKm, garminActivityLabel } from '@atlas/core';
 import { computeTrackStats, type TrackData } from '@atlas/gpx';
 import type { TrackRecord } from '@atlas/storage';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { BottomSheet } from './BottomSheet';
 import { ElevationChart } from './ElevationChart';
@@ -49,7 +50,12 @@ export function TrackProfileSheet({
         <Text style={styles.heading} numberOfLines={1}>
           {track?.name ?? ''}
         </Text>
-        <Pressable onPress={onClose} hitSlop={10} testID="track-profile-close">
+        <Pressable
+          onPress={onClose}
+          accessibilityLabel="Close"
+          hitSlop={16}
+          testID="track-profile-close"
+        >
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>

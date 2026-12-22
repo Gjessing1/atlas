@@ -7,7 +7,8 @@ import {
   type PoiResult,
 } from '@atlas/core';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { BottomSheet, type BottomSheetHandle, type SheetSnap } from './BottomSheet';
 import { useSideInsets } from './insets';

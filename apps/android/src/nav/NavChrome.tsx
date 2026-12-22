@@ -1,7 +1,8 @@
 import type { NavController, NavFollowMode } from '@atlas/app-hooks';
 import { fmtDistanceM, fmtKm, type LatLng } from '@atlas/core';
 import { navCameraStyle, tunnelChipLabel } from '@atlas/navigation';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Pressable';
 
 import { NavArrowIcon } from '../ui/icons';
 import { theme } from '../ui/theme';

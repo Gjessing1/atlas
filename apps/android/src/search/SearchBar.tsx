@@ -14,7 +14,8 @@ import {
 } from '@atlas/core';
 import type { TrackRecord } from '@atlas/storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from '../ui/Pressable';
 
 import type { LocalPack } from '../regions/packs';
 import { BottomSheet } from '../ui/BottomSheet';
@@ -173,6 +174,7 @@ export function SearchBar({
           ref={input}
           style={styles.input}
           placeholder="Search places, tracks or folders"
+          accessibilityLabel="Search places, tracks or folders"
           value={search.query}
           onChangeText={search.setQuery}
           autoCorrect={false}
@@ -182,7 +184,13 @@ export function SearchBar({
           autoFocus
           testID="search-input"
         />
-        <Pressable style={styles.closeButton} onPress={close} testID="search-close">
+        <Pressable
+          style={styles.closeButton}
+          onPress={close}
+          accessibilityLabel="Close search"
+          hitSlop={6}
+          testID="search-close"
+        >
           <Text style={styles.closeText}>✕</Text>
         </Pressable>
       </View>
@@ -273,6 +281,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 15,
+    color: theme.text,
   },
   closeButton: { paddingHorizontal: 12, paddingVertical: 10 },
   filters: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },

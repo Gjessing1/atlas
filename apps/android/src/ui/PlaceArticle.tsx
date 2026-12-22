@@ -1,5 +1,6 @@
 import type { PlaceContent } from '@atlas/core';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { theme } from './theme';
 

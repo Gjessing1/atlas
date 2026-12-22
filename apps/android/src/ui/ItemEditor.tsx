@@ -8,7 +8,8 @@ import {
 import { PLACE_COLORS, PLACE_ICONS } from '@atlas/core';
 import type { CollectionRecord } from '@atlas/storage';
 import { useState, type ReactNode } from 'react';
-import { Alert, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { theme } from './theme';
 
@@ -172,6 +173,9 @@ export function ItemEditor({
                   candidate === color && styles.colorChoiceSelected,
                 ]}
                 onPress={() => setColor(candidate)}
+                accessibilityRole="radio"
+                accessibilityLabel={`Colour ${candidate}`}
+                accessibilityState={{ checked: candidate === color }}
                 testID={`${testPrefix}-color-${id}-${candidate}`}
               />
             ))}
@@ -288,8 +292,8 @@ const styles = StyleSheet.create({
   notesInput: { minHeight: 60, textAlignVertical: 'top' },
   choiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   iconChoice: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
@@ -299,9 +303,9 @@ const styles = StyleSheet.create({
   },
   iconChoiceText: { fontSize: 18 },
   colorChoice: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 3,
     borderColor: 'transparent',
   },

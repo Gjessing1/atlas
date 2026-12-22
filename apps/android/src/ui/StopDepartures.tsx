@@ -8,7 +8,8 @@ import {
   type TransitLocation,
 } from '@atlas/transit';
 import { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { useServerOrigin } from '../serverOrigin';
 import { theme } from './theme';

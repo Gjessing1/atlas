@@ -21,7 +21,8 @@ import {
   type TransitTrip,
 } from '@atlas/transit';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { useState } from 'react';
 
 import type { TransitPlan } from '../routing/useTransit';

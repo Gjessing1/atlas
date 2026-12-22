@@ -14,7 +14,8 @@ import {
 } from '@atlas/conditions';
 import { fmtClock, fmtDayClock, fmtDayLabel, type LatLng } from '@atlas/core';
 import { useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import type { UserData } from '../useUserData';
 import type { WeatherState } from '../weather/useWeather';
@@ -153,7 +154,7 @@ export function WeatherSheet({
             {target.lat.toFixed(3)}, {target.lng.toFixed(3)}
           </Text>
         ) : null}
-        <Pressable onPress={onClose} hitSlop={10} testID="weather-close">
+        <Pressable onPress={onClose} accessibilityLabel="Close" hitSlop={16} testID="weather-close">
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>
@@ -221,6 +222,9 @@ export function WeatherSheet({
                     .map((event) => (
                       <Pressable
                         key={`${event.kind}-${event.timeMs}`}
+                        // Sits inside the hour strip, whose columns are narrower than a finger;
+                        // Earlier / Later below step the same hours at full size.
+                        style={styles.sunPress}
                         onPress={() => setSelected(event.index)}
                         accessibilityLabel={`${event.kind === 'sunrise' ? 'Sunrise' : 'Sunset'} ${fmtTime(event.timeMs)}`}
                       >
@@ -236,6 +240,7 @@ export function WeatherSheet({
                     ))}
                   <Pressable
                     onPress={() => setSelected(i)}
+                    accessibilityLabel={`Hour ${i + 1} of the forecast`}
                     style={[
                       styles.tick,
                       {
@@ -578,6 +583,7 @@ const styles = StyleSheet.create({
 
   strip: { marginTop: 8, maxHeight: 40 },
   stripContent: { gap: 2, alignItems: 'flex-end' },
+  sunPress: { minHeight: 0 },
   tickColumn: { width: 8, minHeight: 38, alignItems: 'center', justifyContent: 'flex-end' },
   sunMarker: { color: '#c67b00', fontSize: 11, lineHeight: 16 },
   sunsetMarker: { color: '#9d4f26' },

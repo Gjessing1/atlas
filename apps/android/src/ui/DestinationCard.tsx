@@ -22,7 +22,8 @@ import {
 import { transitCoversPoint } from '@atlas/transit';
 import type { PotentialExplainResponse, PotentialSpot } from '@atlas/potential';
 import { useEffect, useRef, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { useNearbyPhotos, useNearbyPlaces } from '../place/useNearbyPlaces';
 import { usePlaceContent } from '../place/usePlaceContent';
@@ -944,10 +945,10 @@ const styles = StyleSheet.create({
   nearbyButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
   exploreHeading: { color: theme.text, fontSize: 12, fontWeight: '800', marginTop: 12 },
   nearbyWeather: {
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 44,
     marginLeft: 'auto',
-    borderRadius: 17,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: theme.surfaceMuted,

@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { MenuIcon, NavArrowIcon, SearchIcon } from './icons';
 import { useSideInsets } from './insets';
@@ -39,6 +40,7 @@ export function MenuCluster({
         <Pressable
           style={styles.roundButton}
           onPress={onToggleMenu}
+          hitSlop={2}
           testID="open-menu"
           accessibilityRole="button"
           accessibilityLabel={
@@ -55,7 +57,13 @@ export function MenuCluster({
           ) : null}
         </Pressable>
         {!following ? (
-          <Pressable style={styles.roundButton} onPress={onOpenSearch} testID="search-open">
+          <Pressable
+            style={styles.roundButton}
+            onPress={onOpenSearch}
+            accessibilityLabel="Search"
+            hitSlop={2}
+            testID="search-open"
+          >
             <SearchIcon />
           </Pressable>
         ) : null}
@@ -66,6 +74,7 @@ export function MenuCluster({
           <Pressable
             style={styles.roundButton}
             onPress={onExplore}
+            hitSlop={2}
             accessibilityRole="button"
             accessibilityLabel="Follow my position without a destination"
             testID="follow-position"

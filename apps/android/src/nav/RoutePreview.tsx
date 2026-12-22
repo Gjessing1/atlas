@@ -1,7 +1,8 @@
 import type { NavController } from '@atlas/app-hooks';
 import { pathViaLabels, ROUTING_PROFILES } from '@atlas/routing';
 import { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable } from '../ui/Pressable';
 
 import { BottomSheet } from '../ui/BottomSheet';
 import { PROFILE_ICON } from '../ui/modeIcons';

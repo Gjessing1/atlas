@@ -6,7 +6,8 @@ import {
   SHORE_TIDE_URL,
   type ShoreSpot,
 } from '@atlas/potential';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { BottomSheet } from './BottomSheet';
 import { theme } from './theme';
 

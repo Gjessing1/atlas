@@ -1522,7 +1522,7 @@ export function App() {
   useCameraPersistence(map, userData, initialView, hashView === null);
 
   return (
-    <div style={{ height: '100%', position: 'relative' }}>
+    <main style={{ height: '100%', position: 'relative' }}>
       <MapView
         initialView={initialView}
         pin={pin}
@@ -2122,6 +2122,6 @@ export function App() {
           )
         )}
       </Suspense>
-    </div>
+    </main>
   );
 }

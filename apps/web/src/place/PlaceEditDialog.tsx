@@ -1,5 +1,6 @@
 import type { CollectionRecord, PlaceRecord } from '@atlas/storage';
 import { useEffect, useRef, useState } from 'react';
+import { useModalFocus } from '../useModalFocus.js';
 import { ConfirmDialog, type ConfirmRequest } from '../sidebar/ConfirmDialog.js';
 import { ItemEditor, type ItemPatch } from '../sidebar/ItemEditor.js';
 
@@ -38,6 +39,7 @@ export function PlaceEditDialog({
   onShowInCollections,
   onClose,
 }: PlaceEditDialogProps) {
+  const dialogRef = useModalFocus<HTMLDivElement>();
   const bodyRef = useRef<HTMLDivElement>(null);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
 
@@ -64,6 +66,8 @@ export function PlaceEditDialog({
           saved. */}
       <div className="confirm-backdrop" onClick={onClose}>
         <div
+          ref={dialogRef}
+          tabIndex={-1}
           className="place-edit-dialog"
           role="dialog"
           aria-modal="true"

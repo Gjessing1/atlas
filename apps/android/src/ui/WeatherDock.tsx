@@ -14,13 +14,13 @@ import {
 } from '@atlas/conditions';
 import { useEffect, useState } from 'react';
 import {
-  Pressable,
   StyleSheet,
   Text,
   View,
   type GestureResponderEvent,
   type LayoutChangeEvent,
 } from 'react-native';
+import { Pressable } from './Pressable';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import { useSideInsets } from './insets';

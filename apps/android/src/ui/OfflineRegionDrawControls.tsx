@@ -1,5 +1,6 @@
 import type { BBox, LatLng } from '@atlas/core';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { useSideInsets } from './insets';
 import { theme } from './theme';

@@ -1,7 +1,8 @@
 import { garminResendDevice, type GarminState } from '@atlas/app-hooks';
 import type { RoutePath, RoutingProfile } from '@atlas/routing';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { theme } from './theme';
 
 /**
@@ -144,10 +145,10 @@ const styles = StyleSheet.create({
   strong: { fontWeight: '700' },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   chip: {
-    minHeight: 36,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 12,
-    borderRadius: 18,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: theme.accentFaint,
   },
