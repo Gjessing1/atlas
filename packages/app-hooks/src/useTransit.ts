@@ -175,6 +175,7 @@ export function useTransit(
     // `from`/`to` enter the deps through their value keys above: callers rebuild
     // the objects each render, and re-asking a national planner on every render
     // would be both wrong and rude.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above: the value keys stand in for the objects.
   }, [
     active,
     covered,

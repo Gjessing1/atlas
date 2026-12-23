@@ -1,5 +1,6 @@
 // Flat ESLint config (ESLint 9) with typescript-eslint.
 import js from '@eslint/js';
+import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -29,6 +30,12 @@ export default tseslint.config(
       ],
       '@typescript-eslint/consistent-type-imports': 'error',
     },
+  },
+  {
+    // Named one by one: the plugin's preset also turns on the React Compiler's rules.
+    files: ['apps/{web,android}/**/*.{ts,tsx}', 'packages/app-hooks/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks },
+    rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error' },
   },
   {
     // Plain-node scripts (build tooling in scripts/, infrastructure/packs/*.mjs).

@@ -77,7 +77,8 @@ import { Pressable } from './Pressable';
 
 import type { ImportOptions, ImportResult } from '../useUserData';
 import { BottomSheet, type SheetSnap } from './BottomSheet';
-import { flattenFolders } from './folders';
+import { FolderPicker } from './FolderPicker';
+import { flattenFolders, type FlatFolder } from './folders';
 import { confirmDelete, ItemEditor } from './ItemEditor';
 import { ReorderableList } from './ReorderableList';
 import { NavArrowIcon, PinLabelIcon } from './icons';
@@ -343,7 +344,7 @@ function ImportControls({
   onImport,
   onImportInatur,
 }: {
-  folders: { folder: CollectionRecord; depth: number }[];
+  folders: FlatFolder[];
   /** An import or export is running; only one may. */
   transferring: boolean;
   onImport: (options?: ImportOptions) => Promise<ImportResult | null>;
@@ -366,7 +367,7 @@ function ImportControls({
       ? { newCollection: { name: newFolder.trim() } }
       : { collectionId: target === 'root' ? null : target };
 
-  // After a folder-creating import the folder is now a normal chip — drop back
+  // After a folder-creating import the folder is now a normal row — drop back
   // to the default so a second import doesn't make a duplicate of the same name.
   const resetTargetAfterImport = () => {
     setNewFolder('');
@@ -425,34 +426,13 @@ function ImportControls({
     <View style={styles.importBlock}>
       {/* Destination for GPX/KML/KMZ imports; backups keep their own folders. */}
       <Text style={styles.fieldLabel}>Import into</Text>
-      <View style={styles.choiceRow}>
-        <Pressable
-          style={[styles.folderChip, target === 'root' && styles.folderChipSelected]}
-          onPress={() => setTarget('root')}
-          testID="import-folder-none"
-        >
-          <Text style={styles.folderChipText}>No folder</Text>
-        </Pressable>
-        {folders.map(({ folder, depth }) => (
-          <Pressable
-            key={folder.id}
-            style={[styles.folderChip, target === folder.id && styles.folderChipSelected]}
-            onPress={() => setTarget(folder.id)}
-            testID={`import-folder-${folder.id}`}
-          >
-            <Text style={styles.folderChipText}>
-              {depth > 0 ? '└ ' : ''}📁 {folder.name}
-            </Text>
-          </Pressable>
-        ))}
-        <Pressable
-          style={[styles.folderChip, target === 'new' && styles.folderChipSelected]}
-          onPress={() => setTarget('new')}
-          testID="import-folder-new"
-        >
-          <Text style={styles.folderChipText}>＋ New folder</Text>
-        </Pressable>
-      </View>
+      <FolderPicker
+        folders={folders}
+        value={target === 'root' || target === 'new' ? null : target}
+        onChange={(id) => setTarget(id ?? 'root')}
+        newFolder={{ selected: target === 'new', onSelect: () => setTarget('new') }}
+        testID="import-folder"
+      />
       {target === 'new' ? (
         <TextInput
           style={styles.textField}
@@ -539,6 +519,7 @@ export function FavoritesSheet({
   revealItem,
   onRevealed,
   onClose,
+  onBack,
   places,
   tracks,
   collections,
@@ -584,6 +565,8 @@ export function FavoritesSheet({
   revealItem?: CollectionRevealTarget | null;
   onRevealed?: () => void;
   onClose: () => void;
+  /** System Back; ✕ and a drag use `onClose`. */
+  onBack: () => boolean;
   places: PlaceRecord[];
   tracks: TrackRecord[];
   collections: CollectionRecord[];
@@ -2015,6 +1998,7 @@ export function FavoritesSheet({
       visible={visible}
       mode={overMap ? 'map' : 'modal'}
       onClose={onClose}
+      onBack={onBack}
       initialSnap="half"
       peekHeight={PEEK_HEIGHT}
       onSnapChange={setSnap}
@@ -2269,17 +2253,6 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   fieldLabel: { fontSize: 12, fontWeight: '600', color: theme.textMuted, marginTop: 8 },
-  choiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-  folderChip: {
-    borderWidth: 1,
-    borderColor: theme.border,
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  folderChipSelected: { borderColor: theme.accent, backgroundColor: theme.surfaceMuted },
-  folderChipText: { fontSize: 13, color: theme.text },
-  folderChipTextOn: { fontWeight: '700' },
   // Top-level views as a tab bar: equal widths, all five always on screen
   // (a scrolling pill row hid the last one, Garmin, past the edge).
   tabBar: {

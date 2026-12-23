@@ -14,7 +14,10 @@ import type { SearchResult } from './search.js';
 export const RECENT_SEARCHES_SETTING = 'local.search.recent';
 
 /** How many picks are remembered; the oldest falls off the end. */
-export const MAX_RECENT_SEARCHES = 8;
+export const MAX_RECENT_SEARCHES = 30;
+
+/** How many of them show before "Show more". */
+export const RECENT_SEARCHES_SHOWN = 5;
 
 /**
  * Parse the persisted list — empty when absent or malformed, because a broken

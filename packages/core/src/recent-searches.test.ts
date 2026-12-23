@@ -54,7 +54,9 @@ describe('recent searches', () => {
   });
 
   it('caps a long stored list at the maximum', () => {
-    const stored = Array.from({ length: 40 }, (_, i) => hit(`Place ${i}`, 59 + i / 100));
+    const stored = Array.from({ length: MAX_RECENT_SEARCHES + 10 }, (_, i) =>
+      hit(`Place ${i}`, 59 + i / 100),
+    );
     expect(parseRecentSearches(serializeRecentSearches(stored))).toHaveLength(MAX_RECENT_SEARCHES);
   });
 

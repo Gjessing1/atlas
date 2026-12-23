@@ -256,7 +256,7 @@ export interface LayerMeta {
   title: string;
   /** One-line description shown in the layer panel. */
   description: string;
-  /** Panel group heading ("Terrain", "Water & depth", …). */
+  /** Panel group heading: one of `LAYER_GROUPS`. */
   group: string;
   /** Attribution shown on the map while the layer is visible. */
   attribution: string;

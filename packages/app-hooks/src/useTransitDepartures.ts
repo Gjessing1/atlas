@@ -76,7 +76,7 @@ export function useTransitDepartures(
       },
     );
     return () => controller.abort();
-    // `location` is rebuilt by both cards; its value-key is the dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- both cards rebuild `location`; `key` holds its values.
   }, [active, key, seed, fetchDepartures]);
 
   const refresh = useCallback(() => setSeed((value) => value + 1), []);

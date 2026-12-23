@@ -1,4 +1,10 @@
-import { groupLayerCatalog, searchLayerGroups, type LayerGroup, type LayerMeta } from '@atlas/core';
+import {
+  groupLayerCatalog,
+  MODELLED_LAYER_LABEL,
+  searchLayerGroups,
+  type LayerGroup,
+  type LayerMeta,
+} from '@atlas/core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronIcon, CloseIcon, LayerGroupIcon, LayersIcon, SearchIcon } from '../icons.js';
 import type { LayerCatalog } from './useLayerCatalog.js';
@@ -42,11 +48,12 @@ function LayerRow({
       className={`layer-switch-item${on ? ' layer-switch-item-on' : ''}`}
       role="switch"
       aria-checked={on}
-      aria-label={meta.title}
+      aria-label={meta.derived ? `${meta.title}, ${MODELLED_LAYER_LABEL}` : meta.title}
       onClick={() => layers.toggle(meta.id)}
     >
       <span className="layer-switch-label">
         {meta.title}
+        {meta.derived && <span className="layer-switch-variant">{MODELLED_LAYER_LABEL}</span>}
         {variant && <span className="layer-switch-variant">{variant}</span>}
       </span>
       {on && tooLowZoom && (

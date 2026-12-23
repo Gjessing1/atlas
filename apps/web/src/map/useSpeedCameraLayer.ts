@@ -41,6 +41,8 @@ export function useSpeedCameraLayer(map: maplibregl.Map | null, overlays: Active
   const fetchingRef = useRef(false);
 
   const active = overlays.find((o) => o.meta.id === LAYER_ID && o.meta.vector);
+  // The layer's presence, not the object: `overlays` is a fresh array every render.
+  const present = Boolean(active);
   const rev = active?.meta.rev ?? 0;
   const opacity = active?.opacity ?? 1;
   const metaRef = useRef(active?.meta);
@@ -56,7 +58,7 @@ export function useSpeedCameraLayer(map: maplibregl.Map | null, overlays: Active
       if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
     };
 
-    if (!active) {
+    if (!present) {
       removeAll();
       return;
     }
@@ -185,7 +187,7 @@ export function useSpeedCameraLayer(map: maplibregl.Map | null, overlays: Active
     map.on('idle', sync);
     // No removal here: an opacity or rev change re-runs the effect and must
     // not flash the layer off. Turning the overlay off removes it via the
-    // `!active` branch above (useTransitLayers' pattern), and the map itself
+    // `!present` branch above (useTransitLayers' pattern), and the map itself
     // unmounts with MapView.
     return () => {
       cancelled = true;
@@ -193,7 +195,5 @@ export function useSpeedCameraLayer(map: maplibregl.Map | null, overlays: Active
       map.off('styledata', sync);
       map.off('idle', sync);
     };
-    // `overlays` stays out of the deps on purpose (fresh array every render);
-    // presence, rev and opacity are what actually matter.
-  }, [map, Boolean(active), rev, opacity]);
+  }, [map, present, rev, opacity]);
 }

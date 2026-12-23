@@ -335,7 +335,7 @@ export function useOverlayLabels(map: maplibregl.Map | null, overlays: ActiveOve
       map.off('idle', sync);
       map.off('moveend', refresh);
     };
-    // `overlays` is intentionally not a dependency — see labelledKey above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `labelledKey` stands in for `overlays`; see where it is built.
   }, [map, labelledKey]);
 }
 

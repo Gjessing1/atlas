@@ -171,7 +171,7 @@ export function transitVehicleLayerMeta(): LayerMeta {
     rev: 1,
     title: 'Live public transport',
     description: 'Current positions, delays and occupancy from participating Norwegian feeds.',
-    group: 'Public transport',
+    group: 'Travel',
     attribution: 'Data made available by Entur (NLOD)',
     metadataUrl: 'https://developer.entur.org/pages-real-time-vehicle/',
     minzoom: 8,

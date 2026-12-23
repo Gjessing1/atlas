@@ -285,6 +285,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
   const request = sync.accountRequest;
   // Settings are read once local storage is open: before that `getSetting` answers null, and
   // a schedule read then would look switched off for the whole session.
+  const { getSetting, setSetting, getTrackData } = data;
   const storageReady = data.storage !== null && data.storage !== undefined;
 
   const run = useCallback(async (work: () => Promise<void>) => {
@@ -334,8 +335,8 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
     if (!sync.email || !storageReady) return;
     let active = true;
     void Promise.all([
-      data.getSetting(activityOffsetKey(sync.email)),
-      data.getSetting(historyCompleteKey(sync.email)),
+      getSetting(activityOffsetKey(sync.email)),
+      getSetting(historyCompleteKey(sync.email)),
     ]).then(([value, complete]) => {
       if (!active) return;
       const parsed = Number(value);
@@ -347,12 +348,12 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
     return () => {
       active = false;
     };
-  }, [sync.email, data.getSetting, storageReady]);
+  }, [sync.email, getSetting, storageReady]);
 
   useEffect(() => {
     if (!storageReady) return;
     let active = true;
-    void Promise.all([data.getSetting(AUTO_IMPORT_KEY), data.getSetting(LAST_CHECK_KEY)]).then(
+    void Promise.all([getSetting(AUTO_IMPORT_KEY), getSetting(LAST_CHECK_KEY)]).then(
       ([mode, checked]) => {
         if (!active) return;
         if (isAutoImport(mode)) setAutoImportState(mode);
@@ -363,16 +364,16 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
     return () => {
       active = false;
     };
-  }, [data.getSetting, storageReady]);
+  }, [getSetting, storageReady]);
 
   const resetActivityOffset = useCallback(async () => {
     if (sync.email) {
-      await data.setSetting(activityOffsetKey(sync.email), '0');
-      await data.setSetting(historyCompleteKey(sync.email), '0');
+      await setSetting(activityOffsetKey(sync.email), '0');
+      await setSetting(historyCompleteKey(sync.email), '0');
     }
     setNextActivityOffset(0);
     setHistoryComplete(false);
-  }, [sync.email, data.setSetting]);
+  }, [sync.email, setSetting]);
 
   const connect = useCallback(
     (email: string, password: string) =>
@@ -445,12 +446,12 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
           queuedAt: Date.now(),
           courseUpdated: null,
         };
-        await data.setSetting(`garmin.delivery.${response.id}`, JSON.stringify(delivery));
+        await setSetting(`garmin.delivery.${response.id}`, JSON.stringify(delivery));
         setDeliveries((current) => new Map(current).set(String(response.id), delivery));
       }
       setCourses(null); // the library has a new course; reload when next shown
     },
-    [data.setSetting, devices, request],
+    [setSetting, devices, request],
   );
 
   const uploadCourse = useCallback(
@@ -486,19 +487,19 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
             queuedAt: Date.now(),
             courseUpdated: courses?.find((course) => course.id === courseId)?.updated ?? null,
           };
-          await data.setSetting(`garmin.delivery.${courseId}`, JSON.stringify(delivery));
+          await setSetting(`garmin.delivery.${courseId}`, JSON.stringify(delivery));
           setDeliveries((current) => new Map(current).set(courseId, delivery));
           setLastCourseQueued(true);
           return;
         }
         const profile = libraryTrackProfile(track) ?? 'hike';
         if (profile === 'car') throw new Error(CAR_COURSE_ERROR);
-        const trackData = await data.getTrackData(track.id);
+        const trackData = await getTrackData(track.id);
         if (!trackData || trackData.segments.every((segment) => segment.length < 2))
           throw new Error('This track has no line to send.');
         await postCourse(buildGpx({ ...trackData, name }), name, profile, deviceId);
       }),
-    [courses, data.getTrackData, data.setSetting, devices, postCourse, request, run],
+    [courses, getTrackData, setSetting, devices, postCourse, request, run],
   );
 
   const clearCourseResult = useCallback(() => {
@@ -589,7 +590,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         if (!storage) throw new Error('Local storage is unavailable.');
         if (!sync.email) throw new Error('Sign in to your Atlas account first.');
         const key = activityOffsetKey(sync.email);
-        const savedOffset = Number(await data.getSetting(key));
+        const savedOffset = Number(await getSetting(key));
         const start =
           Number.isInteger(savedOffset) && savedOffset >= 0 && savedOffset <= 100_000
             ? savedOffset
@@ -597,8 +598,8 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         const page = await importPage(storage, start);
         await data.refreshAll();
         const next = page.count === 30 ? start + 30 : 0;
-        await data.setSetting(key, String(next));
-        if (next === 0) await data.setSetting(historyCompleteKey(sync.email), '1');
+        await setSetting(key, String(next));
+        if (next === 0) await setSetting(historyCompleteKey(sync.email), '1');
         setNextActivityOffset(next);
         setHistoryComplete(next === 0);
         setLastImport({
@@ -608,7 +609,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
           sorted: page.sorted,
         });
       }),
-    [data, importPage, run, sync.email],
+    [data, getSetting, importPage, run, setSetting, sync.email],
   );
 
   /**
@@ -628,7 +629,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         const checkedAt = Date.now();
         // Stamped before the work, so a failing check waits for its next turn instead of
         // retrying on every render.
-        await data.setSetting(LAST_CHECK_KEY, String(checkedAt));
+        await setSetting(LAST_CHECK_KEY, String(checkedAt));
         setLastActivityCheck(checkedAt);
         const total = { imported: 0, skipped: 0, errors: 0, sorted: 0 };
         const add = (page: Awaited<ReturnType<typeof importPage>>) => {
@@ -647,13 +648,13 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
           if (reachedEnd || page.known > 0) break;
         }
         const offsetKey = activityOffsetKey(email);
-        const saved = Number((await data.getSetting(offsetKey)) ?? 0);
+        const saved = Number((await getSetting(offsetKey)) ?? 0);
         // Every page this pass listed was imported whole, so history resumes after them.
         let offset = Math.max(
           start,
           Number.isInteger(saved) && saved >= 0 && saved <= 100_000 ? saved : 0,
         );
-        let complete = reachedEnd || (await data.getSetting(historyCompleteKey(email))) === '1';
+        let complete = reachedEnd || (await getSetting(historyCompleteKey(email))) === '1';
         for (let pages = 0; !complete && pages < BACKFILL_PAGES; pages++) {
           const page = await importPage(storage, offset);
           add(page);
@@ -664,21 +665,21 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         }
         await data.refreshAll();
         if (complete) offset = 0;
-        await data.setSetting(offsetKey, String(offset));
-        if (complete) await data.setSetting(historyCompleteKey(email), '1');
+        await setSetting(offsetKey, String(offset));
+        if (complete) await setSetting(historyCompleteKey(email), '1');
         setNextActivityOffset(offset);
         setHistoryComplete(complete);
         setLastImport(total);
       }),
-    [data, importPage, run, sync.email],
+    [data, getSetting, importPage, run, setSetting, sync.email],
   );
 
   const setAutoImport = useCallback(
     async (value: GarminAutoImport) => {
-      await data.setSetting(AUTO_IMPORT_KEY, value);
+      await setSetting(AUTO_IMPORT_KEY, value);
       setAutoImportState(value);
     },
-    [data.setSetting],
+    [setSetting],
   );
 
   // The schedule: check when a check falls due while Atlas is open, and on the next open after
@@ -748,7 +749,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         const response = await request<{ courses: GarminCourse[] }>('/api/garmin/courses');
         const entries = await Promise.all(
           response.courses.map(async (course) => {
-            const raw = await data.getSetting(`garmin.delivery.${course.id}`);
+            const raw = await getSetting(`garmin.delivery.${course.id}`);
             if (!raw) return null;
             try {
               const value: unknown = JSON.parse(raw);
@@ -785,7 +786,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         // Newest change first: the course just planned or edited is the one being looked for.
         setCourses([...response.courses].sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0)));
       }),
-    [data.getSetting, request, run],
+    [getSetting, request, run],
   );
 
   /** Runs one course action with row-level progress; resolves false when it failed. */
@@ -816,10 +817,10 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
       const old = deliveries.get(id);
       if (!old) return;
       const next = { ...old, changed: true };
-      await data.setSetting(`garmin.delivery.${id}`, JSON.stringify(next));
+      await setSetting(`garmin.delivery.${id}`, JSON.stringify(next));
       setDeliveries((current) => new Map(current).set(id, next));
     },
-    [data.setSetting, deliveries],
+    [setSetting, deliveries],
   );
 
   const renameCourse = useCallback(
@@ -852,7 +853,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         const name = courses?.find((course) => course.id === id)?.name ?? 'Course';
         await request(`/api/garmin/courses/${id}`, undefined, 'DELETE');
         // A failed local cache write cannot undo a successful Connect deletion.
-        await data.setSetting(`garmin.delivery.${id}`, '').catch(() => {});
+        await setSetting(`garmin.delivery.${id}`, '').catch(() => {});
         setCourses((list) => list?.filter((course) => course.id !== id) ?? null);
         setDeliveries((current) => {
           const next = new Map(current);
@@ -862,7 +863,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         setCourseNotice(`Deleted “${name}” from Garmin Connect. Remove any watch copy there too.`);
         return true;
       })) === true,
-    [courseAction, courses, data.setSetting, request],
+    [courseAction, courses, setSetting, request],
   );
 
   const sendCourse = useCallback(
@@ -876,12 +877,12 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
           queuedAt: Date.now(),
           courseUpdated: courses?.find((course) => course.id === id)?.updated ?? null,
         };
-        await data.setSetting(`garmin.delivery.${id}`, JSON.stringify(delivery));
+        await setSetting(`garmin.delivery.${id}`, JSON.stringify(delivery));
         setDeliveries((current) => new Map(current).set(id, delivery));
         setCourseNotice(`Queued for ${device}. It arrives on the next sync with Garmin Connect.`);
         return true;
       })) === true,
-    [courseAction, courses, data.setSetting, devices, request],
+    [courseAction, courses, setSetting, devices, request],
   );
 
   const saveCourse = useCallback(
@@ -955,7 +956,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
             : null;
           if (created.queued && deviceId && deviceName) {
             const delivery = { deviceName, deviceId, queuedAt: Date.now(), courseUpdated: null };
-            await data.setSetting(`garmin.delivery.${newId}`, JSON.stringify(delivery));
+            await setSetting(`garmin.delivery.${newId}`, JSON.stringify(delivery));
             setDeliveries((current) => new Map(current).set(newId, delivery));
           }
           // The Atlas copy follows the course: the new line is filed where the old copy was
@@ -995,7 +996,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         })) === true
       );
     },
-    [courseAction, courseEdit, data, devices, request],
+    [courseAction, courseEdit, data, devices, request, setSetting],
   );
 
   const deleteReplacedCourse = useCallback(async () => {
@@ -1003,7 +1004,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
     if (!done) return false;
     const deleted = await courseAction(done.oldId, async () => {
       await request(`/api/garmin/courses/${done.oldId}`, undefined, 'DELETE');
-      await data.setSetting(`garmin.delivery.${done.oldId}`, '').catch(() => {});
+      await setSetting(`garmin.delivery.${done.oldId}`, '').catch(() => {});
       setDeliveries((current) => {
         const next = new Map(current);
         next.delete(done.oldId);
@@ -1017,7 +1018,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
     });
     if (deleted) setReplacement(null);
     return deleted === true;
-  }, [courseAction, data.setSetting, replacement, request]);
+  }, [courseAction, setSetting, replacement, request]);
 
   const keepReplacedCourse = useCallback(() => {
     setReplacement(null);

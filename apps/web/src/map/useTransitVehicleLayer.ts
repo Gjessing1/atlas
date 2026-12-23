@@ -115,5 +115,6 @@ export function useTransitVehicleLayer(
       clearInterval(timer);
       map.off('style.load', sync);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `active` and `view` are new every render; `visible` and `bboxKey` carry them.
   }, [map, visible, bboxKey, opacity, minzoom]);
 }

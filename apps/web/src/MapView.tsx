@@ -302,7 +302,7 @@ export function MapView({
       setMap(null);
       map.remove();
     };
-    // The map is created exactly once; interaction callbacks read refs/props via closures.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the map is created exactly once; what changes later is read through refs.
   }, []);
 
   // The my-position button (`locateTapZoom`): the first tap shows and centres
@@ -325,7 +325,7 @@ export function MapView({
     }
     // OFF starts tracking; BACKGROUND (panned away) re-centres on the last fix.
     geolocate.trigger();
-    // Only a new tap acts; the map instance is set once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new tap acts; the map instance is set once.
   }, [locateRequest]);
 
   // MapLibre's keyboard handler only hears keys while its canvas is focused.

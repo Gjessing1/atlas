@@ -267,7 +267,7 @@ export function useRoute(
   });
   const dragOrigins = useRef(new Map<number, EditSnapshot>());
   const [dragging, setDragging] = useState(false);
-  const [historyVersion, setHistoryVersion] = useState(0);
+  const [, setHistoryVersion] = useState(0);
   const snapshot = useCallback(
     (): EditSnapshot => ({
       waypoints: waypointsRef.current,
@@ -943,8 +943,9 @@ export function useRoute(
     setSeed((s) => s + 1);
   }, []);
 
-  const canUndo = useMemo(() => editHistory.current.past.length > 0, [historyVersion]);
-  const canRedo = useMemo(() => editHistory.current.future.length > 0, [historyVersion]);
+  // Read on every render: `setHistoryVersion` causes one whenever the stacks change.
+  const canUndo = editHistory.current.past.length > 0;
+  const canRedo = editHistory.current.future.length > 0;
 
   return {
     active,

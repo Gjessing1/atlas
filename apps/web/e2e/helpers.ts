@@ -99,7 +99,11 @@ export async function switchQuickLayer(page: Page, title: string): Promise<void>
   await page.getByRole('button', { name: /^Map layers/ }).click();
   const menu = page.getByRole('group', { name: 'Map layers' });
   await menu.getByRole('searchbox', { name: 'Search layers' }).fill(title);
-  await menu.getByRole('switch', { name: title, exact: true }).click();
+  // A modelled surface says so in its name ("Lake fishing potential, Modelled").
+  await menu
+    .getByRole('switch', { name: title, exact: true })
+    .or(menu.getByRole('switch', { name: `${title}, Modelled`, exact: true }))
+    .click();
 }
 
 /** Switch activity profile the way a user does: open the switcher, pick a row. */

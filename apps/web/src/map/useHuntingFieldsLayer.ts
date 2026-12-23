@@ -41,6 +41,8 @@ export function useHuntingFieldsLayer(map: maplibregl.Map | null, overlays: Acti
   const fetchingRef = useRef(false);
 
   const active = overlays.find((o) => o.meta.id === LAYER_ID && o.meta.vector);
+  // The layer's presence, not the object: `overlays` is a fresh array every render.
+  const present = Boolean(active);
   const rev = active?.meta.rev ?? 0;
   const opacity = active?.opacity ?? 1;
   const metaRef = useRef(active?.meta);
@@ -56,7 +58,7 @@ export function useHuntingFieldsLayer(map: maplibregl.Map | null, overlays: Acti
       if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
     };
 
-    if (!active) {
+    if (!present) {
       removeAll();
       return;
     }
@@ -147,7 +149,5 @@ export function useHuntingFieldsLayer(map: maplibregl.Map | null, overlays: Acti
       map.off('styledata', sync);
       map.off('idle', sync);
     };
-    // `overlays` stays out of the deps on purpose (fresh array every render);
-    // presence, rev and opacity are what actually matter.
-  }, [map, Boolean(active), rev, opacity]);
+  }, [map, present, rev, opacity]);
 }

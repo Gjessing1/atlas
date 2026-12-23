@@ -35,6 +35,36 @@ describe('primary surface', () => {
     expect(reduce(settings, { type: 'close', kind: 'settings' })).toBeNull();
   });
 
+  it('Back returns to the menu that opened a surface, and otherwise to the map', () => {
+    const opened: PrimarySurface[] = [
+      { kind: 'explore', fromMenu: true },
+      { kind: 'collections', reveal: null, fromMenu: true },
+      { kind: 'layers', fromMenu: true },
+      { kind: 'settings', section: null, fromMenu: true },
+      { kind: 'weather', at, fromMenu: true },
+    ];
+    for (const surface of opened) {
+      const { kind } = surface;
+      const menu = reduce(surface, { type: 'back', kind });
+      expect(menu).toEqual({ kind: 'menu' });
+      expect(reduce(menu, { type: 'back', kind: 'menu' })).toBeNull();
+      // ✕ and a downward drag leave the menu closed.
+      expect(reduce(surface, { type: 'close', kind })).toBeNull();
+    }
+    for (const surface of surfaces) {
+      expect(reduce(surface, { type: 'back', kind: surface.kind })).toBeNull();
+    }
+    expect(reduce(opened[2]!, { type: 'back', kind: 'settings' })).toBe(opened[2]);
+  });
+
+  it('a forecast re-aimed by a pick still goes back to the menu it came from', () => {
+    const aimed = reduce(
+      { kind: 'weather', at, fromMenu: true },
+      { type: 'aim-weather', at: { lat: 60, lng: 11 } },
+    );
+    expect(reduce(aimed, { type: 'back', kind: 'weather' })).toEqual({ kind: 'menu' });
+  });
+
   it('a finished request opens its surface only over the bare map', () => {
     const offline: PrimarySurface = { kind: 'settings', section: 'offline' };
     const search: PrimarySurface = { kind: 'search', query: null };

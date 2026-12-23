@@ -2038,6 +2038,7 @@ export function useNavigationController(platform: NavPlatform): NavController {
   // its traffic price. Mid-drive refreshes then replace this local copy.
   useEffect(() => {
     setRoadWeather(activePath?.roadWeather ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new line only: the same path rebuilt must not undo a mid-drive refresh.
   }, [activePath?.points]);
 
   // Warnings place stations along the path's own points, as `traveledM` does;

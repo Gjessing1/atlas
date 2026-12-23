@@ -65,6 +65,7 @@ export function usePlaceContent(
   at: LatLng,
 ): PlaceContentState {
   const [state, setState] = useState<PlaceContentState>({ status: 'idle', content: [] });
+  const { lat, lng } = at;
 
   useEffect(() => {
     if (!name?.trim()) {
@@ -74,15 +75,15 @@ export function usePlaceContent(
     let cancelled = false;
     setState({ status: 'loading', content: [] });
     void (async () => {
-      const local = await offlineContent(packs, name, at);
+      const local = await offlineContent(packs, name, { lat, lng });
       if (cancelled) return;
       // Shown while the network is asked, not instead of asking it.
       if (local.length > 0) setState({ status: 'ready', content: local });
       try {
         const params = new URLSearchParams({
           name,
-          lat: String(at.lat),
-          lon: String(at.lng),
+          lat: String(lat),
+          lon: String(lng),
           // Without this the proxy assumed English and a Norwegian hut, church
           // or farm — described on no.wikipedia and nowhere else — read as a
           // place nobody had ever written about.
@@ -107,7 +108,7 @@ export function usePlaceContent(
     return () => {
       cancelled = true;
     };
-  }, [packs, name, at.lat, at.lng]);
+  }, [packs, name, lat, lng]);
 
   return state;
 }

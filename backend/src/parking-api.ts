@@ -63,7 +63,7 @@ export function parkingAreasLayerMeta(): LayerMeta {
       'Registered parking areas from Statens vegvesen’s parking register — garages, car ' +
       'parks and paid street parking. Tap one for its paid, free, EV-charging and ' +
       'accessible spaces.',
-    group: 'Driving',
+    group: 'Travel',
     attribution: '© Statens vegvesen (NLOD)',
     metadataUrl: 'https://www.vegvesen.no/fag/trafikk/parkering/parkeringsregisteret/',
     minzoom: 12,

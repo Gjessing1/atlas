@@ -18,13 +18,18 @@ export type PrimarySurface =
   | { kind: 'menu' }
   /** `query`: text another app handed over, searched as soon as it opens. */
   | { kind: 'search'; query: string | null }
-  | { kind: 'explore' }
+  | ({ kind: 'explore' } & FromMenu)
   /** `reveal`: the record to open at; cleared once the list has shown it. */
-  | { kind: 'collections'; reveal: CollectionRevealTarget | null }
-  | { kind: 'layers' }
-  | { kind: 'settings'; section: SettingsSectionId | null }
-  | { kind: 'weather'; at: LatLng }
+  | ({ kind: 'collections'; reveal: CollectionRevealTarget | null } & FromMenu)
+  | ({ kind: 'layers' } & FromMenu)
+  | ({ kind: 'settings'; section: SettingsSectionId | null } & FromMenu)
+  | ({ kind: 'weather'; at: LatLng } & FromMenu)
   | { kind: 'edit-place'; placeId: string };
+
+/** Set when the ☰ menu opened the surface: system Back then returns to the menu. */
+interface FromMenu {
+  fromMenu?: boolean;
+}
 
 export type PrimarySurfaceKind = PrimarySurface['kind'];
 
@@ -38,6 +43,8 @@ export type PrimarySurfaceAction =
   | { type: 'open-if-idle'; surface: PrimarySurface }
   /** Closes only the named surface, so a late close cannot dismiss its successor. */
   | { type: 'close'; kind: PrimarySurfaceKind }
+  /** System Back on the named surface: to the menu that opened it, else to the map. */
+  | { type: 'back'; kind: PrimarySurfaceKind }
   | { type: 'clear' }
   | { type: 'revealed' }
   | { type: 'aim-weather'; at: LatLng };
@@ -53,6 +60,9 @@ export function primarySurfaceReducer(
       return current ?? action.surface;
     case 'close':
       return current?.kind === action.kind ? null : current;
+    case 'back':
+      if (current?.kind !== action.kind) return current;
+      return 'fromMenu' in current && current.fromMenu ? { kind: 'menu' } : null;
     case 'clear':
       return null;
     case 'revealed':
@@ -60,7 +70,7 @@ export function primarySurfaceReducer(
         ? { ...current, reveal: null }
         : current;
     case 'aim-weather':
-      return current?.kind === 'weather' ? { kind: 'weather', at: action.at } : current;
+      return current?.kind === 'weather' ? { ...current, at: action.at } : current;
   }
 }
 
@@ -86,6 +96,7 @@ export interface PrimarySurfaceController {
   open: (surface: PrimarySurface) => void;
   openIfIdle: (surface: PrimarySurface) => void;
   close: (kind: PrimarySurfaceKind) => void;
+  back: (kind: PrimarySurfaceKind) => void;
   clear: () => void;
   /** The collections list has shown the record it was opened at. */
   revealed: () => void;
@@ -101,6 +112,7 @@ export function usePrimarySurface(): PrimarySurfaceController {
       open: (next: PrimarySurface) => dispatch({ type: 'open', surface: next }),
       openIfIdle: (next: PrimarySurface) => dispatch({ type: 'open-if-idle', surface: next }),
       close: (kind: PrimarySurfaceKind) => dispatch({ type: 'close', kind }),
+      back: (kind: PrimarySurfaceKind) => dispatch({ type: 'back', kind }),
       clear: () => dispatch({ type: 'clear' }),
       revealed: () => dispatch({ type: 'revealed' }),
       aimWeather: (at: LatLng) => dispatch({ type: 'aim-weather', at }),

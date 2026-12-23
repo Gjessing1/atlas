@@ -83,7 +83,7 @@ export function satellitesLayerMeta(): LayerMeta {
     description:
       'Live positions and ground tracks for the space stations and the naked-eye satellites, ' +
       'propagated on the device from CelesTrak orbital elements.',
-    group: 'Sky',
+    group: 'Weather & sky',
     attribution: 'Orbital elements © CelesTrak',
     metadataUrl: 'https://celestrak.org/NORAD/elements/',
     maxzoom: 22,
@@ -113,7 +113,7 @@ export function starlinkLayerMeta(): LayerMeta {
     description:
       'The Starlink constellation — thousands of objects. A batch launched within the last few ' +
       'days still flies as a train, and is drawn in purple while it does.',
-    group: 'Sky',
+    group: 'Weather & sky',
     attribution: 'Orbital elements © CelesTrak',
     metadataUrl: 'https://celestrak.org/NORAD/elements/',
     maxzoom: 22,

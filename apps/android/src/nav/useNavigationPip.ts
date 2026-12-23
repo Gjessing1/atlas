@@ -106,13 +106,14 @@ export function useNavigationPip(nav: NavController, settings: NavPipSettings): 
     return () => subscription?.remove();
   }, []);
 
+  const { toggleMute, stop } = nav;
   useEffect(() => {
     const subscription = addPipActionListener((action) => {
-      if (action === 'toggleMute') nav.toggleMute();
-      else nav.stop();
+      if (action === 'toggleMute') toggleMute();
+      else stop();
     });
     return () => subscription?.remove();
-  }, [nav.toggleMute, nav.stop]);
+  }, [toggleMute, stop]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {

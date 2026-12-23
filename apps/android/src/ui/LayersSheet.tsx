@@ -1,5 +1,6 @@
 import {
   groupLayerCatalog,
+  MODELLED_LAYER_LABEL,
   mapProfile,
   optionChoiceSections,
   searchLayerGroups,
@@ -174,7 +175,12 @@ export function LayersContent({
           accessibilityRole="switch"
           accessibilityState={{ checked: on }}
         >
-          <Text style={styles.layerTitle}>{meta.title}</Text>
+          <Text style={styles.layerTitle}>
+            {meta.title}
+            {meta.derived ? (
+              <Text style={styles.modelled}>{`  ${MODELLED_LAYER_LABEL}`}</Text>
+            ) : null}
+          </Text>
           <View style={[styles.toggle, on ? styles.toggleOn : null]}>
             <View style={[styles.toggleThumb, on ? styles.toggleThumbOn : null]} />
           </View>
@@ -317,12 +323,15 @@ export function LayersContent({
 export function LayersSheet({
   visible,
   onClose,
+  onBack,
   overlays,
   keepOffline,
   bottomInset = 0,
 }: {
   visible: boolean;
   onClose: () => void;
+  /** System Back; ✕ and a drag use `onClose`. */
+  onBack: () => boolean;
   overlays: OverlaysController;
   keepOffline?: KeepOfflineControls;
   /** System nav-bar inset — keeps the Close button clear of it (edge-to-edge). */
@@ -332,6 +341,7 @@ export function LayersSheet({
     <BottomSheet
       visible={visible}
       onClose={onClose}
+      onBack={onBack}
       initialSnap="half"
       bottomInset={bottomInset}
       testID="layers-sheet"
@@ -429,6 +439,7 @@ const styles = StyleSheet.create({
   },
   toggleThumbOn: { transform: [{ translateX: 14 }] },
   layerTitle: { flex: 1, fontSize: 15, color: theme.text },
+  modelled: { fontSize: 12, color: theme.textMuted },
   muted: { fontSize: 13, color: theme.textMuted, marginTop: 4 },
   sourceLink: { color: theme.accent, textDecorationLine: 'underline' },
   hint: { fontSize: 12, color: theme.warning, marginTop: 2 },

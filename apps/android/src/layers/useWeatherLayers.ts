@@ -126,7 +126,7 @@ function useWeatherFrameStack(maps: WeatherMapsController) {
       if (swap()) clearInterval(poll);
     }, 100);
     return () => clearInterval(poll);
-    // `current` changes identity with every catalog refresh; its id is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `current` changes identity with every catalog refresh; its id is what matters.
   }, [currentId, ready]);
 
   // First-mount order, kept across renders.

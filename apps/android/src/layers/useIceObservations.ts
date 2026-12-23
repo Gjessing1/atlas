@@ -68,6 +68,7 @@ export function useIceObservations(
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `view` is new on every camera event; `key` is its bbox, rounded.
   }, [present, rev, origin, key]);
 
   if (!present || !view || view.zoom < minzoom || !(data ?? dataRef.current)) return null;

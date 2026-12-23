@@ -9951,6 +9951,10 @@ button.transit-notice-summary {
   justify-content: flex-end;
 }
 
+.searchbox-more {
+  margin-right: auto;
+}
+
 .route-stop-search button.highlighted {
   background: var(--surface-selected);
 }

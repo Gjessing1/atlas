@@ -45,47 +45,9 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
   the other window closed (`persistence.spec.ts` "a BFCache page hands storage over", 2026-12-22,
   one failure in about 40 runs of v0.301.1, none in 8 of v0.301.0). Not reproduced; save the page
   snapshot when it recurs.
-
----
-
-## B16. Everyday friction and groundwork
-
-*Why together:* small fixes seen in daily use, plus cheap groundwork the next batches lean on.
-*Ships as:* backend + OTA.
-
-- [ ] **Folder names show in every folder picker (Android).** Editing a place shows some folder
-      chips blank: the chip is wide enough for the name, but only 📁 is drawn. Probably the name
-      wraps to a second line the chip has no height for; not reproduced yet. The same chip code is
-      copied in `ItemEditor`, `FavoritesSheet` (import) and `RoutePanel` (save). Replace all three
-      with one shared hierarchical folder picker, which B17 reuses, and check it with long names
-      and bold or enlarged system text.
-- [ ] **"Show more" at the bottom of recent searches,** on both clients. Show a short list first
-      and expand in place. Only 8 are stored today (`MAX_RECENT_SEARCHES`), so the stored list has
-      to grow too. It stays device-local, and Clear still removes everything.
-- [ ] **Android Back returns to the burger menu.** Collections, Settings, Explore, Layers, Weather
-      and Measure opened from the menu go back to it on system Back, then to the map. Inside a
-      Settings section, Back goes to the Settings list first; today it closes the sheet. A sheet
-      opened from a link, a search result or the map still goes back to the map, and closing with
-      ✕ or a downward drag always does.
-- [ ] **Fewer categories in the layers quick switcher,** on both clients. The catalog has 16
-      headings, several with one layer, and *Potential (derived)* sits apart from *Hunting*.
-      Suggested nine:
-      - Fish & Hunt: Potential, Hunting
-      - Travel: Driving, Public transport, Amenities
-      - Weather & sky: Weather, Sky
-      - Terrain & geology: Terrain, Geology, Hazards
-      - Nature & property: Nature, Property
-      - Water & depth, Trails, History and Imagery stay as they are
-
-      The Layers panel uses the same headings. Layer ids, saved choices and which profile offers a
-      layer do not change, and derived layers stay marked as modelled.
-- [ ] **React hooks lint rules in the gate** (`rules-of-hooks`, `exhaustive-deps`), which are
-      missing today. A trial run on 2026-12-22 gave 70 warnings over both apps and `app-hooks`;
-      those read looked mostly deliberate or harmless. Fix or explain each one, then make the
-      rules errors.
-- [ ] **Trim `AGENTS.md` to rules and pointers.** It is 25 KB, read every session, and carries
-      outdated timings beside newer ones. Move timings and incident history to
-      [OPERATIONS.md](./OPERATIONS.md) or the e2e READMEs without losing a rule.
+- At 1280 × 720 the web planner's half-height panel covers the elevation chart's ✕, so the chart cannot
+  be closed there. `planner.spec.ts` "map planner adds, inserts, drags…" fails on it every time, in
+  v0.301.1 too (2026-12-23).
 
 ---
 
@@ -105,8 +67,8 @@ each row opens its own picker. Mockups (local only):
       Icon and Colour; *Organisation* with Collections and Tags; then Address and Notes rows.
       - Colour: small swatches in one row, a check mark on the selected one. The mockup shows seven
         and `PLACE_COLORS` has nine; places already using the other two keep their colour.
-      - Collections: the row shows the path ("Outdoor activities / Walking") and opens the picker
-        from B16. A place still belongs to one folder.
+      - Collections: the row shows the path ("Outdoor activities / Walking") and opens
+        `FolderPicker` (v0.302.0). A place still belongs to one folder.
       - Save stays anchored at the bottom at every scroll position and above the keyboard.
       - Delete is a quiet red text action that asks first, away from Save.
       - Tracks use the same editor without icon, colour and address. Web gets the same structure

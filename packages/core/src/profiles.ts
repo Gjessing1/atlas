@@ -557,9 +557,33 @@ export function layersForProfile(catalog: readonly LayerMeta[], profileId: strin
   return groupLayerCatalog(catalog, profileId).flatMap((group) => group.layers);
 }
 
+/**
+ * Every heading the server's catalog may use. Kept few on purpose: with sixteen,
+ * several holding one layer, finding a layer meant guessing which heading its
+ * author had picked. A new layer joins the nearest of these.
+ */
+export const LAYER_GROUPS = [
+  'Fish & Hunt',
+  'Travel',
+  'Weather & sky',
+  'Terrain & geology',
+  'Nature & property',
+  'Water & depth',
+  'Trails',
+  'History',
+  'Imagery',
+] as const;
+
+/**
+ * What marks a row with `LayerMeta.derived` wherever layers are listed. Those
+ * surfaces are Atlas's own estimate and share a heading with official registers,
+ * so the row itself has to say which it is.
+ */
+export const MODELLED_LAYER_LABEL = 'Modelled';
+
 /** One themed section of the layer list, as both clients render it. */
 export interface LayerGroup {
-  /** The `LayerMeta.group` heading ("Terrain", "History", …). */
+  /** The `LayerMeta.group` heading ("Trails", "History", …). */
   name: string;
   layers: LayerMeta[];
   /**

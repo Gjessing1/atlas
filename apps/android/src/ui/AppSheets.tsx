@@ -44,6 +44,8 @@ interface AppSheetsProps {
   /** The open primary surface; each sheet here shows only for its own kind. */
   surface: PrimarySurface | null;
   onCloseSurface: (kind: PrimarySurfaceKind) => void;
+  /** System Back on a surface: to the menu when that opened it, else to the map. */
+  onBackSurface: (kind: PrimarySurfaceKind) => boolean;
   /** Collections leaves the map usable behind it (see FavoritesSheet). */
   favoritesOverMap: boolean;
   mapBbox: LngLatBbox | null;
@@ -112,6 +114,7 @@ export function AppSheets({
   getMapCenter,
   surface,
   onCloseSurface,
+  onBackSurface,
   favoritesOverMap,
   mapBbox,
   onLibraryMatchesChange,
@@ -166,6 +169,7 @@ export function AppSheets({
         revealItem={surface?.kind === 'collections' ? surface.reveal : null}
         onRevealed={onRevealedCollectionItem}
         onClose={closeCollections}
+        onBack={() => onBackSurface('collections')}
         places={data.places}
         tracks={data.tracks}
         trackDigests={data.trackDigests}
@@ -226,6 +230,7 @@ export function AppSheets({
       <LayersSheet
         visible={surface?.kind === 'layers'}
         onClose={() => onCloseSurface('layers')}
+        onBack={() => onBackSurface('layers')}
         overlays={overlays}
         keepOffline={keepOffline}
         bottomInset={bottomInset}
@@ -234,6 +239,7 @@ export function AppSheets({
         visible={surface?.kind === 'settings'}
         section={surface?.kind === 'settings' ? surface.section : null}
         onClose={() => onCloseSurface('settings')}
+        onBack={() => onBackSurface('settings')}
         sync={sync}
         garmin={garmin}
         packs={packs}

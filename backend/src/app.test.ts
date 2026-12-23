@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { SystemStatus } from '@atlas/core';
+import { LAYER_GROUPS, type LayerMeta, type SystemStatus } from '@atlas/core';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
@@ -134,6 +134,16 @@ afterAll(async () => {
   await photonStub.close();
   await valhallaStub.close();
   await rm(dataDir, { recursive: true, force: true });
+});
+
+describe('/api/layers', () => {
+  it('files every layer under one of the shared headings', async () => {
+    const res = await app.inject({ url: '/api/layers' });
+    const { layers } = res.json() as { layers: LayerMeta[] };
+    const known: readonly string[] = LAYER_GROUPS;
+    expect(layers.filter(({ group }) => !known.includes(group)).map(({ id }) => id)).toEqual([]);
+    expect(new Set(layers.map(({ group }) => group)).size).toBe(LAYER_GROUPS.length);
+  });
 });
 
 describe('health', () => {

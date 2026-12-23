@@ -17,7 +17,7 @@ export function daylightLayerMeta(): LayerMeta {
     description:
       'Where the sun is up, down and in twilight right now — and over the next 24 hours, ' +
       'played forward on a timeline.',
-    group: 'Sky',
+    group: 'Weather & sky',
     attribution: 'Sun position computed on the device',
     maxzoom: 22,
     defaultOpacity: 1,

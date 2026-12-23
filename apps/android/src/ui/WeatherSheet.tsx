@@ -62,6 +62,7 @@ export function WeatherSheet({
   origin,
   visible,
   onClose,
+  onBack,
   target,
   weather,
   data,
@@ -70,6 +71,8 @@ export function WeatherSheet({
   origin: string;
   visible: boolean;
   onClose: () => void;
+  /** System Back; ✕ and a drag use `onClose`. */
+  onBack: () => boolean;
   target: LatLng | null;
   weather: WeatherState;
   data: UserData;
@@ -143,6 +146,7 @@ export function WeatherSheet({
     <BottomSheet
       visible={visible}
       onClose={onClose}
+      onBack={onBack}
       initialSnap="half"
       bottomInset={bottomInset}
       testID="weather-sheet"

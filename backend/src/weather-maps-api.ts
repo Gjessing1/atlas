@@ -300,7 +300,7 @@ export function weatherLayerMetas(frostClientId = process.env.FROST_CLIENT_ID): 
       rev: PAINT_REV,
       title: spec.title,
       description: spec.description,
-      group: 'Weather',
+      group: 'Weather & sky',
       attribution: ATTRIBUTION,
       metadataUrl: 'https://api.met.no/',
       // The upstream's finest zoom; the map overzooms past it (the fields are
@@ -322,7 +322,7 @@ export function weatherLayerMetas(frostClientId = process.env.FROST_CLIENT_ID): 
             rev: 2,
             title: 'Lightning',
             description: 'Detected lightning strikes from the last hour, 12 hours or 24 hours.',
-            group: 'Weather',
+            group: 'Weather & sky',
             attribution: 'Lightning observations © MET Norway',
             metadataUrl: 'https://frost.met.no/',
             minzoom: 4,
@@ -341,7 +341,7 @@ export function weatherLayerMetas(frostClientId = process.env.FROST_CLIENT_ID): 
       title: 'Aurora viewing chance',
       description:
         'NOAA’s 30-minute aurora probability adjusted for darkness, clouds and artificial light.',
-      group: 'Weather',
+      group: 'Weather & sky',
       attribution: 'Aurora © NOAA SWPC · clouds © MET Norway · night lights © NASA',
       metadataUrl: 'https://www.swpc.noaa.gov/products/aurora-30-minute-forecast',
       maxzoom: 5,
@@ -357,7 +357,7 @@ export function weatherLayerMetas(frostClientId = process.env.FROST_CLIENT_ID): 
       title: 'Weather warnings',
       description:
         'MET’s yellow, orange and red warnings for wind, rain, snow, fire danger and more.',
-      group: 'Weather',
+      group: 'Weather & sky',
       attribution: 'Warnings © MET Norway (CC BY 4.0)',
       metadataUrl: 'https://www.met.no/en/weather-and-climate/dangerous-weather-warnings',
       maxzoom: 18,

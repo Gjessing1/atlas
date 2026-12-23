@@ -142,9 +142,9 @@ describe('DATEX traffic API', () => {
       now: () => new Date('2026-07-31T10:00:00+02:00'),
     }).metas;
     expect(metas.map(({ id, group, profiles }) => ({ id, group, profiles }))).toEqual([
-      { id: 'traffic', group: 'Driving', profiles: ['driving'] },
-      { id: 'road-weather', group: 'Driving', profiles: ['driving'] },
-      { id: 'road-cameras', group: 'Driving', profiles: ['driving'] },
+      { id: 'traffic', group: 'Travel', profiles: ['driving'] },
+      { id: 'road-weather', group: 'Travel', profiles: ['driving'] },
+      { id: 'road-cameras', group: 'Travel', profiles: ['driving'] },
     ]);
     await app.ready();
     // NPRA retires GetTravelTimeData and GetPredefinedTravelTimeLocations from

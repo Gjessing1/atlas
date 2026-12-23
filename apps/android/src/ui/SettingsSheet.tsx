@@ -2011,6 +2011,7 @@ function GarminSection({ garmin }: { garmin: GarminState }) {
 export function SettingsSheet({
   visible,
   onClose,
+  onBack,
   sync,
   garmin,
   packs,
@@ -2040,6 +2041,8 @@ export function SettingsSheet({
 }: {
   visible: boolean;
   onClose: () => void;
+  /** System Back; ✕ and a drag use `onClose`. */
+  onBack: () => boolean;
   sync: SyncState;
   garmin: GarminState;
   packs: LocalPack[];
@@ -2093,6 +2096,11 @@ export function SettingsSheet({
     <BottomSheet
       visible={visible}
       onClose={onClose}
+      onBack={() => {
+        if (section === null) return onBack();
+        setSection(null);
+        return true;
+      }}
       initialSnap="half"
       bottomInset={bottomInset}
       testID="settings-sheet"

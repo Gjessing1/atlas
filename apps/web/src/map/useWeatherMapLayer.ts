@@ -223,6 +223,6 @@ export function useWeatherMapLayer(
       map.off('idle', sync);
       map.off('sourcedata', onData);
     };
-    // upcomingKey stands in for `upcoming`, a fresh array on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ids stand in for `frame` and `upcoming`, fresh on every render; `layerId` for `sourceIdOf`.
   }, [map, layerId, timeline, frame?.id, upcomingKey, opacity, attribution]);
 }

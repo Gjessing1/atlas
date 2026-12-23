@@ -89,9 +89,12 @@ export function usePlaceFacts(origin: string, at: LatLng | null): PlaceFacts {
   const elevation = useElevation(origin, at);
   // Recomputed per position, and per day only in the sense that a card is
   // short-lived — a card left open past midnight is not a case worth a timer.
+  const lat = at?.lat;
+  const lng = at?.lng;
   const light = useMemo(
-    () => (at ? sunDayFacts(sunDay(new Date(), at.lat, at.lng)) : null),
-    [at?.lat, at?.lng],
+    () =>
+      lat === undefined || lng === undefined ? null : sunDayFacts(sunDay(new Date(), lat, lng)),
+    [lat, lng],
   );
   return { elevation, light };
 }

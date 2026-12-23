@@ -738,13 +738,14 @@ export function App() {
     satelliteSelection?.layerId === STARLINK_ID ? satelliteSelection.noradId : null,
     satelliteSelection?.layerId === STARLINK_ID ? satelliteFootprint : null,
   );
+  const satelliteElements = satelliteLayer.elements;
+  const starlinkElements = starlinkLayer.elements;
   const selectedSatellite = useMemo<SatelliteOmm | null>(() => {
     if (!satelliteSelection) return null;
-    const source = satelliteSelection.layerId === SATELLITES_ID ? satelliteLayer : starlinkLayer;
-    return (
-      source.elements.find((element) => element.NORAD_CAT_ID === satelliteSelection.noradId) ?? null
-    );
-  }, [satelliteSelection, satelliteLayer.elements, starlinkLayer.elements]);
+    const { layerId, noradId } = satelliteSelection;
+    const elements = layerId === SATELLITES_ID ? satelliteElements : starlinkElements;
+    return elements.find((element) => element.NORAD_CAT_ID === noradId) ?? null;
+  }, [satelliteSelection, satelliteElements, starlinkElements]);
 
   // A card cannot outlive the row that supplied its elements. A refreshed set
   // may also retire a decayed object; the same derived lookup closes that case.
@@ -802,7 +803,7 @@ export function App() {
     setProfile: profiles.setProfile,
   });
   const follow = useNavLayers(map, nav, navPrefs.followMode);
-  const { start: startNav } = nav;
+  const { start: startNav, follow: followNav } = nav;
   const { stop: stopRoute } = route;
   const onStartNavigation = useCallback(
     (dest: LatLng, viaPoints: LatLng[]) => {
@@ -818,7 +819,7 @@ export function App() {
           ? route.paths?.[route.selectedPath]
           : undefined;
       stopRoute(); // navigation owns the map now; a plan would fight it
-      if (followed) void nav.follow(followed.points, profile, preferences);
+      if (followed) void followNav(followed.points, profile, preferences);
       else void startNav(dest, profile, preferences, viaPoints);
     },
     [
@@ -828,7 +829,7 @@ export function App() {
       route.waypoints,
       route.paths,
       route.selectedPath,
-      nav.follow,
+      followNav,
       startNav,
       stopRoute,
     ],
@@ -840,13 +841,14 @@ export function App() {
     stopRoute();
     void nav.explore(profile);
   }, [nav, route.profile, stopRoute]);
+  const { startGuidance: beginTransitGuidance } = transit;
   const startTransitGuidance = useCallback(
     (trip: TransitTrip) => {
       void prepareWebTransitAlarms();
-      transit.startGuidance(trip);
+      beginTransitGuidance(trip);
       stopRoute();
     },
-    [stopRoute, transit.startGuidance],
+    [stopRoute, beginTransitGuidance],
   );
   // "Directions" on the place card opens the planner with that point as the
   // destination (Android parity): the planner is the one travel-mode picker, so
@@ -1131,7 +1133,7 @@ export function App() {
       : undefined,
   );
 
-  const useMapCenterForSatellite = useCallback(() => {
+  const observeSatelliteFromMapCenter = useCallback(() => {
     const center = mapRef.current?.getCenter();
     if (!center) return;
     setSatelliteLocationError(false);
@@ -1146,7 +1148,7 @@ export function App() {
     );
   }, []);
 
-  const useMyLocationForSatellite = useCallback(() => {
+  const observeSatelliteFromMyLocation = useCallback(() => {
     if (satelliteLocating) return;
     setSatelliteLocating(true);
     setSatelliteLocationError(false);
@@ -1910,8 +1912,8 @@ export function App() {
           locating={satelliteLocating}
           locationError={satelliteLocationError}
           shifted={leftPanelOpen || spotsOpen || standBoardOpen}
-          onUseMapCenter={useMapCenterForSatellite}
-          onUseMyLocation={useMyLocationForSatellite}
+          onUseMapCenter={observeSatelliteFromMapCenter}
+          onUseMyLocation={observeSatelliteFromMyLocation}
           onClose={() => setSatelliteSelection(null)}
         />
       )}

@@ -70,6 +70,7 @@ export function useLightning(
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `view` is new on every camera event; `key` is its bbox, rounded.
   }, [origin, key, window]);
 
   if (!present || !view || view.zoom < minzoom || !data) return null;

@@ -255,7 +255,7 @@ export function useRouteLayers(
       map.off('mouseenter', ALT_LINE, setPointer);
       map.off('mouseleave', ALT_LINE, clearPointer);
     };
-  }, [map, labelStop]);
+  }, [map, labelStop, suppressClicks]);
 
   // ---- waypoint markers (DOM overlays survive style swaps by themselves) ----
   const markersRef = useRef(new Map<number, maplibregl.Marker>());

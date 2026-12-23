@@ -269,6 +269,8 @@ export function useSatellitesLayer(
   const drawRef = useRef<(() => void) | null>(null);
 
   const active = overlays.find((o) => o.meta.id === layerId && o.meta.vector);
+  // The layer's presence, not the object: `overlays` is a fresh array every render.
+  const present = Boolean(active);
   const rev = active?.meta.rev ?? 0;
   const opacity = active?.opacity ?? 1;
   const metaRef = useRef<LayerMeta | undefined>(active?.meta);
@@ -290,7 +292,7 @@ export function useSatellitesLayer(
       if (map.getSource(ids.source)) map.removeSource(ids.source);
     };
 
-    if (!active) {
+    if (!present) {
       removeAll();
       return;
     }
@@ -522,7 +524,7 @@ export function useSatellitesLayer(
       if (timer) clearInterval(timer);
       map.off('style.load', sync);
     };
-  }, [map, layerId, Boolean(active), rev, opacity, selectedNoradId]);
+  }, [map, layerId, present, rev, opacity, selectedNoradId]);
 
   // Primitives, not the object: the caller rebuilds it every render.
   useEffect(() => {
@@ -531,5 +533,5 @@ export function useSatellitesLayer(
 
   // No circle asked for, no answer — rather than the last one, which would
   // outlive the layer being switched off.
-  return { active: Boolean(active), ...state, overhead: footprint ? overhead : null, trains };
+  return { active: present, ...state, overhead: footprint ? overhead : null, trains };
 }

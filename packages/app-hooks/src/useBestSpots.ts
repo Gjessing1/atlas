@@ -367,6 +367,7 @@ export function useBestSpots(
       clearTimeout(timer);
       setLoading(false);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` spells out the whole request; its parts are new on every render.
   }, [key, timeoutMs, cache]);
 
   // One forecast for the shortlist, at its strongest spot — see the file note.

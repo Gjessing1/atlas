@@ -59,7 +59,7 @@ export function useSpotLayer(
       if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
     };
 
-    if (spots.length === 0) {
+    if (data === EMPTY_FC) {
       removeAll();
       return;
     }

@@ -433,13 +433,40 @@ function openAddressLink(address) {
   );
 }
 
+const pressBack = () => shell('input', 'keyevent', 'KEYCODE_BACK');
+
+/** Back from an open Settings: a section steps to the list before anything closes. */
+async function backToSettingsList() {
+  await waitFor('Settings to open on its list or a section', hierarchy, (xml) =>
+    Boolean(visibleNode(xml, 'settings-back') || visibleNode(xml, 'settings-open-appearance')),
+  );
+  // A live status alert opens Settings straight on System.
+  if (!visibleNode(hierarchy(), 'settings-back')) await tap('settings-open-appearance');
+  await waitForId('settings-back');
+  pressBack();
+  await waitForId('settings-open-appearance');
+}
+
 /**
- * The menu leaves for each surface, and an address link replaces whichever one is
- * open: the two ways a second sheet could end up on top of the first.
+ * The menu leaves for each surface and Back returns to it, and an address link
+ * replaces whichever one is open: the ways a second sheet could end up on top of
+ * the first.
  */
 async function verifyOnePrimarySurface() {
+  await openMenuItem('open-measure');
+  await waitForId('measure-sheet');
+  pressBack();
+  await expectOnlySurface('main-menu-sheet');
+  await waitForId('measure-sheet', false);
+  pressBack();
+  await waitForId('main-menu-sheet', false);
   for (const [entry, sheet] of Object.entries(PRIMARY_SURFACES)) {
     await openMenuItem(entry);
+    await expectOnlySurface(sheet);
+    if (entry === 'open-settings') await backToSettingsList();
+    pressBack();
+    await expectOnlySurface('main-menu-sheet');
+    await tap(entry);
     await expectOnlySurface(sheet);
     openAddressLink(`Storgata ${Object.keys(PRIMARY_SURFACES).indexOf(entry) + 1}`);
     await expectOnlySurface('search-sheet');
@@ -1013,6 +1040,7 @@ async function verifyCollectionBrowsing({ placeId, folderId }) {
   // Restore its folder through the normal editor so later scenarios keep their fixture.
   await longPress(`favorite-${placeId}`);
   await tap(`favorite-edit-${placeId}`);
+  await tapAfterScroll(`favorite-folder-${placeId}-toggle`, 'collections-scroll');
   await tapAfterScroll(`favorite-folder-${placeId}-none`, 'collections-scroll');
   await tapAfterScroll(`favorite-save-${placeId}`, 'collections-scroll');
   await tap('collections-back');
@@ -1198,6 +1226,7 @@ async function planRoadRoute(folderId, placeId) {
   await focusAfterScroll('route-save-name', 'route-scroll');
   await replaceText('route-save-name', 'regression track');
   await dismissKeyboard();
+  await tapAfterScroll('route-save-folder-toggle', 'route-scroll');
   await tapAfterScroll(`route-save-folder-${folderId}`, 'route-scroll');
   await tapAfterScroll('route-save-confirm', 'route-scroll');
   await waitForId('route-save-confirm', false);

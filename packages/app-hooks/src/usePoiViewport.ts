@@ -160,6 +160,7 @@ export function usePoiViewport({
       clearTimeout(timer);
       controller.abort();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the keys stand in for `viewport` and `categories`, which callers rebuild.
   }, [active, bboxKey, zoomKey, categoryKey, generation, tooWide]);
 
   return {

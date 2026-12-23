@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -52,8 +53,9 @@ export interface BottomSheetProps {
    */
   onCoverChange?: (height: number) => void;
   /**
-   * Hardware Back, for a sheet that is not dismissable. Return false to leave the
-   * press to the app — a sheet that lives for as long as its layer is on has no
+   * System Back, where it does something other than close: step up a level, or
+   * return to the menu that opened the sheet. A map sheet may return false to leave
+   * the press to the app — one that lives for as long as its layer is on has no
    * "closed" to go to, and consuming Back anyway traps it on the map.
    */
   onBack?: () => boolean;
@@ -172,33 +174,38 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
   // does not send them through Modal.onRequestClose. Consume Back here before
   // the activity is backgrounded; every bottom surface then has the same
   // close behavior without each owner growing its own BackHandler effect.
+  const goBack = useCallback(() => {
+    const back = onBackRef.current;
+    if (back) return back();
+    onCloseRef.current();
+    return true;
+  }, []);
   useEffect(() => {
     if (!visible || mode !== 'map') return;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      const back = onBackRef.current;
-      if (back) return back();
-      onCloseRef.current();
-      return true;
-    });
+    const subscription = BackHandler.addEventListener('hardwareBackPress', goBack);
     return () => subscription.remove();
-  }, [mode, visible]);
+  }, [goBack, mode, visible]);
 
-  const animateTo = (snap: SheetSnap) => {
-    const target = snapsRef.current[snap];
-    currentSnap.current = snap;
-    setIsCompact(snap === 'compact');
-    onSnapChangeRef.current?.(snap);
-    reportCoverRef.current(snap);
-    Animated.spring(animatedHeight, {
-      toValue: target,
-      damping: 24,
-      stiffness: 240,
-      mass: 0.8,
-      useNativeDriver: false,
-    }).start(() => {
-      currentHeight.current = target;
-    });
-  };
+  // Geometry and callbacks are read through refs, so this one stays the same for good.
+  const animateTo = useCallback(
+    (snap: SheetSnap) => {
+      const target = snapsRef.current[snap];
+      currentSnap.current = snap;
+      setIsCompact(snap === 'compact');
+      onSnapChangeRef.current?.(snap);
+      reportCoverRef.current(snap);
+      Animated.spring(animatedHeight, {
+        toValue: target,
+        damping: 24,
+        stiffness: 240,
+        mass: 0.8,
+        useNativeDriver: false,
+      }).start(() => {
+        currentHeight.current = target;
+      });
+    },
+    [animatedHeight],
+  );
   useImperativeHandle(ref, () => ({ snapTo: animateTo }));
 
   // Every fresh open starts at the surface's intentional disclosure level.
@@ -214,8 +221,7 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
       animateTo(currentSnap.current);
     }
     visibleRef.current = visible;
-    // `animateTo` deliberately reads refs so this effect only tracks geometry.
-  }, [animatedHeight, initialSnap, snaps, visible]);
+  }, [animateTo, animatedHeight, initialSnap, snaps, visible]);
   useEffect(() => {
     if (!visible) return;
     return () => onCoverChangeRef.current?.(0);
@@ -272,7 +278,7 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
         onPanResponderTerminationRequest: () => false,
       }),
     // The responder is stable; callbacks and geometry are read through refs.
-    [animatedHeight],
+    [animateTo, animatedHeight],
   );
 
   if (!visible) return null;
@@ -346,7 +352,7 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
       transparent
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={goBack}
     >
       <View style={styles.backdrop}>
         <Pressable

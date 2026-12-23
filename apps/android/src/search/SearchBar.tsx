@@ -10,6 +10,7 @@ import {
 import {
   RECENT_SEARCHES_SETTING,
   isCollectionSearchResult,
+  RECENT_SEARCHES_SHOWN,
   recentSearchesBesides,
   type MainSearchResult,
   type SearchableFolder,
@@ -93,6 +94,7 @@ export function SearchBar({
 
   const shortcuts = useSearchShortcuts(settings, places);
   const [editingShortcuts, setEditingShortcuts] = useState(false);
+  const [allRecent, setAllRecent] = useState(false);
 
   // Once, on mount: the text is a starting point the user may then edit.
   const opening = useRef(initialQuery);
@@ -180,7 +182,8 @@ export function SearchBar({
       ),
     [recent, shortcuts.slots],
   );
-  const shown = showingRecent ? freshRecent : search.results;
+  const shownRecent = allRecent ? freshRecent : freshRecent.slice(0, RECENT_SEARCHES_SHOWN);
+  const shown = showingRecent ? shownRecent : search.results;
 
   return (
     <BottomSheet
@@ -308,6 +311,15 @@ export function SearchBar({
               </View>
             );
           })}
+          {showingRecent && shownRecent.length < freshRecent.length ? (
+            <Pressable
+              style={styles.showMore}
+              onPress={() => setAllRecent(true)}
+              testID="search-recent-more"
+            >
+              <Text style={styles.showMoreText}>Show more</Text>
+            </Pressable>
+          ) : null}
         </ScrollView>
       ) : null}
     </BottomSheet>
@@ -344,6 +356,8 @@ const styles = StyleSheet.create({
     paddingRight: 14,
   },
   clearRecent: { fontSize: 12, color: theme.accent, fontWeight: '700', paddingTop: 4 },
+  showMore: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14 },
+  showMoreText: { fontSize: 14, color: theme.accent, fontWeight: '700' },
   resultRow: { flexDirection: 'row', alignItems: 'center' },
   result: { flex: 1, paddingHorizontal: 14, paddingVertical: 8 },
   follow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

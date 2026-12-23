@@ -146,7 +146,7 @@ describe('weather layer catalog rows', () => {
       'aurora-forecast',
       'weather-warnings',
     ]);
-    expect(metas.every((m) => m.group === 'Weather')).toBe(true);
+    expect(metas.every((m) => m.group === 'Weather & sky')).toBe(true);
     const fields = metas.filter((m) => m.weather);
     expect(fields).toHaveLength(5);
     expect(fields.every((m) => m.exclusive === WEATHER_FIELD_GROUP && !m.vector)).toBe(true);

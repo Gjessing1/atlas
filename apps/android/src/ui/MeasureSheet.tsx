@@ -23,10 +23,12 @@ import { theme } from './theme';
 export function MeasureSheet({
   visible,
   measure,
+  onBack,
   bottomInset,
 }: {
   visible: boolean;
   measure: MeasureController;
+  onBack: () => boolean;
   bottomInset: number;
 }) {
   const { mode, radii, readout, hasWork } = measure;
@@ -35,6 +37,7 @@ export function MeasureSheet({
       visible={visible}
       mode="map"
       onClose={() => measure.setOpen(false)}
+      onBack={onBack}
       initialSnap="peek"
       // Tall enough that Undo/Clear are fully on screen at the lowest snap —
       // the radius mode adds the chip row, and a bent line adds the

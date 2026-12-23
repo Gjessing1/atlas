@@ -6,9 +6,10 @@ import {
   toggleTag,
 } from '@atlas/app-hooks';
 import { PLACE_COLORS, PLACE_ICONS } from '@atlas/core';
-import type { CollectionRecord } from '@atlas/storage';
 import { useState, type ReactNode } from 'react';
 import { Alert, Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FolderPicker } from './FolderPicker';
+import type { FlatFolder } from './folders';
 import { Pressable } from './Pressable';
 
 import { theme } from './theme';
@@ -79,7 +80,7 @@ export function ItemEditor({
   collectionId: string | null;
   notes: string;
   tags: string[];
-  folders: { folder: CollectionRecord; depth: number }[];
+  folders: FlatFolder[];
   /**
    * Every tag already in use across saved places and tracks, offered as pills
    * so filing into a group is a tap instead of retyping its exact spelling.
@@ -183,27 +184,12 @@ export function ItemEditor({
         </>
       ) : null}
       <Text style={styles.fieldLabel}>Folder</Text>
-      <View style={styles.choiceRow}>
-        <Pressable
-          style={[styles.folderChip, folderId === null && styles.folderChipSelected]}
-          onPress={() => setFolderId(null)}
-          testID={`${testPrefix}-folder-${id}-none`}
-        >
-          <Text style={styles.folderChipText}>No folder</Text>
-        </Pressable>
-        {folders.map(({ folder, depth }) => (
-          <Pressable
-            key={folder.id}
-            style={[styles.folderChip, folderId === folder.id && styles.folderChipSelected]}
-            onPress={() => setFolderId(folder.id)}
-            testID={`${testPrefix}-folder-${id}-${folder.id}`}
-          >
-            <Text style={styles.folderChipText}>
-              {depth > 0 ? '└ ' : ''}📁 {folder.name}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <FolderPicker
+        folders={folders}
+        value={folderId}
+        onChange={setFolderId}
+        testID={`${testPrefix}-folder-${id}`}
+      />
       <View style={styles.field}>
         <Text style={styles.fieldLabel}>Notes</Text>
         <TextInput
@@ -235,13 +221,13 @@ export function ItemEditor({
             return (
               <Pressable
                 key={tag}
-                style={[styles.folderChip, on && styles.folderChipSelected]}
+                style={[styles.tagChip, on && styles.tagChipSelected]}
                 onPress={() => setTagsValue(toggleTag(typedTags, tag).join(', '))}
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
                 testID={`${testPrefix}-tag-${id}-${tag}`}
               >
-                <Text style={styles.folderChipText}>{tag}</Text>
+                <Text style={styles.tagChipText}>{tag}</Text>
               </Pressable>
             );
           })}
@@ -311,7 +297,7 @@ const styles = StyleSheet.create({
   },
   colorChoiceSelected: { borderColor: theme.text },
   choiceSelected: { borderColor: theme.accent },
-  folderChip: {
+  tagChip: {
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -319,8 +305,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'transparent',
   },
-  folderChipSelected: { borderColor: theme.accent, backgroundColor: theme.surfaceActive },
-  folderChipText: { fontSize: 13, color: theme.text, fontWeight: '600' },
+  tagChipSelected: { borderColor: theme.accent, backgroundColor: theme.surfaceActive },
+  tagChipText: { fontSize: 13, color: theme.text, fontWeight: '600' },
   editorActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   button: {
     backgroundColor: theme.accent,

@@ -1,5 +1,6 @@
 import {
   groupLayerCatalog,
+  MODELLED_LAYER_LABEL,
   mapProfile,
   optionChoiceSections,
   searchLayerGroups,
@@ -120,7 +121,10 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
     return (
       <div key={key} className="layer-row">
         <label className="layer-toggle">
-          <span className="layer-name">{meta.title}</span>
+          <span className="layer-name">
+            {meta.title}
+            {meta.derived && <span className="layer-switch-variant">{MODELLED_LAYER_LABEL}</span>}
+          </span>
           <input type="checkbox" checked={on} onChange={() => layers.toggle(meta.id)} />
           <span className="layer-toggle-control" aria-hidden="true" />
         </label>

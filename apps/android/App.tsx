@@ -193,7 +193,12 @@ import { MapActivityControls } from './src/ui/MapActivityControls';
 import { WeatherDock } from './src/ui/WeatherDock';
 import { POI_SHEET_PEEK, PoiListSheet } from './src/ui/PoiListSheet';
 import { OfflineRegionDrawControls } from './src/ui/OfflineRegionDrawControls';
-import { replacesMapChrome, usePrimarySurface, type FieldSheet } from './src/ui/primarySurface';
+import {
+  replacesMapChrome,
+  usePrimarySurface,
+  type FieldSheet,
+  type PrimarySurfaceKind,
+} from './src/ui/primarySurface';
 import { PromptModal } from './src/ui/PromptModal';
 import { RoutePanel } from './src/ui/RoutePanel';
 import { TransitGuidance } from './src/ui/TransitGuidance';
@@ -322,7 +327,8 @@ function AppInner() {
   /** Open Settings, optionally straight into one section; the sheet owns the drill-down after. */
   const { open: openSurface, close: closeSurface, clear: clearSurface } = primary;
   const openSettings = useCallback(
-    (section: SettingsSectionId | null = null) => openSurface({ kind: 'settings', section }),
+    (section: SettingsSectionId | null = null, fromMenu = false) =>
+      openSurface({ kind: 'settings', section, fromMenu }),
     [openSurface],
   );
   const openVehicleSettings = useCallback(() => openSettings('navigation'), [openSettings]);
@@ -356,6 +362,12 @@ function AppInner() {
   // The measure / radius tool. While open it owns map taps — the same contract
   // web gives it — and its state is the shared useMeasure controller.
   const measure = useMeasure();
+  // The ruler opens from the menu alone; Back returns there, like the menu's sheets.
+  const backFromMeasure = () => {
+    measure.setOpen(false);
+    openSurface({ kind: 'menu' });
+    return true;
+  };
   const [navHeight, setNavHeight] = useState(0);
   const [offlineRegion, setOfflineRegion] = useState<{
     corner: LatLng | null;
@@ -679,15 +691,19 @@ function AppInner() {
     connection: POTENTIAL_CONNECTION,
     cache: potentialResults.spots,
   });
-  const bestSpots = keptShortlist
-    ? {
-        ...keptShortlist,
-        refresh: () => {
-          setSpotReview(null);
-          liveSpots.refresh();
-        },
-      }
-    : liveSpots;
+  const bestSpots = useMemo(
+    () =>
+      keptShortlist
+        ? {
+            ...keptShortlist,
+            refresh: () => {
+              setSpotReview(null);
+              liveSpots.refresh();
+            },
+          }
+        : liveSpots,
+    [keptShortlist, liveSpots],
+  );
   const rankedSpotId = dest.destination?.rankedSpotId;
   const rankedSpotIndex = keptShortlist?.spots.findIndex((spot) => spot.id === rankedSpotId) ?? -1;
   // The other half of a hunting season: not "where should I sit" but "which of
@@ -757,13 +773,14 @@ function AppInner() {
     satelliteSelection?.layerId === STARLINK_ID ? satelliteSelection.noradId : null,
     satelliteSelection?.layerId === STARLINK_ID ? satelliteFootprint : null,
   );
+  const satelliteElements = satellites.elements;
+  const starlinkElements = starlink.elements;
   const selectedSatellite = useMemo<SatelliteOmm | null>(() => {
     if (!satelliteSelection) return null;
-    const source = satelliteSelection.layerId === SATELLITES_ID ? satellites : starlink;
-    return (
-      source.elements.find((element) => element.NORAD_CAT_ID === satelliteSelection.noradId) ?? null
-    );
-  }, [satelliteSelection, satellites.elements, starlink.elements]);
+    const { layerId, noradId } = satelliteSelection;
+    const elements = layerId === SATELLITES_ID ? satelliteElements : starlinkElements;
+    return elements.find((element) => element.NORAD_CAT_ID === noradId) ?? null;
+  }, [satelliteSelection, satelliteElements, starlinkElements]);
   useEffect(() => {
     if (!satelliteSelection) return;
     const source = satelliteSelection.layerId === SATELLITES_ID ? satellites : starlink;
@@ -1326,19 +1343,20 @@ function AppInner() {
     route.stop();
     void nav.explore(profile);
   }, [nav, route]);
+  const { startGuidance: beginTransitGuidance, stopGuidance: endTransitGuidance } = transit;
   const startTransitGuidance = useCallback(
     (trip: TransitTrip) => {
-      transit.startGuidance(trip);
+      beginTransitGuidance(trip);
       showTransitTrip(trip);
       route.stop();
       void scheduleTransitAlarms(trip);
     },
-    [route, showTransitTrip, transit.startGuidance],
+    [route, showTransitTrip, beginTransitGuidance],
   );
   const stopTransitGuidance = useCallback(() => {
-    transit.stopGuidance();
+    endTransitGuidance();
     void cancelTransitAlarms();
-  }, [transit.stopGuidance]);
+  }, [endTransitGuidance]);
 
   // Keep the selected route in the map that remains above/beside the planner,
   // instead of fitting it to pixels hidden behind the sheet.
@@ -1385,6 +1403,17 @@ function AppInner() {
     win.width,
     win.height,
   ]);
+  const { back: goBackSurface } = primary;
+  const backSurface = useCallback(
+    (kind: PrimarySurfaceKind) => {
+      // The menu is hidden while planning or navigating: going back to it then would
+      // leave it open, unseen, until the trip ends.
+      if (planning || navActive) closeSurface(kind);
+      else goBackSurface(kind);
+      return true;
+    },
+    [planning, navActive, closeSurface, goBackSurface],
+  );
   // Idle map actions are one region with one visibility rule. Navigation owns
   // that region from route startup through arrival/error, not only while its
   // follow camera is running.
@@ -1683,7 +1712,7 @@ function AppInner() {
     }
   }, [following, resumeFollow, showPuck, viewRef]);
 
-  const useMapCenterForSatellite = useCallback(() => {
+  const observeSatelliteFromMapCenter = useCallback(() => {
     const center = viewRef.current?.center ?? DEFAULT_VIEW.center;
     setSatelliteLocationError(false);
     setSatelliteSelection((current) =>
@@ -1691,7 +1720,7 @@ function AppInner() {
     );
   }, [viewRef]);
 
-  const useMyLocationForSatellite = useCallback(async () => {
+  const observeSatelliteFromMyLocation = useCallback(async () => {
     if (satelliteLocating) return;
     setSatelliteLocating(true);
     setSatelliteLocationError(false);
@@ -1709,7 +1738,7 @@ function AppInner() {
     } finally {
       setSatelliteLocating(false);
     }
-  }, [satelliteLocating, viewRef]);
+  }, [satelliteLocating]);
 
   const refreshPacks = useCallback(() => {
     void listLocalPacks().then(setPacks);
@@ -2226,8 +2255,8 @@ function AppInner() {
               )}
               locating={satelliteLocating}
               locationError={satelliteLocationError}
-              onUseMapCenter={useMapCenterForSatellite}
-              onUseMyLocation={() => void useMyLocationForSatellite()}
+              onUseMapCenter={observeSatelliteFromMapCenter}
+              onUseMyLocation={() => void observeSatelliteFromMyLocation()}
               onClose={() => setSatelliteSelection(null)}
               bottomInset={bottomInset}
             />
@@ -2246,18 +2275,24 @@ function AppInner() {
           <MainMenuSheet
             visible={surface?.kind === 'menu' && !planning && !navActive}
             onClose={() => closeSurface('menu')}
-            onOpenFavorites={() => openSurface({ kind: 'collections', reveal: null })}
-            onOpenLayers={() => openSurface({ kind: 'layers' })}
+            onOpenFavorites={() =>
+              openSurface({ kind: 'collections', reveal: null, fromMenu: true })
+            }
+            onOpenLayers={() => openSurface({ kind: 'layers', fromMenu: true })}
             onOpenWeather={() =>
-              openSurface({ kind: 'weather', at: viewRef.current?.center ?? DEFAULT_VIEW.center })
+              openSurface({
+                kind: 'weather',
+                at: viewRef.current?.center ?? DEFAULT_VIEW.center,
+                fromMenu: true,
+              })
             }
             onOpenExplore={() => {
               setExploreSelection(null);
-              openSurface({ kind: 'explore' });
+              openSurface({ kind: 'explore', fromMenu: true });
             }}
             onOpenMeasure={() => measure.setOpen(true)}
             // The badge points at the data sources: open on them while it shows.
-            onOpenSettings={() => openSettings(statusAlerts.length > 0 ? 'system' : null)}
+            onOpenSettings={() => openSettings(statusAlerts.length > 0 ? 'system' : null, true)}
             alertSummary={statusAlerts.length > 0 ? alertsSummary(statusAlerts) : null}
             bottomInset={bottomInset}
           />
@@ -2267,6 +2302,7 @@ function AppInner() {
           <MeasureSheet
             visible={measure.open && !planning && !navActive}
             measure={measure}
+            onBack={backFromMeasure}
             bottomInset={bottomInset}
           />
 
@@ -2391,6 +2427,7 @@ function AppInner() {
             origin={serverOrigin}
             visible={weatherTarget !== null}
             onClose={() => closeSurface('weather')}
+            onBack={() => backSurface('weather')}
             target={weatherTarget}
             weather={weather}
             data={data}
@@ -2412,6 +2449,11 @@ function AppInner() {
               closeSurface('explore');
               setExploreSelection(null);
               setExploreResults([]);
+            }}
+            onBack={() => {
+              setExploreSelection(null);
+              setExploreResults([]);
+              return backSurface('explore');
             }}
             bottomInset={bottomInset}
           />
@@ -2435,6 +2477,7 @@ function AppInner() {
             getMapCenter={getBias}
             surface={surface}
             onCloseSurface={closeSurface}
+            onBackSurface={backSurface}
             favoritesOverMap={favoritesOverMap}
             mapBbox={camera.mapViewport?.bbox ?? null}
             onLibraryMatchesChange={setLibraryMatches}

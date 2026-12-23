@@ -728,7 +728,7 @@ export function speedCameraLayerMeta(): LayerMeta {
     rev: 1,
     title: 'Speed cameras',
     description: 'ATK speed cameras: fixed point cameras and average-speed sections.',
-    group: 'Driving',
+    group: 'Travel',
     attribution: '© Statens vegvesen',
     metadataUrl: 'https://vegkart.atlas.vegvesen.no/',
     maxzoom: 18,
@@ -749,7 +749,7 @@ export function norwegianLayers(): OverlayLayer[] {
         rev: 2,
         title: 'Light pollution',
         description: 'VIIRS artificial-light radiance in a dark-sky planning palette.',
-        group: 'Weather',
+        group: 'Weather & sky',
         attribution: '© NASA Earth Observatory / Suomi NPP VIIRS',
         metadataUrl: 'https://gibs.earthdata.nasa.gov/layer-metadata/v1.0/VIIRS_Night_Lights.json',
         maxzoom: 8,
@@ -773,7 +773,7 @@ export function norwegianLayers(): OverlayLayer[] {
         rev: 1,
         title: 'Hillshade',
         description: 'Terrain relief shading from the national elevation model.',
-        group: 'Terrain',
+        group: 'Terrain & geology',
         attribution: '© Kartverket',
         metadataUrl: `${KARTKATALOG}h%C3%B8ydemodell`,
         maxzoom: 15,
@@ -793,7 +793,7 @@ export function norwegianLayers(): OverlayLayer[] {
         rev: 1,
         title: 'Steepness',
         description: 'Colour-classified steep terrain for avalanche and landslide assessment.',
-        group: 'Terrain',
+        group: 'Terrain & geology',
         attribution: '© NVE',
         metadataUrl: 'https://kartkatalog.nve.no/',
         minzoom: 7,
@@ -817,7 +817,7 @@ export function norwegianLayers(): OverlayLayer[] {
         rev: 2,
         title: 'Contour lines',
         description: 'Scale-aware elevation contours from Norway’s national topographic map.',
-        group: 'Terrain',
+        group: 'Terrain & geology',
         attribution: '© Kartverket',
         metadataUrl: `${KARTKATALOG}h%C3%B8ydekurver`,
         // N2000 is declared to 1:2 M, but the server draws nothing until z9:
@@ -1207,7 +1207,7 @@ export function norwegianLayers(): OverlayLayer[] {
         description:
           'Bog, forest, open ground, farmland and water from NIBIO’s AR5 classification. ' +
           'Tap for tree species and site quality.',
-        group: 'Terrain',
+        group: 'Terrain & geology',
         attribution: '© NIBIO',
         metadataUrl: `${KARTKATALOG}ar5`,
         // Measured 2026-07-25: the sub-layers carry MaxScaleDenominator 50 000,
@@ -1314,7 +1314,7 @@ export function norwegianLayers(): OverlayLayer[] {
         description:
           'Surveyed functional areas — winter grazing, calving, migration routes and display ' +
           'grounds. Pick which species to draw.',
-        group: 'Hunting',
+        group: 'Fish & Hunt',
         attribution: '© Miljødirektoratet',
         metadataUrl: `${KARTKATALOG}arter%20funksjonsomr%C3%A5de`,
         maxzoom: 16,
@@ -1430,7 +1430,7 @@ export function norwegianLayers(): OverlayLayer[] {
         description:
           'Established nature reserves, national parks and other protected areas. Tap an area ' +
           'for its governing regulation.',
-        group: 'Nature',
+        group: 'Nature & property',
         attribution: '© Miljødirektoratet',
         metadataUrl: 'https://kart.miljodirektoratet.no/arcgis/rest/services/vern/MapServer',
         maxzoom: 18,
@@ -1465,7 +1465,7 @@ export function norwegianLayers(): OverlayLayer[] {
         rev: 1,
         title: 'Property boundaries',
         description: 'Cadastral parcel boundaries (eiendomsgrenser) from Matrikkelen.',
-        group: 'Property',
+        group: 'Nature & property',
         attribution: '© Kartverket',
         metadataUrl: `${KARTKATALOG}matrikkelen`,
         minzoom: 14,
@@ -1498,7 +1498,7 @@ export function norwegianLayers(): OverlayLayer[] {
         description:
           'State-forest big-game hunting fields (storviltjaktfelt): boundaries and the species ' +
           'each field is opened for. Tap a field for its name, species and remarks.',
-        group: 'Hunting',
+        group: 'Fish & Hunt',
         attribution: '© Statskog',
         metadataUrl:
           'https://kartkatalog.geonorge.no/metadata/uuid/c23c14c6-63c4-40f4-bae4-2d40198a2f40',
@@ -2251,7 +2251,7 @@ export function norwegianLayers(): OverlayLayer[] {
         description:
           'Karst and caves, glacial landforms and classic outcrops from NGU’s geosite register. ' +
           'Tap for the site’s fact sheet.',
-        group: 'Geology',
+        group: 'Terrain & geology',
         attribution: '© NGU',
         metadataUrl: `${KARTKATALOG}geologisk%20arv`,
         maxzoom: 16,
@@ -2312,7 +2312,7 @@ export function norwegianLayers(): OverlayLayer[] {
         description:
           'Where gold, silver, copper and iron have been found in the bedrock, from NGU’s national ' +
           'ore register. Tap for the metal, the deposit’s name and whether anyone ever worked it.',
-        group: 'Geology',
+        group: 'Terrain & geology',
         attribution: '© NGU',
         metadataUrl: `${KARTKATALOG}metaller`,
         // No floor: the chip's own layers draw at every scale, and the default
@@ -2505,7 +2505,7 @@ export function norwegianLayers(): OverlayLayer[] {
           'Every mapped glacier with its name, area and height range — plus the outlines they ' +
           'had a century ago, the ice patches archaeology is melting out of, and the outburst ' +
           'floods on record.',
-        group: 'Terrain',
+        group: 'Terrain & geology',
         attribution: '© NVE',
         metadataUrl: `${KARTKATALOG}breer`,
         // `Breflate` is drawn from 1:5 120 000 in (≈z7); the archaeology points
@@ -2706,7 +2706,7 @@ export function norwegianLayers(): OverlayLayer[] {
         description:
           'Where gas escapes the seabed: pockmark fields, seeps, blowout craters, mud volcanoes ' +
           'and mud diapirs.',
-        group: 'Geology',
+        group: 'Terrain & geology',
         attribution: '© NGU / MAREANO',
         metadataUrl: `${KARTKATALOG}marine%20geofarer`,
         maxzoom: 13,
@@ -2973,7 +2973,7 @@ export function norwegianLayers(): OverlayLayer[] {
         description:
           'Recorded slide events — snow, rock, debris and quick clay — with release and runout ' +
           'areas and the date each one happened.',
-        group: 'Hazards',
+        group: 'Terrain & geology',
         attribution: '© NVE',
         metadataUrl: `${KARTKATALOG}skredhendelser`,
         maxzoom: 16,
@@ -3105,7 +3105,7 @@ export function norwegianLayers(): OverlayLayer[] {
         title: 'Rockfall zones',
         description:
           'Modelled rockfall release and runout zones from NVE’s national terrain analysis.',
-        group: 'Hazards',
+        group: 'Terrain & geology',
         attribution: '© NVE',
         metadataUrl: `${KARTKATALOG}steinsprang%20aktsomhet`,
         maxzoom: 17,
@@ -3157,7 +3157,7 @@ export function norwegianLayers(): OverlayLayer[] {
         description:
           'Recorded sightings of invasive and non-native species, coloured by their assessed ' +
           'ecological risk. Tap a dot for the species, when it was found and how precisely.',
-        group: 'Nature',
+        group: 'Nature & property',
         attribution: '© Artsdatabanken',
         metadataUrl: `${KARTKATALOG}fremmede%20arter`,
         // Artsdatabanken caps the point layers at 1:150 000, so z11 comes back
@@ -3315,7 +3315,7 @@ export function norwegianLayers(): OverlayLayer[] {
         description:
           'Where fish spawn and grow up along the coast, and which species were recorded for each ' +
           'area. Pick spawning, nursery or the surveyed cod fields.',
-        group: 'Nature',
+        group: 'Nature & property',
         attribution: '© Fiskeridirektoratet / Havforskningsinstituttet',
         metadataUrl: `${KARTKATALOG}gyteomr%C3%A5der`,
         maxzoom: 15,
@@ -3525,7 +3525,7 @@ export function norwegianLayers(): OverlayLayer[] {
           'Road-side toilets at rest areas and ferry quays across Norway, plus the public ' +
           'toilets of Oslo, Bergen and Stavanger. Tap for wheelchair access, opening hours and ' +
           'whether it is closed for winter.',
-        group: 'Amenities',
+        group: 'Travel',
         attribution: '© Statens vegvesen (NVDB), Oslo kommune, Bergen kommune, Stavanger kommune',
         metadataUrl:
           'https://data.norge.no/en/datasets/034299ab-51a4-41f2-9301-35c994000ea6/offentlige-toalett',
@@ -3599,7 +3599,7 @@ export function norwegianLayers(): OverlayLayer[] {
         description:
           'Bridges, tunnels and gantries with their clearance: the signed height, or ≈ a ' +
           'measured one where no sign is recorded. Tap for the obstacle and the road.',
-        group: 'Driving',
+        group: 'Travel',
         attribution: '© Statens vegvesen (NVDB)',
         metadataUrl: 'https://vegkart.atlas.vegvesen.no/',
         maxzoom: 18,

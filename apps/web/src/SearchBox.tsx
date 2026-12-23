@@ -11,6 +11,7 @@ import {
 } from '@atlas/app-hooks';
 import {
   isCollectionSearchResult,
+  RECENT_SEARCHES_SHOWN,
   recentSearchesBesides,
   type LatLng,
   type MainSearchResult,
@@ -103,6 +104,7 @@ export function SearchBox({
   const shortcuts = useSearchShortcuts(settings, places);
   const [editingSlot, setEditingSlot] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
+  const [allRecent, setAllRecent] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
 
   // An empty (or too-short) query shows the recent picks instead of results.
@@ -118,7 +120,8 @@ export function SearchBox({
         .map((place) => ({ kind: 'quick', place }))
     : [];
   const freshRecent = recentSearchesBesides(recent, shortcutPlaces);
-  const results = (showingRecent ? freshRecent : search.results).map((result) => {
+  const shownRecent = allRecent ? freshRecent : freshRecent.slice(0, RECENT_SEARCHES_SHOWN);
+  const results = (showingRecent ? shownRecent : search.results).map((result) => {
     const entry: ResultEntry = { kind: 'result', result };
     const track = search.followableTrack(result);
     const follow: Entry | null = track ? { kind: 'follow', track } : null;
@@ -139,6 +142,11 @@ export function SearchBox({
   useEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
   }, [activeId]);
+
+  // Every opening starts from the short list again.
+  useEffect(() => {
+    if (!open) setAllRecent(false);
+  }, [open]);
 
   const pick = (entry: Entry) => {
     setOpen(false);
@@ -359,6 +367,20 @@ export function SearchBox({
           {/* Beside the list, not in it: a listbox may hold only its options. */}
           {showingRecent && freshRecent.length > 0 && (
             <div className="searchbox-tag searchbox-clear">
+              {shownRecent.length < freshRecent.length && (
+                <button
+                  type="button"
+                  className="searchbox-more"
+                  onMouseDown={(e) => e.preventDefault()} // keep input focus
+                  onClick={() => {
+                    // This button goes with the click; from the keyboard, focus must not go with it.
+                    inputRef.current?.focus();
+                    setAllRecent(true);
+                  }}
+                >
+                  Show more
+                </button>
+              )}
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()} // keep input focus

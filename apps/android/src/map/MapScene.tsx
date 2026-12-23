@@ -747,8 +747,7 @@ export function MapScene({
       images[pinImageId(look)] ??= { source: { uri: pinImageUri(look), scale: PIN_IMAGE_SCALE } };
     }
     return images;
-    // Keyed on the look set alone: `pins` changes identity on every place
-    // edit, but only a new look needs a new image map.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `pins` changes on every place edit; only a new look needs a new image map.
   }, [pinLookKey]);
   const markerDots = useMemo((): GeoJSON.FeatureCollection<GeoJSON.Point> => {
     const dots: { at: LatLng; radius: number; color: string }[] = [];

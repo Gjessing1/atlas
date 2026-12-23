@@ -118,6 +118,7 @@ export function SatellitePassSheet({
           }).length > 0
         : passes.length > 0;
     return { passes, hasAnyPass: any, getsDark: skyGetsDark(observer, from, SEARCH_HOURS) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- every field `observer` has is listed; the object may be new on each render.
   }, [element, observer.lat, observer.lng, observer.altitudeM, visibleOnly, minElevationDeg]);
 
   if (!element) return null;

@@ -42,7 +42,7 @@ export function avalancheDangerLayerMeta(): LayerMeta {
     title: 'Avalanche danger',
     description:
       'NVE Varsom’s daily avalanche danger level (1–5) per warning region, with the main avalanche problems.',
-    group: 'Terrain',
+    group: 'Terrain & geology',
     attribution: '© NVE / Varsom.no',
     metadataUrl: 'https://www.varsom.no/en/avalanches/avalanche-warnings/',
     maxzoom: 18,

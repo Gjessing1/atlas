@@ -62,6 +62,7 @@ import type { TransitPlan } from '../routing/useTransit';
 import type { SearchBias } from '../search/geoSearch';
 import { BottomSheet, type BottomSheetHandle } from './BottomSheet';
 import { ElevationChart } from './ElevationChart';
+import { FolderPicker } from './FolderPicker';
 import { flattenFolders } from './folders';
 import { ReorderableList } from './ReorderableList';
 import { GarminCourseEditBar, GarminReplaceConfirm } from './GarminCourseEdit';
@@ -1350,27 +1351,12 @@ export function RoutePanel({
               testID="route-save-name"
             />
             <Text style={styles.fieldLabel}>Folder</Text>
-            <View style={styles.chipRow}>
-              <Pressable
-                style={[styles.chip, saveCollection === null && styles.chipSelected]}
-                onPress={() => setSaveCollection(null)}
-                testID="route-save-folder-none"
-              >
-                <Text style={styles.chipText}>No folder</Text>
-              </Pressable>
-              {folders.map(({ folder, depth }) => (
-                <Pressable
-                  key={folder.id}
-                  style={[styles.chip, saveCollection === folder.id && styles.chipSelected]}
-                  onPress={() => setSaveCollection(folder.id)}
-                  testID={`route-save-folder-${folder.id}`}
-                >
-                  <Text style={styles.chipText}>
-                    {depth > 0 ? '└ ' : ''}📁 {folder.name}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+            <FolderPicker
+              folders={folders}
+              value={saveCollection}
+              onChange={setSaveCollection}
+              testID="route-save-folder"
+            />
             <View style={styles.actionRow}>
               <Pressable
                 style={[styles.button, !saveName.trim() || saving ? styles.buttonDisabled : null]}

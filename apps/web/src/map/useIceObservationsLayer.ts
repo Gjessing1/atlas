@@ -46,6 +46,8 @@ export function useIceObservationsLayer(
   const revisionRef = useRef(0);
 
   const active = overlays.find((o) => o.meta.id === ICE_OBSERVATIONS_ID && o.meta.vector);
+  // The layer's presence, not the object: `overlays` is a fresh array every render.
+  const present = Boolean(active);
   const rev = active?.meta.rev ?? 0;
   const opacity = active?.opacity ?? 1;
   const metaRef = useRef(active?.meta);
@@ -67,7 +69,7 @@ export function useIceObservationsLayer(
       if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
     };
 
-    if (!active) {
+    if (!present) {
       removeAll();
       return;
     }
@@ -188,5 +190,5 @@ export function useIceObservationsLayer(
       map.off('style.load', sync);
       map.off('moveend', sync);
     };
-  }, [map, Boolean(active), rev, opacity]);
+  }, [map, present, rev, opacity]);
 }

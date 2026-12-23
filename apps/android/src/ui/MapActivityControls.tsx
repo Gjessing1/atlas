@@ -3,7 +3,13 @@ import type {
   MapProfileController,
   PotentialTargetSwitch,
 } from '@atlas/app-hooks';
-import { groupLayerCatalog, searchLayerGroups, type LayerMeta, type MapProfile } from '@atlas/core';
+import {
+  groupLayerCatalog,
+  MODELLED_LAYER_LABEL,
+  searchLayerGroups,
+  type LayerMeta,
+  type MapProfile,
+} from '@atlas/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
@@ -170,7 +176,13 @@ export function MapActivityControls({
   const layerRow = (meta: LayerMeta, testID: string) => {
     const on = overlays.isOn(meta.id);
     const tooLowZoom = meta.minzoom !== undefined && mapZoom < meta.minzoom;
-    const variant = on ? variantLabel(overlays, meta) : null;
+    // What a modelled surface is, then what it is set to: "Modelled · Pike".
+    const note = [
+      meta.derived ? MODELLED_LAYER_LABEL : null,
+      on ? variantLabel(overlays, meta) : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
     return (
       <Pressable
         key={testID}
@@ -181,12 +193,12 @@ export function MapActivityControls({
         }}
         accessibilityRole="switch"
         accessibilityState={{ checked: on }}
-        accessibilityLabel={variant ? `${meta.title}, ${variant}` : meta.title}
+        accessibilityLabel={note ? `${meta.title}, ${note}` : meta.title}
         testID={testID}
       >
         <Text style={[styles.layerLabel, on && styles.layerLabelOn]} numberOfLines={1}>
           {meta.title}
-          {variant ? <Text style={styles.layerVariant}>{`  ${variant}`}</Text> : null}
+          {note ? <Text style={styles.layerVariant}>{`  ${note}`}</Text> : null}
         </Text>
         {on && tooLowZoom ? <Text style={styles.zoomHint}>z{meta.minzoom}+</Text> : null}
         <SwitchTrack on={on} />

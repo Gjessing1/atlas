@@ -558,7 +558,7 @@ export function PlaceCard({
     // leads with its hours and keeps them tucked away.
     setMoreOpen(factsOpen);
     body.current?.scrollTo({ top: 0 });
-    // Not on `factsOpen`: turning the phone must not reset what the user opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- not on `factsOpen`: turning the phone must not reset what the user opened.
   }, [factsLead, target.position.lat, target.position.lng]);
 
   const coords = fmtCoords(target.position);

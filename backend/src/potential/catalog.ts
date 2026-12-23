@@ -27,8 +27,12 @@ import { DERIVE_MODELS, type DeriveModel } from './models.js';
 /** The profile tag that surfaces derived rows; see the note above. */
 export const POTENTIAL_PROFILE_TAG = 'potential';
 
-/** Panel group heading for the derived surfaces. */
-export const POTENTIAL_GROUP = 'Potential (derived)';
+/**
+ * Panel group heading for the derived surfaces, shared with the hunting registers.
+ * The heading says nothing about them being modelled, so both clients label each
+ * row themselves, from `derived` (`MODELLED_LAYER_LABEL` in core).
+ */
+export const POTENTIAL_GROUP = 'Fish & Hunt';
 
 /**
  * What every derived layer says about its own blank areas.

@@ -142,3 +142,38 @@ test('a place with a shortcut is not listed again under Recent', async ({ page }
   await editor(page).getByRole('button', { name: 'Done', exact: true }).click();
   await expect(recents).toHaveText(['Oslo S']);
 });
+
+test('recent searches start short and expand in place', async ({ page }) => {
+  await page.addInitScript(() => {
+    const names = Array.from({ length: 12 }, (_, i) => `Place ${i + 1}`);
+    localStorage.setItem(
+      'atlas.search.recent',
+      JSON.stringify(
+        names.map((name, i) => ({ name, label: '', position: { lat: 59 + i / 100, lng: 10 } })),
+      ),
+    );
+  });
+  await page.goto(START);
+  await waitForMap(page);
+  await box(page).click();
+  const recents = page.locator('.searchbox-results .result-name');
+  const more = page.getByRole('button', { name: 'Show more' });
+  await expect(recents).toHaveCount(5);
+  await more.click();
+  await expect(recents).toHaveCount(12);
+  await expect(more).toHaveCount(0);
+  // The arrows reach what was just revealed, so the field must still have focus.
+  await expect(box(page)).toBeFocused();
+
+  // Taking focus is what opens the list, so leave the field before coming back.
+  await page.keyboard.press('Escape');
+  await box(page).blur();
+  await box(page).focus();
+  await expect(recents).toHaveCount(5);
+  await page.getByRole('button', { name: 'Clear recent' }).click();
+  await box(page).blur();
+  await box(page).focus();
+  await expect(slots(page).first()).toBeVisible();
+  await expect(recents).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('atlas.search.recent'))).toBe('[]');
+});

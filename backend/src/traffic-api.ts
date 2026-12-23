@@ -72,7 +72,7 @@ export function trafficLayerMeta(): LayerMeta {
     rev: 1,
     title: 'Traffic and road closures',
     description: 'Current road closures, roadworks and incidents from Statens vegvesen.',
-    group: 'Driving',
+    group: 'Travel',
     attribution: '© Statens vegvesen (NLOD)',
     metadataUrl: 'https://www.vegvesen.no/fag/teknologi/nasjonal-vegdatabank/',
     minzoom: 6,
@@ -94,7 +94,7 @@ export function roadCamerasLayerMeta(): LayerMeta {
     description:
       'Statens vegvesen’s roadside cameras. Tap one for its latest picture — what a pass, ' +
       'a ferry queue or a mountain crossing looks like right now.',
-    group: 'Driving',
+    group: 'Travel',
     attribution: '© Statens vegvesen (NLOD)',
     metadataUrl: 'https://www.vegvesen.no/trafikk/kart/',
     minzoom: 6,
@@ -116,7 +116,7 @@ export function roadWeatherLayerMeta(): LayerMeta {
     rev: 1,
     title: 'Road weather',
     description: 'Measured road temperature and surface condition from Statens vegvesen.',
-    group: 'Driving',
+    group: 'Travel',
     attribution: '© Statens vegvesen (NLOD)',
     metadataUrl: 'https://www.vegvesen.no/trafikkinformasjon/reiseinformasjon/vaer-og-fore/',
     minzoom: 6,

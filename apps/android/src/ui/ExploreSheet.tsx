@@ -43,6 +43,7 @@ export function ExploreSheet({
   onPick,
   onResultsChange,
   onClose,
+  onBack,
   bottomInset,
 }: {
   visible: boolean;
@@ -55,6 +56,8 @@ export function ExploreSheet({
   onPick: (result: SearchResult) => void;
   onResultsChange: (results: SearchResult[]) => void;
   onClose: () => void;
+  /** System Back; ✕ and a drag use `onClose`. */
+  onBack: () => boolean;
   bottomInset: number;
 }) {
   const getArea = useCallback(async (): Promise<ExploreArea | null> => {
@@ -88,6 +91,7 @@ export function ExploreSheet({
       visible={visible}
       mode="map"
       onClose={onClose}
+      onBack={onBack}
       initialSnap="half"
       bottomInset={bottomInset}
       testID="explore-sheet"

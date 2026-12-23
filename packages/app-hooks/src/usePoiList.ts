@@ -103,7 +103,7 @@ export function usePoiList({
     setScrollOffset(0);
     awaitingRevision.current = liveRevision;
     setAwaiting(true);
-  }, [active, byOrigin, categories, categoryKey, currentArea, liveResults]);
+  }, [active, byOrigin, categories, categoryKey, currentArea, liveResults, liveRevision]);
 
   useEffect(() => {
     if (!active || !awaiting || loading || liveRevision === awaitingRevision.current) return;

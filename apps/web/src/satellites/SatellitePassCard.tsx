@@ -158,6 +158,7 @@ export function SatellitePassCard({
       hasAnyPass: allPasses.length > 0,
       getsDark: skyGetsDark(observer, from, SEARCH_HOURS),
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- every field `observer` has is listed; the object may be new on each render.
   }, [element, observer.lat, observer.lng, observer.altitudeM, visibleOnly, minElevationDeg]);
 
   const article = useSatelliteContent(element, observer);

@@ -398,6 +398,8 @@ before that destination. Also:
   **Look at everything in that first launch:** the OTA downloads by itself, so a force-stop and
   relaunch shows the published version instead of yours (v0.301.0's second look was at 0.300.0).
   To look again, uninstall and install again: `install -r` keeps the downloaded OTA.
+  Better, set `commitTime` in the APK's `assets/app.manifest` a month ahead (epoch ms) while repacking:
+  expo-updates then keeps the embedded bundle as the newest, and relaunches stay on yours (v0.302.0).
   Export with `--clear` after a temporary edit, because Metro can reuse the previous entry file, and
   check that the bundle holds your change. `apksigner` needs `JAVA_HOME=/home/gjessing/android-sdk/jdk`.
 - **`-gpu swangle` drops the top strip of a sheet at full height** (handle and half the title) and

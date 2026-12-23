@@ -176,11 +176,19 @@ export function usePotential(
   // The exact cells the server would derive for this viewport. Recomputed only
   // when the bbox moves, and reduced to a string so every effect below can
   // depend on the *cell set* rather than on a fresh array each render.
-  const bbox = view?.bbox;
+  const [west, south, east, north] = view?.bbox ?? [];
+  const bbox = useMemo<LngLatBbox | null>(
+    () =>
+      west === undefined || south === undefined || east === undefined || north === undefined
+        ? null
+        : [west, south, east, north],
+    [west, south, east, north],
+  );
+  const closeEnough = zoom >= CELL_ZOOM;
   const cellKey = useMemo(() => {
-    if (!layer || !bbox || zoom < CELL_ZOOM) return '';
+    if (!layer || !bbox || !closeEnough) return '';
     return cellsForBbox(bbox, MAX_POTENTIAL_CELLS).map(cellId).join(' ');
-  }, [layer, bbox?.[0], bbox?.[1], bbox?.[2], bbox?.[3], zoom < CELL_ZOOM]);
+  }, [layer, bbox, closeEnough]);
 
   // A new layer, target or area starts a fresh answer rather than leaving the
   // previous one on screen — the counts belong to the request that produced them.
@@ -244,20 +252,7 @@ export function usePotential(
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [
-    origin,
-    layer,
-    target,
-    requestKey,
-    cellKey,
-    paused,
-    retry,
-    timeoutMs,
-    bbox?.[0],
-    bbox?.[1],
-    bbox?.[2],
-    bbox?.[3],
-  ]);
+  }, [origin, layer, target, requestKey, cellKey, paused, retry, timeoutMs, bbox]);
 
   const pause = useCallback(() => setPaused(true), []);
   const resume = useCallback(() => {
