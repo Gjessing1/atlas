@@ -567,6 +567,15 @@ found no `@atlas/*` `dist/` in a clean copy (`build-apk.sh` now builds the packa
 complete run on the worker took 8 min 50 s with transfers and signing (Gradle itself 6 min 49 s),
 and left this host free. Its APK is `app-release-x86_64.apk`, for an emulator only.
 
+The worker builds **tracked files only** (`git ls-files`): `git add` new files first, or the build runs
+without them. Stopping `build-apk-ally-x.sh` halfway leaves its Gradle running on the worker for a few
+minutes, which then reports busy. CI uses the worker too, so a build started right after a push can
+answer `WORKER BUSY` although `ally-x-job --check` just said it was free: wait and start it again
+(2026-12-23).
+
+To tap something MapLibre draws, have the app centre it first: pressing a stop's name in the departures
+list puts its marker in the middle of the map above the sheet (`pickStopOnMap`).
+
 The review helpers also accept `UIAUTOMATOR2_URL` from the existing Ally-X session wrapper,
 using its warm hierarchy reader and releasing that session on exit; a failed server falls back
 to ADB dumps. Local runs need no server. To capture on the worker with its real GPU:
