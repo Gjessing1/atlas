@@ -70,6 +70,7 @@ import type {
 import type { LayerMeta, UpstreamQuota } from '@atlas/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { StatusRegistry } from './status.js';
+import { RouteHints } from './transit-hints.js';
 import {
   gatedFetch,
   retryAfterSeconds,
@@ -551,6 +552,20 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
   const planner = metered(plannerGate, TRANSIT_PROBE);
   const geocoder = gated(geocoderGate);
   const vehicles = metered(vehiclesGate, VEHICLES_PROBE);
+  const hints = new RouteHints(async (body, signal) => {
+    const response = await planner(enturUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'ET-Client-Name': clientName,
+      },
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  });
   const reportPlanner = upstreamReporter(status, TRANSIT_PROBE, plannerGate);
   const reportGeocoder = upstreamReporter(status, TRANSIT_PROBE, geocoderGate);
   const reportVehicles = upstreamReporter(status, VEHICLES_PROBE, vehiclesGate);
@@ -672,7 +687,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
     request: FastifyRequest,
     reply: FastifyReply,
     body: object,
-    parse: (json: unknown) => T,
+    parse: (json: unknown) => T | Promise<T>,
     failed: string,
   ): Promise<T | FastifyReply> => {
     try {
@@ -691,7 +706,7 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
         status?.record(TRANSIT_PROBE, false, plannerFailure(`HTTP ${response.status}`));
         return reply.code(502).send({ error: failed });
       }
-      const result = parse(await response.json());
+      const result = await parse(await response.json());
       status?.record(TRANSIT_PROBE, true);
       // Live estimates: absorb a rapid reopen, never outlive a missed bus.
       reply.header('cache-control', 'private, max-age=15');
@@ -737,7 +752,10 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
       request,
       reply,
       buildEnturNearbyRequest(query),
-      (json) => parseEnturNearbyResponse(json, query),
+      (json) =>
+        hints.add(parseEnturNearbyResponse(json, query), (err) =>
+          request.log.warn({ err }, 'departure directions unavailable'),
+        ),
       'departure board unavailable',
     );
   });

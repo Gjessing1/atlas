@@ -11,10 +11,14 @@ import type { TransitDeparture } from './model.js';
 import {
   departureInLabel,
   departureIsLive,
+  headingArrow,
   laterDeparturesLabel,
   nearbyStatusLabel,
+  nearbyStopFeatures,
+  nearbyStopsFrame,
   pickServiceEntries,
   serviceEntryLabel,
+  serviceEntryNote,
   serviceRouteFeatures,
   serviceRouteFrame,
   serviceRouteLines,
@@ -162,8 +166,8 @@ describe('times', () => {
   it('writes the later ones as one run', () => {
     const entry = (...minutes: number[]) =>
       stopGroups([stop('S', 0, ...minutes.map((m) => departure('1', m)))], NOW)[0]!.entries[0]!;
-    expect(laterDeparturesLabel(entry(4, 12, 22), NOW)).toBe('then 12, 22 min');
-    expect(laterDeparturesLabel(entry(4, 50, 90), NOW)).toBe('then 50 min, 12:30');
+    expect(laterDeparturesLabel(entry(4, 12, 22), NOW)).toBe('12, 22 min');
+    expect(laterDeparturesLabel(entry(4, 50, 90), NOW)).toBe('50 min, 12:30');
     expect(laterDeparturesLabel(entry(4), NOW)).toBeNull();
   });
 
@@ -446,5 +450,90 @@ describe('through the Atlas proxy', () => {
     await expect(
       fetchTransitService({ serviceJourneyId: 'RUT:ServiceJourney:1' }, { fetchImpl }),
     ).rejects.toThrow('route unavailable');
+  });
+});
+
+describe('which way a row goes', () => {
+  const entryOf = (over: Partial<TransitDeparture>) =>
+    stopGroups([stop('Solli', 10, departure('31', 3, over), departure('31', 13))], NOW)[0]!
+      .entries[0]!;
+
+  it('points one of eight ways', () => {
+    const labels = [0, 22, 23, 90, 181, 300, 337, 338, 359].map(
+      (heading) => headingArrow({ heading })!.label,
+    );
+    expect(labels).toEqual([
+      'north',
+      'north',
+      'north-east',
+      'east',
+      'south',
+      'north-west',
+      'north-west',
+      'north',
+      'north',
+    ]);
+    expect(headingArrow({ heading: 359 })!.degrees).toBe(0);
+    expect(headingArrow({})).toBeNull();
+    expect(headingArrow(undefined)).toBeNull();
+  });
+
+  it('puts the via before the platform, and manages without either', () => {
+    const quay = { publicCode: 'B' };
+    expect(serviceEntryNote(entryOf({ via: ['Skøyen', 'Lysaker'], quay }))).toBe(
+      'Via Skøyen, Lysaker · Platform\u00a0B',
+    );
+    expect(serviceEntryNote(entryOf({ quay }))).toBe('Platform\u00a0B');
+    expect(serviceEntryNote(entryOf({ quay: {} }))).toBeNull();
+  });
+
+  it('is about the next run that is not cancelled, and is read out', () => {
+    const entry = stopGroups(
+      [
+        stop(
+          'Solli',
+          10,
+          departure('31', 3, { cancelled: true, heading: 0, via: ['Nowhere'] }),
+          departure('31', 13, { heading: 268, via: ['Skøyen', 'Lysaker'] }),
+          departure('31', 23),
+        ),
+      ],
+      NOW,
+    )[0]!.entries[0]!;
+    expect(serviceEntryNote(entry)).toContain('Via Skøyen, Lysaker');
+    expect(serviceEntryLabel(entry, NOW)).toBe(
+      'Line 31 towards Sentrum, via Skøyen and Lysaker, heading west, platform A, 13 min, live, then 23 min',
+    );
+  });
+});
+
+describe('the listed stops on the map', () => {
+  const groups = stopGroups(
+    [
+      stop('Solli', 199, departure('30', 2)),
+      {
+        stop: { id: 'Vika', name: 'Vika', position: { lat: 59.92, lng: 10.73 } },
+        departures: [],
+      },
+    ],
+    NOW,
+  );
+
+  it('draws the highlighted one last, over its neighbours', () => {
+    const drawn = nearbyStopFeatures(groups, 'Solli').features;
+    expect(drawn.map(({ properties }) => [properties.id, properties.selected])).toEqual([
+      ['Vika', false],
+      ['Solli', true],
+    ]);
+    expect(drawn[1]!.geometry.coordinates).toEqual([10.71, 59.91]);
+  });
+
+  it('frames the place together with every stop', () => {
+    expect(nearbyStopsFrame({ lat: 59.9, lng: 10.72 }, groups)).toEqual({
+      west: 10.71,
+      south: 59.9,
+      east: 10.73,
+      north: 59.92,
+    });
   });
 });

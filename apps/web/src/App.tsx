@@ -146,6 +146,7 @@ import { usePinLabelLayer } from './map/usePinLabelLayer.js';
 import { useSavedStandLayer } from './map/useSavedStandLayer.js';
 import { useSpotLayer } from './map/useSpotLayer.js';
 import { useRouteLayers } from './map/useRouteLayers.js';
+import { useNearbyStopLayers } from './map/useNearbyStopLayers.js';
 import { useServiceRouteLayers } from './map/useServiceRouteLayers.js';
 import { useTransitLayers } from './map/useTransitLayers.js';
 import { TransitSheets } from './transit/NearbyTransit.js';
@@ -444,9 +445,10 @@ export function App() {
   const measure = useMeasure();
   const measuringRef = useRef(measure.open);
   measuringRef.current = measure.open;
-  // Departures around the place whose card is open, and the service route over the map.
+  // Departures around the place whose card is open; their stops, or one's route, on the map.
   const nearby = useNearbyTransit(target);
   const showServiceStop = useServiceRouteLayers(map, nearby);
+  const showNearbyStop = useNearbyStopLayers(map, nearby);
   // Route mode, the measure tool and a transit view own map clicks; identify, the POI card and
   // the route-click handler read this ref to yield.
   const blockPassiveClicksRef = useRef(false);
@@ -1971,6 +1973,7 @@ export function App() {
           placeName={savedAtTarget?.name ?? placeTargetTitle(target)}
           shifted={leftPanelOpen || spotsOpen || standBoardOpen}
           onShowStop={(call) => showServiceStop(call.at)}
+          onShowNearbyStop={(stop) => showNearbyStop(stop.position)}
         />
       )}
       {layers.poiOn && !leftPanelOpen && !target && !route.active && nav.phase === 'idle' && (

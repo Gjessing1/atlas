@@ -2,6 +2,7 @@ import {
   libraryMatchFeatures,
   type NavController,
   type NearbyTransitRoute,
+  type NearbyTransitStops,
 } from '@atlas/app-hooks';
 import {
   bboxOutlinesFeatureCollection,
@@ -86,6 +87,7 @@ import { useSideInsets } from '../ui/insets';
 import { Map3dToggle } from './Map3dToggle';
 import { MapCompass } from './MapCompass';
 import { ScaleBar } from './ScaleBar';
+import { NearbyStopLayers } from './NearbyStopLayers';
 import { ServiceRouteLayers } from './ServiceRouteLayers';
 import type { TrackGeometry } from '../useTrackGeometry';
 import { logNavigationDiagnostic } from '../nav/diagnostics';
@@ -443,6 +445,8 @@ interface MapSceneProps {
   transit: TransitPlan;
   /** The service opened from the place card's departures, or null. */
   serviceRoute: NearbyTransitRoute | null;
+  nearbyStops: NearbyTransitStops['features'];
+  onPickNearbyStop: (stopId: string) => void;
   onSelectServiceStop: (index: number) => void;
   /** Picked destination awaiting the travel-mode card (red pin). */
   destination: DestinationTarget | null;
@@ -541,6 +545,8 @@ export function MapScene({
   route,
   transit,
   serviceRoute,
+  nearbyStops,
+  onPickNearbyStop,
   onSelectServiceStop,
   destination,
   visiblePlaces,
@@ -2529,6 +2535,9 @@ export function MapScene({
               />
             </GeoJSONSource>
           </>
+        ) : null}
+        {!inPip && nearbyStops ? (
+          <NearbyStopLayers features={nearbyStops} onPickStop={onPickNearbyStop} />
         ) : null}
         {!inPip && serviceRoute ? (
           <ServiceRouteLayers features={serviceRoute.features} onSelectStop={onSelectServiceStop} />

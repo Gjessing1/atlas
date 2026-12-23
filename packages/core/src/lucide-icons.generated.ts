@@ -1043,4 +1043,5 @@ export const LUCIDE_GLYPHS = {
   'chevron-left': 'M15 18l-6-6 6-6',
   check: 'M20 6 9 17l-5-5',
   search: 'M21 21l-4.34-4.34M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0',
+  'arrow-up': 'M5 12l7-7 7 7M12 19V5',
 } as const;

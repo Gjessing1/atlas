@@ -90,7 +90,7 @@ const ICONS = Object.entries(CATEGORIES).flatMap(([category, ids]) =>
 const GLYPHS = `navigation map-pin-plus bookmark pencil share-2 train-front map-pin-x x chevron-down
   chevron-up mountain sun sunrise sunset map-pin crosshair ruler clock globe phone map camera book-open
   cloud-sun shapes palette folder tags notebook-pen trash plus chevron-right chevron-left check
-  search`.split(/\s+/);
+  search arrow-up`.split(/\s+/);
 
 const dir = process.argv[2];
 if (!dir) throw new Error('usage: build-lucide-icons.mjs <unpacked lucide-static>');

@@ -117,10 +117,10 @@ export function useBottomSheet(
     (target: SheetSnap, animate: boolean) => {
       const el = sheetRef.current;
       if (!el) return;
-      writeOffset(
-        offsetFor(target, el.getBoundingClientRect().height, window.innerHeight),
-        animate,
-      );
+      const offset = offsetFor(target, el.getBoundingClientRect().height, window.innerHeight);
+      writeOffset(offset, animate);
+      // How much of the frame is below the screen, for a scroller that has to end above it.
+      el.style.setProperty('--sheet-below', `${offset}px`);
     },
     [writeOffset],
   );
@@ -133,6 +133,7 @@ export function useBottomSheet(
     if (!active) {
       el.style.transform = '';
       el.style.transition = '';
+      el.style.removeProperty('--sheet-below');
       return;
     }
     applySnap(snap, true);

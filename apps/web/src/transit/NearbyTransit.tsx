@@ -2,14 +2,18 @@ import type { NearbyTransit, NearbyTransitRoute } from '@atlas/app-hooks';
 import {
   departureInLabel,
   departureIsLive,
+  entryRun,
+  headingArrow,
   laterDeparturesLabel,
   nearbyStatusLabel,
   norwayClock,
   serviceEntryLabel,
+  serviceEntryNote,
   stopWalkLabel,
   TRANSIT_MODE_LABEL,
   transitNotices,
   type TransitDeparture,
+  type TransitDepartureStop,
   type TransitLine,
   type TransitNotice,
   type TransitServiceCall,
@@ -18,7 +22,7 @@ import {
 } from '@atlas/transit';
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { useBottomSheet } from '../BottomSheet.js';
+import { useBottomSheet, type BottomSheet } from '../BottomSheet.js';
 import { Glyph, LucideIcon } from '../LucideIcon.js';
 import './nearbyTransit.css';
 
@@ -75,7 +79,8 @@ function ServiceRow({ entry, nearby }: { entry: TransitServiceEntry; nearby: Nea
   const [reading, setReading] = useState(false);
   const noticeId = useId();
   const notices = transitNotices(entry.departures);
-  const platform = entry.next?.quay.publicCode;
+  const arrow = headingArrow(entryRun(entry));
+  const note = serviceEntryNote(entry);
   const later = laterDeparturesLabel(entry, nowMs);
   return (
     <li>
@@ -88,18 +93,29 @@ function ServiceRow({ entry, nearby }: { entry: TransitServiceEntry; nearby: Nea
         >
           <LineBadge line={entry.line} />
           <span className="transit-row-text">
-            <span className="transit-row-destination">{entry.destination}</span>
-            {(platform || later) && (
-              <span className="transit-row-sub">
-                {[platform && `Platform ${platform}`, later].filter(Boolean).join(' · ')}
-              </span>
-            )}
+            <span className="transit-row-destination">
+              {arrow && (
+                <span
+                  className="transit-heading"
+                  title={`Heads ${arrow.label}`}
+                  data-heading={arrow.degrees}
+                  style={{ transform: `rotate(${arrow.degrees}deg)` }}
+                >
+                  <Glyph name="arrow-up" size={16} />
+                </span>
+              )}
+              <span>{entry.destination}</span>
+            </span>
+            {note && <span className="transit-row-sub">{note}</span>}
           </span>
-          {entry.next ? (
-            <DepartureTime departure={entry.next} nowMs={nowMs} stale={stale} />
-          ) : (
-            <span className="transit-time cancelled">Cancelled</span>
-          )}
+          <span className="transit-row-times">
+            {entry.next ? (
+              <DepartureTime departure={entry.next} nowMs={nowMs} stale={stale} />
+            ) : (
+              <span className="transit-time cancelled">Cancelled</span>
+            )}
+            {later && <small>{later}</small>}
+          </span>
         </button>
         {notices.length > 0 && (
           <button
@@ -125,13 +141,54 @@ function ServiceRow({ entry, nearby }: { entry: TransitServiceEntry; nearby: Nea
   );
 }
 
-function StopSection({ group, nearby }: { group: TransitStopGroup; nearby: NearbyTransit }) {
-  const walk = stopWalkLabel(group.stop);
+function StopSection({
+  group,
+  nearby,
+  onShow,
+}: {
+  group: TransitStopGroup;
+  nearby: NearbyTransit;
+  /** Show the stop on the map; only the full list has it drawn there. */
+  onShow?: () => void;
+}) {
+  const { stop } = group;
+  const { highlightStop, revealed } = nearby;
+  const walk = stopWalkLabel(stop);
+  const section = useRef<HTMLElement>(null);
+  // Picked on the map: bring its departures to the top of the list. Only the list
+  // itself may scroll, so not scrollIntoView, which moves everything around it too.
+  const picked = onShow && revealed?.stopId === stop.id ? revealed.count : null;
+  useEffect(() => {
+    const body = section.current?.parentElement;
+    if (picked === null || !section.current || !body) return;
+    const down = section.current.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    body.scrollTo({ top: body.scrollTop + down - 4, behavior: 'smooth' });
+  }, [picked]);
+  const highlight = onShow && (() => highlightStop(stop.id));
+  const heading = (
+    <>
+      <span>{stop.name}</span>
+      {walk && <small>{walk}</small>}
+    </>
+  );
   return (
-    <section className="transit-stop" aria-label={group.stop.name}>
+    <section
+      ref={section}
+      className="transit-stop"
+      aria-label={stop.name}
+      data-highlighted={(onShow && nearby.highlighted === stop.id) || undefined}
+      onPointerDown={highlight}
+      onPointerEnter={highlight && ((event) => event.pointerType === 'mouse' && highlight())}
+      onFocus={highlight}
+    >
       <h3>
-        <span>{group.stop.name}</span>
-        {walk && <small>{walk}</small>}
+        {onShow ? (
+          <button type="button" title="Show on the map" onClick={onShow}>
+            {heading}
+          </button>
+        ) : (
+          heading
+        )}
       </h3>
       {group.entries.length > 0 ? (
         <ul>
@@ -199,13 +256,26 @@ export function NearbyDepartures({ nearby }: { nearby: NearbyTransit }) {
   );
 }
 
-function AllDepartures({ nearby }: { nearby: NearbyTransit }) {
+function AllDepartures({
+  nearby,
+  onShowStop,
+}: {
+  nearby: NearbyTransit;
+  onShowStop: (stop: TransitDepartureStop) => void;
+}) {
   const served = nearby.groups?.filter((group) => group.entries.length > 0) ?? [];
   const quiet = nearby.groups?.filter((group) => group.entries.length === 0) ?? [];
   return (
     <>
       {served.length > 0 ? (
-        served.map((group) => <StopSection key={group.stop.id} group={group} nearby={nearby} />)
+        served.map((group) => (
+          <StopSection
+            key={group.stop.id}
+            group={group}
+            nearby={nearby}
+            onShow={() => onShowStop(group.stop)}
+          />
+        ))
       ) : (
         <EmptyState nearby={nearby} />
       )}
@@ -384,7 +454,7 @@ function Sheet({
   badge,
   backLabel,
   hidden = false,
-  initial,
+  sheet,
   shifted,
   onBack,
   children,
@@ -394,12 +464,11 @@ function Sheet({
   badge?: React.ReactNode;
   backLabel: string;
   hidden?: boolean;
-  initial: 'half' | 'full';
+  sheet: BottomSheet;
   shifted: boolean;
   onBack: () => void;
   children: React.ReactNode;
 }) {
-  const sheet = useBottomSheet({ onDismiss: onBack, initial });
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!hidden) back.current?.focus({ preventScroll: true });
@@ -437,6 +506,84 @@ function Sheet({
   );
 }
 
+/** Every stop's departures, over the lower half of a map that shows where the stops are. */
+function AllDeparturesSheet({
+  nearby,
+  placeName,
+  shifted,
+  onShowStop,
+}: {
+  nearby: NearbyTransit;
+  placeName: string;
+  shifted: boolean;
+  onShowStop: (stop: TransitDepartureStop) => void;
+}) {
+  const sheet = useBottomSheet({ onDismiss: nearby.back, initial: 'half' });
+  const { snap, setSnap } = sheet;
+  // A sheet down at its header has nowhere to scroll the picked stop to.
+  const picked = nearby.revealed?.count;
+  const snapNow = useRef(snap);
+  snapNow.current = snap;
+  useEffect(() => {
+    if (picked !== undefined && snapNow.current === 'peek') setSnap('half');
+  }, [picked, setSnap]);
+  return (
+    <Sheet
+      title="Departures nearby"
+      subtitle={`Around ${placeName}`}
+      backLabel={`Back to ${placeName}`}
+      hidden={nearby.view === 'route'}
+      sheet={sheet}
+      shifted={shifted}
+      onBack={nearby.back}
+    >
+      <AllDepartures
+        nearby={nearby}
+        onShowStop={(stop) => {
+          // A full sheet hides the map the stop is about to be shown on.
+          if (snap === 'full') setSnap('half');
+          onShowStop(stop);
+        }}
+      />
+    </Sheet>
+  );
+}
+
+function RouteSheet({
+  nearby,
+  route,
+  placeName,
+  shifted,
+  onShowStop,
+}: {
+  nearby: NearbyTransit;
+  route: NearbyTransitRoute;
+  placeName: string;
+  shifted: boolean;
+  onShowStop: (call: TransitServiceCall) => void;
+}) {
+  const sheet = useBottomSheet({ onDismiss: nearby.back, initial: 'half' });
+  return (
+    <Sheet
+      title={route.entry.destination}
+      subtitle={[
+        TRANSIT_MODE_LABEL[route.entry.mode],
+        `from ${route.entry.stop.name}`,
+        route.departure.quay.publicCode && `platform ${route.departure.quay.publicCode}`,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      badge={<LineBadge line={route.entry.line} />}
+      backLabel={nearby.allOpen ? 'Back to all departures' : `Back to ${placeName}`}
+      sheet={sheet}
+      shifted={shifted}
+      onBack={nearby.back}
+    >
+      <RouteDetail nearby={nearby} detail={route} onShowStop={onShowStop} />
+    </Sheet>
+  );
+}
+
 /**
  * Every stop's departures, and one service's route over it. The list stays in the
  * page under the route, so going back finds it scrolled where it was.
@@ -446,11 +593,13 @@ export function TransitSheets({
   placeName,
   shifted,
   onShowStop,
+  onShowNearbyStop,
 }: {
   nearby: NearbyTransit;
   placeName: string;
   shifted: boolean;
   onShowStop: (call: TransitServiceCall) => void;
+  onShowNearbyStop: (stop: TransitDepartureStop) => void;
 }) {
   const { route, back } = nearby;
   const active = nearby.view !== 'card';
@@ -468,36 +617,21 @@ export function TransitSheets({
   return (
     <>
       {nearby.allOpen && (
-        <Sheet
-          title="Departures nearby"
-          subtitle={`Around ${placeName}`}
-          backLabel={`Back to ${placeName}`}
-          hidden={nearby.view === 'route'}
-          initial="full"
+        <AllDeparturesSheet
+          nearby={nearby}
+          placeName={placeName}
           shifted={shifted}
-          onBack={back}
-        >
-          <AllDepartures nearby={nearby} />
-        </Sheet>
+          onShowStop={onShowNearbyStop}
+        />
       )}
       {route && (
-        <Sheet
-          title={route.entry.destination}
-          subtitle={[
-            TRANSIT_MODE_LABEL[route.entry.mode],
-            `from ${route.entry.stop.name}`,
-            route.departure.quay.publicCode && `platform ${route.departure.quay.publicCode}`,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-          badge={<LineBadge line={route.entry.line} />}
-          backLabel={nearby.allOpen ? 'Back to all departures' : `Back to ${placeName}`}
-          initial="half"
+        <RouteSheet
+          nearby={nearby}
+          route={route}
+          placeName={placeName}
           shifted={shifted}
-          onBack={back}
-        >
-          <RouteDetail nearby={nearby} detail={route} onShowStop={onShowStop} />
-        </Sheet>
+          onShowStop={onShowStop}
+        />
       )}
     </>
   );

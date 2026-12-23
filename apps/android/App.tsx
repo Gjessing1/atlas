@@ -115,7 +115,7 @@ import {
 import { DEFAULT_VIEW, MapScene } from './src/map/MapScene';
 import { useBootCamera, type LinkPin } from './src/map/useBootCamera';
 import { useMapPress } from './src/map/useMapPress';
-import { useServiceRouteCamera } from './src/map/ServiceRouteLayers';
+import { useTransitCamera } from './src/map/useTransitCamera';
 import { useSelectionCamera } from './src/map/useSelectionCamera';
 import { useNearbyTransit } from './src/routing/useNearbyTransit';
 import { TransitSheets } from './src/ui/NearbyTransit';
@@ -843,14 +843,31 @@ function AppInner() {
   // was covering both). `following` also turns the map course-up (issue: no map
   // orientation while travelling).
   const navActive = nav.phase !== 'idle';
-  // Departures around the place whose card is open, and the service route over the map.
+  // Departures around the place whose card is open; their stops, or one's route, on the map.
   const nearbyTransit = useNearbyTransit(planning || navActive ? null : dest.destination);
-  const serviceCamera = useServiceRouteCamera(cameraRef, viewRef, nearbyTransit.route, {
+  const transitInsets = {
     top: topInset,
     bottom: bottomInset,
     side,
     dockWidth: selectionCamera.dockWidth,
-  });
+  };
+  const serviceCamera = useTransitCamera(
+    cameraRef,
+    viewRef,
+    nearbyTransit.route,
+    nearbyTransit.placeKey,
+    transitInsets,
+  );
+  // After the route's: when both close at once, the last to put the camera back is the
+  // one that was opened first.
+  const stopsCamera = useTransitCamera(
+    cameraRef,
+    viewRef,
+    nearbyTransit.stops,
+    nearbyTransit.placeKey,
+    transitInsets,
+    nearbyTransit.view === 'route',
+  );
   // Its sheets stand in front of the card, so a tap past them must not swap the place under it.
   const transitCoversCard = nearbyTransit.view !== 'card';
   const guiding = nav.phase === 'navigating' || nav.phase === 'rerouting';
@@ -1857,6 +1874,8 @@ function AppInner() {
         transit={transit}
         serviceRoute={nearbyTransit.route}
         onSelectServiceStop={nearbyTransit.selectStop}
+        nearbyStops={nearbyTransit.stops?.features ?? null}
+        onPickNearbyStop={nearbyTransit.revealStop}
         destination={destination}
         visiblePlaces={visiblePlaces}
         pinLabels={pinLabels.features}
@@ -2454,8 +2473,10 @@ function AppInner() {
               placeName={savedAtDestination?.name ?? destination.name}
               bottomInset={bottomInset}
               dockWidth={selectionCamera.dockWidth}
-              onShowStop={(call) => serviceCamera.showStop(call.at)}
+              onShowStop={(call) => serviceCamera.show(call.at)}
               onRouteCover={serviceCamera.onCover}
+              onShowNearbyStop={(stop) => stopsCamera.show(stop.position)}
+              onListCover={stopsCamera.onCover}
             />
           ) : null}
 

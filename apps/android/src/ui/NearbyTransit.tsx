@@ -2,14 +2,19 @@ import type { NearbyTransit, NearbyTransitRoute } from '@atlas/app-hooks';
 import {
   departureInLabel,
   departureIsLive,
+  entryRun,
+  headingArrow,
   laterDeparturesLabel,
   nearbyStatusLabel,
   norwayClock,
+  SERVICE_FALLBACK_COLOUR,
   serviceEntryLabel,
+  serviceEntryNote,
   stopWalkLabel,
   TRANSIT_MODE_LABEL,
   transitNotices,
   type TransitDeparture,
+  type TransitDepartureStop,
   type TransitLine,
   type TransitNotice,
   type TransitServiceCall,
@@ -19,7 +24,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { BottomSheet, SHEET_RADIUS, type BottomSheetHandle } from './BottomSheet';
+import { BottomSheet, SHEET_RADIUS, type BottomSheetHandle, type SheetSnap } from './BottomSheet';
 import { Glyph, LucideIcon } from './LucideIcon';
 import { useCardColors } from './PlaceCardParts';
 import { Pressable } from './Pressable';
@@ -101,10 +106,9 @@ function ServiceRow({
   const [reading, setReading] = useState(false);
   const { nowMs, stale } = nearby;
   const notices = transitNotices(entry.departures);
-  const platform = entry.next?.quay.publicCode;
-  const sub = [platform && `Platform ${platform}`, laterDeparturesLabel(entry, nowMs)]
-    .filter(Boolean)
-    .join(' · ');
+  const arrow = headingArrow(entryRun(entry));
+  const note = serviceEntryNote(entry);
+  const later = laterDeparturesLabel(entry, nowMs);
   return (
     <View>
       <View style={styles.row}>
@@ -116,20 +120,31 @@ function ServiceRow({
         >
           <LineBadge line={entry.line} />
           <View style={styles.rowText}>
-            <Text style={styles.destination} numberOfLines={1}>
-              {entry.destination}
-            </Text>
-            {sub ? (
-              <Text style={[styles.sub, { color: colors.onSurfaceVariant }]} numberOfLines={1}>
-                {sub}
+            <View style={styles.towards}>
+              {arrow ? (
+                <View style={{ transform: [{ rotate: `${arrow.degrees}deg` }] }}>
+                  <Glyph name="arrow-up" size={17} color={colors.onSurfaceVariant} />
+                </View>
+              ) : null}
+              <Text style={[styles.destination, styles.rowText]} numberOfLines={1}>
+                {entry.destination}
               </Text>
+            </View>
+            {/* Wraps rather than cut a stop's name short: the via tells two rows apart. */}
+            {note ? (
+              <Text style={[styles.sub, { color: colors.onSurfaceVariant }]}>{note}</Text>
             ) : null}
           </View>
-          {entry.next ? (
-            timeOf(entry.next, nearby)
-          ) : (
-            <Text style={[styles.timeText, styles.cancelled]}>Cancelled</Text>
-          )}
+          <View style={styles.times}>
+            {entry.next ? (
+              timeOf(entry.next, nearby)
+            ) : (
+              <Text style={[styles.timeText, styles.cancelled]}>Cancelled</Text>
+            )}
+            {later ? (
+              <Text style={[styles.later, { color: colors.onSurfaceVariant }]}>{later}</Text>
+            ) : null}
+          </View>
         </Pressable>
         {notices.length > 0 ? (
           <Pressable
@@ -155,24 +170,55 @@ function StopSection({
   group,
   nearby,
   idPrefix,
+  onShow,
+  onTop,
 }: {
   group: TransitStopGroup;
   nearby: NearbyTransit;
   /** Tells the card's rows from the full list's, which can both be mounted. */
   idPrefix: string;
+  /** Show the stop on the map; only the full list has it drawn there. */
+  onShow?: () => void;
+  /** Where the section starts in the list. */
+  onTop?: (y: number) => void;
 }) {
   const colors = useCardColors();
-  const walk = stopWalkLabel(group.stop);
+  const { stop } = group;
+  const walk = stopWalkLabel(stop);
+  const heading = (
+    <>
+      <Text style={styles.stopName} numberOfLines={1} accessibilityRole="header">
+        {stop.name}
+      </Text>
+      {walk ? <Text style={[styles.small, { color: colors.onSurfaceVariant }]}>{walk}</Text> : null}
+    </>
+  );
   return (
-    <View>
-      <View style={styles.stopHead}>
-        <Text style={styles.stopName} numberOfLines={1} accessibilityRole="header">
-          {group.stop.name}
-        </Text>
-        {walk ? (
-          <Text style={[styles.small, { color: colors.onSurfaceVariant }]}>{walk}</Text>
-        ) : null}
-      </View>
+    <View
+      onLayout={onTop && (({ nativeEvent }) => onTop(nativeEvent.layout.y))}
+      onTouchStart={onShow && (() => nearby.highlightStop(stop.id))}
+    >
+      {onShow ? (
+        <Pressable
+          style={[styles.stopHead, styles.stopButton]}
+          accessibilityLabel={[stop.name, walk].filter(Boolean).join(', ')}
+          accessibilityHint="Shows the stop on the map"
+          onPress={() => {
+            // A screen reader's press comes without a touch.
+            nearby.highlightStop(stop.id);
+            onShow();
+          }}
+          testID={`transit-stop-${stop.name}`}
+        >
+          {/* The stop's marker on the map, ringed when that one is. */}
+          <View style={[styles.stopRing, nearby.highlighted === stop.id && styles.stopRingOn]}>
+            <View style={styles.stopDot} />
+          </View>
+          {heading}
+        </Pressable>
+      ) : (
+        <View style={styles.stopHead}>{heading}</View>
+      )}
       <View style={[styles.rows, { backgroundColor: colors.container }]}>
         {group.entries.map((entry) => (
           <ServiceRow
@@ -530,6 +576,8 @@ export function TransitSheets({
   dockWidth,
   onShowStop,
   onRouteCover,
+  onShowNearbyStop,
+  onListCover,
 }: {
   nearby: NearbyTransit;
   placeName: string;
@@ -538,8 +586,23 @@ export function TransitSheets({
   onShowStop: (call: TransitServiceCall) => void;
   /** How much of the bottom the route's sheet covers, for framing the map. */
   onRouteCover: (height: number) => void;
+  onShowNearbyStop: (stop: TransitDepartureStop) => void;
+  /** The same for the list's sheet. */
+  onListCover: (height: number) => void;
 }) {
-  const { route, back } = nearby;
+  const { route, back, revealed } = nearby;
+  const list = useRef<BottomSheetHandle>(null);
+  const listSnap = useRef<SheetSnap>('half');
+  const listScroll = useRef<ScrollView>(null);
+  const stopTops = useRef(new Map<string, number>());
+  // Picked on the map: bring its departures to the top of the list.
+  useEffect(() => {
+    if (!revealed) return;
+    // A sheet down at its header has nowhere to scroll them to.
+    if (listSnap.current === 'peek') list.current?.snapTo('half');
+    const top = stopTops.current.get(revealed.stopId);
+    if (top !== undefined) listScroll.current?.scrollTo({ y: top, animated: true });
+  }, [revealed]);
   const scroll = useRef<ScrollView>(null);
   const sheet = useRef<BottomSheetHandle>(null);
   const docked =
@@ -556,10 +619,13 @@ export function TransitSheets({
   return (
     <>
       <BottomSheet
+        ref={list}
         visible={nearby.allOpen}
         hidden={nearby.view === 'route'}
         mode="map"
-        initialSnap="full"
+        initialSnap="half"
+        onSnapChange={(snap) => (listSnap.current = snap)}
+        onCoverChange={onListCover}
         onClose={back}
         onBack={goBack}
         bottomInset={bottomInset}
@@ -573,7 +639,7 @@ export function TransitSheets({
           onBack={back}
           testID="transit-all-back"
         />
-        <ScrollView style={styles.scroll} testID="transit-all-scroll">
+        <ScrollView ref={listScroll} style={styles.scroll} testID="transit-all-scroll">
           <View style={styles.section}>
             {served.length > 0 ? (
               served.map((group) => (
@@ -582,6 +648,12 @@ export function TransitSheets({
                   group={group}
                   nearby={nearby}
                   idPrefix="transit-service"
+                  onTop={(y) => stopTops.current.set(group.stop.id, y)}
+                  onShow={() => {
+                    // A full sheet hides the map the stop is about to be shown on.
+                    if (listSnap.current === 'full') list.current?.snapTo('half');
+                    onShowNearbyStop(group.stop);
+                  }}
                 />
               ))
             ) : (
@@ -659,7 +731,16 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 4,
   },
-  stopName: { flexShrink: 1, color: theme.text, fontSize: 15, fontWeight: '600' },
+  stopButton: { alignItems: 'center', minHeight: 48, marginBottom: 0 },
+  stopRing: { padding: 4, borderRadius: 9 },
+  stopRingOn: { backgroundColor: 'rgba(112, 72, 201, 0.3)' },
+  stopDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: SERVICE_FALLBACK_COLOUR,
+  },
+  stopName: { flex: 1, color: theme.text, fontSize: 15, fontWeight: '600' },
   small: { fontSize: 13 },
   rows: { borderRadius: 16, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'stretch' },
@@ -685,6 +766,9 @@ const styles = StyleSheet.create({
   destination: { color: theme.text, fontSize: 15 },
   selected: { fontWeight: '700' },
   sub: { fontSize: 13 },
+  towards: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  times: { alignItems: 'flex-end' },
+  later: { fontSize: 13, fontVariant: ['tabular-nums'] },
   time: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   liveDot: { width: 6, height: 6, borderRadius: 3 },
   timeText: { color: theme.text, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },

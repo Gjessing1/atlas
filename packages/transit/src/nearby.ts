@@ -88,6 +88,10 @@ export interface TransitServiceEntry {
   next: TransitDeparture | null;
 }
 
+/** A row's direction and via are those of the run its big time is about. */
+export const entryRun = (entry: TransitServiceEntry): TransitDeparture | undefined =>
+  entry.next ?? entry.departures[0];
+
 export interface TransitStopGroup {
   stop: TransitDepartureStop;
   entries: TransitServiceEntry[];
@@ -205,11 +209,45 @@ export function departureInLabel(expectedMs: number, nowMs: number): string {
   return minutes < 60 ? `${minutes} min` : norwayClock(expectedMs);
 }
 
-/** The ones after the next, as "then 12, 22 min"; null when there are none. */
+const HEADINGS = [
+  'north',
+  'north-east',
+  'east',
+  'south-east',
+  'south',
+  'south-west',
+  'west',
+  'north-west',
+] as const;
+
+/**
+ * The arrow in front of a destination: one of eight ways, in degrees from north. It
+ * is about the ground, so it stays put however the map is turned.
+ */
+export function headingArrow(
+  departure: Pick<TransitDeparture, 'heading'> | undefined,
+): { degrees: number; label: (typeof HEADINGS)[number] } | null {
+  if (departure?.heading === undefined) return null;
+  const eighth = Math.round(departure.heading / 45) % 8;
+  return { degrees: eighth * 45, label: HEADINGS[eighth]! };
+}
+
+/** The line under a destination: "Via Skøyen, Lysaker · Platform B". */
+export function serviceEntryNote(entry: TransitServiceEntry): string | null {
+  const run = entryRun(entry);
+  const parts = [
+    run?.via?.length ? `Via ${run.via.join(', ')}` : null,
+    // Held together, so that a narrow row breaks before it and not inside it.
+    run?.quay.publicCode ? `Platform\u00a0${run.quay.publicCode}` : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/** The ones after the next, as "12, 22 min"; null when there are none. */
 export function laterDeparturesLabel(
   entry: TransitServiceEntry,
   nowMs: number,
-  limit = 3,
+  limit = 2,
 ): string | null {
   const later = entry.departures
     .filter((departure) => !departure.cancelled && departure !== entry.next)
@@ -217,12 +255,11 @@ export function laterDeparturesLabel(
     .map((departure) => departureInLabel(departure.expectedDepartureMs, nowMs));
   if (later.length === 0) return null;
   // One unit for a run of minutes: "12, 22 min", not "12 min, 22 min".
-  const text = later
+  return later
     .map((label, index) =>
       label.endsWith(' min') && later[index + 1]?.endsWith(' min') ? label.slice(0, -4) : label,
     )
     .join(', ');
-  return `then ${text}`;
 }
 
 /** Whether the time is a live prediction. A board that stopped updating has none. */
@@ -272,11 +309,15 @@ export function serviceEntryLabel(
   const { next } = entry;
   const spoken = next ? departureInLabel(next.expectedDepartureMs, nowMs) : 'cancelled';
   const notices = transitNotices(entry.departures);
+  const run = entryRun(entry);
+  const later = laterDeparturesLabel(entry, nowMs);
   return [
     `Line ${entry.line.publicCode} towards ${entry.destination}`,
+    run?.via?.length ? `via ${run.via.join(' and ')}` : null,
+    run && headingArrow(run) ? `heading ${headingArrow(run)!.label}` : null,
     next?.quay.publicCode ? `platform ${next.quay.publicCode}` : null,
     next ? `${spoken}, ${departureIsLive(next, stale) ? 'live' : 'scheduled'}` : spoken,
-    laterDeparturesLabel(entry, nowMs),
+    later && `then ${later}`,
     notices.length > 0 ? 'has a service notice' : null,
   ]
     .filter(Boolean)
@@ -398,11 +439,7 @@ const ONWARD_M = 3000;
  * stops: a train to the far side of the country framed whole would hide where to
  * board it. `whole` is the run to its end.
  */
-export function serviceRouteFrame(
-  place: LatLng,
-  view: ServiceRouteView,
-  whole = false,
-): { west: number; south: number; east: number; north: number } {
+export function serviceRouteFrame(place: LatLng, view: ServiceRouteView, whole = false): MapBox {
   const board = view.route?.calls[0]?.at ?? view.boarding;
   const points: LatLng[] = [place, ...(view.walk?.points ?? [])];
   if (board) points.push(board);
@@ -412,6 +449,48 @@ export function serviceRouteFrame(
     }
   });
   if (whole && view.route) points.push(...serviceRouteLines(view.route).flat());
+  return boxAround(points);
+}
+
+/** What the camera holds while the list is open: the place and every stop in it. */
+export function nearbyStopsFrame(place: LatLng, groups: readonly TransitStopGroup[]): MapBox {
+  return boxAround([place, ...groups.map(({ stop }) => stop.position)]);
+}
+
+/**
+ * The listed stops as markers, told apart by `id`. The highlighted one comes last, so
+ * it is drawn over a neighbour it overlaps.
+ */
+export function nearbyStopFeatures(
+  groups: readonly TransitStopGroup[],
+  highlighted: string | null,
+): { type: 'FeatureCollection'; features: RouteFeature[] } {
+  const features = groups.map(({ stop }): RouteFeature => ({
+    type: 'Feature',
+    properties: {
+      kind: 'nearby-stop',
+      id: stop.id,
+      name: stop.name,
+      selected: stop.id === highlighted,
+    },
+    geometry: { type: 'Point', coordinates: at(stop.position) },
+  }));
+  return {
+    type: 'FeatureCollection',
+    features: features.sort(
+      (a, b) => Number(a.properties.selected) - Number(b.properties.selected),
+    ),
+  };
+}
+
+export interface MapBox {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+}
+
+function boxAround(points: readonly LatLng[]): MapBox {
   // Folded, not spread: a long run has more points than a call has arguments.
   return points.reduce(
     (box, { lat, lng }) => ({

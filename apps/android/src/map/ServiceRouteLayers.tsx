@@ -1,10 +1,5 @@
 import type { NearbyTransitRoute } from '@atlas/app-hooks';
-import type { LatLng } from '@atlas/core';
-import { GeoJSONSource, Layer, type CameraRef } from '@maplibre/maplibre-react-native';
-import { useCallback, useEffect, useRef, type RefObject } from 'react';
-import { useWindowDimensions } from 'react-native';
-
-import type { SideInsets } from '../ui/insets';
+import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
 
 /**
  * The chosen service on the map: the walk to its platform, its route with arrows
@@ -141,79 +136,4 @@ export function ServiceRouteLayers({
       />
     </GeoJSONSource>
   );
-}
-
-const EDGE = 40;
-
-/**
- * Frames the chosen service in the map its sheet leaves open, once per run, and
- * puts the map back where the place card had it afterwards. In between the map is
- * the user's: neither a refresh nor a drag of the sheet moves it.
- */
-export function useServiceRouteCamera(
-  cameraRef: RefObject<CameraRef | null>,
-  viewRef: RefObject<{ center: LatLng; zoom: number } | null>,
-  route: NearbyTransitRoute | null,
-  insets: { top: number; bottom: number; side: SideInsets; dockWidth?: number },
-): { showStop: (at: LatLng) => void; onCover: (height: number) => void } {
-  const { height } = useWindowDimensions();
-  const cover = useRef(0);
-  const padding = () => ({
-    top: insets.top + EDGE,
-    right: insets.side.right + EDGE,
-    // A sheet pulled right up leaves no map: frame for its half height instead.
-    bottom:
-      EDGE +
-      (insets.dockWidth === undefined
-        ? Math.max(insets.bottom, Math.min(cover.current, height * 0.6))
-        : insets.bottom),
-    left: EDGE + (insets.dockWidth ?? insets.side.left),
-  });
-  const paddingRef = useRef(padding);
-  paddingRef.current = padding;
-
-  const active = route !== null;
-  useEffect(() => {
-    if (!active) return;
-    const before = viewRef.current;
-    const camera = cameraRef.current;
-    return () => {
-      if (!before) return;
-      camera?.easeTo({
-        center: [before.center.lng, before.center.lat],
-        zoom: before.zoom,
-        duration: 500,
-      });
-    };
-  }, [active, cameraRef, viewRef]);
-
-  const frameKey = route?.frameKey ?? null;
-  const frame = useRef(route?.frame);
-  frame.current = route?.frame;
-  useEffect(() => {
-    const box = frame.current;
-    if (!frameKey || !box) return;
-    cameraRef.current?.fitBounds([box.west, box.south, box.east, box.north], {
-      padding: paddingRef.current(),
-      duration: 700,
-    });
-  }, [frameKey, cameraRef]);
-
-  const showStop = useCallback(
-    (at: LatLng) => {
-      // A box round the stop rather than its centre, so the padding applies.
-      const lat = 0.0035;
-      const lng = lat / Math.cos((at.lat * Math.PI) / 180);
-      cameraRef.current?.fitBounds([at.lng - lng, at.lat - lat, at.lng + lng, at.lat + lat], {
-        padding: paddingRef.current(),
-        duration: 500,
-      });
-    },
-    [cameraRef],
-  );
-  const onCover = useCallback((next: number) => {
-    // Closing reports 0; the next route's first frame should not use that.
-    if (next > 0) cover.current = next;
-  }, []);
-  return { showStop, onCover };
 }

@@ -128,7 +128,7 @@ const NEARBY_FIELDS = `id name latitude longitude
   date stopPositionInPattern aimedDepartureTime expectedDepartureTime realtime predictionInaccurate cancellation forBoarding
   destinationDisplay{frontText}
   quay{id publicCode name latitude longitude}
-  serviceJourney{id publicCode transportMode directionType line{id publicCode name presentation{colour textColour}}}
+  serviceJourney{id publicCode transportMode directionType journeyPattern{id} line{id publicCode name presentation{colour textColour}}}
   ${SITUATION_FIELDS}
  }`;
 
@@ -744,6 +744,7 @@ function toDepartures(wire: unknown): TransitDeparture[] {
     const destination = (call.destinationDisplay as { frontText?: unknown } | null)?.frontText;
     const quay = toQuayWithPosition(call.quay);
     const serviceId = typeof service.id === 'string' ? service.id : undefined;
+    const pattern = service.journeyPattern as { id?: unknown } | null | undefined;
     return [
       {
         id: `${serviceId ?? line.publicCode}:${quay.id ?? ''}:${aimedDepartureMs}`,
@@ -769,13 +770,14 @@ function toDepartures(wire: unknown): TransitDeparture[] {
         ...(typeof service.directionType === 'string' && service.directionType !== 'unknown'
           ? { direction: service.directionType }
           : {}),
+        ...(typeof pattern?.id === 'string' ? { journeyPatternId: pattern.id } : {}),
       },
     ];
   });
   return departures.sort((a, b) => a.expectedDepartureMs - b.expectedDepartureMs);
 }
 
-function toPosition(wire: unknown): LatLng | undefined {
+export function toPosition(wire: unknown): LatLng | undefined {
   const at = wire as { latitude?: unknown; longitude?: unknown } | null | undefined;
   return typeof at?.latitude === 'number' && typeof at.longitude === 'number'
     ? { lat: at.latitude, lng: at.longitude }
@@ -835,8 +837,16 @@ export function parseEnturNearbyResponse(
 /** A hop this long with no point between its ends was never surveyed. */
 const UNSURVEYED_HOP_M = 1500;
 
+type WireLink = Record<string, unknown> | undefined;
+const linkLength = (link: WireLink) =>
+  toNumber((link?.pointsOnLink as { length?: unknown } | null | undefined)?.length);
+
+/** Whether a run has a published route at all: at least one hop that bends. */
+export const isSurveyed = (links: readonly WireLink[]) =>
+  links.some((link) => linkLength(link) > 2);
+
 /**
- * One run from the boarding stop onward.
+ * A hop's encoded line, or null where nobody has published one.
  *
  * Entur fills a hop it has no shape for with the straight line between its two
  * stops, and nothing on the wire marks it. Measured over 21 operators on
@@ -845,6 +855,21 @@ const UNSURVEYED_HOP_M = 1500;
  * a run with no bent hop at all has no known route, and in any other a bare
  * two-point hop is believed only while it is short.
  */
+export function publishedShape(
+  link: WireLink,
+  surveyed: boolean,
+  from: LatLng | undefined,
+  to: LatLng | undefined,
+): string | null {
+  const points = (link?.pointsOnLink as { points?: unknown } | null | undefined)?.points;
+  if (!surveyed || typeof points !== 'string' || !points) return null;
+  if (linkLength(link) <= 2 && (!from || !to || haversineM(from, to) > UNSURVEYED_HOP_M)) {
+    return null;
+  }
+  return points;
+}
+
+/** One run from the boarding stop onward. */
 export function parseEnturServiceResponse(
   body: unknown,
   query: TransitServiceQuery,
@@ -900,9 +925,7 @@ export function parseEnturServiceResponse(
   const links = Array.isArray(pattern?.stopToStopGeometries)
     ? (pattern.stopToStopGeometries as Record<string, unknown>[])
     : [];
-  const lengthOf = (link: Record<string, unknown> | undefined) =>
-    toNumber((link?.pointsOnLink as { length?: unknown } | null | undefined)?.length);
-  const surveyed = links.some((link) => lengthOf(link) > 2);
+  const surveyed = isSurveyed(links);
   const aligned = links.length === wireCalls.length - 1;
   const shapes = wireCalls.slice(start, -1).map((call, offset): string | null => {
     const next = wireCalls[start + offset + 1];
@@ -914,14 +937,7 @@ export function parseEnturServiceResponse(
             (candidate.fromQuay as { id?: unknown } | null)?.id === quayIdOf(call) &&
             (candidate.toQuay as { id?: unknown } | null)?.id === quayIdOf(next),
         );
-    const points = (link?.pointsOnLink as { points?: unknown } | null | undefined)?.points;
-    if (!surveyed || typeof points !== 'string' || !points) return null;
-    if (lengthOf(link) <= 2) {
-      const from = toPosition(call.quay);
-      const to = toPosition(next?.quay);
-      if (!from || !to || haversineM(from, to) > UNSURVEYED_HOP_M) return null;
-    }
-    return points;
+    return publishedShape(link, surveyed, toPosition(call.quay), toPosition(next?.quay));
   });
 
   const destination = (wireCalls[start]?.destinationDisplay as { frontText?: unknown } | null)

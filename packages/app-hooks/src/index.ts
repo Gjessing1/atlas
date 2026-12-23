@@ -139,6 +139,7 @@ export {
   type NearbyTransit,
   type NearbyTransitRoute,
   type NearbyTransitSeams,
+  type NearbyTransitStops,
   type NearbyTransitView,
 } from './useNearbyTransit.js';
 export {

@@ -162,7 +162,12 @@ function searchResults(query, transit = false) {
 /** Two directions of one line from one platform pair, around the saved place. */
 function nearbyTransit(more) {
   const stop = (id, name, distanceM, lines) => ({
-    stop: { id: `NSR:StopPlace:${id}`, name, position: SAVED, distanceM },
+    stop: {
+      id: `NSR:StopPlace:${id}`,
+      name,
+      position: { lat: SAVED.lat + distanceM / 111_320, lng: SAVED.lng },
+      distanceM,
+    },
     departures: lines.flatMap((code) =>
       [4, 6, 14, 26].map((minutes, index) => {
         const direction = index % 2 === 0 ? 'inbound' : 'outbound';
@@ -179,6 +184,9 @@ function nearbyTransit(more) {
           line: { id: `E2E:Line:${code}`, publicCode: code, colour: '#e60000', textColour: '#fff' },
           quay: { id: `NSR:Quay:${direction}`, publicCode: direction === 'inbound' ? 'A' : 'B' },
           situations: [],
+          ...(direction === 'inbound'
+            ? { heading: 80, via: ['Middle E2E', 'Harbour E2E'] }
+            : { heading: 260, via: ['Forest E2E'] }),
           serviceJourneyId: `E2E:ServiceJourney:${code}-${minutes}`,
           serviceDate: '2026-12-23',
           stopPosition: 1,

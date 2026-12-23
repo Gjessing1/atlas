@@ -272,7 +272,12 @@ export {
   departureInLabel,
   departureIsLive,
   laterDeparturesLabel,
+  entryRun,
+  headingArrow,
   nearbyStatusLabel,
+  nearbyStopFeatures,
+  nearbyStopsFrame,
+  serviceEntryNote,
   pickServiceEntries,
   serviceEntryLabel,
   serviceRouteFeatures,
@@ -282,6 +287,7 @@ export {
   stopWalkLabel,
   transitNotices,
   walkMinutes,
+  type MapBox,
   type ServiceRouteView,
   type TransitNearbyQuery,
   type TransitNearbyResult,
@@ -294,3 +300,12 @@ export {
   type TransitStopGroup,
   type TransitWalk,
 } from './nearby.js';
+export {
+  buildEnturHubsRequest,
+  buildEnturPatternsRequest,
+  nearbyPatterns,
+  parseEnturHubsResponse,
+  parseEnturPatternsResponse,
+  withRouteHints,
+  type TransitPattern,
+} from './hints.js';

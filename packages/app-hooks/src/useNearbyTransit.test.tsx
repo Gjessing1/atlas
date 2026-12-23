@@ -182,4 +182,53 @@ describe('useNearbyTransit', () => {
       expect.anything(),
     );
   });
+
+  it('has the stops on the map while the list is open, framed once per list', async () => {
+    const platform = seams();
+    const { result } = render(platform);
+    act(() => result.current.setOpen(true));
+    await wait(0);
+    expect(result.current.stops).toBeNull();
+    act(() => result.current.showAll());
+    const { frameKey, frame } = result.current.stops!;
+    expect(result.current.stops!.features!.features).toHaveLength(1);
+    expect(frame.west).toBeLessThan(frame.east);
+    await wait(30_000);
+    expect(result.current.stops!.frameKey).toBe(frameKey);
+
+    // A route takes the map over; the list keeps its framing for the way back.
+    act(() => result.current.openRoute(result.current.groups![0]!.entries[0]!));
+    await wait(0);
+    expect(result.current.stops).toMatchObject({ features: null, frameKey });
+    act(() => result.current.back());
+    expect(result.current.stops!.features).not.toBeNull();
+
+    // More stops are only worth a new framing once they have arrived.
+    act(() => result.current.loadMore!());
+    expect(result.current.stops!.frameKey).toBe(frameKey);
+    await wait(0);
+    expect(result.current.stops!.frameKey).not.toBe(frameKey);
+    act(() => result.current.back());
+    expect(result.current.stops).toBeNull();
+  });
+
+  it('marks the stop in hand, and reveals one picked on the map every time', async () => {
+    const { result } = render(seams());
+    act(() => result.current.setOpen(true));
+    await wait(0);
+    act(() => result.current.showAll());
+    act(() => result.current.highlightStop('S1'));
+    expect(result.current.highlighted).toBe('S1');
+    expect(result.current.revealed).toBeNull();
+    expect(result.current.stops!.features!.features[0]!.properties.selected).toBe(true);
+    act(() => result.current.revealStop('S1'));
+    const first = result.current.revealed;
+    act(() => result.current.revealStop('S1'));
+    expect(result.current.revealed).not.toEqual(first);
+    await wait(30_000);
+    expect(result.current.highlighted).toBe('S1');
+    act(() => result.current.back());
+    expect(result.current.highlighted).toBeNull();
+    expect(result.current.revealed).toBeNull();
+  });
 });

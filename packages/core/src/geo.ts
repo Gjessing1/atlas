@@ -59,6 +59,12 @@ export function destinationPoint(from: LatLng, bearingDeg: number, distanceM: nu
   return { lat: lat2 / toRad, lng: ((lng2 / toRad + 540) % 360) - 180 };
 }
 
+/** Compass bearing from `a` to `b` in degrees, for the short distances of a map view. */
+export function bearingDeg(a: LatLng, b: LatLng): number {
+  const east = (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180);
+  return ((Math.atan2(east, b.lat - a.lat) * 180) / Math.PI + 360) % 360;
+}
+
 /**
  * A geodesic circle of `radiusM` around `center`, as a closed GeoJSON Polygon
  * feature (`steps` vertices). Shared by the web and native measure tools so a

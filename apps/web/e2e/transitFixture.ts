@@ -44,6 +44,12 @@ function departure(line: string, destination: string, direction: string, inMin: 
     direction,
     line: { id: `RUT:Line:${line}`, publicCode: line, colour: '#0b91ef', textColour: '#ffffff' },
     quay: { id: `NSR:Quay:${direction}`, publicCode: direction === 'inbound' ? 'A' : 'B' },
+    // Line 21 stands for one whose route is not known.
+    ...(line === '21'
+      ? {}
+      : direction === 'inbound'
+        ? { heading: 80, via: ['Nationaltheatret', 'Jernbanetorget'] }
+        : { heading: 235, via: ['Skøyen'] }),
     situations: line === '21' ? [notice] : [],
     serviceJourneyId: `RUT:ServiceJourney:${line}-${direction}-${inMin}`,
     serviceDate: '2026-12-23',
@@ -58,8 +64,15 @@ const both = (line: string, inbound: string, outbound: string, first: number) =>
   departure(line, outbound, 'outbound', first + 21),
 ];
 
-const stop = (id: string, name: string, distanceM: number, departures: unknown[]) => ({
-  stop: { id: `NSR:StopPlace:${id}`, name, position: SOLLI, distanceM },
+/** Where the listed stops are, all well inside one another's reach on a phone's map. */
+export const STOPS = {
+  Solli: SOLLI,
+  'Niels Juels gate': { lat: 59.9172, lng: 10.7118 },
+  Skillebekk: { lat: 59.9128, lng: 10.7085 },
+};
+
+const stop = (id: string, name: keyof typeof STOPS, distanceM: number, departures: unknown[]) => ({
+  stop: { id: `NSR:StopPlace:${id}`, name, position: STOPS[name], distanceM },
   departures,
 });
 

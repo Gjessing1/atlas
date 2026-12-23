@@ -1,5 +1,7 @@
 import { haversineM, type LatLng } from '@atlas/core';
 import {
+  nearbyStopFeatures,
+  nearbyStopsFrame,
   pickServiceEntries,
   SERVICE_FALLBACK_COLOUR,
   serviceRouteFeatures,
@@ -64,7 +66,18 @@ export interface NearbyTransitRoute {
   frameKey: string | null;
 }
 
+/** The listed stops on the map, for as long as the full list is open. */
+export interface NearbyTransitStops {
+  /** Null while a route covers the list and the map shows that instead. */
+  features: ReturnType<typeof nearbyStopFeatures> | null;
+  frame: ReturnType<typeof nearbyStopsFrame>;
+  /** As on the route: the camera moves when this changes and at no other time. */
+  frameKey: string | null;
+}
+
 export interface NearbyTransit {
+  /** Names the place this is about; null when there is none. */
+  placeKey: string | null;
   /** The place card's departures section is unfolded. */
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -87,6 +100,15 @@ export interface NearbyTransit {
   refresh: () => void;
   /** Null when there are no more stops to find. */
   loadMore: (() => void) | null;
+  stops: NearbyTransitStops | null;
+  /** The stop marked on the map and in the list. */
+  highlighted: string | null;
+  /** Mark a stop because its departures were touched, pointed at or focused. */
+  highlightStop: (stopId: string) => void;
+  /** The stop last picked on the map; `count` tells picking it again from a redraw. */
+  revealed: { stopId: string; count: number } | null;
+  /** Mark a stop picked on the map and bring its departures into view. */
+  revealStop: (stopId: string) => void;
   route: NearbyTransitRoute | null;
   selectDeparture: (departure: TransitDeparture) => void;
   selectStop: (index: number | null) => void;
@@ -100,6 +122,8 @@ interface Session {
   /** Where Back from the route goes. */
   from: 'card' | 'all';
   stops: number;
+  highlighted: string | null;
+  revealed: { stopId: string; count: number } | null;
   entry: TransitServiceEntry | null;
   departure: TransitDeparture | null;
   selectedStop: number | null;
@@ -112,6 +136,8 @@ const closed = (key: string | null): Session => ({
   view: 'card',
   from: 'card',
   stops: FIRST_STOPS,
+  highlighted: null,
+  revealed: null,
   entry: null,
   departure: null,
   selectedStop: null,
@@ -156,6 +182,8 @@ export function useNearbyTransit(
   const [data, setData] = useState<{
     key: string;
     result: TransitNearbyResult;
+    /** How many stops were asked for: a longer list is worth a new framing. */
+    stops: number;
     updatedMs: number;
   } | null>(null);
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
@@ -173,7 +201,7 @@ export function useNearbyTransit(
       try {
         const result = await seams.nearby({ ...place, stops }, controller.signal);
         if (controller.signal.aborted) return;
-        setData({ key, result, updatedMs: Date.now() });
+        setData({ key, result, stops, updatedMs: Date.now() });
         setFailure(null);
       } catch (err) {
         if (controller.signal.aborted) return;
@@ -230,6 +258,30 @@ export function useNearbyTransit(
       entries: compact.flatMap(({ entries }) => entries.map((entry) => entry.key)),
     };
   }, [compact, key, open]);
+
+  /* ---- the stops on the map ---- */
+
+  const placeLat = place?.lat;
+  const placeLng = place?.lng;
+  const allOpen =
+    open && (session.view === 'all' || (session.view === 'route' && session.from === 'all'));
+  const served = useMemo(
+    () => (allOpen && groups ? groups.filter(({ entries }) => entries.length > 0) : null),
+    [allOpen, groups],
+  );
+  const { highlighted } = session;
+  const listing = session.view === 'all';
+  const stopFeatures = useMemo(
+    () => (served && listing ? nearbyStopFeatures(served, highlighted) : null),
+    [served, listing, highlighted],
+  );
+  const stopsFrame = useMemo(
+    () =>
+      served && placeLat !== undefined && placeLng !== undefined
+        ? nearbyStopsFrame({ lat: placeLat, lng: placeLng }, served)
+        : null,
+    [served, placeLat, placeLng],
+  );
 
   /* ---- the route ---- */
 
@@ -336,8 +388,6 @@ export function useNearbyTransit(
   const features = useMemo(() => (routeView ? serviceRouteFeatures(routeView) : null), [routeView]);
 
   const { whole } = session;
-  const placeLat = place?.lat;
-  const placeLng = place?.lng;
   const frame = useMemo(
     () =>
       routeView && placeLat !== undefined && placeLng !== undefined
@@ -373,8 +423,24 @@ export function useNearbyTransit(
       update(({ view, from }) =>
         view === 'route'
           ? { view: from, entry: null, departure: null, selectedStop: null }
-          : { view: 'card' },
+          : { view: 'card', highlighted: null, revealed: null },
       ),
+    [update],
+  );
+  // Pointing across a list says this a lot; the same stop again changes nothing.
+  const highlightStop = useCallback(
+    (stopId: string) =>
+      setSession((now) =>
+        now.key !== key || now.highlighted === stopId ? now : { ...now, highlighted: stopId },
+      ),
+    [key],
+  );
+  const revealStop = useCallback(
+    (stopId: string) =>
+      update(({ revealed }) => ({
+        highlighted: stopId,
+        revealed: { stopId, count: (revealed?.count ?? 0) + 1 },
+      })),
     [update],
   );
   const selectDeparture = useCallback(
@@ -397,11 +463,11 @@ export function useNearbyTransit(
   );
 
   return {
+    placeKey: key,
     open,
     setOpen,
     view: open ? session.view : 'card',
-    allOpen:
-      open && (session.view === 'all' || (session.view === 'route' && session.from === 'all')),
+    allOpen,
     showAll,
     openRoute,
     back,
@@ -414,6 +480,18 @@ export function useNearbyTransit(
     nowMs,
     refresh,
     loadMore: more ? loadMore : null,
+    stops:
+      allOpen && stopsFrame
+        ? {
+            features: stopFeatures,
+            frame: stopsFrame,
+            frameKey: served && served.length > 0 && current ? `${key}|${current.stops}` : null,
+          }
+        : null,
+    highlighted,
+    highlightStop,
+    revealed: session.revealed,
+    revealStop,
     route:
       entry && departure && features && frame
         ? {

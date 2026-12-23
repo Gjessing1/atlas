@@ -1515,6 +1515,36 @@ describe('GET /api/transit/nearby', () => {
     expect(captured).toBeUndefined();
   });
 
+  it('sends the departures even when nothing is known about their routes', async () => {
+    let asked = 0;
+    respond = () => {
+      if (asked++ > 0) return new Response('{}', { status: 500 });
+      const place = {
+        id: 'NSR:StopPlace:1',
+        name: 'Solli',
+        latitude: 59.91,
+        longitude: 10.71,
+        estimatedCalls: [
+          {
+            aimedDepartureTime: '2026-12-23T12:00:00+01:00',
+            stopPositionInPattern: 0,
+            destinationDisplay: { frontText: 'Fornebu' },
+            serviceJourney: { id: 'J1', transportMode: 'bus', journeyPattern: { id: 'P1' } },
+          },
+        ],
+      };
+      return new Response(
+        JSON.stringify({ data: { nearest: { edges: [{ node: { distance: 9, place } }] } } }),
+      );
+    };
+    const res = await app.inject('/api/transit/nearby?lat=59.9149&lon=10.7153');
+    expect(asked).toBe(2);
+    expect(res.statusCode).toBe(200);
+    const [row] = res.json<{ stops: { departures: object[] }[] }>().stops[0]!.departures;
+    expect(row).toMatchObject({ destination: 'Fornebu' });
+    expect(row).not.toHaveProperty('heading');
+  });
+
   it('reports an Entur failure as one', async () => {
     respond = () => new Response('{}', { status: 500 });
     const res = await app.inject('/api/transit/nearby?lat=59.9149&lon=10.7153');

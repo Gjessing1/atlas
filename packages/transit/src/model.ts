@@ -418,6 +418,12 @@ export interface TransitDeparture {
   stopPosition?: number;
   /** Entur's `directionType`, when it says one: `inbound`, `outbound`, `clockwise`… */
   direction?: string;
+  /** The stopping pattern this run follows, shared by every run that makes the same stops. */
+  journeyPatternId?: string;
+  /** Degrees from north in which it leaves this stop; absent when the route is not known. */
+  heading?: number;
+  /** One or two places it passes on the way, in order; absent when there are none to name. */
+  via?: string[];
 }
 
 /** The stop whose board was selected, either exactly by NSR id or nearest to a coordinate. */

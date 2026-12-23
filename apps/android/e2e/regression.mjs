@@ -1272,6 +1272,32 @@ async function planTransitJourney(placeId) {
   await waitForId('transit-guidance', false);
 }
 
+/**
+ * Tap a stop's marker and see the list scroll to its departures. Pressing a stop's name
+ * centres it in the map above the sheet, which is how the marker can be found: the map's
+ * own drawing is not in the window dump.
+ */
+async function pickStopOnMap(name, firstName) {
+  await tap(`transit-stop-${name}`);
+  await delay(1_000); // the camera's half second
+  await waitForIdAfterScroll(`transit-stop-${firstName}`, 'transit-all-scroll', 'down');
+  const sheet = visibleNode(await waitForSettled('transit-all-sheet'), 'transit-all-sheet').bounds;
+  const statusBar = Math.round((sheet.right - sheet.left) * 0.06);
+  keepScreenshot('transit-stop-marker.png');
+  shell(
+    'input',
+    'tap',
+    String(Math.round((sheet.left + sheet.right) / 2)),
+    String(Math.round((statusBar + sheet.top) / 2)),
+  );
+  await waitFor(
+    `the list to scroll to ${name}`,
+    hierarchy,
+    (xml) =>
+      !visibleNode(xml, `transit-stop-${firstName}`) && visibleNode(xml, `transit-stop-${name}`),
+  );
+}
+
 /** Place card → a service's route → the full list → back to the same card. */
 async function followNearbyDeparture(placeId) {
   await openCollectionsAtRoot();
@@ -1290,6 +1316,9 @@ async function followNearbyDeparture(placeId) {
   await tapAfterScroll('nearby-view-all', 'destination-body');
   await waitForId('transit-service-21-Fjellet');
   await waitForSettled('transit-all-sheet');
+  // Half the screen, so that the map above it shows where the stops are.
+  await tap('transit-stop-Nearest E2E');
+  await waitForSettled('transit-all-sheet');
   keepScreenshot('transit-all.png');
   await tapAfterScroll('transit-more-stops', 'transit-all-scroll');
   await tapAfterScroll('transit-service-45-Sentrum', 'transit-all-scroll');
@@ -1297,6 +1326,7 @@ async function followNearbyDeparture(placeId) {
   await tap('transit-route-back');
   // Still scrolled to the stop that was loaded last.
   await waitForId('transit-service-45-Sentrum');
+  await pickStopOnMap('Farther E2E', 'Nearest E2E');
   pressBack();
   await waitForId('transit-all-sheet', false);
   await waitForId('nearby-departures');

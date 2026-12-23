@@ -538,6 +538,25 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     routes: [{ file: 'backend/src/transit-api.ts', contains: "'/api/transit/service'" }],
   },
   {
+    id: 'card-transit-direction',
+    surface: 'card',
+    capability: 'See which way a departure heads and what it passes, by arrow and "Via …"',
+    hook: 'useNearbyTransit',
+    web: { file: 'apps/web/src/transit/NearbyTransit.tsx', contains: 'headingArrow' },
+    android: { file: 'apps/android/src/ui/NearbyTransit.tsx', contains: 'headingArrow' },
+    routes: [{ file: 'backend/src/transit-hints.ts', contains: 'withRouteHints' }],
+    note: 'The arrow is about the ground, north up, and does not turn with the map. Both are left out where the route is unknown.',
+  },
+  {
+    id: 'card-transit-stops-on-map',
+    surface: 'card',
+    capability:
+      'The listed stops on the map: tap one for its departures, touch its departures to mark it',
+    hook: 'useNearbyTransit',
+    web: { file: 'apps/web/src/map/useNearbyStopLayers.ts', contains: 'revealStop' },
+    android: { file: 'apps/android/src/map/NearbyStopLayers.tsx', contains: 'onPickStop' },
+  },
+  {
     id: 'card-share-chooser',
     surface: 'card',
     capability: 'Share the spot, choosing what the recipient gets',

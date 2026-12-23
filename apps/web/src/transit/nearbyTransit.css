@@ -8,13 +8,48 @@
 }
 
 .transit-stop h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.transit-stop h3,
+.transit-stop h3 button {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin: 0 0 4px;
-  font-size: 14px;
-  font-weight: 600;
+}
+
+.transit-stop h3 button {
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The dot is the stop's marker on the map, and grows with it. */
+.transit-stop h3 button > span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 10px 0 4px;
+  border-radius: 50%;
+  background: #7048c9;
+  vertical-align: 1px;
+}
+
+.transit-stop[data-highlighted] h3 button > span::before {
+  box-shadow: 0 0 0 4px rgb(112 72 201 / 30%);
 }
 
 .transit-stop h3 small,
@@ -72,6 +107,7 @@
 }
 
 .transit-row-main:focus-visible,
+.transit-stop h3 button:focus-visible,
 .transit-notice-button:focus-visible,
 .transit-call:focus-visible {
   outline: 2px solid var(--accent);
@@ -103,20 +139,43 @@
   min-width: 0;
 }
 
-.transit-row-destination,
-.transit-row-sub {
+.transit-row-destination {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.transit-row-destination > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.transit-row-destination {
-  font-size: 14px;
+.transit-heading {
+  flex: none;
+  display: grid;
+  color: var(--text-muted);
 }
 
+/* Wraps rather than cut a stop's name short: the via is what tells two rows apart. */
 .transit-row-sub {
   color: var(--text-muted);
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.transit-row-times {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.transit-row-times small {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .transit-time {
@@ -415,6 +474,7 @@
   }
 
   .transit-sheet-body {
-    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    /* A sheet at half height runs on below the screen; its last row must not. */
+    padding-bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--sheet-below, 0px));
   }
 }
