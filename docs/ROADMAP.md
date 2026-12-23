@@ -51,6 +51,35 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
+## B20. Nearby public transport, by stop and direction
+
+*Why together:* one new data shape (stops → line and direction → departures) feeds the place card,
+the full sheet and the route view.
+*Ships as:* backend + OTA.
+
+The aim is to show where to board, which way a service goes, when the next one leaves and where it
+ends up, without filling the place card with a timetable. Android and web both.
+
+- [ ] **Nearby stops.** Several relevant stops around the *selected place*, never the phone's
+      position. Platforms are grouped under their stop, with name, distance and estimated walking
+      time, and more stops can be loaded.
+- [ ] **Departures grouped by stop, line and direction.** Opposite directions stay separate, and a
+      line number alone never decides a group. Each entry has the line badge in the operator's
+      colours, headsign, platform, next departure as relative time (“Now”, “4 min”) and the following
+      ones as small text. No operator names or live labels on every row; a subtle mark tells live
+      from scheduled; a disruption is a small icon that opens the full message.
+- [ ] **Compact place card.** At most five entries, the relevant nearby ones first, no scrolling
+      inside the card, and “View all departures” opens a dedicated sheet.
+- [ ] **Route view.** Tapping an entry opens a route sheet and draws on the map: the exact boarding
+      platform, the walk there from the place, the service's real geometry onwards with its direction
+      of travel, and selectable stops. The sheet has later departures, the stop sequence and
+      disruptions. The camera allows for the sheet, and Back returns to the place card as it was.
+- [ ] **Data rules.** Entur stop, quay, service-journey and journey-pattern ids; never straight lines
+      between stops as if they were the route; missing live times, platforms or geometry degrade
+      quietly; refresh while open without moving the scroll or the navigation.
+
+---
+
 ## B18. Faster, clearer test failures
 
 *Why together:* one safety net, wanted before B19 moves code around.
