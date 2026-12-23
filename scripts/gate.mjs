@@ -102,12 +102,16 @@ if (has('--dry')) {
   process.exit(0);
 }
 
+// Tests here run on Norway's clock, where the app's users are; the image build in CI runs the same
+// suite on UTC. Between them a test, or code, that only works in one time zone cannot ship.
+const env = { ...process.env, TZ: 'Europe/Oslo' };
+
 const timings = [];
 for (const [name, [cmd, args]] of stages) {
   const started = Date.now();
   console.log(`\n=== ${name} ===`);
   try {
-    execFileSync(cmd, args, { cwd: root, stdio: 'inherit' });
+    execFileSync(cmd, args, { cwd: root, stdio: 'inherit', env });
   } catch {
     const failed = ((Date.now() - started) / 1000).toFixed(0);
     console.error(`\ngate: FAILED at ${name} after ${failed}s`);

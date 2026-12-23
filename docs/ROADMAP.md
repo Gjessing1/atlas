@@ -42,9 +42,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
   the other window closed (`persistence.spec.ts` "a BFCache page hands storage over", 2026-12-22,
   one failure in about 40 runs of v0.301.1, none in 8 of v0.301.0). Not reproduced; save the page
   snapshot when it recurs.
-- Eight tests pass only when the machine's clock is on UTC (`vehicles`, `standwatch`, conditions `index`,
-  `useStandBoard`; 2026-12-23): they fail under Europe/Oslo. Check whether only the tests assume UTC, or
-  the code also shows the wrong hour to a phone or browser outside Norway's time zone.
 - Let the publish scripts accept a recent full device pass instead of repeating it (about 12 min).
   Only when every scenario passed in one run, on the same APK (SHA-256) and the same source; a
   partial (`--only`) or failed run never counts, and anything else runs the regression as today.
