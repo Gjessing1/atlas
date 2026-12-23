@@ -129,6 +129,22 @@ both the candidate and deployed v0.278.0 recorded only 38 samples in nine second
 advanced through four time steps and minimum coverage stayed above 0.88. Compare the logged
 `samples`, `frames` and `min` with the deployed build before investigating playback.
 
+`imports.spec.ts` "a large recording imports without freezing the page" can miss its 10 s wait for
+the profile when the host is loaded. On 2026-12-23 it failed twice at a load above 20 and passed at 7;
+timed side by side, the old and new builds both opened it in 2-5 s.
+
+**Before blaming a change for a failure, run the same test against both builds, alternating, on the same
+host.** Two runs of each at different loads pointed at the wrong culprit that day.
+
+`--output` must be a folder _inside_ the mounted one (`--output=/out/results`). Playwright deletes it
+at startup and cannot remove a mount point: `EACCES: permission denied, rmdir '/out'`, no test run.
+
+To compare two builds pixel by pixel, open both in one spec, send the new one's `/api`, `/assets` and
+`/tiles` to `:3100` with `page.route`, and make the map canvas transparent with `opacity: 0`.
+`visibility: hidden` also takes its clicks away, so no card opens and two empty maps compare as equal:
+assert that the surface is visible before the screenshot. Differences that remain are usually loading
+states ("Opening your data…").
+
 `stands.spec.ts` fixes the browser date to check the August rut phase. Give the mocked forecast
 the same timestamp. A fixture timestamp from the host clock can make the forecast unavailable
 to the page even when the route fulfilled correctly.
