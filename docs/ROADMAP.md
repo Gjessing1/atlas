@@ -50,15 +50,86 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 - Check the shore fishing weights in the field: a few evenings with catches and blanks noted against
   the ranked spots, for sjøørret and lyr first. Notes in
   [shore-fishing-saltwater.md](./notes/shore-fishing-saltwater.md).
-- Guest harbours with what a visiting boat needs (berths, fuel, water, shore power). Kartverket's
-  harbour data has some of it for the larger ports only, under a non-commercial licence; OSM's
-  marinas are the other source to measure (DATA-SOURCES.md → *Havnedata*).
+
+---
+
+## Batch 1 — The chart alone, and offline
+
+*Why together:* all of it is the Nautical chart layer. *Ships as:* backend + OTA; native only if the
+offline copy needs it.
+
+Aim of batches 1–4: a strong second screen on a slow boat by summer 2027, beside a plotter or app with
+updated charts. The free sources all say they are not for navigation, so Atlas never claims to be one.
+
+- [ ] **Hide and show everything Atlas adds to the chart.** One switch, on the map while the chart is on
+      and in its layer row. Off leaves the chart exactly as Kartverket printed it: no speed zones,
+      anchorages or other overlays on top, no tide card on a tap, no notes. On brings back the same
+      layers as before. The choice is remembered. "Not for navigation" stays readable in the layer's
+      info. Drawings from batches 3 and 4 obey the same switch; a sounding alarm has its own, so
+      hiding clutter never silences one.
+- [ ] **Say whose each thing is.** Tap rows and notes name Kartverket or Kystverket as the source, and
+      Atlas's own wording is marked as Atlas's.
+- [ ] **Offline chart for a chosen area**, with the date it was fetched, an "older than 14 days" notice
+      (Kartverket's update rhythm) and a one-tap refresh. First settle the terms: the catalogue says
+      open with no conditions, the WMS itself says "Norge digital"/copyright. Copy an area at a rate the
+      service accepts, never the whole coast.
+
+## Batch 2 — Boat mode
+
+*Why together:* one on-the-water screen over the position and route code. *Ships as:* OTA.
+
+- [ ] **Boat screen:** speed in knots, course over ground, distance in nautical miles, a line showing
+      where the present course leads, course-up or north-up, screen kept on.
+- [ ] **Hand-drawn sea routes** that never snap to roads: legs with bearing and distance, arrival time
+      from a set cruising speed, next-point guidance, off-line distance. Saved, synced and exported as GPX
+      like other routes.
+- [ ] **Anchor alarm:** drop point and radius, sounding with the screen off, and a clear warning when the
+      position is lost or too coarse to trust.
+- [ ] **Man overboard:** one button that marks the spot and shows bearing and distance back.
+
+## Batch 3 — Shallow water
+
+*Why together:* one local copy of Kartverket's open depth data and one draft setting. *Ships as:*
+backend + OTA. Needs the boat's draft and home waters.
+
+- [ ] **Depth data Atlas can read**, per area and offline: depth areas, contours, soundings, rocks and
+      wrecks (CC BY 4.0, updated weekly), with its date shown.
+- [ ] **Shading from the boat's draft plus a margin.** Depths are at chart datum; the tide is shown beside
+      them and never quietly added to make water look deeper.
+- [ ] **Survey quality on the map** and in the tap card, so old or missing surveys show. Unsurveyed water
+      is unknown, never safe.
+- [ ] **Warnings ahead and along a drawn route:** shallow water, rocks and wrecks within a set distance.
+      No warning must read as "nothing found in this data", not "clear".
+
+## Batch 4 — What is happening at sea
+
+*Why together:* live or changing sea information, each a layer or a line in the route summary. *Ships
+as:* backend + OTA.
+
+- [ ] **Chart corrections and warnings** from Etterretninger for sjøfarende: temporary and preliminary
+      notices, corrections, firing exercises, warnings. On the map and along a route.
+- [ ] **Lights and marks to tap:** Kystverket's lights with sectors, leading lines, buoys and beacons.
+- [ ] **Sea weather along a route:** wind, waves and current at the time the boat gets there, plus
+      Kartverket's areas with dangerous waves and which wind sets them off.
+- [ ] **Speed limit where the boat is**, on the boat screen, with a notice when over it. A blank area
+      says "none registered".
+- [ ] **Ship traffic** from the open AIS feed (free, needs a BarentsWatch client; key on the server only).
+      It omits leisure craft under 45 m and fishing boats under 15 m; the layer says so, and it gives no
+      collision warnings.
+- [ ] **Guest harbours** with berths, fuel, water and shore power. Measure OSM's marinas first;
+      Kartverket's harbour data is non-commercial and covers only the larger ports.
+- [ ] **Den norske los** (Kartverket's pilot guide) for the place tapped.
+- [ ] **Kystverket's reference routes** as an optional layer, labelled as made for ships of 70–150 m.
 
 ---
 
 ## Waiting on someone else
 
 Not in a batch until the blocker clears; when it does, triage the item into one.
+
+- [ ] **Electronic chart data (vector) — needs an agreement.** Kartverket's data for plotters and mobile
+      devices is updated daily and may be used for leisure navigation, but only under an agreement
+      through Primar. Price, and whether a private project qualifies, are unknown.
 
 - [ ] **Live grooming status — blocked on data access.** Colour `piste:type=nordic` tracks by
       time since grooming (for example under 2 h, under 24 h). Checked 2026-11-23: Skisporet is
