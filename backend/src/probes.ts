@@ -224,6 +224,22 @@ export const OVERLAY_PROBES: Record<string, LayerProbe> = {
   },
   // Inner Oslofjord — sea depth needs sea (43.5 kB / 0.3 inland).
   'sea-depth': { kind: 'tile', lat: 59.7, lng: 10.55, z: 12, minBytes: 2000 },
+  // The coast at Kragerø, with a limit of every colour (22.5 kB / 0.3 at sea).
+  'sea-speed-limits': { kind: 'tile', lat: 58.86, lng: 9.45, z: 11, minBytes: 4000 },
+  // Hvaler. Single chart symbols, as for the wrecks: 3.5 kB / 0.3.
+  // Band: z10 7.3 kB, z12 1.6 kB; nothing at z9.
+  anchorages: {
+    kind: 'tile',
+    lat: 59.07,
+    lng: 10.95,
+    z: 11,
+    minBytes: 1200,
+    band: { minBytes: [2000, 800] },
+  },
+  // Bergen harbour (71.7 kB; a tile past the charts is 0.9 kB).
+  'nautical-chart': { kind: 'tile', lat: 60.397, lng: 5.318, z: 14, minBytes: 10_000 },
+  // The Storegga slide, the largest of them (15.6 kB / 0.3).
+  'submarine-landslides': { kind: 'tile', lat: 64.2, lng: 4.5, z: 6, minBytes: 4000 },
   // Mjøsa's 369 km² weakened-ice area: the largest in the country, so this
   // stays true even if NVE re-draws the smaller ones. Asked at z11 rather than
   // a closer zoom on purpose — the whole-lake outline carries the most linework

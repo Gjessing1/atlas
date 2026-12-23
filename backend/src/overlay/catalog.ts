@@ -860,6 +860,7 @@ export function norwegianLayers(): OverlayLayer[] {
         defaultOpacity: 1,
         identify: false,
         coverageNote: 'Norway only. Select this as a full map reference; it covers the basemap.',
+        covers: true,
         profiles: ['hiking', 'fishing', 'hunting'],
       },
       upstream: {
@@ -887,6 +888,7 @@ export function norwegianLayers(): OverlayLayer[] {
         maxzoom: 19,
         defaultOpacity: 1,
         identify: false,
+        covers: true,
         // The mosaic's own resolution: 10 m a pixel is ~9.6 m at z13 at 60°N,
         // and past it an archive only gets bigger, never sharper.
         offlinePack: { maxzoom: 13 },
@@ -1112,6 +1114,128 @@ export function norwegianLayers(): OverlayLayer[] {
         url: 'https://wms.geonorge.no/skwms1/wms.dybdedata2',
         version: '1.3.0',
         layers: 'Dybdedata2',
+      },
+    },
+    {
+      // Speed limits at sea for leisure craft: the state regulation, the
+      // municipal ones and the nature reserves', merged by Kystverket into one
+      // register (204 areas, 2026-12-23). Kartverket's harbour service carries a
+      // partial copy under a non-commercial licence; this one is NLOD and whole.
+      meta: {
+        id: 'sea-speed-limits',
+        rev: 1,
+        title: 'Boat speed limits',
+        description:
+          'Speed limits at sea for leisure craft under 24 m, in knots, with the regulation behind each one.',
+        group: 'Water & depth',
+        attribution: '© Kystverket',
+        metadataUrl: `${KARTKATALOG}fartsgrenser%20fritidsfart%C3%B8y`,
+        maxzoom: 16,
+        defaultOpacity: 0.7,
+        identify: true,
+        coverageNote:
+          'The sea only, not lakes or rivers. A blank stretch has no limit in this register, which is not ' +
+          'the same as none in force: signs and the regulation itself decide. Some limits apply in ' +
+          'summer only.',
+        profiles: ['fishing'],
+      },
+      upstream: {
+        kind: 'wms',
+        url: 'https://services.kystverket.no/wms.ashx',
+        version: '1.3.0',
+        // The areas, then their numbers ("5", "8 sommer"), which draw from z9.
+        layers: 'layer_754,layer_755',
+        identifyLayers: 'layer_754',
+        identifyFields: [
+          'hastighet',
+          'periodegyldigfra',
+          'periodegyldigtil',
+          'buffersone_meter',
+          'fastsattav',
+          'forskriftlenke',
+        ],
+        identifyLabels: {
+          hastighet: 'Speed limit (knots)',
+          periodegyldigfra: 'Applies from',
+          periodegyldigtil: 'Applies until',
+          buffersone_meter: 'Shore zone (m)',
+          fastsattav: 'Set by',
+          forskriftlenke: 'Regulation',
+        },
+        // Nine in ten apply all year, so only a season is worth two rows.
+        identifyValues: {
+          periodegyldigfra: { '01.01': '' },
+          periodegyldigtil: { '31.12': '' },
+          buffersone_meter: { 'Ingen sone angitt': '' },
+        },
+        identifyFormats: { periodegyldigfra: 'day-month', periodegyldigtil: 'day-month' },
+      },
+    },
+    {
+      // Kartverket's anchorages for small craft (CC BY 4.0). The status is the
+      // reason to tap one: about one in five sampled is no longer in use, and
+      // the symbol is the same.
+      meta: {
+        id: 'anchorages',
+        rev: 1,
+        title: 'Anchorages',
+        description: 'Charted anchorages for small boats, and whether each is still in use.',
+        group: 'Water & depth',
+        attribution: '© Kartverket',
+        metadataUrl: `${KARTKATALOG}ankerplasser`,
+        // Declared to 1:1 M: first drawn at z10.
+        minzoom: 10,
+        maxzoom: 17,
+        defaultOpacity: 1,
+        identify: true,
+        coverageNote:
+          'The Norwegian coast and Svalbard. Many were recorded around the year 2000, and nothing here ' +
+          'says how well a spot holds or in which wind it is sheltered.',
+        profiles: ['fishing'],
+      },
+      upstream: {
+        kind: 'wms',
+        url: 'https://wms.geonorge.no/skwms1/wms.ankerplasser',
+        version: '1.3.0',
+        layers: 'ankring',
+        identifyLayers: 'ankring',
+        identifyFields: ['sjostatus'],
+        identifyLabels: { sjostatus: 'Status' },
+        identifyValues: {
+          sjostatus: { offentligFelles: 'Public', ikkeIBruk: 'No longer in use' },
+        },
+        // Chart symbols on open water, as for the wrecks.
+        identifyZoom: 13,
+      },
+    },
+    {
+      // The official paper-chart picture. It has no features to ask about, so a
+      // tap answers with the tide there instead (`identifyExtras` in app.ts):
+      // the one thing a chart cannot print, in the datum its soundings use.
+      meta: {
+        id: 'nautical-chart',
+        rev: 1,
+        title: 'Nautical chart',
+        description:
+          'Kartverket’s nautical chart: depths, skerries, lights, buoys and fairways. Tap the water for the tide.',
+        group: 'Water & depth',
+        attribution: '© Kartverket',
+        metadataUrl: `${KARTKATALOG}sj%C3%B8kart%20raster`,
+        maxzoom: 18,
+        defaultOpacity: 1,
+        identify: true,
+        coverageNote:
+          'Not for navigation: it does not replace an official, updated chart. Covers the basemap. Tides ' +
+          'are predictions for the coast; wind and air pressure move the real level, often by more than ' +
+          'the tide in the south.',
+        covers: true,
+        profiles: ['fishing'],
+      },
+      upstream: {
+        kind: 'xyz',
+        // z/row/column, as for the topographic map.
+        template:
+          'https://cache.kartverket.no/v1/wmts/1.0.0/sjokartraster/default/webmercator/{z}/{y}/{x}.png',
       },
     },
     {
@@ -2767,6 +2891,85 @@ export function norwegianLayers(): OverlayLayer[] {
       },
     },
     {
+      // Slides on the seabed, from the Storegga slide to the ones that took quays
+      // and roads with them (Finneidfjord 1996, Brattøra 1888).
+      //
+      // Drawn by name rather than as NGU's own group: the group also draws
+      // `Skred_det`, a coverage index whose brown frames read as slides.
+      meta: {
+        id: 'submarine-landslides',
+        rev: 1,
+        title: 'Submarine landslides',
+        description:
+          'Slides on and under the seabed, with the known ones named: Storegga off Møre, and slides in ' +
+          'the fjords within living memory.',
+        group: 'Terrain & geology',
+        attribution: '© NGU / MAREANO',
+        metadataUrl: `${KARTKATALOG}marine%20geofarer`,
+        maxzoom: 15,
+        defaultOpacity: 0.9,
+        identify: true,
+        coverageNote:
+          'Only where the seabed has been mapped in detail: parts of the shelf and some fjords. A blank ' +
+          'fjord has mostly not been surveyed. Shows past slides, not where the next one may come.',
+        profiles: ['curiosities'],
+      },
+      upstream: {
+        kind: 'wms',
+        url: 'https://geo.ngu.no/mapserver/MarinGeofarerWMS',
+        version: '1.3.0',
+        // Areas, then outlines, then names; the areas and outlines each in an
+        // overview, a regional and a detailed set, buried and on the seabed.
+        layers:
+          'UndersjoiskRasBegravd,UndersjoiskRasBegravd_Reg,UndersjoiskRasBegravd_Det,' +
+          'Undersjoiskras_Ov,UndersjoiskRas_Reg,UndersjoiskRas_Det,' +
+          'RasgrenseBegravd_Ov,RasgrenseBegravd_Reg,RasgrenseBegravd_Det,' +
+          'Rasgrense_Ov,Rasgrense_Reg,Rasgrense_Det,Rasnavn_NO',
+        identifyLayers:
+          'Rasnavn_NO,UndersjoiskRasBegravd,UndersjoiskRasBegravd_Reg,UndersjoiskRasBegravd_Det,' +
+          'Undersjoiskras_Ov,UndersjoiskRas_Reg,UndersjoiskRas_Det',
+        identifyFields: ['Navn_engelsk', 'SkredformNavn', 'Jordart', 'Medium', 'DigitalisertDato'],
+        identifyLabels: {
+          Navn_engelsk: 'Name',
+          SkredformNavn: 'Feature',
+          Jordart: 'Deposit',
+          Medium: 'Setting',
+          DigitalisertDato: 'Digitised',
+        },
+        // NGU's class names as measured on 204 tapped areas (2026-12-23);
+        // anything added later falls through in Norwegian.
+        identifyValues: {
+          SkredformNavn: {
+            Skredområde: 'Slide area',
+            Skredvifte: 'Slide fan',
+            'Område med skredmasser fra løsmasseskred': 'Debris from a sediment slide',
+            'Område med skredmasser fra fjellskred': 'Debris from a rock avalanche',
+            'Område med skredmasser fra uspesifiserte skred': 'Slide debris, type not determined',
+          },
+          Jordart: {
+            'Skredmateriale, uspesifisert': 'Slide material',
+            'Skredmateriale, sammenhengende, stedvis tykt':
+              'Slide material, continuous, thick in places',
+            'Skredmateriale, dekket av yngre sedimenter':
+              'Slide material, covered by younger sediment',
+            'Skredmateriale, delvis dekket av yngre sedimenter':
+              'Slide material, partly covered by younger sediment',
+            'Skredmateriale og hemipelagiske avsetninger': 'Slide material and deep-sea mud',
+            Debrisstrømavsetning: 'Debris-flow deposit',
+            Turbitittavsetning: 'Turbidity-current deposit',
+            'Marin suspensjonsavsetning': 'Marine mud settled from suspension',
+            'Undersjøisk vifteavsetning': 'Submarine fan deposit',
+          },
+          Medium: {
+            'På sjøbunnen': 'On the seabed',
+            'Under sjøbunnen': 'Below the seabed',
+          },
+        },
+        // The fjord slides are small, and their names are points.
+        identifyZoom: 12,
+      },
+    },
+    {
       // GRANADA, NGU's national groundwater database: drilled wells and natural
       // springs. A spring is drinking water on a ridge with no stream; a well
       // is evidence of a farm that may no longer be there.
@@ -3492,6 +3695,7 @@ export function norwegianLayers(): OverlayLayer[] {
           'apart, and a few sheets are missing entirely. Surveyed at about 1:100 000, so it goes ' +
           'soft past village zoom: there is no more detail in the paper. Nothing here is a survey ' +
           'of today.',
+        covers: true,
         profiles: ['curiosities'],
       },
       upstream: {

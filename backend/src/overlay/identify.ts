@@ -182,12 +182,13 @@ export function presentFields(
 }
 
 /** Presentation formats for upstream encodings that are not readable text. */
-export type IdentifyFormat = 'nve-date' | 'esri-datetime' | 'number';
+export type IdentifyFormat = 'nve-date' | 'esri-datetime' | 'number' | 'day-month';
 
 function applyFormat(value: string, format: IdentifyFormat | undefined): string {
   if (format === 'nve-date') return formatNveDate(value);
   if (format === 'esri-datetime') return formatEsriDateTime(value);
   if (format === 'number') return formatNumber(value);
+  if (format === 'day-month') return formatDayMonth(value);
   return value;
 }
 
@@ -203,6 +204,32 @@ export function formatNumber(value: string): string {
   const parsed = Number(value.replace(',', '.'));
   if (!Number.isFinite(parsed) || value.trim() === '') return value;
   return String(Math.round(parsed * 100) / 100);
+}
+
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/**
+ * A yearly date without its year, written the Norwegian way: `01.05` is 1 May, which a reader
+ * used to the American order takes for 5 January. Anything else is left alone.
+ */
+export function formatDayMonth(value: string): string {
+  const match = /^(\d{1,2})\.(\d{1,2})\.?$/.exec(value.trim());
+  const month = MONTHS[Number(match?.[2]) - 1];
+  const day = Number(match?.[1]);
+  return month && day >= 1 && day <= 31 ? `${day} ${month}` : value;
 }
 
 /**
@@ -652,7 +679,8 @@ export function registerIdentifyRoute(ctx: OverlayContext): void {
     // Narrow onto a local: the per-format callbacks below re-read the
     // upstream, and narrowing on `layer.upstream` does not survive into them.
     const wms = layer?.upstream.kind === 'wms' ? layer.upstream : undefined;
-    if (!layer || !wms?.identifyLayers) {
+    const extra = layer?.meta.identify ? ctx.identifyExtras[layer.meta.id] : undefined;
+    if (!layer || (!wms?.identifyLayers && !extra)) {
       return reply.code(404).send({ error: 'layer not identifiable' });
     }
     const lat = Number(request.query.lat);
@@ -662,6 +690,18 @@ export function registerIdentifyRoute(ctx: OverlayContext): void {
       return reply.code(400).send({ error: 'invalid coordinates' });
     }
     const at = { lat, lng };
+    if (!wms?.identifyLayers) {
+      // A picture with nothing to query behind it (the nautical chart): another
+      // source's rows are the whole answer, so here its failure is a failure.
+      // Swallowed, it would read as "nothing at this spot".
+      try {
+        const rows = await withTimeout(extra!(at), IDENTIFY_EXTRA_TIMEOUT_MS);
+        return { results: Object.keys(rows).length > 0 ? [rows] : [] };
+      } catch (err) {
+        request.log.warn({ err, layer: layer.meta.id }, 'identify rows failed');
+        return reply.code(502).send({ error: 'identify unavailable' });
+      }
+    }
     const wide = identifyZoom(layer.meta, wms.identifyZoom, zoom);
 
     const chosen = resolveOptions(layer, request.query);
@@ -821,7 +861,6 @@ export function registerIdentifyRoute(ctx: OverlayContext): void {
     // with more symbols on it than the card has rows, and "3 more within 60 m"
     // is the difference between a card that is wrong and one that is brief.
     const omitted = Math.max(0, widest.length - sorted.length);
-    const extra = ctx.identifyExtras[layer.meta.id];
     if (extra && results[0]) {
       const rows = await withTimeout(extra(at, sorted[0]!.bounds), IDENTIFY_EXTRA_TIMEOUT_MS).catch(
         (err: unknown) => {

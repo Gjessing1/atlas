@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { rasterOverlayAnchor, rasterOverlaySlot, type StackLayer } from './map-order.js';
+import {
+  overlayStackOrder,
+  rasterOverlayAnchor,
+  rasterOverlaySlot,
+  type StackLayer,
+} from './map-order.js';
 
 const base = (id: string, type: string, sourceLayer: string): StackLayer => ({
   id,
@@ -48,5 +53,23 @@ describe('rasterOverlayAnchor', () => {
       ]),
     ).toBe('labels');
     expect(rasterOverlayAnchor([])).toBeUndefined();
+  });
+});
+
+describe('overlayStackOrder', () => {
+  it('puts whole maps under the marks and keeps the order within each', () => {
+    const overlay = (id: string, covers?: boolean) => ({ meta: { id, covers } });
+    const order = overlayStackOrder([
+      overlay('hillshade'),
+      overlay('satellite', true),
+      overlay('anchorages'),
+      overlay('nautical', true),
+    ]);
+    expect(order.map((o) => o.meta.id)).toEqual([
+      'satellite',
+      'nautical',
+      'hillshade',
+      'anchorages',
+    ]);
   });
 });

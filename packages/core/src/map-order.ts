@@ -65,3 +65,16 @@ export function rasterOverlayAnchor(
 ): string | undefined {
   return rasterOverlaySlot(layers, options).anchor;
 }
+
+/**
+ * Overlays in the order they are stacked, bottom first: whole maps
+ * (`LayerMeta.covers`), then everything drawn on a map, each in the order given.
+ */
+export function overlayStackOrder<T extends { readonly meta: { readonly covers?: boolean } }>(
+  overlays: readonly T[],
+): T[] {
+  return [
+    ...overlays.filter((overlay) => overlay.meta.covers),
+    ...overlays.filter((overlay) => !overlay.meta.covers),
+  ];
+}

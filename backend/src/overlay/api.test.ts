@@ -833,6 +833,14 @@ describe('layer catalog', () => {
     expect(topoFootpathsSld()).toContain('<ogc:PropertyName>typeveg</ogc:PropertyName>');
     expect(topoFootpathsSld()).toContain('<ogc:Literal>sti</ogc:Literal>');
 
+    // Whole maps, which the clients draw beneath everything else that is on.
+    expect(
+      norwegianLayers()
+        .filter((layer) => layer.meta.covers)
+        .map((layer) => layer.meta.id)
+        .sort(),
+    ).toEqual(['historic-maps', 'nautical-chart', 'satellite-2025', 'topographic-map']);
+
     const topo = norwegianLayers().find((layer) => layer.meta.id === 'topographic-map')!;
     expect(topo.upstream.kind).toBe('xyz');
     if (topo.upstream.kind !== 'xyz') throw new Error('expected XYZ topo map');
@@ -1402,6 +1410,41 @@ describe('identify proxy', () => {
     });
     expect(down.statusCode).toBe(200);
     expect(down.json().results[0]).not.toHaveProperty('Last reported');
+  });
+
+  it('answers for a picture layer with another source’s rows, and says when that source failed', async () => {
+    const chart: OverlayLayer = {
+      meta: {
+        id: 'chart',
+        rev: 1,
+        title: 'Chart',
+        description: 'test',
+        group: 'Water',
+        attribution: '© Test',
+        maxzoom: 15,
+        defaultOpacity: 1,
+        identify: true,
+      },
+      upstream: { kind: 'xyz', template: 'https://chart.example/{z}/{x}/{y}.png' },
+    };
+    const url = '/api/overlay/chart/identify?lat=60.4&lng=5.3&zoom=13';
+    const ask = async (identifyExtras?: OverlayApiOptions['identifyExtras']) => {
+      const { app, cacheDir, requests } = await build(() => ({ body: '' }), {
+        layers: [chart],
+        ...(identifyExtras ? { identifyExtras } : {}),
+      });
+      track(app, cacheDir);
+      const res = await app.inject({ url });
+      expect(requests).toHaveLength(0);
+      return res;
+    };
+    expect((await ask({ chart: async () => ({ Tide: 'Rising' }) })).json()).toEqual({
+      results: [{ Tide: 'Rising' }],
+    });
+    expect((await ask({ chart: async () => ({}) })).json()).toEqual({ results: [] });
+    const failed = await ask({ chart: async () => Promise.reject(new Error('down')) });
+    expect(failed.statusCode).toBe(502);
+    expect((await ask()).statusCode).toBe(404);
   });
 
   it('drops a feature whose every attribute was filtered out', async () => {

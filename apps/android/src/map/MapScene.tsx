@@ -218,9 +218,11 @@ function pointCollection<P extends GeoJSON.GeoJsonProperties>(
 
 export const ROAD_WEATHER_LAYER_IDS = ['atlas-road-weather-symbol', 'atlas-road-weather-dot'];
 export const ROAD_CAMERA_LAYER_IDS = ['atlas-road-cameras-lens', 'atlas-road-cameras-body'];
+const COVER_ANCHOR_ID = 'atlas-cover-anchor';
+const COVER_ANCHOR_LAYER_ID = 'atlas-cover-anchor-layer';
 const WEATHER_ANCHOR_ID = 'atlas-weather-anchor';
 const WEATHER_ANCHOR_LAYER_ID = 'atlas-weather-anchor-layer';
-const EMPTY_WEATHER_ANCHOR: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+const EMPTY_ANCHOR: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 const EMPTY_MATCHES = libraryMatchFeatures(null, new Map());
 const EMPTY_TRACKS: TrackGeometry = { type: 'FeatureCollection', features: [] };
 /** A region's level badge or area answers a tap. */
@@ -861,6 +863,12 @@ export function MapScene({
           onPickPoint({ lat, lng });
         }}
       >
+        {/* Where whole maps go (satellite, topographic, nautical: `meta.covers`).
+          Native MapLibre stacks a new layer on top, so one switched on last would
+          hide every overlay already drawn. Mounted once, before them all. */}
+        <GeoJSONSource id={COVER_ANCHOR_ID} data={EMPTY_ANCHOR}>
+          <Layer type="circle" id={COVER_ANCHOR_LAYER_ID} paint={{ 'circle-opacity': 0 }} />
+        </GeoJSONSource>
         {/* Catalog overlays (hillshade, depths, trails, …): mounted first so
           they sit under every Atlas line/marker layer. maxzoom from the
           catalog caps requests — the map overzooms beyond it instead of
@@ -899,6 +907,7 @@ export function MapScene({
                         <Layer
                           type="raster"
                           id={`${overlay.sourceId}--pack-${overlay.offlineBase.kind}-layer`}
+                          {...(overlay.meta.covers ? { beforeId: COVER_ANCHOR_LAYER_ID } : {})}
                           paint={{ 'raster-opacity': overlay.opacity }}
                         />
                       </RasterSource>,
@@ -919,6 +928,7 @@ export function MapScene({
                   <Layer
                     type="raster"
                     id={`${overlay.sourceId}-layer`}
+                    {...(overlay.meta.covers ? { beforeId: COVER_ANCHOR_LAYER_ID } : {})}
                     paint={{ 'raster-opacity': overlay.opacity }}
                   />
                 </RasterSource>,
@@ -928,7 +938,7 @@ export function MapScene({
           map unless told otherwise, so a frame mounted mid-animation would land
           over the route, the warnings and the wind arrows. This empty layer is
           mounted once, here, and every frame is inserted beneath it. */}
-        <GeoJSONSource id={WEATHER_ANCHOR_ID} data={EMPTY_WEATHER_ANCHOR}>
+        <GeoJSONSource id={WEATHER_ANCHOR_ID} data={EMPTY_ANCHOR}>
           <Layer type="circle" id={WEATHER_ANCHOR_LAYER_ID} paint={{ 'circle-opacity': 0 }} />
         </GeoJSONSource>
         {/* The weather field: the frame on screen, the one fading out under it,

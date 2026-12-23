@@ -6,6 +6,7 @@ import {
   dedupeResults,
   formatEsriDateTime,
   formatNumber,
+  formatDayMonth,
   formatNveDate,
   gmlBounds,
   identifyRadiusM,
@@ -599,5 +600,14 @@ describe('dedupeResults', () => {
     const a = { Species: 'russekål', 'Position accuracy (m)': '5' };
     const b = { Species: 'russekål', 'Position accuracy (m)': '6' };
     expect(propsOf(dedupeResults([{ props: a }, { props: b }]))).toEqual([a, b]);
+  });
+});
+
+describe('formatDayMonth', () => {
+  it('reads a yearly date day first and leaves anything else alone', () => {
+    expect(formatDayMonth('01.05')).toBe('1 May');
+    expect(formatDayMonth('31.08')).toBe('31 August');
+    expect(formatDayMonth('05.13')).toBe('05.13');
+    expect(formatDayMonth('hele året')).toBe('hele året');
   });
 });

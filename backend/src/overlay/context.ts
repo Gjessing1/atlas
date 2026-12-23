@@ -26,6 +26,10 @@ export interface OverlayApiOptions {
    * Extra card rows for a layer's nearest identify answer, by layer id —
    * evidence another source holds about the same spot (the newest Regobs ice
    * report on a weakened-ice polygon). A rejection or timeout adds nothing.
+   *
+   * On a layer with no identify source of its own the rows are the whole
+   * answer (the tide on the nautical chart): none means nothing there, and a
+   * rejection is reported as one.
    */
   identifyExtras?: Record<string, IdentifyExtra>;
   /** Test seam: pacing and rest for each upstream host's gate. */

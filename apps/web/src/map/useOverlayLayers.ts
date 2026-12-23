@@ -3,6 +3,7 @@ import {
   iceObservationsIdentify,
   identifyOverlays,
   layerOptionSignature,
+  overlayStackOrder,
   overlayTileUrl,
   publicToiletIdentify,
   heightRestrictionIdentify,
@@ -107,7 +108,7 @@ export function useOverlayLayers(map: maplibregl.Map | null, overlays: ActiveOve
       // requesting raster tiles for them would only 404. Weather fields are
       // rasters, but one per time step, drawn by useWeatherMapLayer.
       const wanted = new Map(
-        overlays
+        overlayStackOrder(overlays)
           .filter((o) => !o.meta.vector && !o.meta.vectorFeatures && !o.meta.weather)
           .map((o) => [sourceId(o), o]),
       );
@@ -125,6 +126,11 @@ export function useOverlayLayers(map: maplibregl.Map | null, overlays: ActiveOve
           extrusionsAbove: Boolean(style.terrain),
         });
         const labelAnchor = slot.anchor;
+        // A whole map switched on last still goes under the marks already drawn.
+        const lowestMark = layerIds.find((id) => {
+          const overlay = wanted.get(id);
+          return overlay !== undefined && !overlay.meta.covers;
+        });
         for (const [id, overlay] of wanted) {
           if (!map.getSource(id)) {
             map.addSource(id, {
@@ -139,7 +145,7 @@ export function useOverlayLayers(map: maplibregl.Map | null, overlays: ActiveOve
           if (!map.getLayer(id)) {
             map.addLayer(
               { id, type: 'raster', source: id, paint: { 'raster-opacity': overlay.opacity } },
-              labelAnchor,
+              overlay.meta.covers ? (lowestMark ?? labelAnchor) : labelAnchor,
             );
           } else {
             map.setPaintProperty(id, 'raster-opacity', overlay.opacity);

@@ -38,9 +38,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
   The loader now keeps that as unknown, but the gjørs lake gate still accepts such records as
   precise. Decide whether they are good enough to say a lake holds gjørs; rejecting them would
   blank most gjørs lakes.
-- Submarine landslides: NGU MarinGeofarerWMS publishes an *Undersjøiske skred* group (slides and
-  slide scarps on and under the seabed, Ov/Reg/Det scale bands) that no catalog row draws — a
-  Curiosities row of its own, found by the 2026-11 register audit (DATA-SOURCES.md).
 - A web page restored from the back/forward cache once showed no Collections content for 30 s after
   the other window closed (`persistence.spec.ts` "a BFCache page hands storage over", 2026-12-22,
   one failure in about 40 runs of v0.301.1, none in 8 of v0.301.0). Not reproduced; save the page
@@ -53,7 +50,9 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 - Check the shore fishing weights in the field: a few evenings with catches and blanks noted against
   the ranked spots, for sjøørret and lyr first. Notes in
   [shore-fishing-saltwater.md](./notes/shore-fishing-saltwater.md).
-- Nautical charts, harbours and tide levels as catalog layers of their own.
+- Guest harbours with what a visiting boat needs (berths, fuel, water, shore power). Kartverket's
+  harbour data has some of it for the larger ports only, under a non-commercial licence; OSM's
+  marinas are the other source to measure (DATA-SOURCES.md → *Havnedata*).
 
 ---
 

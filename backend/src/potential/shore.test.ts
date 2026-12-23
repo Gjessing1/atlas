@@ -1,6 +1,6 @@
 import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
-import { parseShoreTides, registerShoreConditions } from './shore.js';
+import { registerShoreConditions } from './shore.js';
 
 const forecast = `<tide><locationdata>
   <location name="Viker" code="VIK" delay="10" factor="1.01"/>
@@ -14,18 +14,6 @@ const forecast = `<tide><locationdata>
 </locationdata></tide>`;
 
 describe('shore conditions', () => {
-  it('uses high/low predictions relative to chart datum with explicit offsets', () => {
-    expect(parseShoreTides(forecast)).toEqual({
-      station: 'Viker',
-      events: [
-        { kind: 'high', at: Date.parse('2026-12-08T03:20:00Z'), heightCm: 76.9 },
-        { kind: 'low', at: Date.parse('2026-12-08T08:49:00Z'), heightCm: 56.1 },
-      ],
-    });
-    expect(parseShoreTides(forecast.replace('>CD<', '>MSL<'))).toBeNull();
-    expect(parseShoreTides('<error>Unknown location</error>')).toBeNull();
-  });
-
   it('asks for the position it was given and refuses one that is not a position', async () => {
     const app = Fastify();
     const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async () => new Response(forecast));

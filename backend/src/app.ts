@@ -43,6 +43,7 @@ import { allProbes, ProbeRunner, type ProbeRunnerOptions } from './probes.js';
 import type { RegionJobOptions } from './region-jobs.js';
 import { createRoutingRevisionReporter, ROUTING_STATUS_ID } from './routing-revision.js';
 import { StatusRegistry } from './status.js';
+import { createTideReader, tideCardRows } from './tides.js';
 import { registerTilesApi, type TilesApiOptions } from './tiles-api.js';
 import { registerTerrainApi, type TerrainApiOptions } from './terrain-api.js';
 import { registerUpdatesApi } from './updates-api.js';
@@ -764,6 +765,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   // weakened-ice tap borrows it: the card names the newest report on that spot.
   const iceObservations = registerIceObservationsApi(app, { status, ...opts.iceObservationsApi });
 
+  // The tide a tap on the nautical chart answers with.
+  const chartTides = createTideReader({
+    fetchImpl: opts.overlayApi?.fetchImpl ?? fetch,
+    now: Date.now,
+    userAgent: 'atlas-maps/1.0',
+  });
+
   // Overlay layer catalog + WMS tile/identify proxy. The tile cache lives on
   // its own disposable path — wiping it only costs re-fetches.
   const overlayLayers = registerOverlayApi(app, {
@@ -786,7 +794,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       ...weatherLayerMetas(opts.weatherMapsApi?.frostClientId),
       ...derivedLayerMetas(),
     ],
-    identifyExtras: { 'ice-weak': (at, bounds) => iceObservations.reportRowsNear(at, bounds) },
+    identifyExtras: {
+      'ice-weak': (at, bounds) => iceObservations.reportRowsNear(at, bounds),
+      'nautical-chart': async (at) => {
+        const tides = await chartTides(at.lat, at.lng);
+        return tides ? tideCardRows(tides, Date.now()) : {};
+      },
+    },
     ...opts.overlayApi,
   });
 

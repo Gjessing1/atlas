@@ -334,6 +334,13 @@ export interface LayerMeta {
    */
   weather?: { layer: string };
   /**
+   * The layer is a whole opaque map (satellite, topographic, nautical), not
+   * marks on one. Both clients draw it beneath the other overlays whichever was
+   * switched on last; stacked on top it hides everything else that is on. A
+   * client that predates the field stacks by order of switching on.
+   */
+  covers?: boolean;
+  /**
    * Rows sharing this key are alternatives: switching one on switches the rest
    * of the group off in the same profile. For layers that paint the same ground
    * in competing colours (two weather fields), where the second one on is never
