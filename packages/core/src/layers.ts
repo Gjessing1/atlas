@@ -58,6 +58,23 @@ export interface IceObservationProperties {
   markerColor: string;
   symbol: string;
   sourceUrl: string;
+  /**
+   * The report's pictures: a JSON-encoded `IceObservationPicture[]`, absent when
+   * it has none. A string because feature properties pass through the map, and
+   * MapLibre keeps only flat values whole on every platform.
+   */
+  pictures?: string;
+}
+
+/** One picture of a field report, hosted by Regobs. */
+export interface IceObservationPicture {
+  /** About 300 px on the long side. */
+  thumbUrl: string;
+  /** As uploaded, often 2 500 px and up to a couple of megabytes. */
+  url: string;
+  caption?: string;
+  /** Who took it. */
+  credit?: string;
 }
 
 /**
@@ -510,6 +527,20 @@ export interface OverlayIdentifyGroup {
    * (see `OverlayIdentifyResponse.distancesM` for why nothing rides inside them).
    */
   image?: IdentifyImage;
+  /** Pictures that came *with* the answer, in the order they were filed. */
+  pictures?: readonly IdentifyPicture[];
+}
+
+/** A picture an answer carries: a thumbnail on the card, full size when opened. */
+export interface IdentifyPicture {
+  thumbUrl: string;
+  url: string;
+  /** Which answer it belongs to, for the opened picture ("Open water · 2026-01-19 10:15"). */
+  title: string;
+  /** The day it was reported, short enough for a thumbnail: a tap can mix old and new. */
+  day: string;
+  caption?: string;
+  credit?: string;
 }
 
 /** An image an identify answer shows, and the words that stand in for it. */
@@ -629,7 +660,28 @@ export function iceObservationIdentify(
   if (observer) rows['Observer'] = observer;
   if (summary) rows['Details'] = summary;
   if (source) rows['Regobs'] = source;
-  return { title: str(properties['label']) ?? 'Ice observation', properties: rows };
+  const title = str(properties['label']) ?? 'Ice observation';
+  const pictures = iceObservationPictures(properties['pictures']).map((picture) => ({
+    ...picture,
+    title: `${title} · ${observed}`,
+    day: observed.slice(0, 10),
+  }));
+  return { title, properties: rows, ...(pictures.length > 0 ? { pictures } : {}) };
+}
+
+/** Undo the encoding of `IceObservationProperties.pictures`; anything unreadable is no pictures. */
+function iceObservationPictures(value: unknown): IceObservationPicture[] {
+  if (typeof value !== 'string') return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as (Partial<IceObservationPicture> | null)[]).filter(
+      (picture): picture is IceObservationPicture =>
+        !!str(picture?.thumbUrl) && !!str(picture?.url),
+    );
+  } catch {
+    return [];
+  }
 }
 
 /** Most reports one tap lists; a lake with a season of reports would otherwise fill the card. */
@@ -939,6 +991,29 @@ export interface IdentifyCardGroup {
   /** "2 more within 60 m" — what this layer answered that the card left out. */
   readonly note?: string;
   readonly image?: IdentifyImage;
+  readonly pictures?: readonly IdentifyPicture[];
+}
+
+/**
+ * Every picture of the shown answers, for one strip above the identify block:
+ * inside its short scroll box they would push the words out of sight.
+ */
+export function identifyCardPictures(
+  groups: readonly IdentifyCardGroup[],
+): readonly IdentifyPicture[] {
+  return groups.flatMap((group) => group.pictures ?? []);
+}
+
+/** Who took it, as both clients print it under the opened picture. */
+export function identifyPictureCredit(picture: IdentifyPicture): string | null {
+  return picture.credit ? `Photo: ${picture.credit}` : null;
+}
+
+/** A thumbnail's name for a screen reader: what it shows, from when, by whom. */
+export function identifyPictureLabel(picture: IdentifyPicture): string {
+  return ['Picture', picture.title, picture.caption, identifyPictureCredit(picture)]
+    .filter(Boolean)
+    .join(', ');
 }
 
 /**
@@ -1004,6 +1079,7 @@ export function identifyCardGroups(
         ...(distance ? { distance } : {}),
         ...(note ? { note } : {}),
         ...(group.image ? { image: group.image } : {}),
+        ...(group.pictures ? { pictures: group.pictures } : {}),
       });
     }
   }

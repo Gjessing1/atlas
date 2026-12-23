@@ -573,6 +573,12 @@ minutes, which then reports busy. CI uses the worker too, so a build started rig
 answer `WORKER BUSY` although `ally-x-job --check` just said it was free: wait and start it again
 (2026-12-23).
 
+An ad-hoc session on the worker finds the app as the last one left it: the AVD keeps its data, so the
+server, layers and view are still set, and a script that taps a layer's switch turns it off. Read the
+state first, or `pm clear`. A throwaway backend also needs the real `assets/` in its data folder:
+without the fonts, MapLibre Native draws nothing of a source that has a text layer, circles included
+(2026-12-23).
+
 To tap something MapLibre draws, have the app centre it first: pressing a stop's name in the departures
 list puts its marker in the middle of the map above the sheet (`pickStopOnMap`).
 

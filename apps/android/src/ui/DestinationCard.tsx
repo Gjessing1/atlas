@@ -5,6 +5,7 @@ import {
   identifyCardGroups,
   identifyCardImage,
   identifyCardLines,
+  identifyCardPictures,
   identifyExpandLabel,
   identifyLinkLabel,
   identifyValueUrl,
@@ -33,6 +34,7 @@ import { useServerOrigin } from '../serverOrigin';
 import { BottomSheet, SHEET_RADIUS, type BottomSheetHandle, type SheetSnap } from './BottomSheet';
 import { copyToClipboard } from './clipboard';
 import { Glyph } from './LucideIcon';
+import { PICTURE_STRIP_HEIGHT, PictureStrip } from './PictureViewer';
 import { PlaceArticle, WikiBadge } from './PlaceArticle';
 import {
   ACTION_SIZE,
@@ -239,6 +241,7 @@ export function DestinationCard({
   // on both clients rather than at whatever number each card happened to pick.
   const identify = identifyCardGroups(target.identify ?? []);
   const identifyPicture = identifyCardImage(identify);
+  const pictures = identifyCardPictures(identify);
   // The block is 132 px — about six lines. More than that is clipped, and only
   // then is there anything for "Show more" to do.
   const identifyClipped = identifyCardLines(identify) > 6;
@@ -518,6 +521,7 @@ export function DestinationCard({
         (rankedSpotPager ? 50 : 0) +
         (potentialNote ? 22 : 0) +
         (identify.length > 0 ? 162 : 0) +
+        (pictures.length > 0 ? PICTURE_STRIP_HEIGHT : 0) +
         (potential || rankedSpotPager ? 200 : 0)
       }
       bottomInset={bottomInset}
@@ -614,6 +618,7 @@ export function DestinationCard({
                 </Text>
               </Pressable>
             ) : null}
+            <PictureStrip pictures={pictures} />
             <View
               style={identifyOpen ? styles.identifyOpen : styles.identify}
               testID="destination-identify"

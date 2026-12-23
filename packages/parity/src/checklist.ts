@@ -287,6 +287,13 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     android: { file: 'apps/android/src/ui/DestinationCard.tsx', contains: 'identifyCardGroups' },
   },
   {
+    id: 'card-identify-pictures',
+    surface: 'card',
+    capability: 'See the pictures of a tapped ice report, and open one full size with its credit',
+    web: { file: 'apps/web/src/place/PlaceCard.tsx', contains: 'identifyCardPictures' },
+    android: { file: 'apps/android/src/ui/DestinationCard.tsx', contains: 'identifyCardPictures' },
+  },
+  {
     id: 'card-potential-explain',
     surface: 'card',
     capability: 'Why the derived Fish & Hunt surface scores this spot as it does',

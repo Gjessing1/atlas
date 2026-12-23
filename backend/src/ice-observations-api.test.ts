@@ -56,6 +56,51 @@ describe('ice observation conversion', () => {
     });
   });
 
+  it('keeps the pictures of a report, credited to whoever took them', () => {
+    const picture = (name: string, extra: Record<string, unknown> = {}) => ({
+      UrlFormats: {
+        Medium: `https://api.regobs.no/Attachments/Medium/${name}`,
+        Original: `https://api.regobs.no/Attachments/Original/${name}`,
+      },
+      AttachmentMimeType: 'image/jpeg',
+      Photographer: null,
+      Copyright: 'Kari',
+      Comment: null,
+      ...extra,
+    });
+    const report = {
+      RegId: 12,
+      DtObsTime: '2026-01-19T12:00:00Z',
+      ObsLocation: { Latitude: 60, Longitude: 10 },
+    };
+    const feature = iceObservationFeature(
+      {
+        ...report,
+        Attachments: [
+          picture('a.jpg', { Comment: ' Overvann ved land ' }),
+          picture('b.jpg', { Photographer: 'Ola' }),
+          picture('c.pdf', { AttachmentMimeType: 'application/pdf' }),
+          picture('d.jpg', { UrlFormats: { Medium: 'http://x.test/d', Original: null } }),
+        ],
+      },
+      NOW,
+    );
+    expect(JSON.parse(feature!.properties.pictures!)).toEqual([
+      {
+        thumbUrl: 'https://api.regobs.no/Attachments/Medium/a.jpg',
+        url: 'https://api.regobs.no/Attachments/Original/a.jpg',
+        caption: 'Overvann ved land',
+        credit: 'Kari',
+      },
+      {
+        thumbUrl: 'https://api.regobs.no/Attachments/Medium/b.jpg',
+        url: 'https://api.regobs.no/Attachments/Original/b.jpg',
+        credit: 'Ola',
+      },
+    ]);
+    expect(iceObservationFeature(report, NOW)?.properties).not.toHaveProperty('pictures');
+  });
+
   it('drops records without valid identity, time or point geometry', () => {
     expect(
       iceObservationFeature(

@@ -1063,10 +1063,21 @@ test('Ski draws Varsom avalanche danger and a tap reads the forecast', async ({ 
 });
 
 test('stacked ice reports at one spot are all listed, newest first', async ({ page }) => {
-  const report = (regId: number, observedAt: string, label: string) => ({
+  const picture = (name: string) => ({
+    thumbUrl: `https://api.regobs.no/Attachments/Medium/${name}.jpg`,
+    url: `https://api.regobs.no/Attachments/Original/${name}.jpg`,
+  });
+  await page.route('https://api.regobs.no/**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#8bd"/></svg>',
+    }),
+  );
+  const report = (regId: number, observedAt: string, label: string, pictures?: object[]) => ({
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [10, 60] },
     properties: {
+      ...(pictures ? { pictures: JSON.stringify(pictures) } : {}),
       regId,
       kind: 'ice',
       label,
@@ -1107,7 +1118,10 @@ test('stacked ice reports at one spot are all listed, newest first', async ({ pa
         type: 'FeatureCollection',
         features: [
           report(1, '2026-01-02T10:00:00+01:00', 'Ice hazard'),
-          report(2, '2026-01-19T10:00:00+01:00', 'Ice conditions'),
+          report(2, '2026-01-19T10:00:00+01:00', 'Ice conditions', [
+            { ...picture('a'), caption: 'By the pier', credit: 'Kari' },
+            { ...picture('b'), credit: 'Ola' },
+          ]),
         ],
       },
     }),
@@ -1138,6 +1152,22 @@ test('stacked ice reports at one spot are all listed, newest first', async ({ pa
   await expect(identify).toContainText('2026-01-02 10:00');
   const text = (await identify.textContent()) ?? '';
   expect(text.indexOf('2026-01-19')).toBeLessThan(text.indexOf('2026-01-02'));
+
+  // The report's pictures: thumbnails on the card, one at a time full size, always credited.
+  const thumbs = page.getByTestId('place-card-pictures').getByRole('button');
+  await expect(thumbs).toHaveCount(2);
+  await thumbs.first().click();
+  const viewer = page.getByTestId('picture-viewer');
+  await expect(viewer.getByRole('img')).toHaveAttribute('src', /Original\/a\.jpg/);
+  await expect(viewer).toContainText('By the pier');
+  await expect(viewer).toContainText('Photo: Kari');
+  await page.keyboard.press('ArrowRight');
+  await expect(viewer.getByRole('img')).toHaveAttribute('src', /Original\/b\.jpg/);
+  await expect(viewer).toContainText('Photo: Ola');
+  await expect(viewer.getByRole('button', { name: 'Next picture' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(viewer).toHaveCount(0);
+  await expect(identify).toBeVisible();
 });
 
 test('Fish & Hunt shows live ice times and saves a permit as a filled area', async ({ page }) => {

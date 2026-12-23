@@ -40,6 +40,11 @@ WebGL: tests run out their 60 s on a correct app. Rerun a timeout alone before b
 a rebuild alone tests the old code and says nothing about it (2026-12-22: a full run lost). Compare
 `curl -s 127.0.0.1:3199/ | grep -o 'index-[^"]*js'` with `apps/web/dist/index.html` before a run.
 
+**Look at who holds the port before starting the server** (`ss -ltnp 'sport = :3199'`). A server left
+over from an earlier session answers `/api/health` while yours dies with `EADDRINUSE` in its log, and
+the specs then pass or fail on the old one (2026-12-23). `E2E_PORT=3198` for both the server and the
+container avoids it.
+
 **The test server probes the real upstreams.** One that is down badges Settings, which renames its
 button and opens it on System. `quietStatus(page)` (a `beforeEach` in `core` and `panels`) removes
 the alerts; use it in any spec that opens Settings.

@@ -5,6 +5,7 @@ import {
   haversineM,
   identifyCardGroups,
   identifyCardImage,
+  identifyCardPictures,
   identifyExpandLabel,
   identifyLinkLabel,
   identifyValueUrl,
@@ -30,9 +31,10 @@ import {
 } from '@atlas/potential';
 import type { NearbyTransit } from '@atlas/app-hooks';
 import type { PlaceRecord } from '@atlas/storage';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Glyph } from '../LucideIcon.js';
 import { PotentialExplain } from '../potential/PotentialExplain.js';
+import { PictureStrip, PictureViewer } from './PictureViewer.js';
 import { PlaceArticle, WikiBadge } from './PlaceArticle.js';
 import { StandBlock } from './StandBlock.js';
 import { useNearbyPhotos, useNearbyPlaces } from './useNearbyPlaces.js';
@@ -371,6 +373,8 @@ function IdentifyBlock({ groups }: { groups: PlaceTarget['identify'] }) {
   // scroll box — so a long answer was there but looked cut. The reader opens it.
   const [expanded, setExpanded] = useState(false);
   const [clipped, setClipped] = useState(false);
+  const [openPicture, setOpenPicture] = useState<number | null>(null);
+  const closePicture = useCallback(() => setOpenPicture(null), []);
   const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = box.current;
@@ -383,6 +387,7 @@ function IdentifyBlock({ groups }: { groups: PlaceTarget['identify'] }) {
   }, [groups, expanded]);
   if (shown.length === 0) return null;
   const picture = identifyCardImage(shown);
+  const pictures = identifyCardPictures(shown);
   return (
     <>
       {picture ? (
@@ -398,6 +403,15 @@ function IdentifyBlock({ groups }: { groups: PlaceTarget['identify'] }) {
           <img src={picture.url} alt={picture.alt} loading="lazy" />
           <span>{picture.caption}</span>
         </a>
+      ) : null}
+      <PictureStrip pictures={pictures} onOpen={setOpenPicture} />
+      {openPicture !== null ? (
+        <PictureViewer
+          pictures={pictures}
+          index={openPicture}
+          onIndex={setOpenPicture}
+          onClose={closePicture}
+        />
       ) : null}
       <div
         className={`place-card-identify${expanded ? ' expanded' : ''}`}

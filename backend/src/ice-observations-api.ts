@@ -6,6 +6,7 @@ import {
   type IceObservationAge,
   type IceObservationFeature,
   type IceObservationKind,
+  type IceObservationPicture,
   type IceObservationsResponse,
   type LatLng,
   type LayerMeta,
@@ -56,11 +57,20 @@ interface RegobsLocation {
   Longitude?: number;
 }
 
+interface RegobsAttachment {
+  UrlFormats?: { Medium?: string | null; Original?: string | null } | null;
+  AttachmentMimeType?: string | null;
+  Photographer?: string | null;
+  Copyright?: string | null;
+  Comment?: string | null;
+}
+
 interface RegobsRegistration {
   RegId?: number;
   DtObsTime?: string;
   ObsLocation?: RegobsLocation | null;
   Observer?: { NickName?: string | null } | null;
+  Attachments?: RegobsAttachment[] | null;
   IceCoverObs?: {
     IceCoverTID?: number | null;
     IceCoverName?: string | null;
@@ -95,7 +105,7 @@ interface Cached {
 export function iceObservationLayerMeta(): LayerMeta {
   return {
     id: ICE_OBSERVATIONS_ID,
-    rev: 1,
+    rev: 2,
     title: 'Ice observations',
     description:
       'Latest 90 days from Regobs: open water, hazards, ice conditions and general observations.',
@@ -179,6 +189,24 @@ const summaryFor = (registration: RegobsRegistration): string | undefined => {
   return joined ? joined.slice(0, 240) : undefined;
 };
 
+/** Clients load pictures straight from Regobs, so nothing else may be named as one. */
+const PICTURE_PREFIX = 'https://api.regobs.no/';
+
+const picturesFor = (registration: RegobsRegistration): IceObservationPicture[] =>
+  (registration.Attachments ?? []).flatMap((attachment) => {
+    const thumbUrl = text(attachment.UrlFormats?.Medium);
+    const url = text(attachment.UrlFormats?.Original);
+    if (!thumbUrl?.startsWith(PICTURE_PREFIX) || !url?.startsWith(PICTURE_PREFIX)) return [];
+    if (!attachment.AttachmentMimeType?.startsWith('image/')) return [];
+    const caption = text(attachment.Comment);
+    // Few observers fill in the photographer; the copyright holder is always there.
+    const credit =
+      text(attachment.Photographer) ??
+      text(attachment.Copyright) ??
+      text(registration.Observer?.NickName);
+    return [{ thumbUrl, url, ...(caption ? { caption } : {}), ...(credit ? { credit } : {}) }];
+  });
+
 /** Convert one full Regobs search record into the small public marker shape. */
 export function iceObservationFeature(
   registration: RegobsRegistration,
@@ -204,6 +232,7 @@ export function iceObservationFeature(
   }
   const type = kindFor(registration);
   const age = ageFor(observedAt!, now);
+  const pictures = picturesFor(registration);
   return {
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [lng, lat] },
@@ -217,6 +246,7 @@ export function iceObservationFeature(
       summary: summaryFor(registration),
       ...age,
       sourceUrl: `https://www.regobs.no/registration/${regId}`,
+      ...(pictures.length > 0 ? { pictures: JSON.stringify(pictures) } : {}),
     },
   };
 }

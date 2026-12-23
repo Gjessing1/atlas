@@ -211,7 +211,9 @@ function StopSection({
           testID={`transit-stop-${stop.name}`}
         >
           {/* The stop's marker on the map, ringed when that one is. */}
-          <View style={[styles.stopRing, nearby.highlighted === stop.id && styles.stopRingOn]}>
+          <View style={styles.stopMark}>
+            {/* Its own view: Android squares a rounded view that gains its colour later. */}
+            {nearby.highlighted === stop.id ? <View style={styles.stopRing} /> : null}
             <View style={styles.stopDot} />
           </View>
           {heading}
@@ -732,8 +734,14 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   stopButton: { alignItems: 'center', minHeight: 48, marginBottom: 0 },
-  stopRing: { padding: 4, borderRadius: 9 },
-  stopRingOn: { backgroundColor: 'rgba(112, 72, 201, 0.3)' },
+  stopMark: { padding: 4 },
+  stopRing: {
+    position: 'absolute',
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: 'rgba(112, 72, 201, 0.3)',
+  },
   stopDot: {
     width: 10,
     height: 10,

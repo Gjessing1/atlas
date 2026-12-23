@@ -45,13 +45,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
   the other window closed (`persistence.spec.ts` "a BFCache page hands storage over", 2026-12-22,
   one failure in about 40 runs of v0.301.1, none in 8 of v0.301.0). Not reproduced; save the page
   snapshot when it recurs.
-- At 1280 × 720 the web planner's half-height panel covers the elevation chart's ✕, so the chart cannot
-  be closed there. `planner.spec.ts` "map planner adds, inserts, drags…" fails on it every time, in
-  v0.301.1 too (2026-12-23).
-- Ice observations should show the report's pictures. They are often part of it: 37 of the 60 newest
-  ice reports had some (2026-12-23). Regobs sends them in the search answer we already fetch
-  (`Attachments`: thumbnail to original, caption, copyright); the backend drops them today. Web and
-  Android: thumbnails in the card, full size on tap, with the photographer credited.
 
 ---
 

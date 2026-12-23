@@ -21,6 +21,8 @@ import {
   roadWeatherIdentify,
   roadCamerasIdentify,
   identifyCardImage,
+  identifyCardPictures,
+  identifyPictureLabel,
   layerOptionSignature,
   MAP_PROFILES,
   normalizeLayerOptions,
@@ -572,6 +574,33 @@ describe('local overlay identify groups', () => {
       },
     });
     expect(iceObservationIdentify({ label: 'Ice', observedAt: '' })).toBeNull();
+  });
+
+  it('puts the pictures of every shown report on the card, each with its own date', () => {
+    const report = (regId: number, day: string, pictures?: string) => ({
+      regId,
+      label: 'Ice conditions',
+      observedAt: `${day}T10:00:00+01:00`,
+      ...(pictures ? { pictures } : {}),
+    });
+    const picture = { thumbUrl: 'https://r.test/m.jpg', url: 'https://r.test/o.jpg' };
+    const shown = identifyCardPictures(
+      identifyCardGroups(
+        iceObservationsIdentify([
+          report(1, '2026-01-02', JSON.stringify([picture, { url: 'no thumbnail' }, null])),
+          report(
+            2,
+            '2026-01-19',
+            JSON.stringify([{ ...picture, caption: 'By the pier', credit: 'Kari' }]),
+          ),
+          report(3, '2026-01-10', 'not json'),
+        ]),
+      ),
+    );
+    expect(shown.map((entry) => entry.day)).toEqual(['2026-01-19', '2026-01-02']);
+    expect(identifyPictureLabel(shown[0]!)).toBe(
+      'Picture, Ice conditions · 2026-01-19 10:00 +01:00, By the pier, Photo: Kari',
+    );
   });
 
   it('says how old a report is in the unit that matters', () => {
