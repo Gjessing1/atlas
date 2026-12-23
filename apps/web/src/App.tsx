@@ -180,6 +180,7 @@ import {
   useGarmin,
   useStatusAlerts,
 } from '@atlas/app-hooks';
+import { useDrawerEscape } from './useDrawerEscape.js';
 import { useWeather } from './weather/useWeather.js';
 import { useWeatherTarget } from './weather/useWeatherTarget.js';
 
@@ -349,26 +350,13 @@ export function App() {
   // The two drawers anchored top-left, where the potential bar also lives.
   const leftPanelOpen = sidebarOpen || exploreOpen;
 
-  // Escape closes the open drawer, as the close button does. It waits its turn
-  // behind everything stacked on top: a quick switcher or row menu marks the
-  // key handled, a field keeps Escape for clearing itself, and a modal dialog
-  // or confirmation owns it outright.
-  useEffect(() => {
-    if (!panel) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      const from = event.target instanceof Element ? event.target : null;
-      if (from?.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if (document.querySelector('[aria-modal="true"], [role="alertdialog"]')) return;
-      if (panel === 'explore') {
-        setExploreResults([]);
-        setExploreSelection(null);
-      }
-      setPanel(null);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [panel]);
+  useDrawerEscape(panel !== null, () => {
+    if (panel === 'explore') {
+      setExploreResults([]);
+      setExploreSelection(null);
+    }
+    setPanel(null);
+  });
 
   // Opening a drawer keeps the map where the user left it — unless the drawer
   // lands on the selected location, which is then panned sideways into the

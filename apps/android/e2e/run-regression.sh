@@ -3,6 +3,11 @@
 #
 #   ./e2e/run-regression.sh                 # build the candidate, then test it
 #   ./e2e/run-regression.sh --apk path.apk  # test an already-built candidate
+#   ./e2e/run-regression.sh --apk path.apk --only road,transit   # only these scenarios
+#   ./e2e/run-regression.sh --list          # the scenarios' names
+#
+# --only is an argument and never an environment variable, so a publish script, which passes
+# none, cannot be made to accept a partial run.
 #
 # Where the emulator runs (ATLAS_ANDROID_BACKEND):
 #   auto (default)  the Ally-X worker when it is healthy, else this host's AVD
@@ -17,6 +22,7 @@ root="$(cd "$app_dir/../.." && pwd)"
 sdk_root="${ANDROID_HOME:-$HOME/android-sdk}"
 adb="${ADB:-$sdk_root/platform-tools/adb}"
 apk=""
+scenarios=()
 backend="${ATLAS_ANDROID_BACKEND:-auto}"
 worker="${ATLAS_ANDROID_WORKER:-$HOME/projects/tooling/sysadmin/ally-x-worker/bin/ally-x-android}"
 # A worker session exits 75 when the worker was unusable before anything ran on it.
@@ -34,6 +40,13 @@ while (($#)); do
     --apk)
       apk="${2:?--apk needs a path}"
       shift 2
+      ;;
+    --only)
+      scenarios=(--only "${2:?--only needs scenario names, comma-separated}")
+      shift 2
+      ;;
+    --list)
+      exec node --disable-warning=ExperimentalWarning "$app_dir/e2e/regression.mjs" --list
       ;;
     *)
       echo "unknown argument: $1" >&2
@@ -75,6 +88,11 @@ local_host_busy() {
   top="$(ps -eo pcpu=,comm= --sort=-pcpu | awk '$2 != "ps"' | head -3 | awk '{ printf "%s%s (%s%%)", sep, $2, $1; sep=", " }')"
   echo "this host's 1-minute load is $load (limit $max; busiest: $top); a local emulator drops input under that load. Rerun when it is quiet, or raise ATLAS_ANDROID_MAX_LOCAL_LOAD"
 }
+# The scenarios' data is written by the workspace packages, so their dist/ must be current; about a
+# second when it is. Then a misspelt --only fails here, not after the emulator has booted.
+(cd "$root" && npm run --silent build:packages >/dev/null)
+node --disable-warning=ExperimentalWarning "$app_dir/e2e/regression.mjs" --list "${scenarios[@]}" >/dev/null
+
 # Fail before building a candidate that could only be tested on a busy local host.
 if [[ "$backend" == local ]] && reason="$(local_host_busy)"; then
   echo "$reason" >&2
@@ -156,7 +174,7 @@ if [[ "$backend" != local && -x "$worker" ]]; then
   echo "Android regression backend: trying ally-x"
   set +e
   "$worker" session --avd atlas_test --apk "$apk" --reverse "$fixture_port" --uiautomator2 \
-    --results "$app_dir/e2e/artifacts/ally-x" -- node "$app_dir/e2e/regression.mjs"
+    --results "$app_dir/e2e/artifacts/ally-x" -- node --disable-warning=ExperimentalWarning "$app_dir/e2e/regression.mjs" "${scenarios[@]}"
   worker_status=$?
   set -e
   if ((worker_status != worker_unavailable)); then
@@ -277,4 +295,4 @@ if ((!installed)); then
   echo "could not install $apk" >&2
   exit 1
 fi
-node "$app_dir/e2e/regression.mjs"
+node --disable-warning=ExperimentalWarning "$app_dir/e2e/regression.mjs" "${scenarios[@]}"

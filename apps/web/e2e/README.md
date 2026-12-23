@@ -26,6 +26,9 @@ close the first page before opening a second one in the **same** context
 ## Running it, and what it does not catch
 
 The suite is **not part of `npm run gate`**, so a UI change can pass the gate and still break it.
+The gate does run component tests (`apps/web/src/**/*.test.tsx`, `npm test -w @atlas/web`): the place
+editor, the folder picker, search and what Escape closes. They run in jsdom, which does no layout.
+Whether something is drawn, on top or reachable is for this suite or a screenshot.
 Run the specs a change touches before releasing, e.g.
 `npx playwright test e2e/core.spec.ts e2e/nav.spec.ts` (55 tests across seven specs took 4.3 min).
 Stop the server afterwards — by its PID from `ss -ltnp 'sport = :3199'` — because

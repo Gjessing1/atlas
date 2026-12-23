@@ -48,22 +48,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## B18. Faster, clearer test failures
-
-*Why together:* one safety net, wanted before B19 moves code around.
-*Ships as:* host.
-
-- [ ] **Split the device regression into independent scenarios.** It is one long sequence, so an
-      early failure hides everything after it and costs a full rerun. Give each scenario its own
-      preloaded data, a way to run it alone and its own result, and keep typing only where typing
-      is what is tested. A publish still requires every scenario to pass.
-- [ ] **Component tests in the gate.** The web app has no unit tests, and its browser tests run
-      only by hand. Start with the place editor, the folder picker, search and the Back order.
-      Text that is laid out but not drawn, like the blank folders, still needs a device or a
-      screenshot check.
-
----
-
 ## B19. Split the app shells
 
 *Why together:* the same kind of change with no new behaviour, so one regression covers it.

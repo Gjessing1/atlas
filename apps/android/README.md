@@ -67,15 +67,16 @@ Every OTA and APK publication runs the broader deterministic gate first:
 
 The runner owns the complete test lifecycle. It builds a production-configured signed release APK
 unless one is supplied, starts `atlas_test` when needed, starts an isolated backend fixture on host
-port 3199, installs the candidate, and clears only Atlas data on that named AVD. The test changes
-the server through Atlas's own Settings UI, then covers saved places/folders/tracks and restart
-persistence, a road plan and route-choice navigation hand-off, transit guidance, sheet snap
-gestures, theme persistence, and portrait/landscape containment.
+port 3199, installs the candidate, and clears only Atlas data on that named AVD. It then runs
+independent scenarios (`--list` names them), each from its own preloaded data and with its own
+result: links, search, saved places/folders/tracks and restart persistence, a road plan and
+route-choice navigation hand-off, transit guidance, sheet snap gestures, the update relaunch, and
+portrait/landscape containment. `--only <names>` runs some of them; a publish requires them all.
 
 The fixture serves the real self-hosted map style/assets but deterministic search, routing,
 traffic, elevation and transit answers. It never calls Photon, Valhalla, Entur or another live
-upstream. A failure writes the screenshot, accessibility hierarchy, logcat, activity state,
-package state, fixture log and emulator log to `e2e/artifacts/`.
+upstream. A failing scenario writes the screenshot, accessibility hierarchy, logcat, activity state
+and package state to `e2e/artifacts/<scenario>/`.
 
 `publish-update.sh` builds and tests the source-equivalent release APK before exporting the OTA.
 Set `ATLAS_ANDROID_REGRESSION_APK` to an APK already built from the exact same worktree to reuse it.

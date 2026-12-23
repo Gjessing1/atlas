@@ -1,9 +1,8 @@
 # Android e2e: the device regression and the test emulator
 
 `run-regression.sh` installs a release-candidate APK on the `atlas_test` AVD, starts the fixture
-backend on port 3199 (`fixture-server.mjs`) and drives the app (`regression.mjs`): saved
-places and folders, road and transit planning, navigation hand-off, a restart through the OTA
-relaunch path, persistence, and rotation. The ordinary OTA and APK publish scripts run it first. Native
+backend on port 3199 (`fixture-server.mjs`) and runs every scenario against the app
+(`regression.mjs`; [Scenarios](#scenarios)). The ordinary OTA and APK publish scripts run it first. Native
 releases use `publish-native.sh`, which tests one signed APK once, then publishes the APK and its
 OTA baseline together. A failed regression publishes neither artifact:
 
@@ -24,12 +23,47 @@ ATLAS_ANDROID_BACKEND=ally-x \
 which only the publish scripts read. Without `--apk` it builds locally, and its prebuild first wipes
 `apps/android/android/`, the worker-built APK included (2026-12-23). Keep a copy outside that folder.
 
-Budget ~7 min for a regression on the Ally-X worker (~13 min on this host's AVD since its 32 GB
-upgrade, measured 2026-10-30; ~20 min before), plus ~10 min when it has to build the APK itself. The native script requires a clean committed worktree and
+Budget ~12 min for a full regression on the Ally-X worker (2026-12-23: 9.6 min of scenarios, the rest
+boot and install), plus ~10 min when it has to build the APK itself. A full pass takes ~1.5 min more
+than the single sequence it replaced, because each scenario starts the app afresh. A failure costs far
+less: `--only tracks,saved-search,collections` took under 5 min with boot. This host's AVD took ~13 min
+for the old sequence and has not been measured since. The native script requires a clean committed worktree and
 the same commit deployed at `/api/health`; it checks the APK's package and version before
-starting the device. **When a run fails and you change only `regression.mjs` (or the fixture server), reuse the APK**: the app has
+starting the device. **When a run fails and you change only the files in this folder, reuse the APK**: the app has
 not changed, so rebuilding it buys nothing. On 2026-09-17 three retries that each fixed only the
 script rebuilt an identical APK, 10 min apiece.
+
+## Scenarios
+
+The regression is a list of independent scenarios (`run-regression.sh --list`). Each starts from a
+cleared app holding only the records it asks for, runs to its own verdict, and leaves its files in
+`artifacts/<scenario>/`. One failure therefore hides nothing: the run goes on and ends with a table
+of every scenario, the first line of each error, and any crash line logcat holds from that scenario.
+
+```sh
+apps/android/e2e/run-regression.sh --apk <apk>                      # all of them, as a publish does
+apps/android/e2e/run-regression.sh --apk <apk> --only road,transit  # look into a failure
+```
+
+- **A publish needs every scenario to pass in one run.** `--only` is an argument, not an environment
+  variable, so a publish script cannot be made to accept a partial run.
+- **Only a scenario that never got its app started stops the run.** The rest are then `not run`: an
+  app or device that does not start would fail each of them the same way, 90 s at a time.
+- **The files:** `scenarios.mjs` (what is checked), `seed.mjs` (the data), `device.mjs` (adb, window
+  reads, gestures, a scenario's fresh start), `select.mjs` (`--only`), `regression.mjs` (the run and
+  its report). `seed.test.mjs` is in the gate.
+- **Data comes from the seed, not from tapping it in.** `seedLibrary` writes a database through
+  `@atlas/storage` itself, and `installDatabase` puts it in the cleared app before its first start,
+  with `su 0`: a release APK refuses `run-as`, and `adb root` restarts adbd, which kills the warm
+  UiAutomator server. The seed has the schema of this worktree, so test an older APK from its own
+  commit.
+- **Type only where typing is what is tested** (`search`, `saved-search`, the folder name in
+  `collections`, the address in `server`). See _Text input can drop even after the retries_.
+- **An APK that is already released updates itself mid-run.** Reused after its OTA was published, it
+  downloads that OTA ("Update ready" on the map), and a scenario's restart then runs the published
+  bundle, not the APK's. A candidate is newer than what is published, so a release run never does
+  this. It matters only when the harness is tested against an old APK (2026-12-23).
+- **`poi` and `server` are the two that start on the live backend.** The rest use the fixture.
 
 ## Where the emulator runs: the Ally-X worker, then this host
 
@@ -193,9 +227,9 @@ delivering `onChangeText`. The same day dropped keys on three different fields
 (`search-input`, `commute-search-to`, `route-stop-search`) across four runs, on hosts with a
 1-minute load of 2–3.
 
-So **don't add typing to a scenario that can avoid it.** Reach state by a tap where one exists (a
-map tap adds a planner stop; a saved place's row or Quick access tile opens its card) and keep typing for the steps
-that are _about_ search. Every typed step is another chance to lose a 25-minute run.
+So **don't add typing to a scenario that can avoid it.** Reach state through the seed, or by a tap
+where one exists (a map tap adds a planner stop; a saved place's row or Quick access tile opens its card) and keep typing for the steps
+that are _about_ search. Every typed step is another chance to lose the run.
 
 ### Location: the AVD rarely delivers a fix
 
@@ -277,8 +311,8 @@ before that destination. Also:
 - **The Layers button does not exist after `configureFixtureServer()`.** The fixture answers
   `/api/layers` with `[]`, and Android renders `layer-quick-toggle` only while the overlay catalog
   is non-empty — so the built-in Points-of-interest and Base map switches live _behind_ it and are
-  out of reach for the rest of the run. Anything that needs the quick layer menu has to run before
-  the fixture, which also means it reads the **live** backend: the POI list filled with 94 real
+  out of reach. A scenario that needs the quick layer menu is therefore marked `live` and reads the
+  **live** backend: the POI list filled with 94 real
   Oslo groceries and their real opening hours (2026-09-20), so assert the shapes the app owns — a
   row's category line, a formatted distance, a card that can show hours it parsed — never a name.
 - **A `mode="map"` sheet swallows hardware Back** (`onClose`, return true). A sheet that is
@@ -468,9 +502,11 @@ not set the variable — it runs signed out, and the health check reports sync a
 
 ## Artifacts
 
-A failed run writes `apps/android/e2e/artifacts/`: `failure.png`, `failure.txt` (the error and the
-last window dump), `window.xml`, `logcat.txt`, `activity.txt`, `emulator.log` and
-`fixture-server.log`. The directory is wiped at the start of the next run, so copy anything you
+Every run writes `apps/android/e2e/artifacts/results.json`, and a folder per scenario with the
+screenshots it keeps. A failed scenario adds `failure.txt` (the error, then any crash lines),
+`failure.png`, `window.xml`, `logcat.txt` (from that scenario's start), `activity.txt` and
+`package.txt` to its folder. `fixture-server.log` and, from this host's AVD, `emulator.log` are
+beside the folders. The directory is wiped at the start of the next run, so copy anything you
 need first.
 
 ## Screenshot review tour (native Android)
