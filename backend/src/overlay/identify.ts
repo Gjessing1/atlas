@@ -696,7 +696,9 @@ export function registerIdentifyRoute(ctx: OverlayContext): void {
       // Swallowed, it would read as "nothing at this spot".
       try {
         const rows = await withTimeout(extra!(at), IDENTIFY_EXTRA_TIMEOUT_MS);
-        return { results: Object.keys(rows).length > 0 ? [rows] : [] };
+        if (Object.keys(rows).length === 0) return { results: [] };
+        const own = layer.atlasRows?.filter((label) => label in rows) ?? [];
+        return { results: [rows], ...(own.length > 0 ? { atlasRows: [own] } : {}) };
       } catch (err) {
         request.log.warn({ err, layer: layer.meta.id }, 'identify rows failed');
         return reply.code(502).send({ error: 'identify unavailable' });

@@ -5,12 +5,22 @@ import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import type {
   BBox,
+  CreateChartJobRequest,
   CreateRegionPackJobRequest,
   RegionPackJob,
   RegionPackManifest,
 } from '@atlas/core';
-import { clipTileCoverage, isTileCoverage } from '@atlas/core';
+import {
+  CHART_PACK_MAX_TILES,
+  CHART_PACK_MINZOOM,
+  chartTileCount,
+  clipTileCoverage,
+  isTileCoverage,
+  PACK_RUNTIME_IMAGERY,
+  PACK_SCHEMA_VERSION,
+} from '@atlas/core';
 import type { FastifyBaseLogger } from 'fastify';
+import { convertToPmtiles, copyChartTiles, type ChartSource } from './chart-pack.js';
 
 const MAX_AREA_KM2 = 30_000;
 const MIN_AREA_KM2 = 1;
@@ -21,7 +31,16 @@ export interface RegionJobOptions {
   /** Test/deployment seam; production uses the go-pmtiles binary in the image. */
   extract?: (input: string, output: string, bbox: BBox, signal: AbortSignal) => Promise<void>;
   now?: () => number;
+  /** Layers an area may be copied of; none means chart jobs are refused. */
+  charts?: readonly ChartSource[];
+  fetchImpl?: typeof fetch;
+  /** Test seams for the chart copy: its pace, and go-pmtiles. */
+  chartGapMs?: number;
+  convert?: typeof convertToPmtiles;
 }
+
+/** Ids this queue hands out — all a refresh may name, since it becomes a folder on the phone. */
+const JOB_ID = /^custom-[0-9a-f-]{36}$/;
 
 export class RegionJobError extends Error {
   constructor(
@@ -133,7 +152,7 @@ export class RegionJobManager {
   constructor(
     private readonly dataDir: string,
     private readonly log: FastifyBaseLogger,
-    options: RegionJobOptions = {},
+    private readonly options: RegionJobOptions = {},
   ) {
     this.jobsDir = path.join(dataDir, 'pack-jobs', 'jobs');
     this.artifactsDir = path.join(dataDir, 'pack-jobs', 'artifacts');
@@ -192,34 +211,63 @@ export class RegionJobManager {
     return job;
   }
 
-  async create(body: CreateRegionPackJobRequest): Promise<RegionPackJob> {
+  private checkRequest(body: CreateRegionPackJobRequest): { name: string; bbox: BBox } {
     const name = typeof body?.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
     if (!name || name.length > 60) {
       throw new RegionJobError(400, 'name must be between 1 and 60 characters');
     }
     if (!validBbox(body?.bbox)) throw new RegionJobError(400, 'invalid bounding box');
-    const area = bboxAreaKm2(body.bbox);
-    if (area < MIN_AREA_KM2) {
-      throw new RegionJobError(400, `region must cover at least ${MIN_AREA_KM2} km²`);
-    }
-    if (area > MAX_AREA_KM2) {
-      throw new RegionJobError(400, `region is too large (maximum ${MAX_AREA_KM2} km²)`);
-    }
     const active = [...this.jobs.values()].filter((job) =>
       ['queued', 'extracting', 'assembling'].includes(job.status),
     ).length;
     if (active >= MAX_ACTIVE_JOBS) {
       throw new RegionJobError(429, 'the region queue is full — try again later');
     }
-    await this.enclosingPack(body.bbox);
+    return { name, bbox: body.bbox };
+  }
+
+  async create(body: CreateRegionPackJobRequest): Promise<RegionPackJob> {
+    const { name, bbox } = this.checkRequest(body);
+    const area = bboxAreaKm2(bbox);
+    if (area < MIN_AREA_KM2) {
+      throw new RegionJobError(400, `region must cover at least ${MIN_AREA_KM2} km²`);
+    }
+    if (area > MAX_AREA_KM2) {
+      throw new RegionJobError(400, `region is too large (maximum ${MAX_AREA_KM2} km²)`);
+    }
+    await this.enclosingPack(bbox);
     await stat(path.join(this.dataDir, 'tiles', 'norway.pmtiles')).catch(() => {
       throw new RegionJobError(503, 'the master basemap is not available');
     });
+    return this.enqueue({ name, bbox });
+  }
+
+  /** Copy an area of a chart. It needs no basemap and no enclosing region. */
+  async createChart(body: CreateChartJobRequest): Promise<RegionPackJob> {
+    const { name, bbox } = this.checkRequest(body);
+    const source = this.chartSource(body.layer);
+    if (!source) throw new RegionJobError(400, 'this layer cannot be kept offline');
+    if (chartTileCount(bbox, source.maxzoom) > CHART_PACK_MAX_TILES) {
+      throw new RegionJobError(400, 'That area is too large to keep — zoom in and try again.');
+    }
+    const { replaces } = body;
+    if (replaces !== undefined && (typeof replaces !== 'string' || !JOB_ID.test(replaces))) {
+      throw new RegionJobError(400, 'invalid pack to replace');
+    }
+    return this.enqueue({ name, bbox, layer: source.layer, ...(replaces ? { replaces } : {}) });
+  }
+
+  private chartSource(layer: unknown): ChartSource | undefined {
+    return this.options.charts?.find((chart) => chart.layer === layer);
+  }
+
+  private async enqueue(
+    request: Pick<RegionPackJob, 'name' | 'bbox' | 'layer' | 'replaces'>,
+  ): Promise<RegionPackJob> {
     const timestamp = this.now();
     const job: RegionPackJob = {
       id: `custom-${randomUUID()}`,
-      name,
-      bbox: body.bbox,
+      ...request,
       status: 'queued',
       progress: 0,
       detail: 'Waiting for the region worker',
@@ -279,7 +327,7 @@ export class RegionJobManager {
           .filter((job) => job.status === 'queued')
           .sort((a, b) => a.createdAt - b.createdAt)[0];
         if (!next) break;
-        await this.build(next);
+        await (next.layer ? this.buildChart(next) : this.build(next));
       }
     } finally {
       this.running = false;
@@ -330,6 +378,96 @@ export class RegionJobManager {
       throw new RegionJobError(400, 'no published offline region fully contains this selection');
     }
     return choice;
+  }
+
+  private async buildChart(job: RegionPackJob): Promise<void> {
+    const finalDir = path.join(this.artifactsDir, job.id);
+    const stagingDir = `${finalDir}.staging`;
+    const controller = new AbortController();
+    try {
+      const source = this.chartSource(job.layer);
+      if (!source) throw new Error('this chart is no longer offered');
+      await rm(stagingDir, { recursive: true, force: true });
+      await mkdir(stagingDir, { recursive: true });
+      // Dated by when the copying began: a correction published halfway
+      // through is not in all of it.
+      const fetchedAt = this.now();
+      await this.setJob(job, { status: 'extracting', progress: 0, detail: 'Fetching the chart' });
+      if (this.closing) return;
+      this.extractionController = controller;
+      const mbtiles = path.join(stagingDir, 'chart.mbtiles');
+      await copyChartTiles(source, job.bbox, mbtiles, {
+        fetchImpl: this.options.fetchImpl ?? fetch,
+        signal: controller.signal,
+        ...(this.options.chartGapMs === undefined ? {} : { gapMs: this.options.chartGapMs }),
+        // In memory only: a restart starts the copy over anyway.
+        onProgress: (done, total) => {
+          job.progress = (done / total) * 0.94;
+        },
+      });
+      await this.setJob(job, {
+        status: 'assembling',
+        progress: 0.95,
+        detail: 'Packing the chart',
+      });
+      // Named by its date: a refreshed copy lands in the same folder on the
+      // phone, and the map must not read it through the old one's index.
+      const version = Math.floor(fetchedAt / 1000);
+      const fileName = `chart-${version}.pmtiles`;
+      const archive = path.join(stagingDir, fileName);
+      await (this.options.convert ?? convertToPmtiles)(
+        mbtiles,
+        archive,
+        stagingDir,
+        controller.signal,
+      );
+      await rm(mbtiles, { force: true });
+      const manifest: RegionPackManifest = {
+        id: job.replaces ?? job.id,
+        name: job.name,
+        bbox: job.bbox,
+        version,
+        builtAt: fetchedAt,
+        compat: { schema: PACK_SCHEMA_VERSION, minRuntime: PACK_RUNTIME_IMAGERY },
+        downloadBase: `/region-jobs/files/${job.id}`,
+        custom: true,
+        expiresAt: this.now() + ARTIFACT_TTL_MS,
+        files: {
+          layers: [
+            {
+              kind: 'imagery',
+              layer: source.layer,
+              path: fileName,
+              bytes: (await stat(archive)).size,
+              sha256: await sha256File(archive),
+              minzoom: CHART_PACK_MINZOOM,
+              maxzoom: source.maxzoom,
+            },
+          ],
+        },
+      };
+      await writeFile(path.join(stagingDir, 'pack.json'), JSON.stringify(manifest, null, 2));
+      await rm(finalDir, { recursive: true, force: true });
+      await rename(stagingDir, finalDir);
+      await this.setJob(job, {
+        status: 'done',
+        progress: 1,
+        detail: 'Ready to download',
+        manifest,
+      });
+    } catch (error) {
+      await rm(stagingDir, { recursive: true, force: true });
+      if (this.closing) return;
+      this.log.error({ error, job: job.id }, 'chart copy failed');
+      await this.setJob(job, {
+        status: 'failed',
+        progress: 0,
+        detail: 'Copy failed',
+        error: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      this.extractionController = undefined;
+    }
   }
 
   private async build(job: RegionPackJob): Promise<void> {

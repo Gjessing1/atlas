@@ -6,6 +6,7 @@ import { PNG } from 'pngjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASEMAP_STATE_ID, MAP_PROFILES, POI_STATE_ID } from '@atlas/core';
 import { avalancheDangerLayerMeta } from '../avalanche-api.js';
+import { chartSources } from '../chart-pack.js';
 import { iceObservationLayerMeta } from '../ice-observations-api.js';
 import { StatusRegistry } from '../status.js';
 import { rasterBandAtZoom } from './catalog.js';
@@ -476,6 +477,18 @@ describe('layer catalog', () => {
     // coin toss — and the public flag and the server's source come together.
     expect(catalog.filter((l) => l.meta.offlinePack).map((l) => l.meta.id)).toEqual([
       'satellite-2025',
+    ]);
+    // What a user may keep an area of is copied from the source itself, so it
+    // has to be one Atlas may store, and one the copier can address.
+    expect(catalog.filter((l) => l.meta.offlineArea).map((l) => l.meta.id)).toEqual([
+      'nautical-chart',
+    ]);
+    expect(chartSources(catalog)).toEqual([
+      expect.objectContaining({
+        layer: 'nautical-chart',
+        attribution: '© Kartverket',
+        maxzoom: 15,
+      }),
     ]);
     for (const layer of catalog) {
       expect(Boolean(layer.offline), layer.meta.id).toBe(Boolean(layer.meta.offlinePack));
@@ -1442,6 +1455,15 @@ describe('identify proxy', () => {
       results: [{ Tide: 'Rising' }],
     });
     expect((await ask({ chart: async () => ({}) })).json()).toEqual({ results: [] });
+    // Rows Atlas words itself are named beside the answer, never inside it.
+    chart.atlasRows = ['Tide'];
+    expect(
+      (await ask({ chart: async () => ({ Tide: 'Rising', 'Next high water': '22:21' }) })).json(),
+    ).toEqual({
+      results: [{ Tide: 'Rising', 'Next high water': '22:21' }],
+      atlasRows: [['Tide']],
+    });
+    delete chart.atlasRows;
     const failed = await ask({ chart: async () => Promise.reject(new Error('down')) });
     expect(failed.statusCode).toBe(502);
     expect((await ask()).statusCode).toBe(404);

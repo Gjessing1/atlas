@@ -314,6 +314,10 @@ export interface RegionPackJob {
   detail: string;
   createdAt: number;
   updatedAt: number;
+  /** Catalog layer an area of is being copied (a chart job); absent on a region build. */
+  layer?: string;
+  /** The installed pack this copy refreshes; the result takes over its id. */
+  replaces?: string;
   manifest?: RegionPackManifest;
   error?: string;
 }
@@ -321,6 +325,16 @@ export interface RegionPackJob {
 export interface CreateRegionPackJobRequest {
   name: string;
   bbox: BBox;
+}
+
+/**
+ * POST /api/chart-jobs — keep an area of a layer that declares `offlineArea`.
+ * Answers with a `RegionPackJob`, followed at the same address as any other.
+ */
+export interface CreateChartJobRequest extends CreateRegionPackJobRequest {
+  layer: string;
+  /** Id of the pack being refreshed, so the new copy takes its place. */
+  replaces?: string;
 }
 
 /**

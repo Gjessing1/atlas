@@ -1,6 +1,7 @@
 import {
   fmtClock,
   fmtDistanceM,
+  isChartPack,
   isImageryPack,
   layersForProfile,
   mapProfile,
@@ -13,6 +14,7 @@ import {
   NAV_WIDGETS,
   packFileEntries,
   settingsSectionsFor,
+  type RegionPackJob,
   type RegionPackManifest,
   type SettingsSectionId,
 } from '@atlas/core';
@@ -68,6 +70,7 @@ import { deletePack, fetchAvailableRegions } from '../regions/packs';
 import type { NavPipController } from '../nav/useNavigationPip';
 import type { NavDiagnosticTrip } from '../nav/diagnostics';
 import type { NavigationDiagnosticsController } from '../nav/useNavigationDiagnostics';
+import type { ChartOffline } from '../regions/useChartOffline';
 import type { OfflinePrefsController } from '../regions/useOfflinePrefs';
 import type { PackDownloadsController } from '../regions/usePackDownloads';
 import { closeEngine } from '../routing/offlineRouting';
@@ -429,6 +432,7 @@ function RegionsSection({
   jobs,
   downloads,
   offlinePrefs,
+  chartOffline,
   onDrawRegion,
 }: {
   packs: LocalPack[];
@@ -436,6 +440,7 @@ function RegionsSection({
   jobs: RegionPackJobsController;
   downloads: PackDownloadsController;
   offlinePrefs: OfflinePrefsController;
+  chartOffline: ChartOffline;
   onDrawRegion: () => void;
 }) {
   const [regions, setRegions] = useState<RegionPackManifest[] | null>(null);
@@ -489,7 +494,8 @@ function RegionsSection({
     if (!rowsById.has(pack.manifest.id)) rowsById.set(pack.manifest.id, pack.manifest);
   }
   const rows = [...rowsById.values()];
-  const pendingJobs = jobs.jobs.filter((job) => !job.manifest);
+  const pendingJobs = jobs.jobs.filter((job) => !job.manifest && !job.layer);
+  const pendingCharts = jobs.jobs.filter((job) => !job.manifest && job.layer);
   const activeDownloads = new Map(downloads.jobs.map((job) => [job.id, job]));
   // A pack that is neither published nor a region job — an area kept offline
   // from the layer panel — has no row of its own until it finishes
@@ -499,10 +505,32 @@ function RegionsSection({
   // Imagery is its own download — a country of satellite mosaic, with none of
   // a region's map, search or routing — so it is listed apart from the regions
   // rather than sorted in among them as if it were one.
-  const imageryRows = rows.filter(isImageryPack);
+  const chartRows = rows.filter(isChartPack);
+  const imageryRows = rows.filter((region) => isImageryPack(region) && !isChartPack(region));
   const regionRows = rows.filter((region) => !isImageryPack(region));
 
+  const jobRow = (job: RegionPackJob) => (
+    <View key={job.id} style={styles.regionRow}>
+      <View style={styles.regionInfo}>
+        <Text style={styles.rowText}>{job.name}</Text>
+        <Text style={job.status === 'failed' ? styles.error : styles.muted}>
+          {job.status === 'failed' ? job.error || job.detail : job.detail}
+        </Text>
+      </View>
+      {job.status === 'failed' ? (
+        <Text style={styles.error}>Failed</Text>
+      ) : (
+        <Text style={styles.rowText}>{Math.round(job.progress * 100)}%</Text>
+      )}
+    </View>
+  );
+
   const packRow = (region: RegionPackManifest) => {
+    // A chart's worth is its age, so an installed one says when it was fetched.
+    const kept =
+      isChartPack(region) && local.has(region.id)
+        ? chartOffline.describe(local.get(region.id)!.manifest)
+        : null;
     const totalBytes = packFileEntries(region).reduce((s, { file }) => s + file.bytes, 0);
     const installed = local.get(region.id);
     const active = activeDownloads.get(region.id);
@@ -522,7 +550,18 @@ function RegionsSection({
                     : ''
                 }`}
           </Text>
+          {kept && !active ? (
+            <Text style={kept.old ? styles.error : styles.muted}>{kept.label}</Text>
+          ) : null}
         </View>
+        {kept && !active && !chartOffline.busy ? (
+          <Button
+            onPress={() => chartOffline.refresh(kept.manifest)}
+            testID={`chart-refresh-${region.id}`}
+          >
+            Refresh
+          </Button>
+        ) : null}
         {active ? (
           action === null ? (
             <ActivityIndicator />
@@ -579,6 +618,17 @@ function RegionsSection({
       </Text>
       {regionsError ? <Text style={styles.muted}>{regionsError}</Text> : null}
       {jobs.error ? <Text style={styles.error}>{jobs.error}</Text> : null}
+      {chartOffline.offered || chartRows.length > 0 || pendingCharts.length > 0 ? (
+        <>
+          <Text style={styles.subheading}>Nautical charts</Text>
+          <Text style={styles.muted}>
+            Turn on Nautical chart, frame the water you want, and choose “Keep this area’s chart
+            offline” in Map layers. Kartverket updates the chart every two weeks.
+          </Text>
+          {pendingCharts.map(jobRow)}
+          {chartRows.map(packRow)}
+        </>
+      ) : null}
       <Text style={styles.subheading}>Satellite imagery</Text>
       <Text style={styles.muted}>
         Online, the satellite layer streams Esri’s detailed imagery, which may not be stored. For
@@ -590,21 +640,7 @@ function RegionsSection({
         <Text style={styles.muted}>Not published on this server yet.</Text>
       ) : null}
       <Text style={styles.subheading}>Regions</Text>
-      {pendingJobs.map((job) => (
-        <View key={job.id} style={styles.regionRow}>
-          <View style={styles.regionInfo}>
-            <Text style={styles.rowText}>{job.name}</Text>
-            <Text style={job.status === 'failed' ? styles.error : styles.muted}>
-              {job.status === 'failed' ? job.error || job.detail : job.detail}
-            </Text>
-          </View>
-          {job.status === 'failed' ? (
-            <Text style={styles.error}>Failed</Text>
-          ) : (
-            <Text style={styles.rowText}>{Math.round(job.progress * 100)}%</Text>
-          )}
-        </View>
-      ))}
+      {pendingJobs.map(jobRow)}
       {unlistedDownloads.map((job) => (
         <View key={job.id} style={styles.regionRow}>
           <View style={styles.regionInfo}>
@@ -1968,6 +2004,7 @@ export function SettingsSheet({
   regionJobs,
   downloads,
   offlinePrefs,
+  chartOffline,
   onDrawRegion,
   section: requestedSection,
   bottomInset = 0,
@@ -2005,6 +2042,7 @@ export function SettingsSheet({
   /** Background pack downloads: progress, resume and cancel. */
   downloads: PackDownloadsController;
   offlinePrefs: OfflinePrefsController;
+  chartOffline: ChartOffline;
   /** Close Settings and let the user select two corners on the map. */
   onDrawRegion: () => void;
   /**
@@ -2364,6 +2402,7 @@ export function SettingsSheet({
             jobs={regionJobs}
             downloads={downloads}
             offlinePrefs={offlinePrefs}
+            chartOffline={chartOffline}
             onDrawRegion={onDrawRegion}
           />
         ) : null}
@@ -2588,6 +2627,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 8,
+    gap: 8,
   },
   regionInfo: { flexShrink: 1, paddingRight: 10 },
   statusOverall: { flexDirection: 'row', alignItems: 'center', gap: 8 },

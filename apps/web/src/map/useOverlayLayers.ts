@@ -1,10 +1,17 @@
 import {
+  chartIdentifyGroups,
+  COVER_TOP_LAYER_ID,
+  fromLayer,
+  HEIGHT_RESTRICTIONS_ID,
   huntingFieldIdentify,
   iceObservationsIdentify,
   identifyOverlays,
+  labelCoverPlan,
   layerOptionSignature,
+  NAUTICAL_CHART_ID,
   overlayStackOrder,
   overlayTileUrl,
+  PUBLIC_TOILETS_ID,
   publicToiletIdentify,
   heightRestrictionIdentify,
   rasterOverlaySlot,
@@ -16,12 +23,15 @@ import {
 } from '@atlas/core';
 import type { OverlayEntry } from '@atlas/app-hooks';
 import {
+  AVALANCHE_DANGER_ID,
   avalancheDangerIdentify,
+  LIGHTNING_OBSERVATIONS_ID,
   lightningIdentify,
+  WEATHER_WARNINGS_ID,
   weatherWarningIdentify,
 } from '@atlas/conditions';
 import { transitVehicleIdentify } from '@atlas/transit';
-import type { OverlayIdentifyGroup, OverlayLabelsResponse } from '@atlas/core';
+import type { ChartParts, OverlayIdentifyGroup, OverlayLabelsResponse } from '@atlas/core';
 import type maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { HUNTING_FIELDS_FILL_LAYER } from './useHuntingFieldsLayer.js';
@@ -77,6 +87,52 @@ function sourceId(overlay: ActiveOverlay): string {
 }
 
 /**
+ * Makes room for a map that covers the basemap, labels included: everything
+ * else drawn among the basemap's layers is lifted above its last one, up to a
+ * marker that `rasterOverlaySlot` then sends new layers to. `lifted` remembers
+ * which basemap layer each came before, so it goes back when the cover does.
+ */
+function coverLabels(map: maplibregl.Map, lifted: Map<string, string>): void {
+  const layers = map.getStyle().layers;
+  // A style swap took the marker and put everything back where it started.
+  if (!map.getLayer(COVER_TOP_LAYER_ID)) lifted.clear();
+  const { top, buried } = labelCoverPlan(layers);
+  const marker = layers.findIndex((layer) => layer.id === COVER_TOP_LAYER_ID);
+  const last = top ? layers.findIndex((layer) => layer.id === top) : layers.length;
+  if (marker < 0) {
+    map.addLayer(
+      { id: COVER_TOP_LAYER_ID, type: 'background', layout: { visibility: 'none' } },
+      top,
+    );
+  } else if (marker < last - 1) {
+    map.moveLayer(COVER_TOP_LAYER_ID, top);
+  }
+  for (const { id, next } of buried) {
+    lifted.set(id, next);
+    map.moveLayer(id, COVER_TOP_LAYER_ID);
+  }
+}
+
+/** Undoes `coverLabels` once nothing covers the labels any more. */
+function uncoverLabels(map: maplibregl.Map, lifted: Map<string, string>): void {
+  if (!map.getLayer(COVER_TOP_LAYER_ID)) return;
+  const layers = map.getStyle().layers;
+  const { top } = labelCoverPlan(layers);
+  map.removeLayer(COVER_TOP_LAYER_ID);
+  const { anchor } = rasterOverlaySlot(map.getStyle().layers, {
+    extrusionsAbove: Boolean(map.getStyle().terrain),
+  });
+  const marker = layers.findIndex((layer) => layer.id === COVER_TOP_LAYER_ID);
+  const from = top ? layers.findIndex((layer) => layer.id === top) : marker;
+  for (const { id } of layers.slice(from, marker)) {
+    // What was switched on over the cover has no old place; it gets the usual one.
+    const before = lifted.get(id) ?? anchor;
+    if (map.getLayer(id)) map.moveLayer(id, before && map.getLayer(before) ? before : undefined);
+  }
+  lifted.clear();
+}
+
+/**
  * Renders the enabled catalog overlays as raster layers over the basemap.
  * Same style-swap resilience pattern as useRouteLayers: an idempotent
  * ensure-layers pass re-run on style.load/idle (a partial `load` handler
@@ -85,6 +141,7 @@ function sourceId(overlay: ActiveOverlay): string {
  * caps requests and lets MapLibre overzoom instead.
  */
 export function useOverlayLayers(map: maplibregl.Map | null, overlays: ActiveOverlay[]): void {
+  const lifted = useRef(new Map<string, string>());
   useEffect(() => {
     if (!map) return;
     let cancelled = false;
@@ -109,7 +166,9 @@ export function useOverlayLayers(map: maplibregl.Map | null, overlays: ActiveOve
       // rasters, but one per time step, drawn by useWeatherMapLayer.
       const wanted = new Map(
         overlayStackOrder(overlays)
-          .filter((o) => !o.meta.vector && !o.meta.vectorFeatures && !o.meta.weather)
+          .filter(
+            (o) => !o.pictureOff && !o.meta.vector && !o.meta.vectorFeatures && !o.meta.weather,
+          )
           .map((o) => [sourceId(o), o]),
       );
       try {
@@ -119,6 +178,12 @@ export function useOverlayLayers(map: maplibregl.Map | null, overlays: ActiveOve
         for (const id of Object.keys(style.sources ?? {})) {
           if (id.startsWith(ID_PREFIX) && !wanted.has(id)) map.removeSource(id);
         }
+        if ([...wanted.values()].some((overlay) => overlay.meta.coversLabels)) {
+          coverLabels(map, lifted.current);
+        } else {
+          uncoverLabels(map, lifted.current);
+        }
+        style = map.getStyle();
         // Overlays slide in over the ground layers and under the labels
         // (see rasterOverlayAnchor for why that is not just "the first label").
         const layerIds = (style.layers ?? []).map((layer) => layer.id);
@@ -127,10 +192,11 @@ export function useOverlayLayers(map: maplibregl.Map | null, overlays: ActiveOve
         });
         const labelAnchor = slot.anchor;
         // A whole map switched on last still goes under the marks already drawn.
-        const lowestMark = layerIds.find((id) => {
-          const overlay = wanted.get(id);
-          return overlay !== undefined && !overlay.meta.covers;
-        });
+        // Over the labels that means everything above the basemap, whoever drew it.
+        const marks = map.getLayer(COVER_TOP_LAYER_ID)
+          ? layerIds.slice(layerIds.indexOf(slot.above ?? '') + 1)
+          : layerIds.filter((id) => wanted.has(id));
+        const lowestMark = marks.find((id) => !wanted.get(id)?.meta.covers);
         for (const [id, overlay] of wanted) {
           if (!map.getSource(id)) {
             map.addSource(id, {
@@ -373,7 +439,11 @@ export function useOverlayIdentify(
    */
   leading?: (at: { lat: number; lng: number }) => Promise<OverlayIdentifyGroup[]>,
   pickLake?: (at: { lat: number; lng: number }) => void,
+  /** The nautical chart's switches while it is on: the card follows them too. */
+  chart: ChartParts | null = null,
 ): void {
+  const chartRef = useRef(chart);
+  chartRef.current = chart;
   const pickLakeRef = useRef(pickLake);
   pickLakeRef.current = pickLake;
   const leadingRef = useRef(leading);
@@ -433,36 +503,58 @@ export function useOverlayIdentify(
       const local = [
         ...iceObservationsIdentify(
           hits(ICE_OBSERVATION_IDENTIFY_LAYERS).map((feature) => feature.properties),
-        ),
-        speedCameraIdentify(drawn(SPEED_CAMERA_IDENTIFY_LAYERS)),
-        trafficIdentify(drawn(TRAFFIC_IDENTIFY_LAYERS)),
-        roadWeatherIdentify(drawn(ROAD_WEATHER_IDENTIFY_LAYERS)),
+        ).map((group) => fromLayer('ice-observations', group)),
+        fromLayer('speed-cameras', speedCameraIdentify(drawn(SPEED_CAMERA_IDENTIFY_LAYERS))),
+        fromLayer('traffic', trafficIdentify(drawn(TRAFFIC_IDENTIFY_LAYERS))),
+        fromLayer('road-weather', roadWeatherIdentify(drawn(ROAD_WEATHER_IDENTIFY_LAYERS))),
         // Every camera under the finger: a site's masts share one point.
         ...roadCamerasIdentify(
           '',
           hits(ROAD_CAMERA_IDENTIFY_LAYERS).map((feature) => feature.properties),
+        ).map((group) => fromLayer('road-cameras', group)),
+        fromLayer(
+          'transit-vehicles',
+          transitVehicleIdentify(drawn(TRANSIT_VEHICLE_IDENTIFY_LAYERS)),
         ),
-        transitVehicleIdentify(drawn(TRANSIT_VEHICLE_IDENTIFY_LAYERS)),
-        huntingFieldIdentify(drawn([HUNTING_FIELDS_FILL_LAYER])),
-        publicToiletIdentify(drawn(PUBLIC_TOILET_IDENTIFY_LAYERS)),
-        heightRestrictionIdentify(drawn(HEIGHT_RESTRICTION_IDENTIFY_LAYERS)),
-        weatherWarningIdentify(drawn(WEATHER_WARNING_IDENTIFY_LAYERS)),
-        avalancheDangerIdentify(drawn(AVALANCHE_DANGER_IDENTIFY_LAYERS)),
-        lightningIdentify(drawn(LIGHTNING_IDENTIFY_LAYERS)),
+        fromLayer('statskog-jaktfelt', huntingFieldIdentify(drawn([HUNTING_FIELDS_FILL_LAYER]))),
+        fromLayer(PUBLIC_TOILETS_ID, publicToiletIdentify(drawn(PUBLIC_TOILET_IDENTIFY_LAYERS))),
+        fromLayer(
+          HEIGHT_RESTRICTIONS_ID,
+          heightRestrictionIdentify(drawn(HEIGHT_RESTRICTION_IDENTIFY_LAYERS)),
+        ),
+        fromLayer(
+          WEATHER_WARNINGS_ID,
+          weatherWarningIdentify(drawn(WEATHER_WARNING_IDENTIFY_LAYERS)),
+        ),
+        fromLayer(
+          AVALANCHE_DANGER_ID,
+          avalancheDangerIdentify(drawn(AVALANCHE_DANGER_IDENTIFY_LAYERS)),
+        ),
+        fromLayer(LIGHTNING_OBSERVATIONS_ID, lightningIdentify(drawn(LIGHTNING_IDENTIFY_LAYERS))),
       ].filter((group): group is OverlayIdentifyGroup => group !== null);
       // Served same-origin, so the shared helper needs no origin prefix. The
       // options ride along so a filtered layer answers for what it draws.
+      const parts = chartRef.current;
+      const metas = overlaysRef.current.map((o) => o.meta);
+      const weatherId = metas.find((meta) => meta.weather)?.id;
       const [results, lead] = await Promise.all([
         identifyOverlays(
           '',
-          overlaysRef.current.map((o) => o.meta),
+          parts && !parts.layers && !parts.explanations
+            ? metas.filter((meta) => meta.id !== NAUTICAL_CHART_ID)
+            : metas,
           e.lngLat,
           map.getZoom(),
           (meta) => overlaysRef.current.find((o) => o.meta.id === meta.id)?.options,
         ),
         leadingRef.current?.(at).catch(() => []) ?? Promise.resolve([]),
       ]);
-      const groups = [...lead, ...local, ...results];
+      const answers = [
+        ...lead.map((group) => (weatherId ? { ...group, layerId: weatherId } : group)),
+        ...local,
+        ...results,
+      ];
+      const groups = parts ? chartIdentifyGroups(answers, parts, metas) : answers;
       if (groups.length === 0 || click !== clickSeq.current) return;
       onIdentifyRef.current(at, groups);
     };

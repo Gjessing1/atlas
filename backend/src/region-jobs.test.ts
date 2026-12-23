@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import {
+  chartTileCount,
   parsePolyFile,
   tileCoverageContains,
   tileCoverageFromPolygon,
@@ -152,5 +154,122 @@ describe('custom offline-region jobs', () => {
     expect(response.json()).toEqual({
       error: 'no published offline region fully contains this selection',
     });
+  });
+});
+
+describe('keeping an area of the nautical chart', () => {
+  const HARBOUR = { sw: { lat: 60.38, lng: 5.28 }, ne: { lat: 60.42, lng: 5.36 } };
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+
+  async function chartApp(answer: (url: string, nth: number) => Response) {
+    const dataDir = await mkdtemp(path.join(tmpdir(), 'atlas-chart-jobs-'));
+    const asked: string[] = [];
+    const app = await buildApp({
+      dataDir,
+      globalRateLimit: 0,
+      regionJobs: {
+        chartGapMs: 0,
+        fetchImpl: ((url: string) => Promise.resolve(answer(url, asked.push(url)))) as typeof fetch,
+        convert: async (input, output) => copyFile(input, output),
+      },
+    });
+    cleanup.push(async () => {
+      await app.close();
+      await rm(dataDir, { recursive: true, force: true });
+    });
+    const post = (payload: object) =>
+      app.inject({ method: 'POST', url: '/api/chart-jobs', payload });
+    const settled = async (id: string) => {
+      let job: RegionPackJob | undefined;
+      await vi.waitFor(
+        async () => {
+          job = (await app.inject({ url: `/api/region-jobs/${id}` })).json<RegionPackJob>();
+          expect(['done', 'failed']).toContain(job.status);
+        },
+        { timeout: 10_000 },
+      );
+      return job!;
+    };
+    return { app, dataDir, asked, post, settled };
+  }
+  const ok = () => new Response(PNG);
+  const request = { name: 'Harbour', bbox: HARBOUR, layer: 'nautical-chart' };
+
+  it('copies every tile from the source itself, without a region or a basemap', async () => {
+    const { dataDir, asked, post, settled } = await chartApp(ok);
+    const created = await post(request);
+    expect(created.statusCode).toBe(200);
+    const job = await settled(created.json<RegionPackJob>().id);
+    expect(job.status).toBe('done');
+    expect(asked).toHaveLength(chartTileCount(HARBOUR, 15));
+    expect(new Set(asked).size).toBe(asked.length);
+    expect(asked.every((url) => url.startsWith('https://cache.kartverket.no/'))).toBe(true);
+    const manifest = job.manifest!;
+    const file = `chart-${manifest.version}.pmtiles`;
+    expect(manifest).toMatchObject({
+      id: job.id,
+      name: 'Harbour',
+      bbox: HARBOUR,
+      compat: { minRuntime: 2 },
+      downloadBase: `/region-jobs/files/${job.id}`,
+      files: {
+        layers: [{ kind: 'imagery', layer: 'nautical-chart', path: file, maxzoom: 15 }],
+      },
+    });
+    expect(manifest.files.basemap).toBeUndefined();
+
+    const db = new DatabaseSync(path.join(dataDir, 'pack-jobs', 'artifacts', job.id, file), {
+      readOnly: true,
+    });
+    // The source counts rows from the north, MBTiles from the south.
+    const [, z, y, x] = /webmercator\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(asked.at(-1)!)!;
+    expect(
+      db
+        .prepare(
+          'SELECT count(*) AS n FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?',
+        )
+        .get(Number(z), Number(x), 2 ** Number(z) - 1 - Number(y)),
+    ).toEqual({ n: 1 });
+    db.close();
+  });
+
+  it('gives a refreshed copy the id of the one it replaces', async () => {
+    const { post, settled } = await chartApp(ok);
+    const replaces = 'custom-00000000-0000-4000-8000-000000000000';
+    const created = await post({ ...request, replaces });
+    const job = await settled(created.json<RegionPackJob>().id);
+    expect(job.manifest?.id).toBe(replaces);
+    expect(job.manifest?.downloadBase).toBe(`/region-jobs/files/${job.id}`);
+    expect((await post({ ...request, replaces: '../east' })).statusCode).toBe(400);
+  });
+
+  it('waits when the source is busy, then goes on', async () => {
+    const { asked, post, settled } = await chartApp((_url, nth) =>
+      nth === 3 ? new Response('', { status: 503 }) : ok(),
+    );
+    const job = await settled((await post(request)).json<RegionPackJob>().id);
+    expect(job.status).toBe('done');
+    expect(asked).toHaveLength(chartTileCount(HARBOUR, 15) + 1);
+  });
+
+  it('publishes nothing when a tile cannot be had', async () => {
+    const { app, post, settled } = await chartApp((_url, nth) =>
+      nth === 3 ? new Response('', { status: 429, headers: { 'retry-after': '3600' } }) : ok(),
+    );
+    const job = await settled((await post(request)).json<RegionPackJob>().id);
+    expect(job).toMatchObject({ status: 'failed', error: expect.stringContaining('Kartverket') });
+    expect(job.manifest).toBeUndefined();
+    const file = await app.inject({ url: `/region-jobs/files/${job.id}/pack.json` });
+    expect(file.statusCode).toBe(404);
+  });
+
+  it('refuses the whole coast, and layers that may not be copied', async () => {
+    const { asked, post } = await chartApp(ok);
+    const coast = { sw: { lat: 58, lng: 5 }, ne: { lat: 62, lng: 7 } };
+    expect((await post({ ...request, bbox: coast })).json()).toEqual({
+      error: 'That area is too large to keep — zoom in and try again.',
+    });
+    expect((await post({ ...request, layer: 'satellite-2025' })).statusCode).toBe(400);
+    expect(asked).toEqual([]);
   });
 });

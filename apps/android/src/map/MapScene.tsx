@@ -218,6 +218,8 @@ function pointCollection<P extends GeoJSON.GeoJsonProperties>(
 
 export const ROAD_WEATHER_LAYER_IDS = ['atlas-road-weather-symbol', 'atlas-road-weather-dot'];
 export const ROAD_CAMERA_LAYER_IDS = ['atlas-road-cameras-lens', 'atlas-road-cameras-body'];
+const packSourceId = ({ sourceId, offlineBase: base }: ActiveOverlay) =>
+  `${sourceId}--pack-${base?.kind === 'pmtiles' ? base.url.split('/').pop() : base?.kind}`;
 const COVER_ANCHOR_ID = 'atlas-cover-anchor';
 const COVER_ANCHOR_LAYER_ID = 'atlas-cover-anchor-layer';
 const WEATHER_ANCHOR_ID = 'atlas-weather-anchor';
@@ -879,7 +881,10 @@ export function MapScene({
               // Weather fields are rasters too, but one per time step (below).
               .filter(
                 (overlay) =>
-                  !overlay.meta.vector && !overlay.meta.vectorFeatures && !overlay.meta.weather,
+                  !overlay.pictureOff &&
+                  !overlay.meta.vector &&
+                  !overlay.meta.vectorFeatures &&
+                  !overlay.meta.weather,
               )
               .flatMap((overlay) => [
                 // The downloaded stand-in, mounted *before* the live layer so it
@@ -888,12 +893,13 @@ export function MapScene({
                 // range, not the catalog's — a PMTiles archive states it in its
                 // header, a loose-tile slab in its manifest — so MapLibre
                 // overzooms from the deepest tile that exists. The kind is in
-                // the id because a native source cannot swap `tiles` for `url`.
+                // the id because a native source cannot swap `tiles` for `url`,
+                // and so is the file, so a refreshed chart is opened afresh.
                 ...(overlay.offlineBase
                   ? [
                       <RasterSource
-                        key={`${overlay.sourceId}--pack-${overlay.offlineBase.kind}`}
-                        id={`${overlay.sourceId}--pack-${overlay.offlineBase.kind}`}
+                        key={packSourceId(overlay)}
+                        id={packSourceId(overlay)}
                         {...(overlay.offlineBase.kind === 'pmtiles'
                           ? { url: overlay.offlineBase.url }
                           : {
@@ -906,7 +912,7 @@ export function MapScene({
                       >
                         <Layer
                           type="raster"
-                          id={`${overlay.sourceId}--pack-${overlay.offlineBase.kind}-layer`}
+                          id={`${packSourceId(overlay)}-layer`}
                           {...(overlay.meta.covers ? { beforeId: COVER_ANCHOR_LAYER_ID } : {})}
                           paint={{ 'raster-opacity': overlay.opacity }}
                         />

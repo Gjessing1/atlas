@@ -58,7 +58,8 @@ const isArchive = (path: string) => path.endsWith('.pmtiles');
 /**
  * The pack whose imagery covers where the map is looking, if any — the
  * country-wide archive before a region's loose-tile slab where both reach, since
- * it is the one kept up to date and as deep as the source goes.
+ * it is the one kept up to date and as deep as the source goes. Of several kept
+ * charts over the same water, the newest.
  */
 export function packWithImagery(
   packs: readonly LocalPack[],
@@ -73,9 +74,10 @@ export function packWithImagery(
       center.lat >= sw.lat && center.lat <= ne.lat && center.lng >= sw.lng && center.lng <= ne.lng
     );
   });
-  return (
-    covering.find((pack) => isArchive(packImageryFile(pack.manifest, layer)!.path)) ?? covering[0]
-  );
+  const archives = covering
+    .filter((pack) => isArchive(packImageryFile(pack.manifest, layer)!.path))
+    .sort((a, b) => b.manifest.builtAt - a.manifest.builtAt);
+  return archives[0] ?? covering[0];
 }
 
 /**
@@ -148,10 +150,10 @@ export function withLocalSurfaces(
 ): ActiveOverlay[] {
   if (packs.length === 0) return overlays as ActiveOverlay[];
   return overlays.map((overlay) => {
-    if (overlay.meta.offlinePack) {
-      const base = localImageryBase(packs, overlay.meta.id, center);
-      return base ? { ...overlay, offlineBase: base } : overlay;
-    }
+    // Asked of the packs, not of the catalog: the phone may be offline with a
+    // catalog saved before the layer could be kept.
+    const base = overlay.pictureOff ? null : localImageryBase(packs, overlay.meta.id, center);
+    if (base) return { ...overlay, offlineBase: base };
     if (preferOnline || !overlay.meta.derived) return overlay;
     const template = localSurfaceTemplate(
       packs,

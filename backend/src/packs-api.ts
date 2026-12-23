@@ -5,6 +5,7 @@ import path from 'node:path';
 import fastifyStatic from '@fastify/static';
 import type {
   AppVersionResponse,
+  CreateChartJobRequest,
   CreateRegionPackJobRequest,
   RegionPackManifest,
   RegionsResponse,
@@ -87,6 +88,23 @@ export async function registerPacksApi(
     async (request, reply) => {
       try {
         return await jobs.create(request.body);
+      } catch (error) {
+        if (error instanceof RegionJobError) {
+          return reply.code(error.statusCode).send({ error: error.message });
+        }
+        throw error;
+      }
+    },
+  );
+
+  // Its own allowance: a few areas refreshed once a fortnight must not use up
+  // the day's region builds, nor the other way round.
+  app.post<{ Body: CreateChartJobRequest }>(
+    '/api/chart-jobs',
+    { config: { rateLimit: { max: 10, timeWindow: '1 day' } } },
+    async (request, reply) => {
+      try {
+        return await jobs.createChart(request.body);
       } catch (error) {
         if (error instanceof RegionJobError) {
           return reply.code(error.statusCode).send({ error: error.message });

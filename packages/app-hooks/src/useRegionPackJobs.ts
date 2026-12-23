@@ -1,5 +1,5 @@
-import type { BBox, RegionPackJob } from '@atlas/core';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { BBox, CreateChartJobRequest, RegionPackJob } from '@atlas/core';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const JOB_IDS_SETTING = 'local.regions.job-ids';
 const POLL_MS = 2_000;
@@ -14,6 +14,10 @@ export interface RegionPackJobsController {
   jobs: RegionPackJob[];
   error: string | null;
   create: (name: string, bbox: BBox) => Promise<string | null>;
+  /** Have an area of a chart copied; like `create`, answers with what went wrong or null. */
+  createChart: (request: CreateChartJobRequest) => Promise<string | null>;
+  /** Stop following these jobs: done with, or their error has been read. */
+  forget: (ids: readonly string[]) => void;
   refresh: () => void;
 }
 
@@ -29,8 +33,10 @@ export function useRegionPackJobs(
   const [refreshToken, setRefreshToken] = useState(0);
   const { status, getSetting, setSetting } = settings;
 
+  const latestIds = useRef(ids);
   const storeIds = useCallback(
     (next: string[]) => {
+      latestIds.current = next;
       setIds(next);
       setSetting(JOB_IDS_SETTING, JSON.stringify(next));
     },
@@ -45,7 +51,9 @@ export function useRegionPackJobs(
       try {
         const value = JSON.parse(raw) as unknown;
         if (Array.isArray(value)) {
-          setIds(value.filter((id): id is string => typeof id === 'string'));
+          const stored = value.filter((id): id is string => typeof id === 'string');
+          latestIds.current = stored;
+          setIds(stored);
         }
       } catch {
         // Corrupt local job history: start empty.
@@ -85,7 +93,7 @@ export function useRegionPackJobs(
       const expired = new Set(
         results.filter((result) => 'expired' in result).map((result) => result.id),
       );
-      if (expired.size > 0) storeIds(ids.filter((id) => !expired.has(id)));
+      if (expired.size > 0) storeIds(latestIds.current.filter((id) => !expired.has(id)));
       setJobs((current) => {
         const next = { ...current };
         for (const result of results) {
@@ -106,14 +114,14 @@ export function useRegionPackJobs(
     };
   }, [ids, active, baseUrl, fetchImpl, refreshToken, storeIds]);
 
-  const create = useCallback(
-    async (name: string, bbox: BBox): Promise<string | null> => {
+  const post = useCallback(
+    async (path: string, request: object): Promise<string | null> => {
       setError(null);
       try {
-        const response = await fetchImpl(`${baseUrl}/api/region-jobs`, {
+        const response = await fetchImpl(`${baseUrl}${path}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, bbox }),
+          body: JSON.stringify(request),
         });
         const body = (await response.json().catch(() => ({}))) as Partial<RegionPackJob> & {
           error?: string;
@@ -124,15 +132,30 @@ export function useRegionPackJobs(
         }
         const job = body as RegionPackJob;
         setJobs((current) => ({ ...current, [job.id]: job }));
-        storeIds([...new Set([...ids, job.id])]);
+        storeIds([...new Set([...latestIds.current, job.id])]);
         return null;
       } catch {
-        const message = 'Server unreachable — the region was not queued.';
+        const message = 'Server unreachable — nothing was queued.';
         setError(message);
         return message;
       }
     },
-    [baseUrl, fetchImpl, ids, storeIds],
+    [baseUrl, fetchImpl, storeIds],
+  );
+  const create = useCallback(
+    (name: string, bbox: BBox) => post('/api/region-jobs', { name, bbox }),
+    [post],
+  );
+  const createChart = useCallback(
+    (request: CreateChartJobRequest) => post('/api/chart-jobs', request),
+    [post],
+  );
+  const forget = useCallback(
+    (gone: readonly string[]) => {
+      if (!latestIds.current.some((id) => gone.includes(id))) return;
+      storeIds(latestIds.current.filter((id) => !gone.includes(id)));
+    },
+    [storeIds],
   );
 
   const ordered = useMemo(
@@ -143,6 +166,8 @@ export function useRegionPackJobs(
     jobs: ordered,
     error,
     create,
+    createChart,
+    forget,
     refresh: () => setRefreshToken((value) => value + 1),
   };
 }

@@ -42,6 +42,9 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
   the other window closed (`persistence.spec.ts` "a BFCache page hands storage over", 2026-12-22,
   one failure in about 40 runs of v0.301.1, none in 8 of v0.301.0). Not reproduced; save the page
   snapshot when it recurs.
+- Eight tests pass only when the machine's clock is on UTC (`vehicles`, `standwatch`, conditions `index`,
+  `useStandBoard`; 2026-12-23): they fail under Europe/Oslo. Check whether only the tests assume UTC, or
+  the code also shows the wrong hour to a phone or browser outside Norway's time zone.
 - Let the publish scripts accept a recent full device pass instead of repeating it (about 12 min).
   Only when every scenario passed in one run, on the same APK (SHA-256) and the same source; a
   partial (`--only`) or failed run never counts, and anything else runs the regression as today.
@@ -53,36 +56,12 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## Batch 1 — The chart alone, and offline
-
-*Why together:* all of it is the Nautical chart layer. *Ships as:* backend + OTA; native only if the
-offline copy needs it.
-
-Aim of batches 1–4: a strong second screen on a slow boat by summer 2027, beside a plotter or app with
-updated charts.
-
-- [ ] **Three switches on the chart**, on the map while it is on and in its layer row. Each works on its
-      own and is remembered:
-      1. **Kartverket official** — the chart exactly as printed. With the other two off, nothing is
-         drawn on it and a tap adds nothing.
-      2. **Layers** — other agencies' and Kartverket's own data on top, as published: speed zones,
-         anchorages, tide times, later lights and notices. Off and on again brings back the same set.
-      3. **Atlas explanations** — everything Atlas makes or writes itself: notes, interpretations such as
-         "Rising until", later the depth shading and hazard marks from batch 3.
-
-      Tap cards follow the same split and name the source. A sounding alarm has its own switch, so
-      hiding clutter never silences one.
-- [ ] **Remove the "Not for navigation" text** from the Nautical chart layer, and add no such warning to
-      later boat features (owner's decision). Notes that say what the data does or does not hold stay,
-      under Atlas explanations.
-- [ ] **Offline chart for a chosen area**, with the date it was fetched, an "older than 14 days" notice
-      (Kartverket's update rhythm) and a one-tap refresh. First settle the terms: the catalogue says
-      open with no conditions, the WMS itself says "Norge digital"/copyright. Copy an area at a rate the
-      service accepts, never the whole coast.
-
-## Batch 2 — Boat mode
+## Batch 1 — Boat mode
 
 *Why together:* one on-the-water screen over the position and route code. *Ships as:* OTA.
+
+Aim of batches 1–3: a strong second screen on a slow boat by summer 2027, beside a plotter or app with
+updated charts.
 
 - [ ] **Boat screen:** speed in knots, course over ground, distance in nautical miles, a line showing
       where the present course leads, course-up or north-up, screen kept on.
@@ -93,7 +72,7 @@ updated charts.
       position is lost or too coarse to trust.
 - [ ] **Man overboard:** one button that marks the spot and shows bearing and distance back.
 
-## Batch 3 — Shallow water
+## Batch 2 — Shallow water
 
 *Why together:* one local copy of Kartverket's open depth data and one draft setting. *Ships as:*
 backend + OTA. Needs the boat's draft and home waters.
@@ -107,7 +86,7 @@ backend + OTA. Needs the boat's draft and home waters.
 - [ ] **Warnings ahead and along a drawn route:** shallow water, rocks and wrecks within a set distance.
       No warning must read as "nothing found in this data", not "clear".
 
-## Batch 4 — What is happening at sea
+## Batch 3 — What is happening at sea
 
 *Why together:* live or changing sea information, each a layer or a line in the route summary. *Ships
 as:* backend + OTA.

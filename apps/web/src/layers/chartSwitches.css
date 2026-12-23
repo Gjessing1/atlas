@@ -1,0 +1,15 @@
+/* The nautical chart's three switches, set in under the chart's own row in the
+   quick switcher and in the layer panel. */
+.chart-switches,
+.chart-switch-rows {
+  border-left: 2px solid var(--border);
+}
+
+.chart-switches {
+  margin-left: 16px;
+}
+
+.chart-switch-rows {
+  margin: 6px 0 2px;
+  padding-left: 10px;
+}

@@ -1,16 +1,19 @@
 import type { BBox } from '@atlas/core';
 
 import { PromptModal } from '../ui/PromptModal';
+import type { ChartOffline } from './useChartOffline';
 import type { KeepOffline } from './useKeepOffline';
 import type { RegionDrawing } from './useRegionDrawing';
 
 /** Asks for the name of the area about to be kept, or the region just drawn. */
 export function RegionPrompts({
   keep,
+  chart,
   drawing,
   onBuild,
 }: {
   keep: KeepOffline;
+  chart: ChartOffline;
   drawing: RegionDrawing;
   onBuild: (name: string, bbox: BBox) => void;
 }) {
@@ -24,6 +27,14 @@ export function RegionPrompts({
         confirmLabel="Keep"
         onCancel={keep.cancel}
         onConfirm={keep.confirm}
+      />
+      <PromptModal
+        visible={chart.naming}
+        title="Keep this area’s chart offline"
+        placeholder="e.g. Hvaler"
+        confirmLabel="Keep"
+        onCancel={chart.cancel}
+        onConfirm={chart.confirm}
       />
       <PromptModal
         visible={naming !== null}

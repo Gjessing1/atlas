@@ -1,12 +1,14 @@
 import {
   groupLayerCatalog,
   MODELLED_LAYER_LABEL,
+  NAUTICAL_CHART_ID,
   searchLayerGroups,
   type LayerGroup,
   type LayerMeta,
 } from '@atlas/core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronIcon, CloseIcon, LayerGroupIcon, LayersIcon, SearchIcon } from '../icons.js';
+import { ChartQuickSwitches } from './ChartSwitches.js';
 import type { LayerCatalog } from './useLayerCatalog.js';
 import { useDismiss } from '../useDismiss.js';
 
@@ -42,7 +44,7 @@ function LayerRow({
   // "Blank ≠ broken": say so before the user turns it on and sees nothing.
   const tooLowZoom = meta.minzoom !== undefined && mapZoom < meta.minzoom;
   const variant = on ? variantLabel(layers, meta) : null;
-  return (
+  const row = (
     <button
       type="button"
       className={`layer-switch-item${on ? ' layer-switch-item-on' : ''}`}
@@ -66,6 +68,13 @@ function LayerRow({
         aria-hidden="true"
       />
     </button>
+  );
+  if (!on || meta.id !== NAUTICAL_CHART_ID) return row;
+  return (
+    <>
+      {row}
+      <ChartQuickSwitches layers={layers} />
+    </>
   );
 }
 
@@ -145,7 +154,7 @@ export function LayerQuickSwitch({ layers, mapZoom, dockOn }: LayerQuickSwitchPr
   const results = searching ? searchLayerGroups(groups, query) : [];
   const activeLayers = layers.catalog.filter((meta) => layers.isOn(meta.id));
   const openGroup: LayerGroup | undefined = groups.find((group) => group.name === category);
-  const activeCount = layers.overlays.length + (layers.poiOn ? 1 : 0);
+  const activeCount = activeLayers.length + (layers.poiOn ? 1 : 0);
 
   return (
     <div className="layer-switch" ref={rootRef}>

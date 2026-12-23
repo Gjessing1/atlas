@@ -1,7 +1,9 @@
 import {
+  CHART_PARTS,
   groupLayerCatalog,
   MODELLED_LAYER_LABEL,
   mapProfile,
+  NAUTICAL_CHART_ID,
   optionChoiceSections,
   searchLayerGroups,
   type LayerMeta,
@@ -12,6 +14,7 @@ import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-na
 import { Pressable } from './Pressable';
 
 import type { OverlaysController } from '../layers/useOverlays';
+import type { ChartOffline } from '../regions/useChartOffline';
 import { BottomSheet } from './BottomSheet';
 import { Button } from './controls';
 import { theme } from './theme';
@@ -129,14 +132,84 @@ function KeepOffline({ meta, controls }: { meta: LayerMeta; controls: KeepOfflin
   );
 }
 
+/** The nautical chart's three switches, with what each one covers. */
+function ChartSwitchRows({ overlays }: { overlays: OverlaysController }) {
+  const { chart, setChartPart } = overlays;
+  if (!chart) return null;
+  return (
+    <View style={styles.chartRows}>
+      {CHART_PARTS.map((part) => (
+        <Pressable
+          key={part.key}
+          style={styles.chartRow}
+          onPress={() => setChartPart(part.key, !chart[part.key])}
+          accessibilityRole="switch"
+          accessibilityLabel={part.label}
+          accessibilityState={{ checked: chart[part.key] }}
+          testID={`layer-chart-${part.key}`}
+        >
+          <View style={styles.toggleRow}>
+            <Text style={styles.layerTitle}>{part.label}</Text>
+            <View style={[styles.toggle, chart[part.key] ? styles.toggleOn : null]}>
+              <View style={[styles.toggleThumb, chart[part.key] ? styles.toggleThumbOn : null]} />
+            </View>
+          </View>
+          <Text style={styles.muted}>{part.caption}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Keeping the framed area of the chart, or how old the kept one here is. */
+function KeepChart({ offline }: { offline: ChartOffline }) {
+  const { here, progress, failure, busy, keep, refresh } = offline;
+  return (
+    <View>
+      {here ? (
+        <Text style={here.old ? styles.hint : styles.muted}>Kept offline here. {here.label}.</Text>
+      ) : null}
+      {progress ? <Text style={styles.muted}>{progress}</Text> : null}
+      {failure ? <Text style={styles.hint}>{failure}</Text> : null}
+      {!busy ? (
+        <View style={styles.optionRow}>
+          {here ? (
+            <Pressable
+              style={styles.keepOffline}
+              onPress={() => refresh(here.manifest)}
+              accessibilityRole="button"
+              testID="chart-refresh"
+            >
+              <Text style={styles.keepOfflineText}>Refresh kept chart</Text>
+            </Pressable>
+          ) : null}
+          {keep ? (
+            <Pressable
+              style={styles.keepOffline}
+              onPress={keep}
+              accessibilityRole="button"
+              testID="chart-keep-offline"
+            >
+              <Text style={styles.keepOfflineText}>↓ Keep this area’s chart offline</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 /** Full layer controls without sheet chrome, reused by Settings → Map. */
 export function LayersContent({
   overlays,
   keepOffline,
+  chartOffline,
 }: {
   overlays: OverlaysController;
   /** Omitted by Settings → Map, which has no viewport to keep. */
   keepOffline?: KeepOfflineControls;
+  /** Omitted by Settings → Map, like `keepOffline`. */
+  chartOffline?: ChartOffline;
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -199,6 +272,10 @@ export function LayersContent({
               <LayerOptionChips key={option.key} overlays={overlays} meta={meta} option={option} />
             ))
           : null}
+        {on && meta.id === NAUTICAL_CHART_ID ? <ChartSwitchRows overlays={overlays} /> : null}
+        {on && meta.id === NAUTICAL_CHART_ID && chartOffline?.offered ? (
+          <KeepChart offline={chartOffline} />
+        ) : null}
         {on ? <DerivedLegend meta={meta} /> : null}
         {on && meta.derived && keepOffline ? (
           <KeepOffline meta={meta} controls={keepOffline} />
@@ -206,7 +283,12 @@ export function LayersContent({
         {on && meta.minzoom !== undefined ? (
           <Text style={styles.hint}>Visible from zoom {meta.minzoom} — zoom in.</Text>
         ) : null}
-        {on && meta.coverageNote ? <Text style={styles.hint}>{meta.coverageNote}</Text> : null}
+        {/* The chart's note is Atlas's own words, so it goes with that switch. */}
+        {on &&
+        meta.coverageNote &&
+        (meta.id !== NAUTICAL_CHART_ID || overlays.chart?.explanations !== false) ? (
+          <Text style={styles.hint}>{meta.coverageNote}</Text>
+        ) : null}
         {on ? (
           <View style={styles.opacityRow}>
             {OPACITY_STEPS.map((step) => (
@@ -327,6 +409,7 @@ export function LayersSheet({
   onBack,
   overlays,
   keepOffline,
+  chartOffline,
   bottomInset = 0,
 }: {
   visible: boolean;
@@ -335,6 +418,7 @@ export function LayersSheet({
   onBack: () => boolean;
   overlays: OverlaysController;
   keepOffline?: KeepOfflineControls;
+  chartOffline?: ChartOffline;
   /** System nav-bar inset — keeps the Close button clear of it (edge-to-edge). */
   bottomInset?: number;
 }) {
@@ -349,7 +433,7 @@ export function LayersSheet({
     >
       <Text style={styles.heading}>Map layers</Text>
       <ScrollView style={styles.scroll}>
-        <LayersContent overlays={overlays} keepOffline={keepOffline} />
+        <LayersContent overlays={overlays} keepOffline={keepOffline} chartOffline={chartOffline} />
       </ScrollView>
       <Button style={styles.closeButton} onPress={onClose} testID="layers-close">
         Close
@@ -408,6 +492,13 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: theme.warning,
   },
+  chartRows: {
+    marginTop: 6,
+    paddingLeft: 10,
+    borderLeftWidth: 2,
+    borderLeftColor: theme.border,
+  },
+  chartRow: { minHeight: 44, paddingVertical: 5 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 6 },
   legendBand: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   legendSwatch: { width: 16, height: 10, borderRadius: 2 },

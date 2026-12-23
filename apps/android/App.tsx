@@ -22,6 +22,7 @@ import {
 import {
   MAP_3D_VIEW_SETTING,
   mapProfile,
+  NAUTICAL_CHART_ID,
   visibleOnMap,
   type LatLng,
   type MainSearchResult,
@@ -68,6 +69,7 @@ import { useFishHunt } from './src/potential/useFishHunt';
 import { withLocalSurfaces } from './src/regions/localSurfaces';
 import { listLocalPacks, type LocalPack } from './src/regions/packs';
 import { RegionPrompts } from './src/regions/RegionPrompts';
+import { useChartOffline } from './src/regions/useChartOffline';
 import { useKeepOffline } from './src/regions/useKeepOffline';
 import { useOfflinePrefs } from './src/regions/useOfflinePrefs';
 import { usePackDownloads } from './src/regions/usePackDownloads';
@@ -187,7 +189,7 @@ function AppInner() {
       profile: profiles.profile.id,
       custom: mapStyleEditor.value,
       basemap: overlaysCtl.basemapOn,
-      poi: overlaysCtl.poiOn,
+      poi: overlaysCtl.poiShown,
       poiCategories: overlaysCtl.poiCategories,
       buildings3d: view3d,
     }),
@@ -197,7 +199,7 @@ function AppInner() {
       profiles.profile.id,
       mapStyleEditor.value,
       overlaysCtl.basemapOn,
-      overlaysCtl.poiOn,
+      overlaysCtl.poiShown,
       overlaysCtl.poiCategories,
     ],
   );
@@ -205,6 +207,7 @@ function AppInner() {
   const regionJobs = useRegionPackJobs(data, serverOrigin);
 
   const [packs, setPacks] = useState<LocalPack[]>([]);
+  const [packsRead, setPacksRead] = useState(false);
   // The one sheet that owns the screen. Taps, links and finished requests all
   // go through this coordinator, so two can never be open together.
   const primary = usePrimarySurface();
@@ -438,6 +441,7 @@ function AppInner() {
     poiResults: pois.results,
     pickPoi: onPickPoi,
     leadingIdentify: mapOverlays.weatherAtTap,
+    chart: overlaysCtl.chart,
   });
   // A tool that owns the map must own both gestures, or the other one drops a
   // destination pin behind its sheet: a long press measures too, like it adds a
@@ -546,38 +550,13 @@ function AppInner() {
   const favoritesOverMap = mapFree && transit.plan.guidanceTrip === null;
   // One bottom sheet at a time: the list waits under a primary one, and comes back.
   const fieldSheetShown = mapFree && !replacesMapChrome(surface);
-  // MapActivityControls stacks a row per quarry and filter switch over its
-  // bottom row; the weather dock sits above all of them, and the scale bar and
-  // compass step up over the dock.
-  const activityRows =
-    (hunt.targets.groups.length > 0 ? 1 : 0) + (layerFilters.groups.length > 0 ? 1 : 0);
-  const controlsTop = bottomInset + 24 + CONTROL_ROW * (1 + activityRows);
-  const dockLift = timeDockOn ? weatherDockHeight + 6 : 0;
-  const poiListOn = showIdleChrome && overlaysCtl.poiOn;
-  // The POI selector is the peeked list sheet, which stands on the same rows the
-  // weather dock does — and above the dock when both are up. MapActivityControls already
-  // counts its trigger/activity rows, so its menus need only what is stacked above those, or
-  // the rows are counted twice and the layer list loses a large part of the screen.
-  const poiMenuLift = poiListOn ? POI_SHEET_PEEK + dockLift : 0;
-  // The scale bar and compass step over whichever reaches higher.
-  const chromeLift = Math.max(
-    showIdleChrome && (timeDockOn || overlaysCtl.poiOn)
-      ? weatherDockHeight + CONTROL_ROW * activityRows
-      : 0,
-    poiListOn ? poiMenuLift + CONTROL_ROW * activityRows : 0,
-  );
-
-  // Route planning and guidance both repurpose map taps, so the measure tool
-  // cannot stay open into either: its sheet is hidden there, and a hidden tool
-  // still owning taps would swallow every stop the planner expects.
-  useEffect(() => {
-    if (measuring && !mapFree) closeMeasure();
-  }, [measuring, mapFree, closeMeasure]);
-
   // ---- offline packs and the map style ----
 
   const refreshPacks = useCallback(() => {
-    void listLocalPacks().then(setPacks);
+    void listLocalPacks().then((next) => {
+      setPacks(next);
+      setPacksRead(true);
+    });
   }, []);
   // Whether the pack currently drawing the map has been rebuilt on the server.
   const freshness = usePackFreshness(packs);
@@ -597,6 +576,55 @@ function AppInner() {
     downloads,
     primary,
   );
+  const chartOffline = useChartOffline({
+    data,
+    jobs: regionJobs,
+    packs,
+    packsRead,
+    chart: overlaysCtl.catalog.find((meta) => meta.id === NAUTICAL_CHART_ID),
+    viewport: mapViewport,
+    center: camera.viewCenter,
+    downloads,
+    primary,
+  });
+  const { here: keptChart } = chartOffline;
+  const oldChart = keptChart?.old
+    ? {
+        ageDays: keptChart.ageDays,
+        label: keptChart.label,
+        progress: chartOffline.progress,
+        refresh: () => chartOffline.refresh(keptChart.manifest),
+      }
+    : null;
+
+  // MapActivityControls stacks a row per quarry and filter switch over its
+  // bottom row; the weather dock sits above all of them, and the scale bar and
+  // compass step up over the dock.
+  const activityRows =
+    (hunt.targets.groups.length > 0 ? 1 : 0) + (layerFilters.groups.length > 0 ? 1 : 0);
+  const controlsTop = bottomInset + 24 + CONTROL_ROW * (1 + activityRows);
+  const dockLift = timeDockOn ? weatherDockHeight + 6 : 0;
+  const poiListOn = showIdleChrome && overlaysCtl.poiShown;
+  // The POI selector is the peeked list sheet, which stands on the same rows the
+  // weather dock does — and above the dock when both are up. MapActivityControls already
+  // counts its trigger/activity rows, so its menus need only what is stacked above those, or
+  // the rows are counted twice and the layer list loses a large part of the screen.
+  const poiMenuLift = poiListOn ? POI_SHEET_PEEK + dockLift : 0;
+  // The scale bar and compass step over whichever reaches higher.
+  const chromeLift = Math.max(
+    showIdleChrome && (timeDockOn || overlaysCtl.poiShown)
+      ? weatherDockHeight + CONTROL_ROW * activityRows
+      : 0,
+    poiListOn ? poiMenuLift + CONTROL_ROW * activityRows : 0,
+  );
+
+  // Route planning and guidance both repurpose map taps, so the measure tool
+  // cannot stay open into either: its sheet is hidden there, and a hidden tool
+  // still owning taps would swallow every stop the planner expects.
+  useEffect(() => {
+    if (measuring && !mapFree) closeMeasure();
+  }, [measuring, mapFree, closeMeasure]);
+
   const { mapStyle, originReady, useOffline } = useMapStyle(
     data.storage,
     tiles.coveringPack,
@@ -800,6 +828,7 @@ function AppInner() {
             <MapActivityControls
               // The POI list stands where these menus would open.
               menuLift={poiMenuLift}
+              oldChart={oldChart}
               profile={profiles}
               visibleProfiles={profilePreferences.visibleProfiles}
               overlays={overlaysCtl}
@@ -983,6 +1012,7 @@ function AppInner() {
               tracks.showWhenListed(id);
             }}
             keepOffline={keepOffline.controls}
+            chartOffline={chartOffline}
             overlays={overlaysCtl}
             profilePreferences={profilePreferences}
             activeProfileId={profiles.profile.id}
@@ -1015,6 +1045,7 @@ function AppInner() {
           />
           <RegionPrompts
             keep={keepOffline}
+            chart={chartOffline}
             drawing={regionDrawing}
             onBuild={(name, bbox) => {
               openSettings('offline');

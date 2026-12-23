@@ -1,5 +1,7 @@
 /** Where Atlas slots its own layers into a basemap style. */
 
+import { POI_LAYER_IDS } from './layers.js';
+
 /** The few style-layer fields the stacking decision reads. */
 export interface StackLayer {
   id: string;
@@ -52,8 +54,15 @@ export function rasterOverlaySlot(
     if (layer['source-layer'] === 'boundary') return;
     lastGround = index;
   });
+  // A chart that hides the basemap's labels is up: everything goes over it.
+  if (layers.some((layer) => layer.id === COVER_TOP_LAYER_ID)) {
+    return { anchor: COVER_TOP_LAYER_ID, above: layers[lastBasemapIndex(layers)]?.id };
+  }
   if (lastGround >= 0) {
-    return { anchor: layers[lastGround + 1]?.id, above: layers[lastGround]!.id };
+    // The next *basemap* layer, not the next layer: that would be the first
+    // raster already in the slot, and two of them would trade places forever.
+    const next = layers.slice(lastGround + 1).find((layer) => layer.source === basemapSource);
+    return { anchor: next?.id, above: layers[lastGround]!.id };
   }
   return { anchor: layers.find((layer) => layer.type === 'symbol')?.id, above: undefined };
 }
@@ -77,4 +86,52 @@ export function overlayStackOrder<T extends { readonly meta: { readonly covers?:
     ...overlays.filter((overlay) => overlay.meta.covers),
     ...overlays.filter((overlay) => !overlay.meta.covers),
   ];
+}
+
+/**
+ * An empty layer that marks the end of the overlay slot while a map that covers
+ * the basemap's labels is drawn (`LayerMeta.coversLabels`): the cover goes right
+ * above the last basemap layer, and every mark between the cover and this.
+ */
+export const COVER_TOP_LAYER_ID = 'atlas-cover-top';
+
+/** Part of the map being covered, as opposed to something drawn on it. */
+function isBasemapLayer(layer: StackLayer): boolean {
+  // The points of interest are a layer the user switches on, so they stay on top.
+  if (typeof layer['source-layer'] === 'string') return !POI_LAYER_IDS.includes(layer.id);
+  if (layer.id === COVER_TOP_LAYER_ID) return false;
+  return (
+    layer.type === 'background' ||
+    layer.type === 'hillshade' ||
+    (layer.type === 'raster' && !layer.id.startsWith('atlas-'))
+  );
+}
+
+function lastBasemapIndex(layers: readonly StackLayer[]): number {
+  return layers.findLastIndex(isBasemapLayer);
+}
+
+export interface LabelCoverPlan {
+  /** Insert the cover's marker (`COVER_TOP_LAYER_ID`) before this; undefined means on top. */
+  top: string | undefined;
+  /**
+   * What is drawn on the map but lies among its layers, bottom first, and would
+   * vanish under the cover. `next` is the basemap layer it came before, to put
+   * it back when the cover goes.
+   */
+  buried: { id: string; next: string }[];
+}
+
+/** What has to move so a map can cover the basemap, labels included, and nothing else. */
+export function labelCoverPlan(layers: readonly StackLayer[]): LabelCoverPlan {
+  const last = lastBasemapIndex(layers);
+  const buried: LabelCoverPlan['buried'] = [];
+  layers.slice(0, Math.max(0, last)).forEach((layer, index) => {
+    if (isBasemapLayer(layer) || layer.id === COVER_TOP_LAYER_ID) return;
+    buried.push({ id: layer.id, next: layers.slice(index + 1).find(isBasemapLayer)!.id });
+  });
+  return {
+    top: layers.slice(last + 1).find((layer) => layer.id !== COVER_TOP_LAYER_ID)?.id,
+    buried,
+  };
 }

@@ -42,15 +42,15 @@ export function usePois(
       // A missing provider or a timed-out fix both simply mean no distance.
     }
   }, []);
-  const { poiOn, poiCategories } = overlays;
+  const { poiShown, poiCategories } = overlays;
   useEffect(() => {
-    if (poiOn) void readPosition();
-  }, [poiOn, readPosition]);
+    if (poiShown) void readPosition();
+  }, [poiShown, readPosition]);
   // Refreshing the list is also the moment to re-ask where the user is.
   const onRefresh = useCallback(() => void readPosition(), [readPosition]);
   const pois = usePoiBrowse({
     origin: serverOrigin,
-    active: poiOn,
+    active: poiShown,
     viewport,
     categories: poiCategories,
     userAt,

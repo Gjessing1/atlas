@@ -667,6 +667,9 @@ export function DestinationCard({
                     );
                   })}
                   {group.note ? <Text style={styles.identifyNote}>{group.note}</Text> : null}
+                  {group.source ? (
+                    <Text style={styles.identifyNote}>Source: {group.source}</Text>
+                  ) : null}
                 </View>
               ))}
             </View>

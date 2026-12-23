@@ -3,6 +3,7 @@
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
+import { createHash } from 'node:crypto';
 
 import { garminFixtureEnabled, handleGarminFixture } from './garmin-fixture.mjs';
 
@@ -408,6 +409,103 @@ const SHORE_SPOTS = {
   note: null,
 };
 
+/** The nautical chart and one layer to draw on it, for the scenario that keeps an area of it. */
+const seaLayer = (id, title, extra = {}) => ({
+  id,
+  title,
+  description: title,
+  group: 'Water & depth',
+  attribution: 'E2E fixture',
+  maxzoom: 18,
+  defaultOpacity: 1,
+  identify: true,
+  ...extra,
+});
+const SEA_LAYERS = [
+  seaLayer('nautical-chart', 'Nautical chart', {
+    covers: true,
+    coversLabels: true,
+    coverageNote: 'Soundings are measured from chart datum.',
+    offlineArea: { maxzoom: 15 },
+  }),
+  seaLayer('anchorages', 'Anchorages'),
+];
+/** A striped z6–12 archive over the Oslofjord: one tile, stored once. */
+const CHART_ARCHIVE = Buffer.from(
+  [
+    'UE1UaWxlcwN/AAAAAAAAAGMAAAAAAAAA4gAAAAAAAABsAAAAAAAAAE4BAAAAAAAAAAAAAAAAAABOAQAAAAAAAI8AAA',
+    'AAAAAAJwEAAAAAAAAbAAAAAAAAAAEAAAAAAAAAAQIBAgYMAOoyBoCvKiMA/KwGwAO0IwYA828GoFlvIx+LCAAAAAAA',
+    'Av+S/qP6vfDOceZ38/h2/rZgY+FhO/H2MSOLMDOvkTjL7G397AI+PCYnGGNZeFgYGZk4mJi4mJiYmBhZ1ZiZmDg4WE',
+    'RmMIIF+hnJgXgAIAAA//+40Wy4mAAAAB+LCAAAAAAAAv8syzEKAkEMQNGryK/TuIXF9HuQKKsOmGQJUVzFu8ug5fvw',
+    '32hV9uO9ejiNeZoRzpGmRWP1C4Lp8xVhNPbTYPc/DwiutvzG3emqWQi1rSPFY8mbbny+AQAA//+1z/UQZQAAAIlQTk',
+    'cNChoKAAAADUlIRFIAAAEAAAABAAEDAAAAZrw6JQAAAAZQTFRFv+b199mMXKgYjQAAAERJREFUeJztykEBADAQAqA1',
+    'sH/Li7AIBhDevBRPEITZcIUgCLshhSAIu+EKQRB2QwpBEHbDFYIg7IYUgiDshisEQZgNH9c88OL+UmQAAAAAAElFTk',
+    'SuQmCC',
+  ].join(''),
+  'base64',
+);
+const chartJobs = [];
+
+/** The first copy comes back 23 days old, so the app has something to refresh; the next is fresh. */
+function chartJob({ name, bbox, layer, replaces }) {
+  const id = `custom-00000000-0000-4000-8000-00000000000${chartJobs.length}`;
+  const builtAt = Date.now() - (replaces ? 0 : 23 * 86_400_000);
+  const version = Math.floor(builtAt / 1000);
+  const job = {
+    id,
+    name,
+    bbox,
+    layer,
+    ...(replaces ? { replaces } : {}),
+    status: 'done',
+    progress: 1,
+    detail: 'Ready to download',
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    manifest: {
+      id: replaces ?? id,
+      name,
+      bbox,
+      version,
+      builtAt,
+      compat: { schema: 3, minRuntime: 2 },
+      downloadBase: `/region-jobs/files/${id}`,
+      custom: true,
+      files: {
+        layers: [
+          {
+            kind: 'imagery',
+            layer,
+            path: `chart-${version}.pmtiles`,
+            bytes: CHART_ARCHIVE.length,
+            sha256: createHash('sha256').update(CHART_ARCHIVE).digest('hex'),
+            minzoom: 6,
+            maxzoom: 12,
+          },
+        ],
+      },
+    },
+  };
+  chartJobs.push(job);
+  return job;
+}
+
+/** One file, from the byte the downloader asks for: it resumes with a Range. */
+function serveArchive(request, response) {
+  const from = Number(/^bytes=(\d+)-/.exec(request.headers.range ?? '')?.[1] ?? 0);
+  const body = CHART_ARCHIVE.subarray(from);
+  response.writeHead(from > 0 ? 206 : 200, {
+    'content-type': 'application/octet-stream',
+    'content-length': body.length,
+    ...(from > 0
+      ? {
+          'content-range': `bytes ${from}-${CHART_ARCHIVE.length - 1}/${CHART_ARCHIVE.length}`,
+        }
+      : {}),
+  });
+  response.end(body);
+}
+
 const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);
@@ -415,6 +513,9 @@ const server = createServer(async (request, response) => {
     // one. The rest expect none.
     const coast = url.pathname.startsWith('/coast/');
     if (coast) url.pathname = url.pathname.slice('/coast'.length);
+    // `/sea` likewise, with the nautical chart.
+    const sea = url.pathname.startsWith('/sea/');
+    if (sea) url.pathname = url.pathname.slice('/sea'.length);
     if (url.pathname.startsWith('/assets/')) return serveAsset(url.pathname, response);
     if (url.pathname.startsWith('/api/tiles/')) {
       response.writeHead(200, { 'content-type': 'application/vnd.mapbox-vector-tile' });
@@ -431,7 +532,26 @@ const server = createServer(async (request, response) => {
     }
     if (await handleGarminFixture(url, request, response, { json, readJson })) return;
     if (url.pathname === '/api/layers') {
-      return json(response, { layers: coast ? [SHORE_LAYER] : [] });
+      return json(response, { layers: coast ? [SHORE_LAYER] : sea ? SEA_LAYERS : [] });
+    }
+    if (url.pathname === '/api/overlay/nautical-chart/identify') {
+      return json(response, {
+        results: [{ Tide: 'Rising until 22:21', 'Next high water': 'Wed 22:21 · 162 cm' }],
+        atlasRows: [['Tide']],
+      });
+    }
+    if (url.pathname === '/api/overlay/anchorages/identify') {
+      return json(response, { results: [{ Status: 'Public' }] });
+    }
+    if (url.pathname === '/api/chart-jobs' && request.method === 'POST') {
+      return json(response, chartJob(await readJson(request)));
+    }
+    if (url.pathname.startsWith('/api/region-jobs/')) {
+      const job = chartJobs.find(({ id }) => url.pathname.endsWith(`/${id}`));
+      return job ? json(response, job) : json(response, { error: 'region job not found' }, 404);
+    }
+    if (url.pathname.startsWith('/region-jobs/files/') && url.pathname.endsWith('.pmtiles')) {
+      return serveArchive(request, response);
     }
     if (url.pathname === '/api/potential/shore/conditions') {
       const now = Date.now();

@@ -4,8 +4,10 @@ import type {
   PotentialTargetSwitch,
 } from '@atlas/app-hooks';
 import {
+  CHART_PARTS,
   groupLayerCatalog,
   MODELLED_LAYER_LABEL,
+  NAUTICAL_CHART_ID,
   searchLayerGroups,
   type LayerMeta,
   type MapProfile,
@@ -33,6 +35,15 @@ import {
   SlidersIcon,
 } from './modeIcons';
 import { theme } from './theme';
+
+/** A kept chart that is due a refresh, as the map says it. */
+export interface OldChart {
+  ageDays: number;
+  label: string;
+  /** A copy under way, in words; null when the refresh can be asked for. */
+  progress: string | null;
+  refresh: () => void;
+}
 
 /** The chosen variant of a layer that has one ("Springs", "Severe") — web's twin. */
 function variantLabel(overlays: OverlaysController, meta: LayerMeta): string | null {
@@ -75,6 +86,7 @@ export function MapActivityControls({
   mapZoom,
   bottom,
   menuLift = 0,
+  oldChart = null,
   onPickProfile,
   onCustomizeProfiles,
 }: {
@@ -102,6 +114,8 @@ export function MapActivityControls({
    * independently scrollable surfaces never share the same pixels.
    */
   menuLift?: number;
+  /** The kept chart under the map, when it is older than the chart's own rhythm. */
+  oldChart?: OldChart | null;
   onPickProfile: (id: string) => void;
   /** Open Settings at the profile editor (order, visibility, own profiles). */
   onCustomizeProfiles: () => void;
@@ -130,7 +144,6 @@ export function MapActivityControls({
       hidden.remove();
     };
   }, []);
-  const activeCount = overlays.overlays.length + (overlays.poiOn ? 1 : 0);
   const activeProfile = profile.profile;
   const ActiveIcon = mapProfileIcon(activeProfile.icon);
   const quarry = targets.active;
@@ -153,6 +166,9 @@ export function MapActivityControls({
     [layerGroups, layerQuery, searchingLayers],
   );
   const activeLayers = overlays.catalog.filter((meta) => overlays.isOn(meta.id));
+  // What is switched on, also while the nautical chart's switches hide it.
+  const activeCount = activeLayers.length + (overlays.poiOn ? 1 : 0);
+  const { chart, setChartPart } = overlays;
   const openCategory = layerGroups.find((group) => group.name === layerCategory);
   const controlsBottom = bottom + menuLift + 52 + (quarryRow ? 52 : 0) + (filterRow ? 52 : 0);
   // Edge-to-edge Android inconsistently resizes the React window for the IME.
@@ -183,7 +199,7 @@ export function MapActivityControls({
     ]
       .filter(Boolean)
       .join(' · ');
-    return (
+    const row = (
       <Pressable
         key={testID}
         style={[styles.layerItem, on && styles.layerItemOn]}
@@ -203,6 +219,47 @@ export function MapActivityControls({
         {on && tooLowZoom ? <Text style={styles.zoomHint}>z{meta.minzoom}+</Text> : null}
         <SwitchTrack on={on} />
       </Pressable>
+    );
+    if (!on || meta.id !== NAUTICAL_CHART_ID || !chart) return row;
+    return (
+      <View key={testID}>
+        {row}
+        <View style={styles.chartSwitches} accessibilityLabel="Nautical chart shows">
+          {CHART_PARTS.map((part) => (
+            <Pressable
+              key={part.key}
+              style={styles.layerItem}
+              onPress={() => setChartPart(part.key, !chart[part.key])}
+              accessibilityRole="switch"
+              accessibilityLabel={part.label}
+              accessibilityState={{ checked: chart[part.key] }}
+              testID={`chart-switch-${part.key}`}
+            >
+              <Text
+                style={[styles.layerLabel, chart[part.key] && styles.layerLabelOn]}
+                numberOfLines={1}
+              >
+                {part.label}
+              </Text>
+              <SwitchTrack on={chart[part.key]} />
+            </Pressable>
+          ))}
+          {oldChart ? (
+            <Pressable
+              style={styles.layerItem}
+              disabled={oldChart.progress !== null}
+              onPress={oldChart.refresh}
+              accessibilityRole="button"
+              accessibilityLabel={`${oldChart.label}. Refresh the kept chart`}
+              testID="chart-old"
+            >
+              <Text style={styles.oldChartLabel} numberOfLines={1}>
+                {oldChart.progress ?? `Kept chart ${oldChart.ageDays} days old · Refresh`}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
     );
   };
   const closeMenus = () => {
@@ -685,13 +742,15 @@ export function MapActivityControls({
               else setLayersOpen(true);
             }}
             accessibilityRole="button"
-            accessibilityLabel={activeCount > 0 ? `Map layers, ${activeCount} on` : 'Map layers'}
+            accessibilityLabel={`Map layers${activeCount > 0 ? `, ${activeCount} on` : ''}${
+              chart && oldChart ? ', kept chart is old' : ''
+            }`}
             accessibilityState={{ expanded: layersOpen }}
             testID="layer-quick-toggle"
           >
             <LayersIcon color={activeCount > 0 ? theme.accent : theme.icon} size={22} />
             {activeCount > 0 ? (
-              <View style={styles.countBadge}>
+              <View style={[styles.countBadge, chart && oldChart && styles.countBadgeOld]}>
                 <Text style={styles.countText}>{activeCount}</Text>
               </View>
             ) : null}
@@ -717,6 +776,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  chartSwitches: { marginLeft: 16, borderLeftWidth: 2, borderLeftColor: theme.border },
+  oldChartLabel: { flex: 1, fontSize: 13, fontWeight: '600', color: theme.warning },
+  countBadgeOld: { backgroundColor: theme.warning },
   // Both triggers are the same 44pt circle: the glyph alone says which map
   // you're on, and two labelled pills were eating the width a map is for.
   // The words live on in the accessibility labels and in the menus they open.

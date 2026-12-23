@@ -43,6 +43,16 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     note: 'Same three levels on both: the active layers with a count, one row per category (glyphs from `layerGroupGlyph`) that opens its layers, and a search that is always in view. Points of interest and the base map stay at the foot.',
   },
   {
+    id: 'map-chart-switches',
+    surface: 'map',
+    capability:
+      'Clear the nautical chart: Kartverket’s picture, the layers on it and Atlas’s explanations each have a switch',
+    hook: 'useOverlayPreferences',
+    web: { file: 'apps/web/src/layers/ChartSwitches.tsx', contains: 'ChartQuickSwitches' },
+    android: { file: 'apps/android/src/ui/MapActivityControls.tsx', contains: 'chart-switch-' },
+    note: 'Under the chart’s row in the layer quick switcher, and again in its full layer row; never on the map itself. The tap card follows the same three (`chartIdentifyGroups`) and names each source. A sounding alarm never hangs on these switches: it has its own.',
+  },
+  {
     id: 'map-profile-customise',
     surface: 'map',
     capability:
@@ -1026,6 +1036,14 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
       { file: 'backend/src/app.ts', contains: "app.get('/api/health'," },
       { file: 'backend/src/app.ts', contains: "app.get('/api/status'," },
     ],
+  },
+  {
+    id: 'settings-offline-chart',
+    surface: 'settings',
+    capability: 'Keep an area of the nautical chart, with its date and a one-tap refresh',
+    web: null,
+    android: { file: 'apps/android/src/regions/useChartOffline.ts', contains: 'refresh' },
+    why: 'Android-only by nature (ARCHITECTURE rule 3): offline packs are a device feature and the web app may assume connectivity.',
   },
   {
     id: 'settings-offline-regions',

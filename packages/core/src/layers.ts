@@ -341,6 +341,12 @@ export interface LayerMeta {
    */
   covers?: boolean;
   /**
+   * With `covers`: the map has names and symbols of its own, so it is drawn over
+   * the basemap's labels too and nothing of the basemap shows through it. Read by
+   * the web client; on Android every overlay is above the basemap's labels.
+   */
+  coversLabels?: boolean;
+  /**
    * Rows sharing this key are alternatives: switching one on switches the rest
    * of the group off in the same profile. For layers that paint the same ground
    * in competing colours (two weather fields), where the second one on is never
@@ -361,6 +367,13 @@ export interface LayerMeta {
    * edit.
    */
   offlinePack?: { maxzoom: number };
+  /**
+   * Present when the user may keep a chosen area of this layer itself, copied
+   * straight from the source at their request (`POST /api/chart-jobs`).
+   * `maxzoom` is the deepest zoom worth copying. Unlike `offlinePack` the copy
+   * is the live layer's own picture, dated by when it was fetched.
+   */
+  offlineArea?: { maxzoom: number };
   /**
    * Present when this layer is a **derived potential surface**:
    * its tiles come from the derive service at `/api/potential/…`, keyed by the
@@ -508,6 +521,12 @@ export interface OverlayIdentifyResponse {
    */
   distancesM?: (number | null)[];
   /**
+   * Per result, the row labels Atlas worded itself ("Rising until 22:21")
+   * rather than passed on. Parallel to `results` for the same reason as
+   * `distancesM`. Read by `chartIdentifyGroups`.
+   */
+  atlasRows?: string[][];
+  /**
    * Features the wider tap found that this answer leaves out, and the radius
    * that tap covered. The card says so rather than pretending the answer is
    * complete (see `IDENTIFY_MAX_RESULTS` and the narrowing in the backend).
@@ -521,6 +540,14 @@ export interface OverlayIdentifyGroup {
   title: string;
   /** Cleaned, display-ready attributes (the backend has already dropped the noise). */
   properties: Record<string, string>;
+  /** The catalog layer that answered. */
+  layerId?: string;
+  /** Labels in `properties` that Atlas worded itself (see `OverlayIdentifyResponse.atlasRows`). */
+  atlasRows?: readonly string[];
+  /** Whose data this is, where the card names it: on the nautical chart. */
+  source?: string;
+  /** Atlas's own words about the answers above; never competes with them for room. */
+  explains?: boolean;
   /**
    * Metres from the tapped point, when the upstream said where the feature is.
    * Absent means unknown, never zero — a card may not invent precision.
@@ -604,6 +631,8 @@ export async function identifyOverlays(
       return body.results.map((properties, index) => ({
         title: meta.title,
         properties,
+        layerId: meta.id,
+        ...(body.atlasRows?.[index]?.length ? { atlasRows: body.atlasRows[index] } : {}),
         ...(typeof body.distancesM?.[index] === 'number'
           ? { distanceM: body.distancesM[index] }
           : {}),
@@ -614,6 +643,14 @@ export async function identifyOverlays(
     }),
   );
   return settled.flatMap((s) => (s.status === 'fulfilled' ? s.value : []));
+}
+
+/** Notes which layer a locally answered group came from; null stays null. */
+export function fromLayer(
+  layerId: string,
+  group: OverlayIdentifyGroup | null,
+): OverlayIdentifyGroup | null {
+  return group && { ...group, layerId };
 }
 
 /** Trimmed string, or null for anything that is not usable text. */
@@ -980,6 +1017,7 @@ export function identifyCardLines(groups: readonly IdentifyCardGroup[]): number 
       lines +
       1 +
       (group.note ? 1 : 0) +
+      (group.source ? 1 : 0) +
       group.rows.reduce(
         (rows, [, value]) => rows + Math.max(1, Math.ceil(value.length / ROW_CHARS)),
         0,
@@ -997,6 +1035,8 @@ export interface IdentifyCardGroup {
   readonly distance?: string;
   /** "2 more within 60 m" — what this layer answered that the card left out. */
   readonly note?: string;
+  /** Whose data this is ("© Kartverket"). */
+  readonly source?: string;
   readonly image?: IdentifyImage;
   readonly pictures?: readonly IdentifyPicture[];
 }
@@ -1035,11 +1075,13 @@ export function identifyPictureLabel(picture: IdentifyPicture): string {
  * taking the first three in order spent the whole card on them while the
  * heritage site under the same finger never appeared. Everything that does not
  * fit is counted in the last shown group's note, so a short card still says how
- * much it is not showing.
+ * much it is not showing. What Atlas says about the answers comes after them
+ * and takes none of their slots.
  */
 export function identifyCardGroups(
-  groups: readonly OverlayIdentifyGroup[],
+  all: readonly OverlayIdentifyGroup[],
 ): readonly IdentifyCardGroup[] {
+  const groups = all.filter((group) => !group.explains);
   const byTitle = new Map<string, OverlayIdentifyGroup[]>();
   for (const group of groups) {
     const list = byTitle.get(group.title);
@@ -1085,10 +1127,19 @@ export function identifyCardGroups(
         ])[],
         ...(distance ? { distance } : {}),
         ...(note ? { note } : {}),
+        ...(group.source ? { source: group.source } : {}),
         ...(group.image ? { image: group.image } : {}),
         ...(group.pictures ? { pictures: group.pictures } : {}),
       });
     }
+  }
+  for (const group of all) {
+    if (!group.explains) continue;
+    out.push({
+      title: group.title,
+      rows: Object.entries(group.properties),
+      ...(group.source ? { source: group.source } : {}),
+    });
   }
   return out;
 }

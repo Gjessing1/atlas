@@ -22,11 +22,15 @@
  */
 
 import {
+  ALL_CHART_PARTS,
   BASEMAP_STATE_ID,
   basemapVisible,
+  chartPartOf,
+  chartParts,
   encodePoiCategories,
   layerDefaultsOn,
   layerIsContextual,
+  NAUTICAL_CHART_ID,
   normalizeLayerOptions,
   OVERLAY_STATE_SETTING,
   parsePoiCategories,
@@ -34,6 +38,9 @@ import {
   POI_STATE_ID,
   poiVisible,
   togglePoiCategory,
+  withChartPart,
+  type ChartPart,
+  type ChartParts,
   type LayerMeta,
   type OverlayStateMap,
   type PoiCategoryId,
@@ -53,6 +60,11 @@ export interface OverlayEntry {
   opacity: number;
   /** The layer's resolved variant — always complete, defaults filled in. */
   options: Record<string, string>;
+  /**
+   * The nautical chart with its own picture switched off: nothing to draw, but
+   * it is still on and a tap still answers with the tide.
+   */
+  pictureOff?: boolean;
 }
 
 export interface OverlayPreferencesInput {
@@ -77,8 +89,14 @@ export interface OverlayPreferences {
   catalog: LayerMeta[];
   /** Per-layer visibility/opacity/variant exactly as persisted. */
   state: OverlayStateMap;
-  /** The enabled overlays, in catalog order, ready for a renderer. */
+  /**
+   * The enabled overlays, in catalog order, ready for a renderer. While the
+   * nautical chart is on, without those its switches hide.
+   */
   overlays: OverlayEntry[];
+  /** The nautical chart's three switches, or null while the chart is off. */
+  chart: ChartParts | null;
+  setChartPart: (part: ChartPart, on: boolean) => void;
   /**
    * The derived potential surface currently switched on, with its chosen target
    * resolved — what the preparation pill prepares and what a map tap asks to
@@ -108,6 +126,8 @@ export interface OverlayPreferences {
   setBasemapOn: (on: boolean) => void;
   /** Whether the basemap's OSM POI symbols and labels draw in this profile. */
   poiOn: boolean;
+  /** `poiOn`, unless the nautical chart's Layers switch hides them right now. */
+  poiShown: boolean;
   setPoiOn: (on: boolean) => void;
   /** Empty means the complete POI layer; otherwise these category pills are active. */
   poiCategories: PoiCategoryId[];
@@ -213,16 +233,35 @@ export function useOverlayPreferences(
     [state, profileId, preferredLayers, customizedLayers, legacyScoped],
   );
 
+  // Asking for something the chart's switches hide turns its switch back on:
+  // a layer that is on and draws nothing would read as broken.
+  const revealed = useCallback(
+    (current: OverlayStateMap, id: string, part: ChartPart): OverlayStateMap =>
+      id === NAUTICAL_CHART_ID ||
+      resolveOn(
+        current,
+        profileId,
+        NAUTICAL_CHART_ID,
+        preferredLayers,
+        customizedLayers,
+        legacyScoped,
+      )
+        ? withChartPart(current, part, true)
+        : current,
+    [profileId, preferredLayers, customizedLayers, legacyScoped],
+  );
+
   const setOn = useCallback(
     (id: string, on: boolean) =>
       update((current) => {
+        const meta = allLayers.find((candidate) => candidate.id === id);
         const next = {
-          ...current,
+          ...(on && meta ? revealed(current, id, chartPartOf(meta)) : current),
           [stateKey(profileId, id)]: { ...current[stateKey(profileId, id)], on },
         };
         // Switching on one of an exclusive group switches its siblings off —
         // explicitly, so a sibling that is on by default or by preset stops too.
-        const group = on ? allLayers.find((meta) => meta.id === id)?.exclusive : undefined;
+        const group = on ? meta?.exclusive : undefined;
         if (group) {
           for (const sibling of allLayers) {
             if (sibling.id === id || sibling.exclusive !== group) continue;
@@ -246,7 +285,7 @@ export function useOverlayPreferences(
         }
         return next;
       }),
-    [update, profileId, allLayers, preferredLayers, customizedLayers, legacyScoped],
+    [update, revealed, profileId, allLayers, preferredLayers, customizedLayers, legacyScoped],
   );
 
   const setProfileOn = useCallback(
@@ -288,13 +327,13 @@ export function useOverlayPreferences(
   const setPoiOn = useCallback(
     (on: boolean) =>
       update((current) => ({
-        ...current,
+        ...(on ? revealed(current, POI_STATE_ID, 'layers') : current),
         [stateKey(profileId, POI_STATE_ID)]: {
           ...current[stateKey(profileId, POI_STATE_ID)],
           on,
         },
       })),
-    [update, profileId],
+    [update, revealed, profileId],
   );
   const setPoiCategories = useCallback(
     (categories: readonly PoiCategoryId[]) =>
@@ -367,19 +406,26 @@ export function useOverlayPreferences(
   // whole catalog, in the server's order (which is also the draw order).
   const catalog = useMemo(() => [...allLayers], [allLayers]);
 
-  const overlays = useMemo(
-    () =>
-      catalog
-        .filter((meta) =>
-          resolveOn(state, profileId, meta.id, preferredLayers, customizedLayers, legacyScoped),
-        )
-        .map((meta) => ({
-          meta,
-          opacity: resolveOpacity(state, allLayers, profileId, meta.id),
-          options: normalizeLayerOptions(meta.options, state[meta.id]?.options),
-        })),
-    [catalog, allLayers, state, profileId, preferredLayers, customizedLayers, legacyScoped],
+  const chartOn = catalog.some((meta) => meta.id === NAUTICAL_CHART_ID) && isOn(NAUTICAL_CHART_ID);
+  const chart = useMemo(() => (chartOn ? chartParts(state) : null), [chartOn, state]);
+  const setChartPart = useCallback(
+    (part: ChartPart, on: boolean) => update((current) => withChartPart(current, part, on)),
+    [update],
   );
+
+  const overlays = useMemo(() => {
+    const parts = chart ?? ALL_CHART_PARTS;
+    return catalog
+      .filter(
+        (meta) => isOn(meta.id) && (meta.id === NAUTICAL_CHART_ID || parts[chartPartOf(meta)]),
+      )
+      .map((meta) => ({
+        meta,
+        opacity: resolveOpacity(state, allLayers, profileId, meta.id),
+        options: normalizeLayerOptions(meta.options, state[meta.id]?.options),
+        ...(meta.id === NAUTICAL_CHART_ID && !parts.official ? { pictureOff: true } : {}),
+      }));
+  }, [catalog, allLayers, state, profileId, isOn, chart]);
 
   const derived = useMemo(() => {
     const active = overlays.find((overlay) => overlay.meta.derived);
@@ -392,11 +438,14 @@ export function useOverlayPreferences(
     catalog,
     state,
     overlays,
+    chart,
+    setChartPart,
     derived,
     isOn,
     basemapOn,
     setBasemapOn,
     poiOn,
+    poiShown: poiOn && chart?.layers !== false,
     setPoiOn,
     poiCategories,
     togglePoiCategory: togglePoiCategorySelection,

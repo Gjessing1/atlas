@@ -27,6 +27,7 @@ export * from './layer-glyphs.js';
 export * from './map-order.js';
 export * from './measure.js';
 export * from './nav-widgets.js';
+export * from './nauticalChart.js';
 export * from './opening-hours.js';
 export * from './packs.js';
 export * from './persisted.js';

@@ -1117,6 +1117,92 @@ async function relaunchThenWrite() {
   if (!isChecked(theme)) throw new Error(`Dark theme did not persist: ${theme}`);
 }
 
+/**
+ * The nautical chart's three switches, and an area of it kept offline: the first copy the fixture
+ * hands out is 23 days old, so the map says so and one tap replaces it.
+ */
+async function useNauticalChart() {
+  await tap('layer-quick-toggle');
+  await tapQuickLayer('layer-quick-group-water-depth');
+  await tapQuickLayer('layer-quick-nautical-chart');
+  await tapQuickLayer('layer-quick-anchorages');
+  await closeQuickLayerMenu();
+  keepScreenshot('chart-on.png');
+
+  const tapMap = async () => {
+    const [width, height] = shell('wm', 'size')
+      .match(/(\d+)x(\d+)/)
+      .slice(1)
+      .map(Number);
+    shell('input', 'tap', String(Math.round(width / 2)), String(Math.round(height * 0.4)));
+  };
+  await tapMap();
+  await waitFor('the card to split the chart from Atlas’s words', hierarchy, (xml) => {
+    const texts = windowStrings(xml);
+    return (
+      texts.some((text) => text.includes('Wed 22:21 · 162 cm')) &&
+      texts.some((text) => /atlas explanations/i.test(text)) &&
+      texts.some((text) => text.includes('Source: E2E fixture'))
+    );
+  });
+  keepScreenshot('chart-card.png');
+  await tap('destination-cancel');
+  await waitForId('destination-sheet', false);
+
+  // The switches live in the layer switcher, not on the map.
+  await tap('layer-quick-toggle');
+  await tapQuickLayer('chart-switch-layers');
+  await tap('chart-switch-explanations');
+  await waitFor('two of the three switches to be off', hierarchy, (xml) =>
+    ['layers', 'explanations'].every(
+      (part) => !isChecked(nodeForId(xml, `chart-switch-${part}`) ?? 'checked="true"'),
+    ),
+  );
+  keepScreenshot('chart-switches.png');
+  await closeQuickLayerMenu();
+  await tapMap();
+  await delay(2_500);
+  if (nodeForId(hierarchy(), 'destination-sheet')) {
+    throw new Error('A tap on the chart alone still opened a card');
+  }
+  keepScreenshot('chart-official.png');
+  await tap('layer-quick-toggle');
+  await tapQuickLayer('chart-switch-layers');
+  await tap('chart-switch-explanations');
+  await closeQuickLayerMenu();
+
+  await openMenuItem('open-layers');
+  await waitForId('layers-sheet');
+  await tap('layers-sheet-handle');
+  await waitForSettled('layers-sheet');
+  await tapAfterScroll('chart-keep-offline', 'layers-sheet');
+  await tap('prompt-confirm');
+  await waitForId('settings-sheet');
+  await waitForIdAfterScroll(
+    'chart-refresh-custom-00000000-0000-4000-8000-000000000000',
+    'settings-sheet',
+  );
+  await waitFor('the kept chart to say it is old', hierarchy, (xml) =>
+    windowStrings(xml).some((text) => /older than 14 days/.test(text)),
+  );
+  keepScreenshot('chart-settings.png');
+  pressBack();
+  // The list keeps its scroll, so its first row may be out of view.
+  await waitForId('settings-open-offline');
+  pressBack();
+  await waitFor('the way back to the map', hierarchy, (xml) => {
+    if (windowStrings(xml).some((text) => /^Map layers.*kept chart is old/.test(text))) return true;
+    pressBack();
+    return false;
+  });
+  await tap('layer-quick-toggle');
+  await waitForId('chart-old');
+  keepScreenshot('chart-old.png');
+  await tap('chart-old');
+  await waitForId('chart-old', false);
+  keepScreenshot('chart-refreshed.png');
+}
+
 /** One tap from the lake surface to the shore's, with its shortlist, tides and rules link. */
 async function findShoreFishing() {
   await tap('map-profile-toggle');
@@ -1253,6 +1339,13 @@ export const SCENARIOS = [
     server: `${FIXTURE_ORIGIN}/coast`,
     seed: { camera: { lat: 59.4, lng: 10.6, zoom: 13 } },
     run: findShoreFishing,
+  },
+  {
+    name: 'chart',
+    about: 'the nautical chart’s switches, and an area of it kept and refreshed',
+    server: `${FIXTURE_ORIGIN}/sea`,
+    seed: { camera: { lat: 59.4, lng: 10.6, zoom: 12 } },
+    run: useNauticalChart,
   },
   { name: 'landscape', about: 'search stays inside Atlas when rotated', run: searchInLandscape },
   { name: 'server', about: 'changing the server in Settings', live: true, run: changeServer },

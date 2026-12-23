@@ -192,6 +192,30 @@ describe('offline imagery', () => {
     expect(out!.offlineBase).toBeDefined();
   });
 
+  it('draws the newest of several kept charts, whatever the saved catalog says', () => {
+    const chart = (id: string, builtAt: number): LocalPack => {
+      const kept = pack(
+        [imageryFile({ path: `chart-${builtAt}.pmtiles`, layer: 'nautical-chart' })],
+        id,
+      );
+      return { ...kept, manifest: { ...kept.manifest, builtAt } };
+    };
+    const charts = [chart('old', 1), chart('new', 3), chart('middle', 2)];
+    const at = { lat: 60.02, lng: 10.62 };
+    const overlay = {
+      sourceId: 'atlas-overlay-nautical-chart',
+      meta: { id: 'nautical-chart' } as LayerMeta,
+    } as ActiveOverlay;
+    const [drawn] = withLocalSurfaces([overlay], charts, at, false);
+    expect(drawn!.offlineBase).toMatchObject({
+      kind: 'pmtiles',
+      url: expect.stringContaining('new/chart-3.pmtiles'),
+    });
+    // Kartverket's picture switched off stays off without a connection too.
+    const [hidden] = withLocalSurfaces([{ ...overlay, pictureOff: true }], charts, at, false);
+    expect(hidden!.offlineBase).toBeUndefined();
+  });
+
   it('leaves the layer alone where no pack reaches', () => {
     const [out] = withLocalSurfaces([imageryOverlay()], [pack([imageryFile()])], ELSEWHERE, false);
     expect(out!.offlineBase).toBeUndefined();

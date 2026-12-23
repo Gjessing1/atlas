@@ -278,7 +278,9 @@ describe('identifyOverlays', () => {
       12,
     );
     expect(asked).toEqual(['/api/overlay/depth/identify?lat=60&lng=11&zoom=12']);
-    expect(groups).toEqual([{ title: 'DEPTH', properties: { maksdyp_m: '21.5' } }]);
+    expect(groups).toEqual([
+      { title: 'DEPTH', layerId: 'depth', properties: { maksdyp_m: '21.5' } },
+    ]);
   });
 
   it('asks each layer with the options that layer is drawn with', async () => {
@@ -308,7 +310,7 @@ describe('identifyOverlays', () => {
       { lat: 60, lng: 11 },
       12,
     );
-    expect(groups).toEqual([{ title: 'GOOD', properties: { a: '1' } }]);
+    expect(groups).toEqual([{ title: 'GOOD', layerId: 'good', properties: { a: '1' } }]);
   });
 
   it('is silent (not an error) when nothing is under the tap', async () => {

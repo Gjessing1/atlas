@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COVER_TOP_LAYER_ID,
+  labelCoverPlan,
   overlayStackOrder,
   rasterOverlayAnchor,
   rasterOverlaySlot,
@@ -45,6 +47,18 @@ describe('rasterOverlayAnchor', () => {
     expect(rasterOverlayAnchor(withoutRoute)).toBe(rasterOverlayAnchor(liberty));
   });
 
+  it('keeps the slot in front of the rasters already in it', () => {
+    const at = liberty.findIndex((layer) => layer.id === 'boundary_2');
+    const drawn = [...liberty];
+    drawn.splice(
+      at,
+      0,
+      { id: 'atlas-overlay-a', type: 'raster', source: 'atlas-overlay-a' },
+      { id: 'atlas-overlay-b', type: 'raster', source: 'atlas-overlay-b' },
+    );
+    expect(rasterOverlaySlot(drawn)).toEqual({ anchor: 'boundary_2', above: 'building-3d' });
+  });
+
   it('falls back to the first label for a style without basemap ground layers', () => {
     expect(
       rasterOverlayAnchor([
@@ -53,6 +67,46 @@ describe('rasterOverlayAnchor', () => {
       ]),
     ).toBe('labels');
     expect(rasterOverlayAnchor([])).toBeUndefined();
+  });
+});
+
+describe('labelCoverPlan', () => {
+  const raster = { id: 'atlas-overlay-a', type: 'raster', source: 'atlas-overlay-a' };
+  const style: StackLayer[] = [
+    { id: 'background', type: 'background' },
+    { id: 'natural_earth', type: 'raster', source: 'ne2_shaded' },
+    base('water', 'fill', 'water'),
+    raster,
+    base('boundary_2', 'line', 'boundary'),
+    base('poi_r1', 'symbol', 'poi'),
+    base('place_label', 'symbol', 'place'),
+    { id: 'atlas-route-line', type: 'line', source: 'atlas-route' },
+  ];
+
+  it('lifts what is drawn on the map, and remembers where it was', () => {
+    expect(labelCoverPlan(style)).toEqual({
+      top: 'atlas-route-line',
+      buried: [
+        { id: 'atlas-overlay-a', next: 'boundary_2' },
+        { id: 'poi_r1', next: 'place_label' },
+      ],
+    });
+  });
+
+  it('asks for nothing once it is done, and rasters then go over the cover', () => {
+    const covered: StackLayer[] = [
+      ...style.filter((layer) => !['atlas-overlay-a', 'poi_r1'].includes(layer.id)).slice(0, -1),
+      { id: 'atlas-overlay-nautical-chart', type: 'raster', source: 'chart' },
+      raster,
+      base('poi_r1', 'symbol', 'poi'),
+      { id: COVER_TOP_LAYER_ID, type: 'background' },
+      style.at(-1)!,
+    ];
+    expect(labelCoverPlan(covered).buried).toEqual([]);
+    expect(rasterOverlaySlot(covered)).toEqual({
+      anchor: COVER_TOP_LAYER_ID,
+      above: 'place_label',
+    });
   });
 });
 

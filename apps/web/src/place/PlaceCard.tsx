@@ -447,6 +447,9 @@ function IdentifyBlock({ groups }: { groups: PlaceTarget['identify'] }) {
               );
             })}
             {group.note ? <p className="place-card-identify-note">{group.note}</p> : null}
+            {group.source ? (
+              <p className="place-card-identify-note">Source: {group.source}</p>
+            ) : null}
           </section>
         ))}
       </div>

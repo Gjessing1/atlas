@@ -63,6 +63,8 @@ apps/android/e2e/run-regression.sh --apk <apk> --only road,transit  # look into 
   downloads that OTA ("Update ready" on the map), and a scenario's restart then runs the published
   bundle, not the APK's. A candidate is newer than what is published, so a release run never does
   this. It matters only when the harness is tested against an old APK (2026-12-23).
+- **`chart` needs its own address** (`/sea`) on the fixture, as `shore` does (`/coast`). Its first chart copy is
+  dated 23 days back, the refreshed one today; the archive is 477 bytes of stripes, z6–12 over the Oslofjord.
 - **`poi` and `server` are the two that start on the live backend.** The rest use the fixture.
 
 ## Where the emulator runs: the Ally-X worker, then this host

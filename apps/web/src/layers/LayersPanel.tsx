@@ -2,12 +2,14 @@ import {
   groupLayerCatalog,
   MODELLED_LAYER_LABEL,
   mapProfile,
+  NAUTICAL_CHART_ID,
   optionChoiceSections,
   searchLayerGroups,
   type LayerMeta,
   type LayerOption,
 } from '@atlas/core';
 import { useState } from 'react';
+import { ChartSwitchRows } from './ChartSwitches.js';
 import type { LayerCatalog } from './useLayerCatalog.js';
 
 /**
@@ -152,11 +154,17 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
           meta.options?.map((option) => (
             <LayerOptionChips key={option.key} layers={layers} meta={meta} option={option} />
           ))}
+        {on && meta.id === NAUTICAL_CHART_ID && <ChartSwitchRows layers={layers} />}
         {on && <DerivedLegend meta={meta} />}
         {on && meta.minzoom !== undefined && mapZoom < meta.minzoom && (
           <div className="layer-hint">Zoom in to z{meta.minzoom}+ to see this layer.</div>
         )}
-        {on && meta.coverageNote && <div className="layer-hint">{meta.coverageNote}</div>}
+        {/* The chart's note is Atlas's own words, so it goes with that switch. */}
+        {on &&
+          meta.coverageNote &&
+          (meta.id !== NAUTICAL_CHART_ID || layers.chart?.explanations !== false) && (
+            <div className="layer-hint">{meta.coverageNote}</div>
+          )}
       </div>
     );
   };

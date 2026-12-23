@@ -31,6 +31,7 @@ import {
   type OverlayApiOptions,
 } from './overlay/index.js';
 import { NvdbStore } from './nvdb-db.js';
+import { chartSources } from './chart-pack.js';
 import { registerPacksApi } from './packs-api.js';
 import { registerPlaceContentApi, type PlaceContentApiOptions } from './place-content-api.js';
 import {
@@ -907,7 +908,10 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   }
 
   // Offline region packs + Android app self-update (Phase 6).
-  await registerPacksApi(app, opts.dataDir, opts.regionJobs);
+  await registerPacksApi(app, opts.dataDir, {
+    charts: chartSources(overlayLayers),
+    ...opts.regionJobs,
+  });
   registerUpdatesApi(app, opts.dataDir);
 
   // Android App Links: lets a shared Atlas link open the app rather than a

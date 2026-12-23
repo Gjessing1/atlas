@@ -367,6 +367,79 @@ describe('useOverlayPreferences', () => {
     });
   });
 
+  describe('the nautical chart’s switches', () => {
+    const sea = [...catalog, layer('anchorages'), layer('nautical-chart', { covers: true })];
+    const drawn = (result: { current: ReturnType<typeof useOverlayPreferences> }) =>
+      result.current.overlays.map((overlay) => overlay.meta.id);
+
+    it('hides without switching off, and brings the same set back', async () => {
+      const seam = store();
+      const { result } = render({ catalog: sea }, seam);
+      act(() => {
+        result.current.setOn('nautical-chart', true);
+        result.current.setOn('anchorages', true);
+        result.current.setOn('hunt', true);
+        result.current.setPoiOn(true);
+      });
+      await waitFor(() => expect(drawn(result)).toContain('nautical-chart'));
+      const all = drawn(result);
+      expect(all).toEqual(expect.arrayContaining(['anchorages', 'hunt', 'nautical-chart']));
+
+      act(() => {
+        result.current.setChartPart('layers', false);
+        result.current.setChartPart('explanations', false);
+      });
+      expect(drawn(result)).toEqual(['nautical-chart']);
+      expect(result.current.derived).toBeNull();
+      expect(result.current.poiShown).toBe(false);
+      expect(result.current.poiOn).toBe(true);
+      expect(result.current.isOn('anchorages')).toBe(true);
+
+      act(() => {
+        result.current.setChartPart('layers', true);
+        result.current.setChartPart('explanations', true);
+      });
+      expect(drawn(result)).toEqual(all);
+      expect(result.current.poiShown).toBe(true);
+    });
+
+    it('keeps the chart on without its picture, for the tide', async () => {
+      const { result } = render({ catalog: sea });
+      act(() => result.current.setOn('nautical-chart', true));
+      act(() => result.current.setChartPart('official', false));
+      await waitFor(() =>
+        expect(result.current.overlays.at(-1)).toMatchObject({
+          meta: { id: 'nautical-chart' },
+          pictureOff: true,
+        }),
+      );
+      act(() => result.current.setOn('nautical-chart', false));
+      act(() => result.current.setOn('nautical-chart', true));
+      expect(result.current.chart?.official).toBe(true);
+    });
+
+    it('comes back on for a layer switched on while hidden', async () => {
+      const { result } = render({ catalog: sea });
+      act(() => result.current.setOn('nautical-chart', true));
+      act(() => result.current.setChartPart('layers', false));
+      act(() => result.current.setOn('anchorages', true));
+      await waitFor(() => expect(drawn(result)).toContain('anchorages'));
+      expect(result.current.chart).toEqual({ official: true, layers: true, explanations: true });
+    });
+
+    it('means nothing while the chart is off', async () => {
+      const { result } = render({ catalog: sea });
+      act(() => result.current.setOn('nautical-chart', true));
+      act(() => result.current.setChartPart('layers', false));
+      act(() => result.current.setOn('nautical-chart', false));
+      act(() => result.current.setOn('anchorages', true));
+      await waitFor(() => expect(drawn(result)).toContain('anchorages'));
+      expect(result.current.chart).toBeNull();
+      act(() => result.current.setOn('nautical-chart', true));
+      expect(result.current.chart?.layers).toBe(false);
+    });
+  });
+
   describe('storage that is not ready', () => {
     it('keeps toggles working in-session and writes nothing', async () => {
       const seam = store();

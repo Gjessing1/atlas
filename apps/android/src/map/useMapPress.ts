@@ -4,6 +4,10 @@ import {
   huntingFieldIdentify,
   iceObservationsIdentify,
   identifyOverlays,
+  chartIdentifyGroups,
+  fromLayer,
+  NAUTICAL_CHART_ID,
+  type ChartParts,
   POI_LAYER_IDS,
   poiCategoryLabel,
   HEIGHT_RESTRICTIONS_ID,
@@ -115,6 +119,8 @@ export interface MapPressOptions {
    * layer is on — with a weather map up, that is the question being asked.
    */
   leadingIdentify?: (at: LatLng) => Promise<OverlayIdentifyGroup[]>;
+  /** The nautical chart's switches while it is on: the card follows them too. */
+  chart: ChartParts | null;
 }
 
 const coordName = (p: LatLng) => `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`;
@@ -160,6 +166,7 @@ export function useMapPress({
   poiResults,
   pickPoi,
   leadingIdentify,
+  chart,
 }: MapPressOptions): MapPressHandlers {
   const leadingRef = useRef(leadingIdentify);
   leadingRef.current = leadingIdentify;
@@ -350,6 +357,8 @@ export function useMapPress({
                   ?.queryRenderedFeatures(pixelBounds, { layers })
                   .catch(() => undefined)
               : undefined;
+          const metas = overlays.map((o) => o.meta);
+          const weatherId = metas.find((meta) => meta.weather)?.id;
           void (async () => {
             const [
               serverGroups,
@@ -369,7 +378,9 @@ export function useMapPress({
             ] = await Promise.all([
               identifyOverlays(
                 origin,
-                overlays.map((o) => o.meta),
+                chart && !chart.layers && !chart.explanations
+                  ? metas.filter((meta) => meta.id !== NAUTICAL_CHART_ID)
+                  : metas,
                 { lat, lng },
                 zoom,
                 // Same variant the tiles are drawn with, so a species-filtered
@@ -393,26 +404,29 @@ export function useMapPress({
             // Local groups lead: they are what the user aimed at, and the
             // server rows are ambient context for the same point.
             const groups = [
-              ...leading,
-              ...iceObservationsIdentify((iceHits ?? []).map((hit) => hit.properties)),
-              speedCameraIdentify(hitProps(cameraHits)),
-              trafficIdentify(hitProps(trafficHits)),
-              transitVehicleIdentify(hitProps(transitVehicleHits)),
-              roadWeatherIdentify(hitProps(roadWeatherHits)),
+              ...leading.map((group) => (weatherId ? { ...group, layerId: weatherId } : group)),
+              ...iceObservationsIdentify((iceHits ?? []).map((hit) => hit.properties)).map(
+                (group) => fromLayer('ice-observations', group),
+              ),
+              fromLayer(SPEED_CAMERAS_ID, speedCameraIdentify(hitProps(cameraHits))),
+              fromLayer(TRAFFIC_ID, trafficIdentify(hitProps(trafficHits))),
+              fromLayer(TRANSIT_VEHICLES_ID, transitVehicleIdentify(hitProps(transitVehicleHits))),
+              fromLayer(ROAD_WEATHER_ID, roadWeatherIdentify(hitProps(roadWeatherHits))),
               // Every camera under the finger: a site's masts share one point.
               ...roadCamerasIdentify(
                 origin,
                 (roadCameraHits ?? []).map((hit) => hit.properties),
-              ),
-              huntingFieldIdentify(hitProps(huntHits)),
-              publicToiletIdentify(hitProps(toiletHits)),
-              heightRestrictionIdentify(hitProps(heightHits)),
-              weatherWarningIdentify(hitProps(warningHits)),
-              lightningIdentify(hitProps(lightningHits)),
-              avalancheDangerIdentify(hitProps(avalancheHits)),
+              ).map((group) => fromLayer(ROAD_CAMERAS_ID, group)),
+              fromLayer(STATSKOG_JAKTFELT_ID, huntingFieldIdentify(hitProps(huntHits))),
+              fromLayer(PUBLIC_TOILETS_ID, publicToiletIdentify(hitProps(toiletHits))),
+              fromLayer(HEIGHT_RESTRICTIONS_ID, heightRestrictionIdentify(hitProps(heightHits))),
+              fromLayer(WEATHER_WARNINGS_ID, weatherWarningIdentify(hitProps(warningHits))),
+              fromLayer(LIGHTNING_OBSERVATIONS_ID, lightningIdentify(hitProps(lightningHits))),
+              fromLayer(AVALANCHE_DANGER_ID, avalancheDangerIdentify(hitProps(avalancheHits))),
               ...serverGroups,
             ].filter((group): group is OverlayIdentifyGroup => group !== null);
-            if (tap === tapSeq.current) showIdentify({ lat, lng }, groups, tapToleranceM(zoom));
+            const answers = chart ? chartIdentifyGroups(groups, chart, metas) : groups;
+            if (tap === tapSeq.current) showIdentify({ lat, lng }, answers, tapToleranceM(zoom));
           })();
         }
         if (exploreResults?.length && pickExplore) {
@@ -472,6 +486,7 @@ export function useMapPress({
       planning,
       places,
       overlays,
+      chart,
       origin,
       pickDestination,
       showIdentify,

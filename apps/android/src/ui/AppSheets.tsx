@@ -20,6 +20,7 @@ import type { TileSource } from '../map/useTileSource';
 import type { NavPipController } from '../nav/useNavigationPip';
 import type { NavigationDiagnosticsController } from '../nav/useNavigationDiagnostics';
 import type { LocalPack } from '../regions/packs';
+import type { ChartOffline } from '../regions/useChartOffline';
 import type { OfflinePrefsController } from '../regions/useOfflinePrefs';
 import type { PackDownloadsController } from '../regions/usePackDownloads';
 import type { ImportOptions, ImportResult, UserData } from '../useUserData';
@@ -58,6 +59,7 @@ interface AppSheetsProps {
   onShowSavedTrack: (trackId: string) => void;
   /** "Keep this area offline" for the switched-on derived surface. */
   keepOffline?: KeepOfflineControls;
+  chartOffline: ChartOffline;
   /** Overlay catalog + per-device state for the Layers sheet. */
   overlays: OverlaysController;
   profilePreferences: MapProfilePreferencesController;
@@ -123,6 +125,7 @@ export function AppSheets({
   onRevealCollectionItem,
   onShowSavedTrack,
   keepOffline,
+  chartOffline,
   overlays,
   profilePreferences,
   activeProfileId,
@@ -237,6 +240,7 @@ export function AppSheets({
         onBack={() => onBackSurface('layers')}
         overlays={overlays}
         keepOffline={keepOffline}
+        chartOffline={chartOffline}
         bottomInset={bottomInset}
       />
       <SettingsSheet
@@ -267,6 +271,7 @@ export function AppSheets({
         regionJobs={regionJobs}
         downloads={downloads}
         offlinePrefs={offlinePrefs}
+        chartOffline={chartOffline}
         onDrawRegion={onDrawRegion}
         bottomInset={bottomInset}
       />

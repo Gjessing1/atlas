@@ -198,7 +198,7 @@ export function App() {
   const { zoom: mapZoom, viewport } = useMapViewport(map, initialView.zoom);
   const pois = usePoiBrowse({
     origin: '',
-    active: layers.poiOn,
+    active: layers.poiShown,
     viewport,
     categories: layers.poiCategories,
     userAt,
@@ -274,6 +274,7 @@ export function App() {
           hunt.lake.select(at);
         }
       : undefined,
+    layers.chart,
   );
   // A place selection supersedes an orbit selection; this also covers POIs
   // whose own layer-specific click handler runs before the shared map handler.
@@ -351,7 +352,7 @@ export function App() {
 
   // A panel or list holds the left edge, so cards and the dock stand clear of it.
   const leftTaken = panels.leftOpen || hunt.listOpen;
-  const dockOn = mapOverlays.timeDockOn || layers.poiOn;
+  const dockOn = mapOverlays.timeDockOn || layers.poiShown;
 
   return (
     <main style={{ height: '100%', position: 'relative' }}>
@@ -370,7 +371,7 @@ export function App() {
         profile={profiles.profile.id}
         customStyle={mapStyleEditor.value}
         basemap={layers.basemapOn}
-        poi={layers.poiOn}
+        poi={layers.poiShown}
         poiCategories={layers.poiCategories}
         terrain={terrain3d}
         locateRequest={locateRequest}
@@ -400,13 +401,13 @@ export function App() {
         <WeatherDock
           maps={mapOverlays.maps}
           title={mapOverlays.title}
-          shifted={leftTaken || Boolean(target) || layers.poiOn}
+          shifted={leftTaken || Boolean(target) || layers.poiShown}
           compactHidden={Boolean(target) || route.active}
           sky={mapOverlays.sky}
           lightningOn={mapOverlays.lightningOn}
           auroraOn={mapOverlays.auroraOn}
           daylight={mapOverlays.daylight}
-          poiOn={layers.poiOn}
+          poiOn={layers.poiShown}
           poiCategories={layers.poiCategories}
           onTogglePoiCategory={layers.togglePoiCategory}
           onShowAllPois={layers.showAllPoiCategories}
@@ -449,7 +450,7 @@ export function App() {
           onAddStop={route.addWaypoint}
         />
       )}
-      {layers.poiOn && !panels.leftOpen && !target && !route.active && idle && (
+      {layers.poiShown && !panels.leftOpen && !target && !route.active && idle && (
         <PoiViewportPanel
           list={pois.list}
           loading={pois.loading}

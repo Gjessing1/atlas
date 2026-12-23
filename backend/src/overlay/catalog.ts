@@ -381,6 +381,11 @@ export interface OverlayLayer {
    */
   offline?: RasterUpstream | CompositeRasterUpstream;
   /**
+   * Labels of identify rows Atlas words itself rather than passes on. The
+   * nautical chart's switches tell the two apart (`chartIdentifyGroups`).
+   */
+  atlasRows?: readonly string[];
+  /**
    * Env var that must be set for this layer to exist (tokened sources).
    * Unset ⇒ the layer silently drops out of the catalog — no broken entries,
    * no leaked endpoint. Reference the value in upstream URLs as ${VAR}.
@@ -1225,10 +1230,14 @@ export function norwegianLayers(): OverlayLayer[] {
         defaultOpacity: 1,
         identify: true,
         coverageNote:
-          'Not for navigation: it does not replace an official, updated chart. Covers the basemap. Tides ' +
-          'are predictions for the coast; wind and air pressure move the real level, often by more than ' +
-          'the tide in the south.',
+          'Soundings are measured from chart datum. Tides are predictions for the coast; wind and air ' +
+          'pressure move the real level, often by more than the tide in the south. Land away from the ' +
+          'coast is blank.',
         covers: true,
+        coversLabels: true,
+        // Its own detail ends here (2026-12-23: Bergen harbour prints as sharp at
+        // z15 as at z16); below, the source only enlarges.
+        offlineArea: { maxzoom: 15 },
         profiles: ['fishing'],
       },
       upstream: {
@@ -1237,6 +1246,8 @@ export function norwegianLayers(): OverlayLayer[] {
         template:
           'https://cache.kartverket.no/v1/wmts/1.0.0/sjokartraster/default/webmercator/{z}/{y}/{x}.png',
       },
+      // "Rising until 22:21" is worked out here; the times and heights are Kartverket's.
+      atlasRows: ['Tide'],
     },
     {
       // Weakened ice on regulated watercourses (NVE SvekketIs1): 6 161 areas +
