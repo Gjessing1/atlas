@@ -1453,6 +1453,8 @@ async function verifySearchShortcuts(placeId) {
   await tap(`search-shortcut-place-${placeId}`);
   await waitForSettled('search-shortcut-remove');
   await tap('search-shortcut-icon');
+  // The picker slides as it opens; a tap read before it stops lands on another icon.
+  await waitForSettled('icon-picker-heart');
   await tap('icon-picker-heart');
   await waitFor('the chosen icon in the summary', hierarchy, (xml) =>
     xml.includes('content-desc="Icon: Heart"'),

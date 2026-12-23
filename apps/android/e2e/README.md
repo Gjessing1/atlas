@@ -421,6 +421,8 @@ before that destination. Also:
 - **The place editor is a sheet of its own** (`item-edit-sheet`, v0.303.0) with a page per choice:
   `favorite-icon-<id>` then `icon-picker-<icon>`, `favorite-folder-<id>` then `…-none`. Picking an
   icon or folder returns to the summary; Save (`favorite-save-<id>`) needs no scrolling.
+- **"the chosen icon in the summary" timing out with another icon chosen is the script** (2026-12-23:
+  Tent tree for Heart). The icon grid slides as it opens, so settle the icon before tapping it.
 - **The place card opens on its header, icons and one heading.** Anything lower (facts, contact,
   Explore chips) is in `destination-body`, which scrolls: raise the sheet by its handle first.
 - **Pointing the app at a local backend:** Settings → Server → `http://10.0.2.2:<port>` (the host
