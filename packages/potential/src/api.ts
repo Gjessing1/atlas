@@ -33,6 +33,7 @@ export const CELL_ZOOM = 11;
 export const CELL_MAX_TILE_ZOOM = 13;
 
 export const LAKE_FISHING_LAYER = 'lake-fishing';
+export const SHORE_FISHING_LAYER = 'shore-fishing';
 
 /** Bound a single preparation request against the public source services. */
 export const MAX_POTENTIAL_CELLS = 12;
@@ -229,6 +230,11 @@ export interface PotentialCellManifest {
    * this surface has been retried and is still missing something.
    */
   readonly repairs?: number;
+  /**
+   * Derive this cell again when it is next looked at after this (epoch ms). Set by a model whose
+   * inputs go out of date, such as fishing closures; absent for terrain, which does not.
+   */
+  readonly validUntil?: number;
   /** Legend vocabulary, so a client renders the right words. */
   readonly vocabulary: SurfaceVocabulary;
   /**
@@ -270,7 +276,27 @@ export interface PotentialCellManifest {
         readonly aim: string;
       }[];
     };
+    /** Shore fishing: why unscored water is unscored, and the best cast from each position. */
+    readonly shore?: {
+      /** Plane of codes: n is `reasons[n - 1]`; nodata has nothing to explain. */
+      readonly scope: string;
+      readonly reasons: readonly PotentialScopeReason[];
+      /** Plane of codes: n is the direction `bearings[n]`. */
+      readonly bearing: string;
+      readonly bearings: readonly string[];
+      /** Depth plane, 0..1 of `maxDepthM`. */
+      readonly depth: string;
+      readonly maxDepthM: number;
+      readonly castM: number;
+    };
   } | null;
+}
+
+/** Why a stretch of water carries no score: not the same thing as scoring low. */
+export interface PotentialScopeReason {
+  readonly key: string;
+  readonly label: string;
+  readonly text: string;
 }
 
 export type PotentialCellStatus = 'queued' | 'running' | 'done' | 'failed' | 'ready';
@@ -343,6 +369,8 @@ export interface PotentialExplainResponse extends PotentialExplanation {
   readonly contrast: string;
   readonly notes: readonly string[];
   readonly inputs: readonly PotentialInputRecord[];
+  /** Set on water the model leaves out, with the reason. `band` is null there. */
+  readonly unscored?: PotentialScopeReason;
 }
 
 /**
@@ -533,4 +561,9 @@ export function potentialCellUrl(
     `${origin}/api/potential/${encodeURIComponent(layer)}/${encodeURIComponent(target)}` +
     `/cell/${cell.x}/${cell.y}.json`
   );
+}
+
+/** Does this answer hold a score, or a reason for having none? Dry land holds neither. */
+export function explainsPoint(body: PotentialExplainResponse): boolean {
+  return body.band !== null || body.unscored !== undefined;
 }

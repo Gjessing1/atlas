@@ -139,11 +139,36 @@ export const BEAVER_SIGNALS = [
 
 export type BeaverSignalKey = (typeof BEAVER_SIGNALS)[number]['key'];
 
+/** Shore fishing signals, each measured from a casting position (`models/shore.ts`). */
+export const SEA_SIGNALS = [
+  { key: 'sea-drop', label: 'Drop-off', about: 'Steepest charted bottom within a cast' },
+  { key: 'sea-depth', label: 'Holding depth', about: "Share of a cast at the target's depth" },
+  {
+    key: 'sea-narrows',
+    label: 'Narrows',
+    about: 'A sound that opens out at both ends, so tide runs through it',
+  },
+  {
+    key: 'sea-point',
+    label: 'Exposed point',
+    about: 'Points and headlands that break the current',
+  },
+  { key: 'sea-bay', label: 'Sheltered bay', about: 'Bays and other concave shoreline' },
+  { key: 'sea-skerry', label: 'Skerries', about: 'Rocks and islets close to the shore' },
+  { key: 'sea-inflow', label: 'River outflow', about: 'Fresh water running into the sea' },
+] as const satisfies readonly SignalMeta[];
+
+export type SeaSignalKey = (typeof SEA_SIGNALS)[number]['key'];
+
 /** Look up a signal's metadata across every registry. */
 export function signalMeta(key: string): SignalMeta | undefined {
-  return [...LAKE_SIGNALS, ...RIVER_SIGNALS, ...HUNT_SIGNALS, ...BEAVER_SIGNALS].find(
-    (s) => s.key === key,
-  );
+  return [
+    ...LAKE_SIGNALS,
+    ...RIVER_SIGNALS,
+    ...HUNT_SIGNALS,
+    ...BEAVER_SIGNALS,
+    ...SEA_SIGNALS,
+  ].find((s) => s.key === key);
 }
 
 /**
@@ -564,6 +589,110 @@ export type FishSpeciesId = (typeof FISH_SPECIES)[number]['id'];
 
 export function fishSpecies(id: string): FishSpecies | undefined {
   return FISH_SPECIES.find((s) => s.id === id);
+}
+
+export const SEA_GROUPS = ['Sea-run', 'Cod family', 'Flatfish'] as const;
+
+/**
+ * Which official closures apply to a target: `all` closes an area to every kind of fishing, `cod`
+ * to cod, and `spawning` to everything but salmon and sea trout from January to April.
+ */
+export type SeaClosureKind = 'all' | 'cod' | 'spawning';
+
+/** One thing the shore surface can be tuned for. */
+export interface SeaSpecies {
+  readonly id: string;
+  readonly nameNo: string;
+  readonly nameEn: string;
+  readonly group: (typeof SEA_GROUPS)[number];
+  /** Holding depth within reach of the shore, in metres below chart datum. */
+  readonly depthBandM: Band;
+  /** Water under one of these is not scored for this target. */
+  readonly closures: readonly SeaClosureKind[];
+  readonly modelNote?: string;
+  readonly weights: Partial<Record<SeaSignalKey, number>>;
+}
+
+// Sea trout lead because the first row is the default, and cod is banned in the whole Oslofjord.
+export const SEA_SPECIES = [
+  {
+    // Not the river row of the same fish: `sjoorret` there is tuned for running water.
+    id: 'sjoorret-sjo',
+    nameNo: 'Sjøørret',
+    nameEn: 'Sea trout',
+    group: 'Sea-run',
+    depthBandM: { min: 0.3, peakMin: 1, peakMax: 5, max: 9 },
+    closures: ['all'],
+    modelNote: 'Weed and mixed bottom, where sea trout feed, are not on the chart.',
+    weights: {
+      'sea-depth': 1,
+      'sea-inflow': 0.9,
+      'sea-bay': 0.6,
+      'sea-point': 0.4,
+      'sea-narrows': 0.4,
+      'sea-skerry': 0.3,
+    },
+  },
+  {
+    id: 'torsk',
+    nameNo: 'Torsk',
+    nameEn: 'Cod',
+    group: 'Cod family',
+    depthBandM: { min: 2, peakMin: 5, peakMax: 25, max: 50 },
+    closures: ['all', 'cod', 'spawning'],
+    weights: {
+      'sea-depth': 1,
+      'sea-drop': 0.8,
+      'sea-skerry': 0.6,
+      'sea-point': 0.5,
+      'sea-narrows': 0.5,
+    },
+  },
+  {
+    id: 'sei',
+    nameNo: 'Sei',
+    nameEn: 'Saithe',
+    group: 'Cod family',
+    depthBandM: { min: 5, peakMin: 10, peakMax: 40, max: 80 },
+    closures: ['all', 'spawning'],
+    weights: {
+      'sea-narrows': 1,
+      'sea-drop': 0.9,
+      'sea-point': 0.7,
+      'sea-depth': 0.6,
+      'sea-skerry': 0.3,
+    },
+  },
+  {
+    id: 'lyr',
+    nameNo: 'Lyr',
+    nameEn: 'Pollack',
+    group: 'Cod family',
+    depthBandM: { min: 4, peakMin: 8, peakMax: 30, max: 60 },
+    closures: ['all', 'spawning'],
+    weights: {
+      'sea-drop': 1,
+      'sea-point': 0.8,
+      'sea-skerry': 0.7,
+      'sea-depth': 0.6,
+      'sea-narrows': 0.5,
+    },
+  },
+  {
+    id: 'kveite',
+    nameNo: 'Kveite',
+    nameEn: 'Halibut',
+    group: 'Flatfish',
+    depthBandM: { min: 5, peakMin: 10, peakMax: 20, max: 40 },
+    closures: ['all', 'spawning'],
+    modelNote:
+      'A coarse model: kveite hunt over sand, which the chart does not show, and are caught from shore mostly in the north.',
+    weights: { 'sea-depth': 1, 'sea-narrows': 0.9, 'sea-drop': 0.6, 'sea-point': 0.4 },
+  },
+] as const satisfies readonly SeaSpecies[];
+
+export function seaSpecies(id: string): SeaSpecies | undefined {
+  return SEA_SPECIES.find((s) => s.id === id);
 }
 
 /** The depth band actually in use this season — shifted, never silently. */

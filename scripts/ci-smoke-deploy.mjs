@@ -100,9 +100,13 @@ async function verifyLakeLookup() {
 }
 
 async function verifyShoreConditions() {
-  const { tides, walks } = await getJson('/api/potential/shore/conditions');
+  const { tides } = await getJson('/api/potential/shore/conditions?lat=59.35&lng=10.47');
   assert.ok(tides === null || tides.events.length >= 2, 'invalid coastal tide events');
-  assert.ok(Object.hasOwn(walks, 'tollstranda'), 'missing coastal walk-in status');
+  const { layers } = await getJson('/api/potential/layers');
+  assert.ok(
+    layers.some(({ layer }) => layer === 'shore-fishing'),
+    'missing shore fishing surface',
+  );
 }
 
 try {

@@ -15,6 +15,7 @@
  */
 import { compass16 } from './sun.js';
 import { roePhenologyAt } from './phenology.js';
+import type { TideMovement } from './tide.js';
 import type { WeatherPoint } from './weather.js';
 
 /** How a single factor reads right now. */
@@ -115,6 +116,11 @@ export interface FishingConditionsInput {
   slopeDeg?: number | null;
   /** Hunting-only downhill azimuth at the stand — the way cold air drains. */
   aspectDeg?: number | null;
+  /**
+   * Sea fishing from the shore. Present, it replaces the freshwater factors: air temperature says
+   * little about the sea, and the tide says a lot. `null` is a tide nobody could predict.
+   */
+  tide?: TideMovement | null;
 }
 
 /**
@@ -268,6 +274,84 @@ export function assessFishingBite(input: FishingConditionsInput): ConditionAsses
     add('pressure', 'Pressure', s, 0.12, detail);
   }
 
+  return combine(factors, summarise(factors));
+}
+
+/**
+ * Assess sea fishing from the shore for one forecast step.
+ *
+ * - Tide: the engine of the coast. Its **weight follows the range**, because a half-metre tide in
+ *   the Oslofjord moves little water and a three-metre one in Lofoten moves everything.
+ * - Light: low sun and darkness-to-twilight, as in fresh water, but cloud matters less over depth.
+ * - Wind: a breeze helps; from about 9 m/s the first concern is swell on the rocks.
+ * - Pressure: a falling trend helps a little.
+ */
+export function assessShoreBite(input: FishingConditionsInput): ConditionAssessment {
+  const { point: p, sunAltitudeDeg: alt, pressureTrendHpa, tide } = input;
+  const factors: ConditionFactor[] = [];
+  const add = (key: string, label: string, score: number, weight: number, detail: string): void => {
+    factors.push({ key, label, score, weight, rating: ratingFor(score), detail });
+  };
+
+  if (tide) {
+    const metres = (tide.rangeCm / 100).toFixed(1);
+    const range = Math.max(0, Math.min(1, (tide.rangeCm - 30) / 120));
+    const moving =
+      tide.flow >= 0.7 ? 'moving well' : tide.flow >= 0.35 ? 'moving slowly' : 'near the turn';
+    add(
+      'tide',
+      'Tide',
+      0.15 + 0.85 * tide.flow,
+      0.15 + 0.4 * range,
+      `${tide.rising ? 'Rising' : 'Falling'} tide, ${moving}. ${metres} m between high and low` +
+        (range < 0.25 ? ', a small tide that decides little here.' : '.') +
+        ' In a sound the current can lag the tide table.',
+    );
+  }
+
+  {
+    const overcast = p.cloud >= 70;
+    const [s, detail] =
+      alt <= -6
+        ? [0.55, 'Dark. Fish come shallower, and the footing is harder to read.']
+        : alt <= 10
+          ? [0.95, 'Low light, when fish come closest to the shore.']
+          : overcast
+            ? [0.7, 'Overcast keeps the light soft.']
+            : alt <= 25
+              ? [0.6, 'The sun is up; fish the deeper side.']
+              : [0.4, 'High sun and clear sky; fish hold deeper.'];
+    add('light', 'Light', s, 0.25, detail);
+  }
+
+  {
+    const w = p.windSpeed;
+    const [s, detail] =
+      w < 1.5
+        ? [0.6, 'Calm.']
+        : w <= 6
+          ? [0.9, 'A breeze breaks the surface and drifts food along the shore.']
+          : w <= 9
+            ? [0.55, 'Fresh wind; pick a sheltered side.']
+            : [0.15, 'Strong wind. Swell can sweep exposed rocks, so stay off them.'];
+    add(
+      'wind',
+      'Wind',
+      s,
+      0.18,
+      `${Math.round(w)} m/s from the ${compass16(p.windFromDir)}. ${detail}`,
+    );
+  }
+
+  if (pressureTrendHpa != null && Number.isFinite(pressureTrendHpa)) {
+    const [s, detail] =
+      pressureTrendHpa <= -1
+        ? [0.8, 'Falling pressure ahead of a front.']
+        : pressureTrendHpa < 1
+          ? [0.65, 'Steady pressure.']
+          : [0.55, 'Rising pressure.'];
+    add('pressure', 'Pressure', s, 0.07, detail);
+  }
   return combine(factors, summarise(factors));
 }
 
@@ -455,7 +539,9 @@ export function assessConditions(
         slopeDeg: input.slopeDeg,
         aspectDeg: input.aspectDeg,
       })
-    : assessFishingBite(input);
+    : input.tide !== undefined
+      ? assessShoreBite(input)
+      : assessFishingBite(input);
 }
 
 /**

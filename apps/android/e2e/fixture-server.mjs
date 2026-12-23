@@ -361,9 +361,60 @@ function serveAsset(requestPath, response) {
   createReadStream(file).pipe(response);
 }
 
+const SHORE_LAYER = {
+  id: 'shore-fishing',
+  title: 'Shore fishing potential',
+  attribution: 'E2E fixture',
+  category: 'fishing',
+  minzoom: 11,
+  maxzoom: 13,
+  defaultOpacity: 0.6,
+  identify: false,
+  profiles: ['potential'],
+  derived: { vocabulary: 'fishing', legend: [] },
+  options: [
+    {
+      key: 'target',
+      label: 'Target',
+      defaultValue: 'sjoorret-sjo',
+      choices: [{ value: 'sjoorret-sjo', label: 'Sjøørret', group: 'Sea-run' }],
+    },
+  ],
+};
+const SHORE_SPOTS = {
+  layer: 'shore-fishing',
+  target: 'sjoorret-sjo',
+  vocabulary: 'fishing',
+  mode: 'habitat',
+  spots: [
+    {
+      id: 'shore-0',
+      position: { lat: 59.4, lng: 10.6 },
+      cell: '11/1084/602',
+      rank: 0.99,
+      cellRank: 0.99,
+      score: 99,
+      band: 'prime',
+      bandLabel: 'Prime',
+      reason: 'A steep drop-off within a cast.',
+      factors: [],
+      access: null,
+      stand: null,
+    },
+  ],
+  pending: 0,
+  flat: 0,
+  accessAvailable: true,
+  note: null,
+};
+
 const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);
+    // `/coast` is this backend with the shore surface in its catalog, for the scenario that needs
+    // one. The rest expect none.
+    const coast = url.pathname.startsWith('/coast/');
+    if (coast) url.pathname = url.pathname.slice('/coast'.length);
     if (url.pathname.startsWith('/assets/')) return serveAsset(url.pathname, response);
     if (url.pathname.startsWith('/api/tiles/')) {
       response.writeHead(200, { 'content-type': 'application/vnd.mapbox-vector-tile' });
@@ -379,7 +430,9 @@ const server = createServer(async (request, response) => {
       });
     }
     if (await handleGarminFixture(url, request, response, { json, readJson })) return;
-    if (url.pathname === '/api/layers') return json(response, { layers: [] });
+    if (url.pathname === '/api/layers') {
+      return json(response, { layers: coast ? [SHORE_LAYER] : [] });
+    }
     if (url.pathname === '/api/potential/shore/conditions') {
       const now = Date.now();
       return json(response, {
@@ -390,8 +443,13 @@ const server = createServer(async (request, response) => {
             { kind: 'high', at: now + 6 * 60 * 60_000, heightCm: 80 },
           ],
         },
-        walks: { tollstranda: { durationS: 180, approximate: true } },
       });
+    }
+    if (url.pathname === '/api/potential/prepare') {
+      return json(response, { cells: [], ready: 0, working: 0, outsideCoverage: false });
+    }
+    if (/^\/api\/potential\/shore-fishing\/[^/]+\/spots$/.test(url.pathname)) {
+      return json(response, SHORE_SPOTS);
     }
     if (url.pathname === '/api/regions') return json(response, { regions: [] });
     if (url.pathname === '/api/app/version') return json(response, null, 404);

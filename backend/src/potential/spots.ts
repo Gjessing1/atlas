@@ -134,8 +134,11 @@ export interface WalkAccessOptions {
   readonly valhallaUrl: string;
   readonly fetchImpl: typeof fetch;
   readonly log?: { warn(obj: unknown, msg: string): void };
-  /** Require a pedestrian edge this close to a coastal casting position. */
-  readonly maxTargetSnapM?: number;
+  /**
+   * Answer only for spots with a walkable path this close, and leave the rest unknown instead of
+   * estimating a straight line to them.
+   */
+  readonly pathsOnlyWithinM?: number;
   /** Hunting supplies this; fishing needs no route geometry beyond time/distance. */
   readonly assessApproach?: (
     path: readonly LatLng[],
@@ -183,7 +186,7 @@ export async function walkAccess(
       (await post('/locate', { locations, costing, verbose: false })) as LocateResult[];
     const [located, pedestrian] = await Promise.all([
       locate('auto'),
-      opts.maxTargetSnapM === undefined ? null : locate('pedestrian').catch(() => null),
+      opts.pathsOnlyWithinM === undefined ? null : locate('pedestrian').catch(() => null),
     ]);
     const edgePosition = (result: LocateResult | undefined): LatLng | null => {
       const edge = result?.edges?.find(
@@ -224,9 +227,10 @@ export async function walkAccess(
       // shorter one means the snap moved them.
       const snapped = edgePosition(pedestrian?.[i]);
       const nearTarget =
-        opts.maxTargetSnapM === undefined ||
-        (snapped !== null && haversineM(snapped, spot) <= opts.maxTargetSnapM);
+        opts.pathsOnlyWithinM === undefined ||
+        (snapped !== null && haversineM(snapped, spot) <= opts.pathsOnlyWithinM);
       const reached = nearTarget && routeM !== null && routeS !== null && routeM + 1 >= straightM;
+      if (!reached && opts.pathsOnlyWithinM !== undefined) return null;
       return {
         distanceM: Math.round(reached ? routeM! : straightM),
         durationS: Math.round(reached ? routeS! : straightM / ROUGH_WALK_MS),

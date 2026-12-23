@@ -308,7 +308,8 @@ before that destination. Also:
   keyboard is open, even though UiAutomator still reports Save in the view tree.
 - **Tapping a backdrop "by id" taps its centre**, which is under the menu it backs, so it hits a
   menu row or header. Dismiss by tapping near the top of the screen — `closeQuickLayerMenu()`.
-- **The Layers button does not exist after `configureFixtureServer()`.** The fixture answers
+- **The Layers button does not exist after `configureFixtureServer()`.** (`shore` alone starts on
+  `<fixture>/coast`, the same backend with one derived layer in its catalog.) The fixture answers
   `/api/layers` with `[]`, and Android renders `layer-quick-toggle` only while the overlay catalog
   is non-empty — so the built-in Points-of-interest and Base map switches live _behind_ it and are
   out of reach. A scenario that needs the quick layer menu is therefore marked `live` and reads the

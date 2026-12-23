@@ -141,14 +141,6 @@
   color: var(--text-muted);
 }
 
-.shore-panel a {
-  color: var(--accent);
-}
-
-.shore-panel .spots-head {
-  justify-content: space-between;
-}
-
 .shore-tides {
   display: flex;
   flex-direction: column;
@@ -161,8 +153,13 @@
   color: var(--text-muted);
 }
 
-.shore-panel .shore-rank {
-  background-color: #276b86;
+.shore-links {
+  display: flex;
+  gap: 14px;
+}
+
+.shore-links a {
+  color: var(--accent);
 }
 
 .spots-list {

@@ -818,13 +818,7 @@ function AppInner() {
             <OfflineBadge tiles={tiles} stale={packStale} position={attributionPosition} />
           ) : null}
           <Notices data={data} insets={insets} />
-          <FishHuntControls
-            hunt={hunt}
-            insets={insets}
-            serverOrigin={serverOrigin}
-            mapFree={mapFree}
-            sheetShown={fieldSheetShown}
-          />
+          <FishHuntControls hunt={hunt} insets={insets} mapFree={mapFree} />
           <UpdateNotices storage={data.storage} topInset={topInset} />
 
           <FishHuntLists

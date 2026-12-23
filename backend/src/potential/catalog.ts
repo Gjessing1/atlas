@@ -69,7 +69,7 @@ export function derivedLayerMeta(model: DeriveModel): LayerMeta {
       'Where to look, derived from Norwegian government data. Colours rank the water in view ' +
       'against itself — never an absolute score. Tap the map for the reasoning.',
     group: POTENTIAL_GROUP,
-    attribution: 'Derived by Atlas from © Kartverket, NVE and NIBIO data',
+    attribution: `Derived by Atlas from ${model.attribution ?? '© Kartverket, NVE and NIBIO data'}`,
     // A cell *is* a z11 tile, so below that there is nothing to draw and
     // nothing to prepare; above z13 the client overzooms the cell's own pixels.
     minzoom: CELL_ZOOM,

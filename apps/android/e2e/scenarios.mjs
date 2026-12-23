@@ -1117,21 +1117,25 @@ async function relaunchThenWrite() {
   if (!isChecked(theme)) throw new Error(`Dark theme did not persist: ${theme}`);
 }
 
-/** The shore shortlist and its tide predictions, in the Fish & Hunt profile. */
+/** One tap from the lake surface to the shore's, with its shortlist, tides and rules link. */
 async function findShoreFishing() {
   await tap('map-profile-toggle');
   await tap('map-profile-fishhunt');
   await tap('shore-button');
+  await waitForId('spots-sheet');
   await waitFor('shore tide predictions', hierarchy, (value) => {
     const labels = windowStrings(value);
     return (
       labels.some((label) => /^Low .*45 cm$/.test(label)) &&
-      labels.some((label) => /^High .*80 cm$/.test(label))
+      labels.some((label) => /^High .*80 cm$/.test(label)) &&
+      labels.includes('Fishing rules')
     );
   });
-  await waitForIdAfterScroll('shore-tollstranda', 'shore-scroll');
+  await waitForId('spot-0');
+  // The surface is drawn now, so the button that leads to it is gone.
+  await waitForId('shore-button', false);
   pressBack();
-  await waitForId('shore-sheet', false);
+  await waitForId('spots-sheet', false);
 }
 
 async function searchInLandscape() {
@@ -1242,7 +1246,14 @@ export const SCENARIOS = [
     seed: { place: true },
     run: relaunchThenWrite,
   },
-  { name: 'shore', about: 'shore fishing shortlist and tide predictions', run: findShoreFishing },
+  {
+    name: 'shore',
+    about: 'shore fishing shortlist and tide predictions',
+    // The fixture's plain catalog is empty; this address serves the same backend with one layer.
+    server: `${FIXTURE_ORIGIN}/coast`,
+    seed: { camera: { lat: 59.4, lng: 10.6, zoom: 13 } },
+    run: findShoreFishing,
+  },
   { name: 'landscape', about: 'search stays inside Atlas when rotated', run: searchInLandscape },
   { name: 'server', about: 'changing the server in Settings', live: true, run: changeServer },
   {

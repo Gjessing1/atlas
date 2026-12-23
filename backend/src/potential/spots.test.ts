@@ -153,7 +153,7 @@ describe('walkAccess route geometry', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
-  it('labels a coastal walk estimate if the pedestrian edge misses the shore', async () => {
+  it('gives no walk to a shore the paths do not reach, where the line may cross water', async () => {
     fetchImpl.mockImplementation(async (input: URL | RequestInfo, init?: RequestInit) => {
       if (new URL(String(input)).pathname === '/locate') {
         const { costing } = JSON.parse(String(init?.body)) as { costing: string };
@@ -165,9 +165,8 @@ describe('walkAccess route geometry', () => {
     const result = await walkAccess([stand], {
       valhallaUrl: 'http://router.test',
       fetchImpl,
-      maxTargetSnapM: 15,
+      pathsOnlyWithinM: 15,
     });
-    expect(result?.[0]).toMatchObject({ approximate: true, from: road });
-    expect(result?.[0]?.distanceM).toBeLessThan(750);
+    expect(result).toEqual([null]);
   });
 });

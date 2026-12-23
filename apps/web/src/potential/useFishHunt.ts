@@ -11,8 +11,8 @@ import {
   type StandBoardRow,
 } from '@atlas/app-hooks';
 import type { PlaceTarget } from '@atlas/core';
-import { spotPlaceDraft, type PotentialSpot, type ShoreSpot } from '@atlas/potential';
-import { useCallback, useEffect, useState } from 'react';
+import { spotPlaceDraft, SHORE_FISHING_LAYER, type PotentialSpot } from '@atlas/potential';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { LayerCatalog } from '../layers/useLayerCatalog.js';
 import type { PlaceSelection } from '../place/usePlaceSelection.js';
@@ -45,11 +45,6 @@ export function useFishHunt(
   // The shortlist is opened by hand, because it is a real request against the
   // derive service and the router rather than a legend that could just appear.
   const [spotsOpen, setSpotsOpen] = useState(false);
-  const [shoreOpen, setShoreOpen] = useState(false);
-  const shoreAvailable = layers.profileId === 'fishhunt';
-  useEffect(() => {
-    if (!shoreAvailable) setShoreOpen(false);
-  }, [shoreAvailable]);
   useEffect(() => {
     if (!derived) setSpotsOpen(false);
   }, [derived]);
@@ -73,6 +68,16 @@ export function useFishHunt(
   // which the spots panel and a saved spot both label themselves with.
   const targets = usePotentialTarget(layers);
   const targetLabel = targets.active?.label;
+  const { selectShore } = targets;
+  const openShore = useMemo(
+    () =>
+      selectShore &&
+      (() => {
+        selectShore();
+        setSpotsOpen(true);
+      }),
+    [selectShore],
+  );
 
   // The other half of a hunting season: not "where should I sit" but "which of
   // the stands I already have is on tonight". Opened by hand for the same reason
@@ -137,14 +142,6 @@ export function useFishHunt(
       open({ source: 'poi', position: row.position, name: row.name, category: 'Stand' }),
     [open],
   );
-  const pickShore = useCallback(
-    (spot: ShoreSpot) =>
-      open(
-        { source: 'poi', position: spot.position, name: spot.name, category: spot.setting },
-        { minZoom: 15 },
-      ),
-    [open],
-  );
 
   // A spot saved from the shortlist keeps its reasoning in the notes: the pin
   // syncs and comes along offline, where the surface that produced it will not.
@@ -167,9 +164,9 @@ export function useFishHunt(
     targetLabel,
     spotsOpen,
     setSpotsOpen,
-    shoreAvailable,
-    shoreOpen,
-    setShoreOpen,
+    /** The shortlist is casting positions on the coast. */
+    shore: derived?.layer === SHORE_FISHING_LAYER,
+    openShore,
     standBoardOpen,
     setStandBoardOpen,
     standBoard,
@@ -179,7 +176,6 @@ export function useFishHunt(
     review,
     pickSpot,
     pickStand,
-    pickShore,
     saveSpot,
   };
 }

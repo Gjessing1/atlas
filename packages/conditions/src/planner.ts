@@ -15,6 +15,7 @@ import {
   type HuntConditionsProfile,
 } from './conditions.js';
 import { sunDay, sunPosition } from './sun.js';
+import { tideMovement, type TideEvent } from './tide.js';
 import type { WeatherForecast, WeatherPoint } from './weather.js';
 
 /** One planner row: a forecast step enriched with sun + (optionally) a conditions score. */
@@ -46,6 +47,11 @@ export interface PlannerOptions {
   /** Downhill azimuth at the point, degrees from north. */
   aspectDeg?: number | null;
   /**
+   * Sea fishing: predicted turns of the tide in time order, or null when there are none to be had.
+   * Leave it out for fresh water.
+   */
+  tides?: readonly TideEvent[] | null;
+  /**
    * Forecast horizon in hours (default 72). met.no turns 6-hourly beyond ~3
    * days, so anything past that must be read as a day rather than an hour —
    * `bestWindows` already refuses to join steps more than 90 min apart, and a
@@ -63,7 +69,7 @@ export interface PlannerOptions {
  * an activity kind is given — attach the transparent assessment.
  */
 export function buildPlanner(forecast: WeatherForecast, opts: PlannerOptions = {}): PlannerHour[] {
-  const { kind, species, huntProfile, slopeDeg, aspectDeg, maxHours = 72 } = opts;
+  const { kind, species, huntProfile, slopeDeg, aspectDeg, tides, maxHours = 72 } = opts;
   const nowMs = (opts.now ?? new Date()).getTime();
   const rows: PlannerHour[] = [];
   let startMs: number | null = null;
@@ -91,6 +97,10 @@ export function buildPlanner(forecast: WeatherForecast, opts: PlannerOptions = {
               huntProfile,
               slopeDeg,
               aspectDeg,
+              // A step describes the hour after it, so the tide is read in the middle of it.
+              ...(tides === undefined
+                ? {}
+                : { tide: tides && tideMovement(tides, timeMs + 1800_000) }),
             }),
           }
         : {}),

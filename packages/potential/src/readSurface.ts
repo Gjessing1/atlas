@@ -7,6 +7,7 @@ import {
   type PotentialSpot,
   type PotentialSpotsResponse,
   type PotentialStandPlan,
+  type PotentialScopeReason,
 } from './api.js';
 import {
   pointInBbox,
@@ -141,6 +142,64 @@ export function explainSample(
   });
 }
 
+/** A code plane at one sample, or null where it says nothing. */
+function readCode(
+  manifest: PotentialCellManifest,
+  blob: Uint8Array,
+  plane: string,
+  sx: number,
+  sy: number,
+): number | null {
+  const index = planeIndex(manifest, plane);
+  if (index < 0) return null;
+  const raw = blob[index * SIGNAL_PIXELS * SIGNAL_PIXELS + sy * SIGNAL_PIXELS + sx];
+  return raw === undefined || raw === SIGNAL_NODATA ? null : raw;
+}
+
+/** "Cast west: about 15 m deep within 60 m." Shore fishing only. */
+function castSentence(
+  manifest: PotentialCellManifest,
+  blob: Uint8Array,
+  sx: number,
+  sy: number,
+): string | null {
+  const shore = manifest.signals?.shore;
+  if (!shore) return null;
+  const bearing = shore.bearings[readCode(manifest, blob, shore.bearing, sx, sy) ?? -1];
+  const depth = readSignal(blob, planeIndex(manifest, shore.depth), sx, sy) * shore.maxDepthM;
+  if (!bearing || !Number.isFinite(depth)) return null;
+  const deep =
+    depth >= shore.maxDepthM * 0.99
+      ? `${shore.maxDepthM} m or deeper`
+      : depth < 1
+        ? 'under 1 m deep'
+        : `about ${Math.round(depth)} m deep`;
+  return `Cast ${bearing}: ${deep} within ${shore.castM} m.`;
+}
+
+/** Why this point carries no score, when the model left it out on purpose. */
+function unscoredReason(
+  manifest: PotentialCellManifest,
+  blob: Uint8Array,
+  sx: number,
+  sy: number,
+): PotentialScopeReason | null {
+  const shore = manifest.signals?.shore;
+  if (!shore) return null;
+  return shore.reasons[(readCode(manifest, blob, shore.scope, sx, sy) ?? 0) - 1] ?? null;
+}
+
+/**
+ * Said when a model's inputs have gone out of date. The server derives such a cell again, but an
+ * offline download stays as it was, and closures it left open may be closed by now.
+ */
+function expiredNote(manifests: readonly PotentialCellManifest[]): string | null {
+  const expired = manifests.filter((m) => m.validUntil !== undefined && m.validUntil < Date.now());
+  if (expired.length === 0) return null;
+  const built = Math.min(...expired.map((m) => m.derivedAt));
+  return `Closed areas were last checked ${new Date(built).toISOString().slice(0, 10)} and may have changed. Check the rules before you fish.`;
+}
+
 /** A tap and its cell context, read from the same planes as the map and shortlist. */
 export function explainSurfacePoint(
   manifest: PotentialCellManifest,
@@ -159,8 +218,16 @@ export function explainSurfacePoint(
         missing: [],
         summary: manifest.contrast.reason,
       };
+  const unscored =
+    blob && explanation.band === null ? unscoredReason(manifest, blob, sx, sy) : null;
+  const expired = expiredNote([manifest]);
+  const cast = blob && explanation.band !== null ? castSentence(manifest, blob, sx, sy) : null;
   return {
     ...explanation,
+    ...(cast ? { summary: `${explanation.summary} ${cast}` } : {}),
+    ...(unscored
+      ? { bandLabel: unscored.label, summary: unscored.text, factors: [], missing: [], unscored }
+      : {}),
     cell: manifest.cell,
     layer: manifest.layer,
     target: manifest.target,
@@ -176,7 +243,7 @@ export function explainSurfacePoint(
             .map((note) =>
               note.startsWith('The map is never permission:') ? HUNT_PERMISSION_NOTE : note,
             )
-        : manifest.notes,
+        : [...(expired ? [expired] : []), ...manifest.notes],
     inputs: manifest.inputs,
   };
 }
@@ -407,7 +474,13 @@ function describeCandidate(
     // row is a sentence of its own.
     reason: candidate.stand
       ? `${laneSummary(candidate.stand.lanes)}; habitat ${candidate.stand.aim.distanceM} m ${candidate.stand.aim.label}.`
-      : capitalise(explanation.factors[0]?.detail ?? explanation.summary),
+      : // Where to cast first: a list row has room for two lines and cuts the rest.
+        [
+          castSentence(manifest, blob, candidate.sx, candidate.sy),
+          capitalise(explanation.factors[0]?.detail ?? explanation.summary),
+        ]
+          .filter(Boolean)
+          .join(' '),
     factors: explanation.factors,
     access: null,
     stand: candidate.stand,
@@ -520,7 +593,9 @@ export function readShortlist(opts: {
     pending,
     flat,
     accessAvailable: false,
-    note: [areaNote, note].filter(Boolean).join(' ') || null,
+    note:
+      [expiredNote(surfaces.map((s) => s.manifest)), areaNote, note].filter(Boolean).join(' ') ||
+      null,
   };
 }
 

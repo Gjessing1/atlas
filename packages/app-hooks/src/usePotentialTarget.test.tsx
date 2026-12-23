@@ -175,4 +175,16 @@ describe('usePotentialTarget', () => {
     act(() => result.current.select('hunt', 'elg'));
     expect(result.current.active).toBeNull();
   });
+
+  it('offers the way to shore fishing until it is drawn', () => {
+    const SHORE = derivedLayer('shore-fishing', 'Shore', 'fishing', ['sjoorret-sjo', 'torsk']);
+    const { result } = renderHook(() =>
+      usePotentialTarget(useFakeLayers([LAKE, SHORE], { 'lake-fishing': true })),
+    );
+    act(() => result.current.selectShore!());
+    expect(result.current.active).toMatchObject({ layer: 'shore-fishing', value: 'sjoorret-sjo' });
+    expect(result.current.selectShore).toBeNull();
+    const without = renderHook(() => usePotentialTarget(useFakeLayers([LAKE])));
+    expect(without.result.current.selectShore).toBeNull();
+  });
 });

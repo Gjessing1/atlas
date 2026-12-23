@@ -27,12 +27,12 @@ import { selectScenarios } from './select.mjs';
 const say = (line) => console.log(`Android regression: ${line}`);
 
 /** One scenario from a cleared app to its verdict; never throws. */
-async function runScenario({ name, seed, live, run }, database) {
+async function runScenario({ name, seed, live, server = FIXTURE_ORIGIN, run }, database) {
   const started = Date.now();
   let since;
   let ready = false;
   try {
-    const ids = await seedLibrary(database, { ...seed, server: live ? null : FIXTURE_ORIGIN });
+    const ids = await seedLibrary(database, { ...seed, server: live ? null : server });
     since = await startScenario({ name, database, position: ORIGIN });
     ready = true;
     await run(ids);

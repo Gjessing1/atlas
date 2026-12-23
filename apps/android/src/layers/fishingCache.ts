@@ -1,6 +1,10 @@
 import type { PotentialCache, PotentialSpotsQuery } from '@atlas/app-hooks';
 import { bboxContains, bboxCovers } from '@atlas/core';
-import type { PotentialExplainResponse, PotentialSpotsResponse } from '@atlas/potential';
+import {
+  explainsPoint,
+  type PotentialExplainResponse,
+  type PotentialSpotsResponse,
+} from '@atlas/potential';
 import * as FileSystem from 'expo-file-system/legacy';
 
 import { viewBbox } from '../regions/potentialPack';
@@ -47,7 +51,7 @@ const explain = recent<string, PotentialExplainResponse>('explain', 96, (url) =>
 export const potentialExplainCache: PotentialCache<string, PotentialExplainResponse> = {
   async read(url) {
     const data = (await explain.load()).find((entry) => entry.query === url)?.data;
-    return data && data.band !== null ? data : null;
+    return data && explainsPoint(data) ? data : null;
   },
   write: explain.write,
 };

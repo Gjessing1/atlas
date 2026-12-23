@@ -1094,6 +1094,35 @@ export function transitVehiclesProbe(): ProbeSpec {
   };
 }
 
+/** The sea chart WFS: a small harbour box must hold depth areas with numeric limits. */
+function seaChartProbe(): ProbeSpec {
+  return {
+    id: 'input:sea-chart',
+    label: 'Sea chart depth areas (Kartverket WFS)',
+    group: 'Engine inputs',
+    async run(fetchImpl) {
+      const crs = 'urn:ogc:def:crs:OGC:1.3:CRS84';
+      const query = new URLSearchParams({
+        service: 'WFS',
+        version: '2.0.0',
+        request: 'GetFeature',
+        typeNames: 'app:Dybdeareal',
+        srsName: crs,
+        bbox: `10.655,59.33,10.665,59.335,${crs}`,
+      });
+      const res = await fetchImpl(`https://wfs.geonorge.no/skwms1/wfs.dybdedata?${query}`, {
+        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      });
+      if (!res.ok) return { ok: false, message: `HTTP ${res.status}` };
+      // Counted, not read from `numberReturned`, which is 0 on a full answer.
+      const count = (await res.text()).split('<app:minimumsdybde>').length - 1;
+      return count > 0
+        ? { ok: true, detail: `${count} depth areas off Larkollen`, warning: null }
+        : { ok: false, message: 'no depth areas where the chart has them' };
+    },
+  };
+}
+
 /**
  * Every non-catalog upstream the derived engine reads. Counts in the floors come
  * from docs/DATA-SOURCES.md, measured against the live services.
@@ -1173,6 +1202,17 @@ export function inputProbes(env: Record<string, string | undefined>): ProbeSpec[
       2_000,
       'areas',
     ),
+    countProbe(
+      {
+        id: 'input:fishing-closures',
+        label: 'No-fishing areas (Fiskeridirektoratet · 37)',
+        group,
+      },
+      'https://gis.fiskeridir.no/server/rest/services/Yggdrasil/Fiskerireguleringer/MapServer/37/query',
+      3,
+      'areas',
+    ),
+    seaChartProbe(),
     harvestProbe(),
     kommuneProbe(),
     hydapiProbe(env),

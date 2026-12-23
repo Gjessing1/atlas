@@ -32,6 +32,7 @@ import {
   type HuntConditionsProfile,
   type PlannerHour,
   type RoePhenology,
+  type TideEvent,
   type WeatherForecast,
 } from '@atlas/conditions';
 import { standScentExposure, type LngLatBbox, type StandScentVerdict } from '@atlas/core';
@@ -42,6 +43,10 @@ import {
   type PotentialArea,
   type FishingLake,
   quarry,
+  SHORE_FISHING_LAYER,
+  shoreConditionsUrl,
+  type ShoreConditions,
+  type ShoreTides,
   SPOT_LIMIT,
   type PotentialSpot,
   type PotentialSpotsResponse,
@@ -103,6 +108,8 @@ export interface BestSpotsState {
   readonly windowNote: string | null;
   /** Next-day conditions offered by the fishing shortlist from the same forecast. */
   readonly tomorrow: { readonly window: SpotsWindow | null; readonly note: string | null } | null;
+  /** Shore fishing: the tide at the top spot, null when no prediction was to be had. */
+  readonly tides?: ShoreTides | null;
   /** Biological phase for the roe-rut tactic; never a legal-season claim. */
   readonly huntPhase: RoePhenology | null;
   /** Why the list is empty or short — the surface's own words. */
@@ -146,6 +153,8 @@ type SpotForecastOptions = {
   vocabulary: SurfaceVocabulary;
   species?: string | null;
   huntProfile?: HuntConditionsProfile;
+  /** Set on the coast only; null when the tide is unknown. */
+  tides?: readonly TideEvent[] | null;
   now?: Date;
 };
 
@@ -199,6 +208,7 @@ function spotPlanner(forecast: WeatherForecast, opts: SpotForecastOptions, now: 
     kind: opts.vocabulary === 'hunt' ? 'hunting' : 'fishing',
     species: opts.species ?? null,
     huntProfile: opts.huntProfile,
+    ...(opts.tides === undefined ? {} : { tides: opts.tides }),
     now,
   });
 }
@@ -404,12 +414,43 @@ export function useBestSpots(
     };
   }, [origin, forecastLat, forecastLng]);
 
+  // On the coast the tide decides the hour as much as the light does. Three decimals, because a
+  // coarser position can land on a hill.
+  const tideUrl =
+    layer === SHORE_FISHING_LAYER && !saved && top
+      ? shoreConditionsUrl(origin, {
+          lat: Number(top.lat.toFixed(3)),
+          lng: Number(top.lng.toFixed(3)),
+        })
+      : null;
+  const [tideAnswer, setTideAnswer] = useState<{ url: string; tides: ShoreTides | null }>();
+  useEffect(() => {
+    if (!tideUrl) return;
+    let cancelled = false;
+    void (async () => {
+      let tides: ShoreTides | null = null;
+      try {
+        const res = await fetch(tideUrl);
+        if (res.ok) tides = ((await res.json()) as ShoreConditions).tides;
+      } catch {
+        // The spots stand without it, and the panel says the tide is missing.
+      }
+      if (!cancelled) setTideAnswer({ url: tideUrl, tides });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [tideUrl]);
+  const tides = tideUrl && tideAnswer?.url === tideUrl ? tideAnswer.tides : undefined;
+  const awaitingTides = tideUrl !== null && tides === undefined;
+
   const forecasts = useMemo(() => {
-    if (!forecast || saved) return null;
+    if (!forecast || saved || awaitingTides) return null;
     const options = {
       vocabulary,
       species: fishSpecies(target)?.conditionsSpecies ?? null,
       huntProfile,
+      ...(tides === undefined ? {} : { tides: tides?.events ?? null }),
     };
     const now = new Date();
     const planner = spotPlanner(forecast, options, now);
@@ -417,7 +458,7 @@ export function useBestSpots(
       today: conditionsForDay(planner, options, now, 0).window,
       tomorrow: vocabulary === 'fishing' ? conditionsForDay(planner, options, now, 1) : null,
     };
-  }, [forecast, saved, vocabulary, target, huntProfile]);
+  }, [forecast, saved, vocabulary, target, huntProfile, tides, awaitingTides]);
 
   const refresh = useCallback(() => setNonce((n) => n + 1), []);
 
@@ -444,7 +485,7 @@ export function useBestSpots(
         ? null
         : saved
           ? `Connect for current ${vocabulary === 'hunt' ? 'wind' : 'fishing conditions'}.`
-          : forecast && !window
+          : forecasts && !window
             ? vocabulary === 'hunt'
               ? 'No standout window left today.'
               : 'No standout bite window left today.'
@@ -454,6 +495,7 @@ export function useBestSpots(
             .filter(Boolean)
             .join(' ')
         : (response?.note ?? null),
+      ...(tides === undefined ? {} : { tides }),
       pending: response?.pending ?? 0,
       accessAvailable: response?.accessAvailable ?? false,
       saved,
@@ -481,7 +523,7 @@ export function useBestSpots(
     saved,
     forecasts,
     huntProfile,
-    forecast,
+    tides,
     failed,
     unreachable,
     loading,

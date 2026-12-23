@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { WeatherForecast, WeatherPoint } from '@atlas/conditions';
 import type { LngLatBbox } from '@atlas/core';
-import type { PotentialSpot, PotentialSpotsResponse } from '@atlas/potential';
+import type { PotentialSpot, PotentialSpotsResponse, ShoreTides } from '@atlas/potential';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { standWindRisk, useBestSpots, windowForToday } from './useBestSpots.js';
@@ -71,7 +71,11 @@ function forecastFor(day: Date, goodHours: number[]): WeatherForecast {
 let fetchMock: ReturnType<typeof vi.fn>;
 
 /** Routes the two URLs this hook knows about; unknown ones fail the test. */
-function stubFetch(over: { spots?: PotentialSpotsResponse; forecast?: WeatherForecast | null }) {
+function stubFetch(over: {
+  spots?: PotentialSpotsResponse;
+  forecast?: WeatherForecast | null;
+  tides?: ShoreTides | null;
+}) {
   fetchMock = vi.fn(async (input: unknown) => {
     const url = String(input);
     if (url.includes('/spots')) return Response.json(over.spots ?? spots());
@@ -79,6 +83,9 @@ function stubFetch(over: { spots?: PotentialSpotsResponse; forecast?: WeatherFor
       return over.forecast === null
         ? new Response('nope', { status: 503 })
         : Response.json(over.forecast ?? forecastFor(new Date(), [6, 7, 8]));
+    }
+    if (url.includes('/shore/conditions') && over.tides !== undefined) {
+      return Response.json({ tides: over.tides });
     }
     throw new Error(`unstubbed ${url}`);
   });
@@ -179,6 +186,50 @@ describe('useBestSpots', () => {
       }),
     );
     expect(result.current.window).not.toBeNull();
+  });
+
+  it('reads the tide at the top spot of a shore list, and lets it move the window', async () => {
+    const shore = { layer: 'shore-fishing', target: 'sei' };
+    const at = (hour: number) => new Date(MORNING).setHours(hour, 0, 0, 0);
+    const turns = (hours: number[]): ShoreTides => ({
+      station: 'Kabelvåg',
+      events: hours.map((hour, i) => ({
+        kind: i % 2 ? 'high' : 'low',
+        at: at(hour),
+        heightCm: i % 2 ? 290 : 20,
+      })),
+    });
+    // The same mild, windless-enough day all through, so only the tide can pick the hour.
+    const forecast = forecastFor(
+      MORNING,
+      Array.from({ length: 24 }, (_, h) => h),
+    );
+    const peakWith = async (tides: ShoreTides | null) => {
+      stubFetch({ tides, forecast });
+      const { result, unmount } = renderHook(() =>
+        useBestSpots('', shore, view(), { enabled: true }),
+      );
+      await waitFor(() => expect(result.current.tides).toEqual(tides));
+      await waitFor(() => expect(result.current.window ?? result.current.windowNote).toBeTruthy());
+      const asked = fetchMock.mock.calls.map(([url]) => String(url));
+      expect(asked).toContain('/api/potential/shore/conditions?lat=59.858&lng=10.421');
+      const summary = result.current.window?.summary ?? '';
+      const peak = result.current.window && new Date(result.current.window.peakMs).getHours();
+      unmount();
+      return { peak, summary };
+    };
+    const early = await peakWith(turns([1, 7, 13, 19, 25]));
+    const late = await peakWith(turns([4, 10, 16, 22, 28]));
+    expect(early.peak).not.toBe(late.peak);
+    expect(late.summary).not.toMatch(/turn/);
+    await peakWith(null);
+  });
+
+  it('asks for no tide on a lake', async () => {
+    const { result } = renderHook(() => useBestSpots('', selection, view(), { enabled: true }));
+    await waitFor(() => expect(result.current.window).not.toBeNull());
+    expect(result.current.tides).toBeUndefined();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/shore/'))).toBe(false);
   });
 
   it('keeps the spots when the forecast fails — the window is the optional half', async () => {

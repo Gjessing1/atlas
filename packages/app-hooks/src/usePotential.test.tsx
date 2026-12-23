@@ -341,3 +341,25 @@ it('shows a saved fishing explanation offline without using it for another point
   await waitFor(() => expect(result.current.status).toBe('connection'));
   expect(cache.write).not.toHaveBeenCalled();
 });
+
+it('answers a tap on left-out water with its reason, and stays silent on dry land', async () => {
+  const selection = { layer: 'shore-fishing', target: 'torsk' };
+  const unscored = { key: 'closed-cod', label: 'Cod fishing banned', text: 'Banned.' };
+  const reply = (body: object) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ band: null, score: null, ...body })),
+    );
+  reply({ unscored });
+  const cache = { read: vi.fn(async () => null), write: vi.fn(async () => undefined) };
+  const closed = renderHook(() =>
+    usePotentialExplain('', selection, { lat: 59.4, lng: 10.6 }, { cache }),
+  );
+  await waitFor(() => expect(closed.result.current.status).toBe('ready'));
+  expect(closed.result.current.data?.unscored).toEqual(unscored);
+  expect(cache.write).toHaveBeenCalledTimes(1);
+
+  reply({});
+  const land = renderHook(() => usePotentialExplain('', selection, { lat: 59.5, lng: 10.7 }));
+  await waitFor(() => expect(land.result.current.status).toBe('none'));
+});

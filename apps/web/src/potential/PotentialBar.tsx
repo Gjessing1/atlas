@@ -1,5 +1,4 @@
 import { PotentialPill } from './PotentialPill.js';
-import { ShorePanel } from './ShorePanel.js';
 import { SpotsButton, SpotsPanel } from './SpotsPanel.js';
 import { StandBoardButton, StandBoardPanel } from './StandBoardPanel.js';
 import type { FishHunt } from './useFishHunt.js';
@@ -16,28 +15,24 @@ import type { FishHunt } from './useFishHunt.js';
  * drawer brings the same shortlist back rather than re-asking the derive service for it.
  */
 export function PotentialBar({ hunt, saveEnabled }: { hunt: FishHunt; saveEnabled: boolean }) {
-  const { derived, preparation, vocabulary, spotsOpen, shoreOpen, standBoardOpen } = hunt;
-  if (!derived && !hunt.shoreAvailable) return null;
+  const { derived, preparation, vocabulary, spotsOpen, openShore, standBoardOpen } = hunt;
+  if (!derived && !openShore) return null;
   const hunting = vocabulary === 'hunt';
   return (
     <div className="potential-bar">
-      {!shoreOpen && <PotentialPill prep={preparation} />}
-      {hunt.shoreAvailable && !shoreOpen && !spotsOpen && !standBoardOpen && (
-        <button type="button" className="spots-button" onClick={() => hunt.setShoreOpen(true)}>
+      <PotentialPill prep={preparation} />
+      {openShore && !spotsOpen && !standBoardOpen && (
+        <button type="button" className="spots-button" onClick={openShore}>
           Shore fishing
         </button>
       )}
-      {hunt.shoreAvailable && shoreOpen && (
-        <ShorePanel onClose={() => hunt.setShoreOpen(false)} onPick={hunt.pickShore} />
-      )}
       {derived &&
         !spotsOpen &&
-        !shoreOpen &&
         preparation.status !== 'zoom-in' &&
         preparation.status !== 'outside' && (
           <SpotsButton onOpen={() => hunt.setSpotsOpen(true)} vocabulary={vocabulary} />
         )}
-      {derived && spotsOpen && !shoreOpen && (
+      {derived && spotsOpen && (
         <SpotsPanel
           state={hunt.shortlist}
           targetLabel={hunt.targetLabel}
@@ -47,12 +42,13 @@ export function PotentialBar({ hunt, saveEnabled }: { hunt: FishHunt; saveEnable
           onSave={hunt.saveSpot}
           onClose={() => hunt.setSpotsOpen(false)}
           lakeScope={hunt.lake.enabled ? hunt.lake : undefined}
+          shore={hunt.shore}
         />
       )}
       {/* The saved-stand board rides beside the shortlist because it is the
           same workflow's other half — but it is about places already saved,
           so it does not wait for a prepared cell. */}
-      {hunting && !standBoardOpen && !shoreOpen && (
+      {hunting && !standBoardOpen && (
         <StandBoardButton onOpen={() => hunt.setStandBoardOpen(true)} />
       )}
       {hunting && standBoardOpen && (

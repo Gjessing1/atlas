@@ -1,6 +1,6 @@
 import { PotentialPill, potentialPillVisible } from '../layers/PotentialPill';
 import type { ScreenInsets } from '../ui/insets';
-import { ShoreButton, ShoreSheet } from '../ui/ShoreSheet';
+import { MapPill } from '../ui/controls';
 import { SpotsButton, SpotsSheet } from '../ui/SpotsSheet';
 import { StandBoardButton, StandBoardSheet } from '../ui/StandBoardSheet';
 import type { FishHunt } from './useFishHunt';
@@ -14,30 +14,26 @@ function rowsOf({ hunt, insets }: { hunt: FishHunt; insets: ScreenInsets }) {
 }
 
 /**
- * What the derive service is doing for the water on screen, the buttons that open the
- * shortlist and shore fishing, and the shore sheet.
+ * What the derive service is doing for the water on screen, and the buttons that open the
+ * shortlist and shore fishing.
  *
  * `mapFree`: no planner or trip. Mid-trip this goes with the rest of the idle chrome — a
- * driver is not reading a fishing surface. `sheetShown`: no other sheet has the screen.
+ * driver is not reading a fishing surface.
  */
 export function FishHuntControls({
   hunt,
   insets,
-  serverOrigin,
   mapFree,
-  sheetShown,
 }: {
   hunt: FishHunt;
   insets: ScreenInsets;
-  serverOrigin: string;
   mapFree: boolean;
-  sheetShown: boolean;
 }) {
-  const { derived, sheet, blocked, shoreAvailable } = hunt;
+  const { derived, sheet, blocked, openShore } = hunt;
   const { first, afterPill, left } = rowsOf({ hunt, insets });
   return (
     <>
-      {mapFree && sheet !== 'shore' ? (
+      {mapFree ? (
         <PotentialPill
           prep={hunt.potential}
           top={first}
@@ -48,7 +44,7 @@ export function FishHuntControls({
       {/* The shortlist's affordance, stacked under whatever the pill is
           saying. Absent below z11 and outside Norway, where there is nothing to
           rank and the pill has already said so. */}
-      {mapFree && derived && sheet !== 'shore' && sheet !== 'spots' && !blocked ? (
+      {mapFree && derived && sheet !== 'spots' && !blocked ? (
         <SpotsButton
           top={afterPill}
           left={left}
@@ -56,20 +52,15 @@ export function FishHuntControls({
           vocabulary={hunt.vocabulary}
         />
       ) : null}
-      {mapFree && shoreAvailable && sheet === null ? (
-        <ShoreButton
+      {mapFree && openShore && sheet === null ? (
+        <MapPill
           top={afterPill + (derived && !blocked ? ROW : 0) + (hunt.vocabulary === 'hunt' ? ROW : 0)}
           left={left}
-          onPress={() => hunt.openSheet('shore')}
-        />
-      ) : null}
-      {shoreAvailable && sheet === 'shore' && sheetShown ? (
-        <ShoreSheet
-          origin={serverOrigin}
-          bottomInset={insets.bottom}
-          onClose={() => hunt.closeSheet('shore')}
-          onPick={hunt.pickShore}
-        />
+          onPress={openShore}
+          testID="shore-button"
+        >
+          Shore fishing
+        </MapPill>
       ) : null}
     </>
   );
@@ -132,6 +123,7 @@ export function FishHuntLists({
               }
             : undefined
         }
+        shore={hunt.shore}
         onClose={() => {
           hunt.closeSheet('spots');
           hunt.endReview();

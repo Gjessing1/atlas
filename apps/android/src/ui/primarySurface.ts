@@ -34,7 +34,7 @@ interface FromMenu {
 export type PrimarySurfaceKind = PrimarySurface['kind'];
 
 /** Which Fish & Hunt list is open. They work the map together with a card. */
-export type FieldSheet = 'spots' | 'stands' | 'shore';
+export type FieldSheet = 'spots' | 'stands';
 
 export type PrimarySurfaceAction =
   /** Something the user asked for: replaces whatever is open. */

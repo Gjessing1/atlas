@@ -13,6 +13,9 @@ import {
   QUARRY_GROUPS,
   quarry,
   RIVER_SIGNALS,
+  SEA_GROUPS,
+  SEA_SIGNALS,
+  SEA_SPECIES,
   seasonAt,
   signalMeta,
   weightsCaption,
@@ -20,14 +23,24 @@ import {
 
 describe('signal registries', () => {
   it('has unique keys across every registry', () => {
-    const keys = [...LAKE_SIGNALS, ...RIVER_SIGNALS, ...HUNT_SIGNALS, ...BEAVER_SIGNALS].map(
-      (s) => s.key,
-    );
+    const keys = [
+      ...LAKE_SIGNALS,
+      ...RIVER_SIGNALS,
+      ...HUNT_SIGNALS,
+      ...BEAVER_SIGNALS,
+      ...SEA_SIGNALS,
+    ].map((s) => s.key);
     expect(new Set(keys).size).toBe(keys.length);
   });
 
   it('gives every signal a label and a sentence behind it', () => {
-    for (const signal of [...LAKE_SIGNALS, ...RIVER_SIGNALS, ...HUNT_SIGNALS, ...BEAVER_SIGNALS]) {
+    for (const signal of [
+      ...LAKE_SIGNALS,
+      ...RIVER_SIGNALS,
+      ...HUNT_SIGNALS,
+      ...BEAVER_SIGNALS,
+      ...SEA_SIGNALS,
+    ]) {
       expect(signal.label.length).toBeGreaterThan(2);
       expect(signal.about.length).toBeGreaterThan(10);
     }
@@ -254,5 +267,31 @@ describe('quarry season data', () => {
       expect(Object.keys(q)).not.toContain('seasonFrom');
       expect(Object.keys(q)).not.toContain('seasonTo');
     }
+  });
+});
+
+describe('sea species', () => {
+  it('weights only signals that exist, on ordered depth bands', () => {
+    const known = new Set<string>(SEA_SIGNALS.map((s) => s.key));
+    for (const { weights, depthBandM: band } of SEA_SPECIES) {
+      expect(Object.keys(weights).every((key) => known.has(key))).toBe(true);
+      expect(band.min).toBeLessThan(band.peakMin);
+      expect(band.peakMin).toBeLessThan(band.peakMax);
+      expect(band.peakMax).toBeLessThan(band.max);
+    }
+  });
+
+  it('keeps ids apart from the freshwater rows, and groups contiguous', () => {
+    const fresh = new Set<string>(FISH_SPECIES.map((s) => s.id));
+    expect(SEA_SPECIES.filter((s) => fresh.has(s.id))).toEqual([]);
+    const runs = SEA_SPECIES.map((s) => s.group).filter((g, i, all) => g !== all[i - 1]);
+    expect(runs).toEqual([...SEA_GROUPS]);
+  });
+
+  it('applies the total ban to every target, and the cod ban to cod alone', () => {
+    expect(SEA_SPECIES.every((s) => (s.closures as readonly string[]).includes('all'))).toBe(true);
+    expect(
+      SEA_SPECIES.filter((s) => (s.closures as readonly string[]).includes('cod')).map((s) => s.id),
+    ).toEqual(['torsk']);
   });
 });

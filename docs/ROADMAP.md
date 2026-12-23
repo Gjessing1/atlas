@@ -48,25 +48,12 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 - Let the publish scripts accept a recent full device pass instead of repeating it (about 12 min).
   Only when every scenario passed in one run, on the same APK (SHA-256) and the same source; a
   partial (`--only`) or failed run never counts, and anything else runs the regression as today.
-
----
-
-## B15. Marine — shoreline fishing (N6)
-
-*Why together:* extend the Outer Oslofjord pilot to the rest of the coast.
-*Ships as:* backend + OTA + offline packs.
-
-- [ ] **Add shoreline fishing as a fourth potential surface.** Fish & Hunt must distinguish
-      “not modelled here” from “nothing promising” at the coast. Cover at least torsk, sei, lyr,
-      kveite and saltwater sjøørret; keep skarv as a later target on the same marine inputs.
-
-      - Verify coast-wide depth and tide coverage and the resolution of any current source
-        used for ranking. Check the depth data chosen for offline packs.
-      - Model bathymetry, drop-offs, points, skerries, sund and current seams; tide makes this the
-        first potential surface where timing can dominate structure.
-      - Scope tiles, ranking, explanations and Android offline packs together. Nautical charts,
-        harbours and tide/current may also ship as independent catalog layers.
-      - Calibration notes remain in [shore-fishing-saltwater.md](./notes/shore-fishing-saltwater.md).
+- Skarv as a hunting target on the shore surface's inputs (sea chart, skerries, sounds). It needs its
+  own season, permission and protected-area rules, so it is not a row in the fishing table.
+- Check the shore fishing weights in the field: a few evenings with catches and blanks noted against
+  the ranked spots, for sjøørret and lyr first. Notes in
+  [shore-fishing-saltwater.md](./notes/shore-fishing-saltwater.md).
+- Nautical charts, harbours and tide levels as catalog layers of their own.
 
 ---
 

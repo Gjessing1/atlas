@@ -2,6 +2,7 @@ import type { LngLatBbox } from '@atlas/core';
 import {
   explainSurfacePoint,
   LAKE_FISHING_LAYER,
+  SHORE_FISHING_LAYER,
   parsePotentialPolygons,
   readShortlist,
   SPOT_LIMIT,
@@ -127,7 +128,6 @@ export async function registerPotentialApi(
   const queue = new DeriveQueue(opts.dataDir, models, ctx, { concurrency: opts.concurrency });
   registerShoreConditions(app, {
     fetchImpl: ctx.fetchImpl,
-    valhallaUrl: opts.valhallaUrl,
     now: opts.now ?? Date.now,
     userAgent: ctx.userAgent,
   });
@@ -464,6 +464,9 @@ export async function registerPotentialApi(
               valhallaUrl: opts.valhallaUrl,
               fetchImpl: ctx.fetchImpl,
               log: ctx.log,
+              // The nearest road to a shore is often across the water, where a straight-line
+              // walk would be a swim.
+              ...(model.layer === SHORE_FISHING_LAYER ? { pathsOnlyWithinM: 40 } : {}),
               ...(model.vocabulary === 'hunt'
                 ? {
                     assessApproach: (

@@ -7,6 +7,10 @@ import {
 import { fmtClock } from '@atlas/core';
 import {
   fishingLakeDepthLabel,
+  nextShoreTides,
+  SHORE_RULES_URL,
+  SHORE_TIDE_URL,
+  shoreTideLabel,
   spotApproachLabel,
   spotColor,
   spotPlaceDraft,
@@ -15,7 +19,7 @@ import {
   type SurfaceVocabulary,
 } from '@atlas/potential';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 
 import { BottomSheet } from './BottomSheet';
@@ -80,6 +84,7 @@ export function SpotsSheet({
   onClose,
   bottomInset,
   lakeScope,
+  shore = false,
 }: {
   visible: boolean;
   state: BestSpotsState;
@@ -98,6 +103,8 @@ export function SpotsSheet({
     preparationError: string | null;
     clear: () => void;
   };
+  /** Casting positions on the coast: the tide and the closures come with the list. */
+  shore?: boolean;
 }) {
   const [day, setDay] = useState<'Today' | 'Tomorrow'>('Today');
   useEffect(() => {
@@ -157,6 +164,31 @@ export function SpotsSheet({
       ) : null}
 
       {blockedReason ? <Text style={styles.note}>{blockedReason}</Text> : null}
+      {shore ? (
+        <View testID="shore-tides">
+          {state.tides ? (
+            <>
+              <Text style={styles.windowTitle}>Next high and low tides</Text>
+              {nextShoreTides(state.tides, Date.now()).map((tide) => (
+                <Text key={tide.at} style={styles.muted}>
+                  {shoreTideLabel(tide)}
+                </Text>
+              ))}
+              <Text style={styles.muted}>
+                Predicted from {state.tides.station} · heights above chart datum
+              </Text>
+            </>
+          ) : state.tides === null ? (
+            <Text style={styles.note}>
+              Tide predictions are unavailable, so the window leaves the tide out.
+            </Text>
+          ) : null}
+          <View style={styles.links}>
+            <SourceLink title="Fishing rules" url={SHORE_RULES_URL} />
+            <SourceLink title="Kartverket tides" url={SHORE_TIDE_URL} />
+          </View>
+        </View>
+      ) : null}
       {state.huntPhase ? (
         <View style={styles.phase}>
           <Text style={styles.windowTitle}>{state.huntPhase.label}</Text>
@@ -296,7 +328,21 @@ export function SpotsSheet({
   );
 }
 
+function SourceLink({ title, url }: { title: string; url: string }) {
+  return (
+    <Text
+      accessibilityRole="link"
+      onPress={() => void Linking.openURL(url).catch(() => undefined)}
+      style={styles.link}
+    >
+      {title}
+    </Text>
+  );
+}
+
 const styles = StyleSheet.create({
+  links: { flexDirection: 'row', gap: 16 },
+  link: { color: theme.accent, fontSize: 13, paddingVertical: 8 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerText: { flex: 1 },
   heading: { color: theme.text, fontSize: 17, fontWeight: '700' },

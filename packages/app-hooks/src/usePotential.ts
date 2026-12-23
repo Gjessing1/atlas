@@ -43,6 +43,7 @@ import {
   type PotentialExplainResponse,
   type PotentialPrepareResponse,
   type SurfaceVocabulary,
+  explainsPoint,
 } from '@atlas/potential';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -407,7 +408,7 @@ export function usePotentialExplain(
     void stored?.then((saved) => {
       if (!live && saved) {
         update(
-          saved.band === null
+          !explainsPoint(saved)
             ? { status: 'none', data: null }
             : { status: 'ready', data: saved, saved: true },
         );
@@ -431,14 +432,14 @@ export function usePotentialExplain(
         }
         const body = (await res.json()) as PotentialExplainResponse;
         if (cancelled) return;
-        // `band: null` means the engine never scored this point — dry land, or
+        // `band: null` with no reason means the engine never scored this point — dry land, or
         // water it does not read. Saying "nothing is derived here" on every tap
         // would make the card noise; saying nothing is the honest version.
         live = true;
         update(
-          body.band === null ? { status: 'none', data: null } : { status: 'ready', data: body },
+          !explainsPoint(body) ? { status: 'none', data: null } : { status: 'ready', data: body },
         );
-        if (body.band !== null) {
+        if (explainsPoint(body)) {
           void cache?.write(url, body).catch(() => undefined);
         }
       } catch {

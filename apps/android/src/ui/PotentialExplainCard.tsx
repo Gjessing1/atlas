@@ -36,7 +36,11 @@ export function PotentialExplainCard({
       ? `${data.bandLabel} · top ${Math.max(1, 100 - rank)} % here`
       : (data ?? spot).bandLabel;
   const colors = useCardColors();
-  const summary = data ? (data.standout ? data.summary : data.contrast) : spot.reason;
+  const summary = data
+    ? data.standout || data.unscored
+      ? data.summary
+      : data.contrast
+    : spot.reason;
 
   return (
     <View style={[styles.card, { backgroundColor: colors.container }]} testID="potential-explain">

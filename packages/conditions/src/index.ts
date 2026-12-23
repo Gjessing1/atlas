@@ -1,3 +1,4 @@
+export { tideMovement, type TideEvent, type TideMovement } from './tide.js';
 export type { WeatherForecast, WeatherPoint } from './weather.js';
 export {
   asWeatherMapLayerId,
@@ -121,6 +122,7 @@ export {
 } from './sky.js';
 export {
   assessConditions,
+  assessShoreBite,
   assessFishingBite,
   assessHuntStand,
   pressureTrend,

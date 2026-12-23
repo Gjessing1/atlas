@@ -9,6 +9,7 @@ import {
   type Grid,
   type HuntStandPlan,
   type Mask,
+  type PotentialScopeReason,
   type PotentialTarget,
   type SurfaceVocabulary,
 } from '@atlas/potential';
@@ -17,6 +18,7 @@ import { beaverModel } from './beaver.js';
 import { huntModel } from './hunt.js';
 import { lakeModel } from './lake.js';
 import { riverModel } from './river.js';
+import { shoreModel } from './shoreModel.js';
 import {
   STREAM_FICTITIOUS,
   STREAM_REAL_CHANNEL,
@@ -54,6 +56,8 @@ export interface DeriveModel {
    * offered to anyone as an opinion.
    */
   readonly catalog: boolean;
+  /** Who the surface is derived from, where that is not the usual Kartverket, NVE and NIBIO. */
+  readonly attribution?: string;
   /**
    * Model revision. Part of the cache path, so bumping it makes every cell
    * re-derive rather than serving arithmetic that no longer exists.
@@ -114,6 +118,20 @@ export interface ModelResult {
    * derive pipeline store it without learning quarry arithmetic.
    */
   readonly standPlan?: HuntStandPlan;
+  /** Shore fishing: why unscored water is unscored, and the best cast (see the manifest). */
+  readonly shorePlan?: ShorePlan;
+  /** Derive again after this (epoch ms): the inputs include something that goes out of date. */
+  readonly validUntil?: number;
+}
+
+/** Planes the shore model stores beside its signals. */
+export interface ShorePlan {
+  /** Codes into `reasons`, plus one; NaN where there is nothing to say. */
+  readonly scope: Grid;
+  readonly reasons: readonly PotentialScopeReason[];
+  /** Index into `CAST_LABELS`. */
+  readonly bearing: Grid;
+  readonly depthM: Grid;
 }
 
 /** Scale a grid to 0..1 by its own range, preserving NaN. Diagnostics only. */
@@ -220,6 +238,7 @@ function shoreScore(mask: Mask): Grid {
 export const DERIVE_MODELS: readonly DeriveModel[] = [
   lakeModel,
   riverModel,
+  shoreModel,
   huntModel,
   beaverModel,
   diagnosticModel,

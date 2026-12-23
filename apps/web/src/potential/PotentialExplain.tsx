@@ -46,7 +46,7 @@ export function PotentialExplain({
         <span className="potential-explain-target">{targetLabel ?? data?.target}</span>
       </div>
       <p className="potential-explain-summary">
-        {data ? (data.standout ? data.summary : data.contrast) : spot.reason}
+        {data ? (data.standout || data.unscored ? data.summary : data.contrast) : spot.reason}
       </p>
       {(data ?? spot).factors.length > 0 && (
         <ul className="factor-list">

@@ -7,6 +7,10 @@ import {
 import { fmtClock } from '@atlas/core';
 import {
   fishingLakeDepthLabel,
+  nextShoreTides,
+  SHORE_RULES_URL,
+  SHORE_TIDE_URL,
+  shoreTideLabel,
   spotApproachLabel,
   spotColor,
   spotPlaceDraft,
@@ -71,6 +75,7 @@ export function SpotsPanel({
   onSave,
   onClose,
   lakeScope,
+  shore = false,
 }: {
   state: BestSpotsState;
   /** The target's display name, which only the catalog row knows. */
@@ -87,6 +92,8 @@ export function SpotsPanel({
     preparationError: string | null;
     clear: () => void;
   };
+  /** Casting positions on the coast: the tide and the closures come with the list. */
+  shore?: boolean;
 }) {
   const [day, setDay] = useState<'today' | 'tomorrow'>('today');
   const tomorrow = day === 'tomorrow' ? state.tomorrow : null;
@@ -129,6 +136,31 @@ export function SpotsPanel({
           {(lakeScope.notice || lakeScope.preparationError) && (
             <span role="status">{lakeScope.notice ?? lakeScope.preparationError}</span>
           )}
+        </div>
+      )}
+
+      {shore && (
+        <div className="shore-tides" role="status">
+          {state.tides && (
+            <>
+              <strong>Next high and low tides</strong>
+              {nextShoreTides(state.tides, Date.now()).map((tide) => (
+                <span key={tide.at}>{shoreTideLabel(tide)}</span>
+              ))}
+              <small>Predicted from {state.tides.station} · heights above chart datum</small>
+            </>
+          )}
+          {state.tides === null && (
+            <span>Tide predictions are unavailable, so the window leaves the tide out.</span>
+          )}
+          <span className="shore-links">
+            <a href={SHORE_RULES_URL} target="_blank" rel="noreferrer">
+              Fishing rules
+            </a>
+            <a href={SHORE_TIDE_URL} target="_blank" rel="noreferrer">
+              Kartverket tides
+            </a>
+          </span>
         </div>
       )}
 

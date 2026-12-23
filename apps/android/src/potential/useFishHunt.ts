@@ -13,9 +13,9 @@ import {
   cellAt,
   cellId,
   cellsForBbox,
+  SHORE_FISHING_LAYER,
   spotPlaceDraft,
   type PotentialSpot,
-  type ShoreSpot,
 } from '@atlas/potential';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -43,8 +43,8 @@ export function useFishHunt(
 ) {
   const { derived } = overlays;
   const vocabulary = derived?.meta.derived?.vocabulary;
-  const { dest, flyTo } = place;
-  const { destination, pickOnMap, pickQuiet } = dest;
+  const { dest } = place;
+  const { destination, pickOnMap } = dest;
   const cached = useMemo(() => createPotentialResults(packs), [packs]);
 
   // The Fish & Hunt lists take turns in one slot. Not a primary surface: a list
@@ -56,10 +56,6 @@ export function useFishHunt(
   );
   const spotsOpen = sheet === 'spots';
   const standBoardOpen = sheet === 'stands';
-  const shoreAvailable = overlays.profileId === 'fishhunt';
-  useEffect(() => {
-    if (!shoreAvailable) closeSheet('shore');
-  }, [shoreAvailable, closeSheet]);
 
   // Derived potential surfaces: prepare the cells under the viewport and
   // say what is happening while they build.
@@ -108,6 +104,16 @@ export function useFishHunt(
   // which the spots sheet and a saved spot both label themselves with.
   const targets = usePotentialTarget(overlays);
   const targetLabel = targets.active?.label;
+  const { selectShore } = targets;
+  const openShore = useMemo(
+    () =>
+      selectShore &&
+      (() => {
+        selectShore();
+        setSheet('spots');
+      }),
+    [selectShore],
+  );
 
   // The shortlist a derived surface turns into a plan. Opened by
   // hand: it is a real request against the derive service and the router, not a
@@ -201,21 +207,6 @@ export function useFishHunt(
     },
     [pickOnMap],
   );
-  const pickShore = useCallback(
-    (spot: ShoreSpot) => {
-      closeSheet('shore');
-      pickQuiet({
-        lat: spot.position.lat,
-        lng: spot.position.lng,
-        name: spot.name,
-        detail: spot.setting,
-        canSave: true,
-      });
-      flyTo(spot.position, 15);
-    },
-    [closeSheet, flyTo, pickQuiet],
-  );
-
   // The card's place in the kept list, while it shows one of its spots.
   const rankedIndex = kept?.spots.findIndex((spot) => spot.id === destination?.rankedSpotId) ?? -1;
   const rankedSpot = kept?.spots[rankedIndex];
@@ -257,7 +248,9 @@ export function useFishHunt(
     sheet,
     openSheet: setSheet,
     closeSheet,
-    shoreAvailable,
+    /** The shortlist is casting positions on the coast. */
+    shore: derived?.layer === SHORE_FISHING_LAYER,
+    openShore,
     spotsOpen,
     /** There is nothing to rank here: too far out, or outside the surface's ground. */
     blocked,
@@ -271,7 +264,6 @@ export function useFishHunt(
     pickSpot,
     pickSpotById,
     pickStand,
-    pickShore,
     saveSpot,
   };
 }

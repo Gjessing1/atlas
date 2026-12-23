@@ -25,18 +25,26 @@ const TRACK_POINTS = Array.from({ length: 20 }, (_, i) => ({
 /**
  * Create `file` holding exactly what is asked for, and return the ids.
  *
- * `server` null leaves the app on its built-in backend. `quickAccess` pins the place; the folder
+ * `server` null leaves the app on its built-in backend. `camera` is the view it opens on. `quickAccess` pins the place; the folder
  * holds the track when both are asked for, and never the place.
  */
 export async function seedLibrary(
   file,
-  { server = null, place = false, quickAccess = false, folder = false, track = false } = {},
+  {
+    server = null,
+    camera = null,
+    place = false,
+    quickAccess = false,
+    folder = false,
+    track = false,
+  } = {},
 ) {
   rmSync(file, { force: true });
   const storage = new AtlasStorage(createNodeSqlDriver(file));
   try {
     await storage.init();
     if (server) await storage.setSetting('local.server.origin', server);
+    if (camera) await storage.setSetting('local.map.camera', JSON.stringify(camera));
     const ids = {};
     if (folder) ids.folderId = (await storage.createCollection(FOLDER_NAME)).id;
     if (place) {

@@ -8,6 +8,7 @@ import {
   type Grid,
   type PotentialInputRecord,
   type ProtectedPotentialArea,
+  type SeaClosureKind,
 } from '@atlas/potential';
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -17,6 +18,14 @@ import { PNG } from 'pngjs';
 import type { CellRaster } from './cells.js';
 import { isTransient } from '../probes.js';
 import { cellId } from './cells.js';
+import {
+  GENERIC_CLIENT,
+  loadSeaChart,
+  packSeaChart,
+  SEA_CHART_CACHE_KEY,
+  unpackSeaChart,
+  type SeaChartInput,
+} from './seaChart.js';
 
 /**
  * The upstream half of the derive service: fetch each input for one cell, cache
@@ -395,6 +404,13 @@ export interface HarvestPrior {
   readonly seasons: Readonly<Record<string, string | null>>;
 }
 
+/** An area the Directorate of Fisheries closes to some or all sea fishing with a rod. */
+export interface FishingClosure {
+  readonly name: string;
+  readonly kind: SeaClosureKind;
+  readonly rings: readonly (readonly (readonly [number, number])[])[];
+}
+
 /** One precise, positive species record returned for the derive cell. */
 export interface SpeciesObservation {
   readonly position: readonly [number, number];
@@ -440,6 +456,9 @@ export interface CellInputs {
   readonly anadromousStocks: readonly AnadromousStock[];
   /** Villrein areas touching the cell; only fetched for a range-gated quarry. */
   readonly villreinAreas: readonly VillreinArea[];
+  /** Kartverket's sea chart on the derive raster, or null when it did not answer. */
+  readonly seaChart: SeaChartInput | null;
+  readonly fishingClosures: readonly FishingClosure[];
   /** Positive evidence for the selected target; an empty list is never absence. */
   readonly observations: readonly SpeciesObservation[];
   /** Null when not requested; a record with null fields when nothing answered. */
@@ -486,6 +505,8 @@ export interface InputRequest {
   readonly harvest?: boolean;
   readonly anadromousStocks?: boolean;
   readonly villreinAreas?: boolean;
+  readonly seaChart?: boolean;
+  readonly fishingClosures?: boolean;
   /** Artskart taxon id for a target-specific, positive-only presence pull. */
   readonly observationsTaxonId?: number;
 }
@@ -510,9 +531,9 @@ async function writeAtomic(ctx: PotentialContext, file: string, data: Buffer): P
 }
 
 /** Read a fresh cache entry, or null. Gzipped: elevation floats halve, JSON better. */
-async function readCache(file: string): Promise<Buffer | null> {
+async function readCache(file: string, ttlMs = INPUT_TTL_MS): Promise<Buffer | null> {
   const fresh = await stat(file)
-    .then((s) => Date.now() - s.mtimeMs < INPUT_TTL_MS)
+    .then((s) => Date.now() - s.mtimeMs < ttlMs)
     .catch(() => false);
   if (!fresh) return null;
   try {
@@ -1100,6 +1121,47 @@ export async function readStandProtection(
   return records.find(({ id }) => id === 'protectedAreas')?.ok ? [...protectedAreas] : null;
 }
 
+// ---- sea fishing closures -------------------------------------------------
+
+const FISHERIES_REST =
+  'https://gis.fiskeridir.no/server/rest/services/Yggdrasil/Fiskerireguleringer/MapServer';
+
+/**
+ * The published areas that close rod fishing from the shore. Not every rule: closures aimed at nets
+ * and trawlers are left out, and local rules may exist that no layer carries.
+ */
+const CLOSURE_LAYERS: readonly { readonly layer: number; readonly kind: SeaClosureKind }[] = [
+  { layer: 37, kind: 'all' }, // Nullfiskeområder Oslofjorden
+  { layer: 39, kind: 'all' }, // Lopphavet marine protected area
+  { layer: 8, kind: 'cod' }, // Oslofjorden: cod banned all year
+  { layer: 16, kind: 'spawning' }, // Coastal cod spawning grounds, January to April
+];
+
+/** Rules change with a new year or a new regulation, so these are asked for every week. */
+export const CLOSURES_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+async function loadFishingClosures(
+  ctx: PotentialContext,
+  bounds: LngLatBbox,
+): Promise<FishingClosure[]> {
+  const perLayer = await Promise.all(
+    CLOSURE_LAYERS.map(async ({ layer, kind }) => {
+      const features = await arcgisFeatures(
+        { ...ctx, userAgent: GENERIC_CLIENT },
+        `${FISHERIES_REST}/${layer}/query`,
+        bounds,
+        'navn',
+      );
+      return features.map((f) => ({
+        name: str(f.properties?.['navn']) ?? 'Unnamed area',
+        kind,
+        rings: coordinateGroups(f.geometry),
+      }));
+    }),
+  );
+  return perLayer.flat();
+}
+
 // ---- positive species presence -------------------------------------------
 
 /**
@@ -1647,6 +1709,16 @@ const INPUT_META: Record<string, { label: string; source: string; probe: string 
     source: 'SSB 03432/03434 + 14380 per kommune (Kartverket kommuneinfo)',
     probe: 'input:harvest',
   },
+  seaChart: {
+    label: 'Sea chart',
+    source: 'Kartverket Sjøkart Dybdedata (WFS)',
+    probe: 'input:sea-chart',
+  },
+  fishingClosures: {
+    label: 'Fishing closures',
+    source: 'Fiskeridirektoratet Fiskerireguleringer layers 8/16/37/39',
+    probe: 'input:fishing-closures',
+  },
   observations: {
     label: 'Species presence',
     source: 'Artsdatabanken Artskart observations',
@@ -1728,10 +1800,11 @@ export async function gatherInputs(
     describe: (value: T) => string,
     fallback: T,
     cacheKey: string = id,
+    ttlMs?: number,
   ): Promise<T> => {
     const meta = INPUT_META[id]!;
     const file = cachePath(ctx, cacheKey, raster, ext);
-    const cached = await readCache(file);
+    const cached = await readCache(file, ttlMs);
     if (cached) {
       try {
         const value = fromCache(cached);
@@ -2041,6 +2114,39 @@ export async function gatherInputs(
       )
     : [];
 
+  const seaChart = need.seaChart
+    ? await load<SeaChartInput | null>(
+        'seaChart',
+        'chart.gz',
+        (buf) => unpackSeaChart(buf, raster),
+        (value) => gzipSync(packSeaChart(value!)),
+        async () => {
+          const value = await loadSeaChart(ctx, raster);
+          return { value, detail: describeSeaChart(value) };
+        },
+        (value) => (value ? describeSeaChart(value) : 'absent'),
+        null,
+        SEA_CHART_CACHE_KEY,
+      )
+    : null;
+
+  const fishingClosures = need.fishingClosures
+    ? await load<FishingClosure[]>(
+        'fishingClosures',
+        'json.gz',
+        (buf) => json<FishingClosure[]>(buf),
+        toJson,
+        async () => {
+          const value = await loadFishingClosures(ctx, raster.bounds);
+          return { value, detail: `${value.length} closed areas` };
+        },
+        (value) => `${value.length} closed areas`,
+        [],
+        'fishingClosures',
+        CLOSURES_TTL_MS,
+      )
+    : [];
+
   const observations = need.observationsTaxonId
     ? await load<SpeciesObservation[]>(
         'observations',
@@ -2092,10 +2198,18 @@ export async function gatherInputs(
     protectedAreas,
     anadromousStocks,
     villreinAreas,
+    seaChart,
+    fishingClosures,
     observations,
     harvest,
     records,
   };
+}
+
+function describeSeaChart(chart: SeaChartInput): string {
+  return chart.areas > 0
+    ? `${chart.areas} depth areas, ${chart.land} land areas`
+    : 'no published chart here';
 }
 
 function describeVillrein(areas: readonly VillreinArea[]): string {

@@ -1,5 +1,8 @@
 import {
+  CAST_LABELS,
   createGrid,
+  mapValues,
+  SHORE_CAST_M,
   SIGNAL_NODATA,
   SIGNAL_PIXELS,
   renderRamp,
@@ -114,6 +117,39 @@ export function quantisePlane(grid: Grid): Uint8Array {
   }
   return out;
 }
+
+/**
+ * Quantise a grid of **codes** by taking the commonest one in each block. Codes are labels, so
+ * their mean is a different label.
+ */
+export function quantiseCodes(grid: Grid): Uint8Array {
+  const out = new Uint8Array(SIGNAL_PIXELS * SIGNAL_PIXELS).fill(SIGNAL_NODATA);
+  const step = Math.max(1, Math.round(grid.width / SIGNAL_PIXELS));
+  const votes = new Uint16Array(SIGNAL_NODATA);
+  for (let sy = 0; sy < SIGNAL_PIXELS; sy++) {
+    for (let sx = 0; sx < SIGNAL_PIXELS; sx++) {
+      votes.fill(0);
+      let best = SIGNAL_NODATA;
+      let most = 0;
+      for (let y = sy * step; y < Math.min(grid.height, (sy + 1) * step); y++) {
+        for (let x = sx * step; x < Math.min(grid.width, (sx + 1) * step); x++) {
+          const code = grid.data[y * grid.width + x]!;
+          if (!(code >= 0 && code < SIGNAL_NODATA)) continue;
+          const count = ++votes[code]!;
+          if (count > most) {
+            most = count;
+            best = code;
+          }
+        }
+      }
+      out[sy * SIGNAL_PIXELS + sx] = best;
+    }
+  }
+  return out;
+}
+
+/** Depth plane ceiling: past this the card says "or deeper". */
+const SHORE_MAX_DEPTH_M = 50;
 
 /** Read a cell's manifest, or null when it has not been derived at this revision. */
 export async function readManifest(
@@ -274,12 +310,18 @@ export async function deriveCell(
         ]),
       ]
     : [];
+  const shorePlan = result.shorePlan;
   const signals: CellManifest['signals'] =
-    terms.length === 0
+    terms.length === 0 && !shorePlan
       ? null
       : {
           pixels: SIGNAL_PIXELS,
-          planes: [RANK_PLANE, ...terms.map((t) => t.key), ...standPlanes.map((p) => p.name)],
+          planes: [
+            RANK_PLANE,
+            ...terms.map((t) => t.key),
+            ...standPlanes.map((p) => p.name),
+            ...(shorePlan ? ['shore-scope', 'cast-bearing', 'cast-depth'] : []),
+          ],
           terms: terms.map((t) => ({
             key: t.key,
             label: t.label,
@@ -301,6 +343,19 @@ export async function deriveCell(
                 },
               }
             : {}),
+          ...(shorePlan
+            ? {
+                shore: {
+                  scope: 'shore-scope',
+                  reasons: shorePlan.reasons,
+                  bearing: 'cast-bearing',
+                  bearings: CAST_LABELS,
+                  depth: 'cast-depth',
+                  maxDepthM: SHORE_MAX_DEPTH_M,
+                  castM: SHORE_CAST_M,
+                },
+              }
+            : {}),
         };
   if (signals) {
     const planes = [
@@ -308,6 +363,15 @@ export async function deriveCell(
       ...terms.map((t) => cropToCell(t.grid, raster.pad)),
       ...standPlanes.map((plane) => cropToCell(plane.grid, raster.pad)),
     ].map(quantisePlane);
+    if (shorePlan) {
+      planes.push(
+        quantiseCodes(cropToCell(shorePlan.scope, raster.pad)),
+        quantiseCodes(cropToCell(shorePlan.bearing, raster.pad)),
+        quantisePlane(
+          mapValues(cropToCell(shorePlan.depthM, raster.pad), (v) => v / SHORE_MAX_DEPTH_M),
+        ),
+      );
+    }
     const blob = Buffer.alloc(planes.length * SIGNAL_PIXELS * SIGNAL_PIXELS);
     planes.forEach((plane, i) => blob.set(plane, i * SIGNAL_PIXELS * SIGNAL_PIXELS));
     await writeAtomic(signalsPath(dataDir, model, target, cell), gzipSync(blob));
@@ -339,6 +403,7 @@ export async function deriveCell(
     coverage: Math.round(valid * 1000) / 1000,
     etag,
     ...(repairs > 0 ? { repairs } : {}),
+    ...(result.validUntil === undefined ? {} : { validUntil: result.validUntil }),
     vocabulary: model.vocabulary,
     signals,
   };

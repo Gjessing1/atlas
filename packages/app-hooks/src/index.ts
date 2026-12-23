@@ -374,7 +374,6 @@ export {
   type StandWindRisk,
 } from './useBestSpots.js';
 export { useFishingLake } from './useFishingLake.js';
-export { useShoreConditions } from './useShoreConditions.js';
 export {
   useStandBoard,
   STAND_BOARD_LIMIT,

@@ -93,7 +93,12 @@ export function repairVerdict(
   now: number,
 ): RepairVerdict {
   const failed = failedInputs(manifest);
-  if (failed.length === 0) return { repair: false, reason: 'whole' };
+  if (failed.length === 0) {
+    // A whole cell is only ever rebuilt because its model said it goes out of date.
+    return manifest.validUntil !== undefined && now > manifest.validUntil
+      ? { repair: true, reason: 'out of date' }
+      : { repair: false, reason: 'whole' };
+  }
 
   const waited = Math.max(0, now - manifest.derivedAt);
   const backoff = repairBackoffMs(manifest.repairs ?? 0);

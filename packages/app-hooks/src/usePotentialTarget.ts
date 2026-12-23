@@ -5,7 +5,7 @@ import {
   type LayerOption,
   type OptionChoiceSection,
 } from '@atlas/core';
-import type { SurfaceVocabulary } from '@atlas/potential';
+import { SHORE_FISHING_LAYER, type SurfaceVocabulary } from '@atlas/potential';
 import { useCallback, useMemo } from 'react';
 
 /**
@@ -98,6 +98,8 @@ export interface PotentialTargetSwitch {
   readonly active: PotentialTargetChoice | null;
   /** Draw this surface tuned for this animal, and no other derived surface. */
   select: (layer: string, value: string) => void;
+  /** Switch to shore fishing; null when it is already drawn or not on offer. */
+  selectShore: (() => void) | null;
   /** Stop drawing the active surface, leaving the raw overlays alone. */
   clear: () => void;
 }
@@ -178,5 +180,15 @@ export function usePotentialTarget(layers: PotentialLayerAccess): PotentialTarge
     if (activeSurface) setOn(activeSurface.id, false);
   }, [activeSurface, setOn]);
 
-  return { groups, active, select, clear };
+  const shore = groups.find((group) => group.layer === SHORE_FISHING_LAYER);
+  const shoreDefault = shore?.choices[0]?.value;
+  const selectShore = useMemo(
+    () =>
+      shoreDefault === undefined || activeSurface?.id === SHORE_FISHING_LAYER
+        ? null
+        : () => select(SHORE_FISHING_LAYER, shoreDefault),
+    [shoreDefault, activeSurface, select],
+  );
+
+  return { groups, active, select, selectShore, clear };
 }
