@@ -21,6 +21,7 @@ import {
   type PlaceTarget,
   type ShareFormat,
 } from '@atlas/core';
+import { PlaceIcon } from '../PlaceIcon.js';
 import { transitCoversPoint } from '@atlas/transit';
 import {
   spotStandRecord,
@@ -728,6 +729,11 @@ export function PlaceCard({
       aria-label={title}
     >
       <div className="place-card-head">
+        {saved && (
+          <span className="place-card-badge" style={{ background: saved.color }} aria-hidden="true">
+            <PlaceIcon icon={saved.icon} size={18} />
+          </span>
+        )}
         <div className="place-card-titles">
           <strong>{title}</strong>
           {target.category && (

@@ -24,7 +24,8 @@ import type { OfflinePrefsController } from '../regions/useOfflinePrefs';
 import type { PackDownloadsController } from '../regions/usePackDownloads';
 import type { ImportOptions, ImportResult, UserData } from '../useUserData';
 import type { DestinationTarget } from './DestinationCard';
-import { FavoritesSheet, PlaceEditSheet } from './FavoritesSheet';
+import { FavoritesSheet } from './FavoritesSheet';
+import { ItemEditSheet } from './ItemEditor';
 import { LayersSheet, type KeepOfflineControls } from './LayersSheet';
 import type { PrimarySurface, PrimarySurfaceKind } from './primarySurface';
 import { SettingsSheet } from './SettingsSheet';
@@ -199,6 +200,7 @@ export function AppSheets({
         onExportTrack={(id, format) => void data.exportTrack(id, format)}
         onCreateFolder={(name, parentId) => void data.createCollection(name, parentId)}
         onRenameFolder={(id, name) => void data.renameCollection(id, name)}
+        onSetFolderIcon={(id, icon) => void data.setCollectionIcon(id, icon)}
         onMoveFolder={(id, parentId) => void data.moveCollection(id, parentId)}
         onSetFolderVisible={(id, v) => void data.setCollectionVisible(id, v)}
         onDeleteFolder={(id) => void data.deleteCollection(id)}
@@ -216,17 +218,19 @@ export function AppSheets({
         onMatchesChange={onLibraryMatchesChange}
         bottomInset={bottomInset}
       />
-      <PlaceEditSheet
-        visible={editPlaceId !== null}
-        place={editPlace}
-        collections={data.collections}
-        places={data.places}
-        tracks={data.tracks}
-        onPatch={(id, patch) => void data.updatePlace(id, patch)}
-        onDelete={(id) => void data.deletePlace(id)}
-        onClose={() => onCloseSurface('edit-place')}
-        bottomInset={bottomInset}
-      />
+      {editPlace ? (
+        <ItemEditSheet
+          key={editPlace.id}
+          item={{ kind: 'place', record: editPlace }}
+          places={data.places}
+          tracks={data.tracks}
+          collections={data.collections}
+          onSave={(patch) => void data.updatePlace(editPlace.id, patch)}
+          onDelete={() => void data.deletePlace(editPlace.id)}
+          onClose={() => onCloseSurface('edit-place')}
+          bottomInset={bottomInset}
+        />
+      ) : null}
       <LayersSheet
         visible={surface?.kind === 'layers'}
         onClose={() => onCloseSurface('layers')}

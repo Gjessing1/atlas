@@ -6,6 +6,7 @@
 import { haversineM, type LatLng } from './geo.js';
 import { fmtCoords } from './format.js';
 import type { OverlayIdentifyGroup } from './layers.js';
+import type { LucideIconId } from './lucide-icons.js';
 import type { PoiCategoryId } from './poi.js';
 
 /**
@@ -21,11 +22,38 @@ export const PLACE_COLORS = [
   '#0d9488', // teal
   '#2563eb', // blue
   '#7c3aed', // violet
-  '#db2777', // pink
-  '#475569', // slate
 ] as const;
 
-/** Emoji icons offered for places/pins (stored verbatim as the place's icon). */
+/**
+ * The swatches an editor shows for a place: the palette, plus the place's own colour when that
+ * is not in it (an import, or one of the two colours offered before v0.303.0).
+ */
+export function placeColorChoices(current: string): string[] {
+  const own = current.toLowerCase();
+  const offered: string[] = [...PLACE_COLORS];
+  return !own || offered.includes(own) ? offered : [...offered, current];
+}
+
+const PLACE_COLOR_NAMES: Readonly<Record<string, string>> = {
+  '#e11d48': 'Red',
+  '#f97316': 'Orange',
+  '#f59e0b': 'Yellow',
+  '#16a34a': 'Green',
+  '#0d9488': 'Teal',
+  '#2563eb': 'Blue',
+  '#7c3aed': 'Violet',
+  '#db2777': 'Pink',
+  '#475569': 'Slate',
+};
+
+/** A swatch's name for a screen reader. */
+export const placeColorName = (color: string): string =>
+  PLACE_COLOR_NAMES[color.toLowerCase()] ?? `Colour ${color}`;
+
+/**
+ * The emoji pickers offered before Lucide icons (v0.303.0). Saved places still hold them, so
+ * both clients must keep drawing every one; new choices come from `LUCIDE_ICONS`.
+ */
 export const PLACE_ICONS = [
   '📍',
   '⭐',
@@ -77,9 +105,11 @@ export const PLACE_ICONS = [
   '💊',
 ] as const;
 
-/** Defaults for a freshly saved place (also the storage column defaults). */
+/** Defaults for a freshly saved place. */
 export const DEFAULT_PLACE_COLOR = '#e11d48';
-export const DEFAULT_PLACE_ICON = '📍';
+export const DEFAULT_PLACE_ICON: LucideIconId = 'map-pin';
+/** What a place without an icon had before v0.303.0; also the storage column's default. */
+export const LEGACY_PLACE_ICON = '📍';
 
 // ---- Place / folder visibility (hide/show on the map) ----
 

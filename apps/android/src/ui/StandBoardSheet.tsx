@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, View, type ColorValue } from 'react-nativ
 import { Pressable } from './Pressable';
 
 import { BottomSheet } from './BottomSheet';
+import { MapPill } from './controls';
 import { theme } from './theme';
 
 /**
@@ -33,9 +34,9 @@ export function StandBoardButton({
   onPress: () => void;
 }) {
   return (
-    <Pressable style={[styles.button, { top, left }]} onPress={onPress} testID="stand-board-button">
-      <Text style={styles.buttonText}>My stands</Text>
-    </Pressable>
+    <MapPill top={top} left={left} onPress={onPress} testID="stand-board-button">
+      My stands
+    </MapPill>
   );
 }
 
@@ -215,16 +216,6 @@ export function StandBoardSheet({
 }
 
 const styles = StyleSheet.create({
-  button: {
-    position: 'absolute',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: theme.surfaceOverlay,
-    elevation: 3,
-  },
-  buttonText: { color: theme.text, fontSize: 12, fontWeight: '700' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerText: { flex: 1 },
   heading: { color: theme.text, fontSize: 17, fontWeight: '700' },

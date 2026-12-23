@@ -49,5 +49,8 @@ describe('search shortcuts', () => {
     expect(suggest('Hjemmels gate 4')).toBe('star');
     expect(suggest('Kirkegata 9')).toBe('star');
     expect(suggest('Kirkegata 9', '🏠')).toBe('house');
+    expect(suggest('Kirkegata 9', 'fish')).toBe('fish');
+    // The default pin says nothing about the place.
+    expect(suggest('Kirkegata 9', 'map-pin')).toBe('star');
   });
 });

@@ -5,6 +5,8 @@ export interface CollectionRecord {
   id: string;
   name: string;
   parentId: string | null;
+  /** A Lucide icon id (see @atlas/core LUCIDE_ICONS), or null for the plain folder. */
+  icon: string | null;
   /** Whether this folder (and its places) is drawn on the map; hides its subtree when off. */
   visible: boolean;
   /** Manual list position (drag-and-drop); lists sort by this, then name. */
@@ -30,7 +32,7 @@ export interface PlaceRecord {
   collectionId: string | null;
   notes: string;
   tags: string[];
-  /** Emoji icon shown for the pin (see @atlas/core PLACE_ICONS). */
+  /** The pin's icon: a Lucide id, or an emoji on older places (see @atlas/core storedIcon). */
   icon: string;
   /** Marker colour as a hex string (see @atlas/core PLACE_COLORS). */
   color: string;
@@ -148,6 +150,7 @@ export interface PlacePatch {
 /** Editable fields of a folder (name via renameCollection; the rest here). */
 export interface CollectionPatch {
   parentId?: string | null;
+  icon?: string | null;
   visible?: boolean;
   sortIndex?: number;
 }

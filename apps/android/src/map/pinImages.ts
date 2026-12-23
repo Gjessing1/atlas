@@ -1,7 +1,8 @@
-import { DEFAULT_PLACE_COLOR } from '@atlas/core';
+import { DEFAULT_PLACE_COLOR, storedIcon } from '@atlas/core';
 import { unzlibSync, zlibSync } from 'fflate';
 
 import { PIN_GLYPH_PX, PIN_GLYPHS } from './pinGlyphs.generated';
+import { PIN_LUCIDE, PIN_LUCIDE_PX } from './pinLucide.generated';
 
 /**
  * Pin images for the Android place-pin symbol layer.
@@ -10,7 +11,7 @@ import { PIN_GLYPH_PX, PIN_GLYPHS } from './pinGlyphs.generated';
  * drawn the frame, so they slid against the map during a pan and settled when
  * it stopped. A symbol layer is drawn in the map's own render pass, but its
  * icon must be an image, and MapLibre cannot render colour emoji or tint one
- * part of an icon. So each distinct look — colour × emoji × selected — is
+ * part of an icon. So each distinct look — colour × icon × selected — is
  * composited here once, into the same teardrop the marker view drew, and handed
  * to MapLibre as a PNG data URI. One image per pin keeps overlapping pins in
  * the right order (an emoji layer above a body layer would paint a rear pin's
@@ -53,9 +54,11 @@ export interface PinLook {
   selected?: boolean;
 }
 
-/** The emoji key a glyph is stored under, or null for the plain dot. */
+/** The key a glyph is stored under (a Lucide id or an emoji), or null for the plain dot. */
 function glyphKey(icon: string | null | undefined): string | null {
   if (!icon) return null;
+  const stored = storedIcon(icon);
+  if ('lucide' in stored) return PIN_LUCIDE[stored.lucide] ? stored.lucide : null;
   if (PIN_GLYPHS[icon]) return icon;
   // Stored icons may differ from the picker only by the emoji-presentation
   // selector (U+FE0F), which Noto's file names drop as well.
@@ -66,7 +69,7 @@ function glyphKey(icon: string | null | undefined): string | null {
   return null;
 }
 
-/** Whether this emoji has a baked glyph (otherwise the pin shows a dot). */
+/** Whether this icon has a baked glyph (otherwise the pin shows a dot). */
 export function hasPinGlyph(icon: string): boolean {
   return glyphKey(icon) !== null;
 }
@@ -122,19 +125,33 @@ function over(dst: Rgba, src: Rgba, a: number): void {
   dst[3] = oa;
 }
 
-const glyphCache = new Map<string, Uint8Array>();
-function glyphPixels(key: string): Uint8Array {
-  let pixels = glyphCache.get(key);
-  if (!pixels) {
-    pixels = unzlibSync(base64Decode(PIN_GLYPHS[key]!));
-    glyphCache.set(key, pixels);
+/** A glyph's straight-alpha RGBA pixels, `size` to a side. */
+interface Glyph {
+  pixels: Uint8Array;
+  size: number;
+}
+
+const glyphCache = new Map<string, Glyph>();
+function loadGlyph(key: string): Glyph {
+  let glyph = glyphCache.get(key);
+  if (!glyph) {
+    const line = PIN_LUCIDE[key];
+    if (line) {
+      // Stored as coverage alone: line art takes the border's white.
+      const coverage = unzlibSync(base64Decode(line));
+      const pixels = new Uint8Array(coverage.length * 4).fill(255);
+      for (let i = 0; i < coverage.length; i++) pixels[i * 4 + 3] = coverage[i]!;
+      glyph = { pixels, size: PIN_LUCIDE_PX };
+    } else {
+      glyph = { pixels: unzlibSync(base64Decode(PIN_GLYPHS[key]!)), size: PIN_GLYPH_PX };
+    }
+    glyphCache.set(key, glyph);
   }
-  return pixels;
+  return glyph;
 }
 
 /** Bilinear sample of a glyph at glyph-pixel coordinates, premultiplied in, straight out. */
-function sampleGlyph(pixels: Uint8Array, gx: number, gy: number): Rgba {
-  const n = PIN_GLYPH_PX;
+function sampleGlyph({ pixels, size: n }: Glyph, gx: number, gy: number): Rgba {
   const x0 = Math.floor(gx - 0.5);
   const y0 = Math.floor(gy - 0.5);
   const fx = gx - 0.5 - x0;
@@ -178,8 +195,9 @@ export function renderPinPixels(look: PinLook): {
   const white: Rgba = [1, 1, 1, 1];
   const shadow: Rgba = [0, 0, 0, SHADOW_ALPHA];
   const key = glyphKey(look.icon);
-  const glyph = key ? glyphPixels(key) : null;
-  const glyphHalf = PIN_GLYPH_PX / 2; // in glyph pixels, drawn at S per CSS px
+  const glyph = key ? loadGlyph(key) : null;
+  const glyphSize = glyph?.size ?? 0;
+  const glyphHalf = glyphSize / 2; // in glyph pixels, drawn at S per CSS px
   const data = new Uint8Array(width * height * 4);
   const px: Rgba = [0, 0, 0, 0];
 
@@ -202,7 +220,7 @@ export function renderPinPixels(look: PinLook): {
       if (glyph) {
         const gx = cx * S + glyphHalf;
         const gy = cy * S + glyphHalf;
-        if (gx > -1 && gy > -1 && gx < PIN_GLYPH_PX + 1 && gy < PIN_GLYPH_PX + 1) {
+        if (gx > -1 && gy > -1 && gx < glyphSize + 1 && gy < glyphSize + 1) {
           const g = sampleGlyph(glyph, gx, gy);
           over(px, g, 1);
         }

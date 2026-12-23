@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Modal, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Pressable } from './Pressable';
 
 import { useSideInsets } from './insets';
+import { Button } from './controls';
 import { theme } from './theme';
 
 /**
@@ -58,16 +58,12 @@ export function PromptModal({
             testID="prompt-input"
           />
           <View style={styles.buttonRow}>
-            <Pressable style={[styles.button, styles.buttonQuiet]} onPress={onCancel}>
-              <Text style={styles.buttonQuietText}>Cancel</Text>
-            </Pressable>
-            <Pressable
-              style={styles.button}
-              onPress={() => onConfirm(value)}
-              testID="prompt-confirm"
-            >
-              <Text style={styles.buttonText}>{confirmLabel}</Text>
-            </Pressable>
+            <Button kind="tonal" onPress={onCancel}>
+              Cancel
+            </Button>
+            <Button onPress={() => onConfirm(value)} testID="prompt-confirm">
+              {confirmLabel}
+            </Button>
           </View>
         </View>
       </View>
@@ -101,13 +97,4 @@ const styles = StyleSheet.create({
     color: theme.text,
   },
   buttonRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
-  button: {
-    backgroundColor: theme.accent,
-    borderRadius: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-  },
-  buttonText: { color: theme.onAccent, fontWeight: '600' },
-  buttonQuiet: { backgroundColor: theme.surfaceMuted },
-  buttonQuietText: { color: theme.text, fontWeight: '600' },
 });

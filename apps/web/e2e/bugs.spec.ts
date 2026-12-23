@@ -151,6 +151,7 @@ test('saving a search hit keeps its address on the card and in the editor', asyn
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
 
   await expect(page.locator('.place-edit-dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Address: Preikestolvegen 521, 4105 Jørpeland' }).click();
   await expect(page.getByLabel('Address')).toHaveValue('Preikestolvegen 521, 4105 Jørpeland');
 });
 

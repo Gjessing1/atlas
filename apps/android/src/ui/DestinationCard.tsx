@@ -23,6 +23,7 @@ import { transitCoversPoint } from '@atlas/transit';
 import type { PotentialExplainResponse, PotentialSpot } from '@atlas/potential';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { PlaceBadge } from './PlaceIcon';
 import { Pressable } from './Pressable';
 
 import { useNearbyPhotos, useNearbyPlaces } from '../place/useNearbyPlaces';
@@ -157,6 +158,7 @@ function DaylightRows({
  */
 export function DestinationCard({
   target,
+  savedPlace,
   packs,
   potential,
   potentialNote,
@@ -207,6 +209,8 @@ export function DestinationCard({
   /** Open the route planner with this point as the destination. */
   onDirections: () => void;
   onSave?: () => void;
+  /** The saved place at the target: its icon leads the title. */
+  savedPlace?: { icon: string; color: string };
   /** Open the saved place's edit panel (only for targets with a placeId). */
   onEdit?: () => void;
   /** Share the point as a web #map= link via the OS share sheet. */
@@ -457,6 +461,11 @@ export function DestinationCard({
   const muted = { color: colors.onSurfaceVariant };
   const renderHeader = (compact: boolean) => (
     <View style={[styles.header, compact && styles.compactHeader]}>
+      {savedPlace ? (
+        <View style={styles.badge}>
+          <PlaceBadge icon={savedPlace.icon} color={savedPlace.color} size={36} />
+        </View>
+      ) : null}
       <View style={styles.titles}>
         <Text style={styles.name} numberOfLines={1}>
           {target.name}
@@ -843,6 +852,7 @@ export function DestinationCard({
 const styles = StyleSheet.create({
   header: { minHeight: 48, flexDirection: 'row', alignItems: 'flex-start' },
   compactHeader: { alignItems: 'center' },
+  badge: { height: 48, justifyContent: 'center', marginRight: 12 },
   titles: { flex: 1, minHeight: 48, justifyContent: 'center' },
   name: { fontSize: 22, lineHeight: 28, fontWeight: '700', color: theme.text },
   detail: { fontSize: 13, lineHeight: 18 },

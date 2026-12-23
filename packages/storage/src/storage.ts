@@ -1,6 +1,7 @@
 import {
   DEFAULT_PLACE_COLOR,
   DEFAULT_PLACE_ICON,
+  LEGACY_PLACE_ICON,
   LOCAL_SETTING_PREFIX,
   parsePlaceStand,
   readSetting,
@@ -141,6 +142,7 @@ function rowToCollection(r: SqlRow): CollectionRecord {
     id: String(r['id']),
     name: String(r['name']),
     parentId: r['parent_id'] === null ? null : String(r['parent_id']),
+    icon: r['icon'] == null ? null : String(r['icon']),
     visible: r['visible'] == null ? true : Number(r['visible']) !== 0,
     sortIndex: r['sort_index'] == null ? 0 : Number(r['sort_index']),
     createdAt: Number(r['created_at']),
@@ -159,7 +161,7 @@ function rowToPlace(r: SqlRow): PlaceRecord {
     collectionId: r['collection_id'] === null ? null : String(r['collection_id']),
     notes: String(r['notes']),
     tags: parseTags(r['tags']),
-    icon: r['icon'] == null ? DEFAULT_PLACE_ICON : String(r['icon']),
+    icon: r['icon'] == null ? LEGACY_PLACE_ICON : String(r['icon']),
     color: r['color'] == null ? DEFAULT_PLACE_COLOR : String(r['color']),
     visible: r['visible'] == null ? true : Number(r['visible']) !== 0,
     sortIndex: r['sort_index'] == null ? 0 : Number(r['sort_index']),
@@ -282,6 +284,7 @@ export class AtlasStorage {
       id: crypto.randomUUID(),
       name,
       parentId,
+      icon: null,
       visible: true,
       // created_at dwarfs the renumbered ranks (1..n), so new rows list last.
       sortIndex: now,
@@ -326,6 +329,7 @@ export class AtlasStorage {
   async updateCollection(id: string, patch: CollectionPatch): Promise<void> {
     await this.applyPatch('collections', 'collection', id, {
       parent_id: patch.parentId,
+      icon: patch.icon,
       visible: patch.visible === undefined ? undefined : patch.visible ? 1 : 0,
       sort_index: patch.sortIndex,
     });
@@ -835,7 +839,7 @@ export class AtlasStorage {
       }
       // Same rule as a pull: a dump written before stands existed says nothing
       // about them, and restoring it must not strip a plan off a local pin.
-      const change = await this.withLocalStand({ entity, id, updatedAt, deleted: false, data });
+      const change = await this.keepUnmentioned({ entity, id, updatedAt, deleted: false, data });
       statements.push(this.upsertStmt(change));
       statements.push(this.enqueueStmt(entity, id, 'upsert', updatedAt));
       // Observe the dump's stamp, as with a pulled change: later local edits
@@ -853,6 +857,7 @@ export class AtlasStorage {
         {
           name: c.name,
           parentId: c.parentId,
+          icon: c.icon,
           visible: c.visible,
           sortIndex: c.sortIndex,
           createdAt: c.createdAt,
@@ -998,6 +1003,7 @@ export class AtlasStorage {
         data: {
           name: c.name,
           parentId: c.parentId,
+          icon: c.icon,
           visible: c.visible,
           sortIndex: c.sortIndex,
           createdAt: c.createdAt,
@@ -1068,7 +1074,7 @@ export class AtlasStorage {
       if (!base) return 'skipped';
       change = { ...change, partial: undefined, data: { ...base.data, ...change.data } };
     }
-    change = await this.withLocalStand(change);
+    change = await this.keepUnmentioned(change);
     const statements: SqlStatement[] = [];
     if (change.deleted) {
       if (change.entity === 'setting') {
@@ -1154,8 +1160,8 @@ export class AtlasStorage {
       case 'collection':
         return {
           sql: `INSERT OR REPLACE INTO collections
-                  (id, name, parent_id, created_at, updated_at, visible, sort_index)
-                VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                  (id, name, parent_id, created_at, updated_at, visible, sort_index, icon)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           params: [
             change.id,
             str('name', '(unnamed)'),
@@ -1164,6 +1170,7 @@ export class AtlasStorage {
             change.updatedAt,
             d['visible'] === false ? 0 : 1,
             num('sortIndex', createdAt),
+            strOrNull('icon'),
           ],
         };
       case 'place':
@@ -1183,7 +1190,7 @@ export class AtlasStorage {
             json('tags', '[]'),
             createdAt,
             change.updatedAt,
-            str('icon', DEFAULT_PLACE_ICON),
+            str('icon', LEGACY_PLACE_ICON),
             str('color', DEFAULT_PLACE_COLOR),
             d['visible'] === false ? 0 : 1,
             num('sortIndex', createdAt),
@@ -1232,7 +1239,7 @@ export class AtlasStorage {
   }
 
   /**
-   * Keep a local stand or category that the incoming payload simply does not mention.
+   * Keep a local stand, category or folder icon that the incoming payload simply does not mention.
    *
    * Places sync as whole snapshots, so a peer that has never heard of stands —
    * an Android still on the bundle before this shipped, or an older backup being
@@ -1244,9 +1251,19 @@ export class AtlasStorage {
    * about stands always sends the key (null for an ordinary pin), so clearing a
    * stand still works and only silence is treated as "no opinion". A place's `category` came
    * later under the same rule: an older bundle renaming a café must not make it a bare pin.
+   * So did a folder's `icon`.
    */
-  private async withLocalStand(change: SyncChange): Promise<SyncChange> {
-    if (change.entity !== 'place' || change.deleted || change.data === null) return change;
+  private async keepUnmentioned(change: SyncChange): Promise<SyncChange> {
+    if (change.deleted || change.data === null) return change;
+    if (change.entity === 'collection') {
+      if (change.data['icon'] !== undefined) return change;
+      const folder = await this.driver.query('SELECT icon FROM collections WHERE id = ?', [
+        change.id,
+      ]);
+      const icon = folder[0]?.['icon'];
+      return icon == null ? change : { ...change, data: { ...change.data, icon: String(icon) } };
+    }
+    if (change.entity !== 'place') return change;
     const keepStand = change.data['stand'] === undefined;
     const keepCategory = change.data['category'] === undefined;
     if (!keepStand && !keepCategory) return change;

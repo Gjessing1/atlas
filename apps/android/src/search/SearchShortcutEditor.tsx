@@ -1,13 +1,12 @@
 import { searchShortcutChoices, type SearchShortcuts } from '@atlas/app-hooks';
-import { lucideIcon } from '@atlas/core';
+import { lucideIcon, recentLucideIcons } from '@atlas/core';
 import type { PlaceRecord } from '@atlas/storage';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FlatList, Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
 import { BottomSheet, type BottomSheetHandle } from '../ui/BottomSheet';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from '../ui/icons';
-import { LucideIcon } from '../ui/LucideIcon';
+import { Glyph, LucideIcon } from '../ui/LucideIcon';
 import { LucideIconPicker } from '../ui/LucideIconPicker';
 import { Pressable } from '../ui/Pressable';
 import { theme } from '../ui/theme';
@@ -102,7 +101,7 @@ export function SearchShortcutEditor({
             }}
             testID="search-shortcut-remove"
           >
-            <TrashIcon />
+            <Glyph name="trash" size={24} color={theme.danger} />
             <Text style={styles.removeText}>Remove shortcut</Text>
           </Pressable>
         </ScrollView>
@@ -124,6 +123,7 @@ export function SearchShortcutEditor({
           {page === 'icon' ? (
             <LucideIconPicker
               value={slot?.icon ?? null}
+              recent={recentLucideIcons(places)}
               onPick={(icon) => {
                 shortcuts.setIcon(index, icon);
                 setPage('summary');
@@ -243,21 +243,6 @@ function DestinationPicker({
         }}
       />
     </>
-  );
-}
-
-function TrashIcon() {
-  return (
-    <Svg width={24} height={24} viewBox="0 0 24 24">
-      <Path
-        d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"
-        fill="none"
-        stroke={theme.danger}
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
   );
 }
 

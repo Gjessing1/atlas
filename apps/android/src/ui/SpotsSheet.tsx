@@ -19,6 +19,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 
 import { BottomSheet } from './BottomSheet';
+import { MapPill } from './controls';
 import { theme } from './theme';
 
 /** What the shortlist is called for each kind of surface. */
@@ -47,9 +48,9 @@ export function SpotsButton({
   vocabulary?: SurfaceVocabulary;
 }) {
   return (
-    <Pressable style={[styles.button, { top, left }]} onPress={onPress} testID="spots-button">
-      <Text style={styles.buttonText}>{SPOTS_BUTTON[vocabulary]}</Text>
-    </Pressable>
+    <MapPill top={top} left={left} onPress={onPress} testID="spots-button">
+      {SPOTS_BUTTON[vocabulary]}
+    </MapPill>
   );
 }
 
@@ -296,16 +297,6 @@ export function SpotsSheet({
 }
 
 const styles = StyleSheet.create({
-  button: {
-    position: 'absolute',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: theme.surfaceOverlay,
-    elevation: 3,
-  },
-  buttonText: { color: theme.text, fontSize: 12, fontWeight: '700' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerText: { flex: 1 },
   heading: { color: theme.text, fontSize: 17, fontWeight: '700' },

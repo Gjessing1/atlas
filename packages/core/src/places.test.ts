@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   collectionIsVisible,
+  PLACE_COLORS,
+  placeColorChoices,
+  placeColorName,
   placeIsVisible,
   placeTargetTitle,
   poiCategoryLabel,
@@ -100,4 +103,11 @@ describe('place card model', () => {
     // The shop next door is a different place.
     expect(savedPlaceAt(places, { lat: 59.9105, lng: 10.75 })).toBeUndefined();
   });
+});
+
+it('offers the palette, plus the colour a place already has from outside it', () => {
+  expect(placeColorChoices('#16a34a')).toEqual([...PLACE_COLORS]);
+  expect(placeColorChoices('#DB2777')).toEqual([...PLACE_COLORS, '#DB2777']);
+  expect(placeColorName('#DB2777')).toBe('Pink');
+  expect(placeColorName('#123456')).toBe('Colour #123456');
 });

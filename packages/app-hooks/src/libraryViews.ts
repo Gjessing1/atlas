@@ -4,6 +4,7 @@ import {
   GARMIN_ACTIVITY_TAG,
   GARMIN_COURSE_TAG,
   garminSportFolder,
+  garminTypeTag,
   haversineM,
   type LatLng,
   trackListLine,
@@ -61,9 +62,7 @@ export function libraryTrackSport(track: TrackRecord): string | null {
       ?.slice('atlas-profile:'.length);
     return profile && isRoutingProfile(profile) ? ROUTE_SPORTS[profile] : null;
   }
-  const type = track.tags.find(
-    (tag) => tag && !tag.startsWith(GARMIN_ACTIVITY_TAG) && !tag.startsWith(GARMIN_COURSE_TAG),
-  );
+  const type = garminTypeTag(track.tags);
   return type ? garminSportFolder(type) : null;
 }
 
@@ -222,9 +221,7 @@ export function libraryTrackLine(
 export function libraryTrackTags(track: TrackRecord): string[] {
   const tags = userTags(track.tags).filter((tag) => !tag.startsWith('atlas-profile:'));
   if (libraryTrackKind(track) === 'track') return tags;
-  const type = track.tags.find(
-    (tag) => tag && !tag.startsWith(GARMIN_ACTIVITY_TAG) && !tag.startsWith(GARMIN_COURSE_TAG),
-  );
+  const type = garminTypeTag(track.tags);
   return tags.filter((tag) => tag !== type);
 }
 

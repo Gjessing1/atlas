@@ -53,6 +53,10 @@ Locator traps (v0.222.0):
   suite has no tile archive, so a test that needs the credits must add a credited source and then
   change something once the map has rendered.
 
+- **The place editor has pages** (v0.303.0): tags, icon and folder open from their rows, and Address
+  and Notes are buttons until clicked. Use `addTags(editor, 'a, b')` from `helpers.ts`; there is no
+  `Tags` field or `Folder` combobox. Escape leaves a page first, then the dialog.
+
 - **Layer rows are `role="switch"`**, not buttons: `getByRole('switch', { name: 'Lake depth' })`.
   Since v0.278.0 the quick switcher opens on Active layers plus one **button per category**
   (`getByRole('button', { name: /^Terrain/ })` — its name gains `, N on`); a layer's switch exists

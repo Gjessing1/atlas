@@ -12,6 +12,7 @@ import {
 } from '@atlas/satellites';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Chip } from './controls';
 import { Pressable } from './Pressable';
 
 import { useSatelliteContent } from '../place/useSatelliteContent';
@@ -209,13 +210,16 @@ export function SatellitePassSheet({
           </Text>
         ) : null}
         <View style={styles.chips}>
-          <Chip label="Map centre" on={observerSource === 'map'} onPress={onUseMapCenter} />
+          <Chip selected={observerSource === 'map'} onPress={onUseMapCenter}>
+            Map centre
+          </Chip>
           <Chip
-            label={locating ? 'Locating…' : 'My location'}
-            on={observerSource === 'location'}
+            selected={observerSource === 'location'}
             onPress={onUseMyLocation}
             disabled={locating}
-          />
+          >
+            {locating ? 'Locating…' : 'My location'}
+          </Chip>
         </View>
         {locationError ? (
           <Text style={styles.muted}>Location was unavailable. The forecast is unchanged.</Text>
@@ -224,17 +228,22 @@ export function SatellitePassSheet({
 
       <View style={styles.controls}>
         <View style={styles.chips}>
-          <Chip label="Visible" on={visibleOnly} onPress={() => setVisibleOnly(true)} />
-          <Chip label="All" on={!visibleOnly} onPress={() => setVisibleOnly(false)} />
+          <Chip selected={visibleOnly} onPress={() => setVisibleOnly(true)}>
+            Visible
+          </Chip>
+          <Chip selected={!visibleOnly} onPress={() => setVisibleOnly(false)}>
+            All
+          </Chip>
         </View>
         <View style={styles.chips}>
           {[10, 30].map((value) => (
             <Chip
               key={value}
-              label={`${value}°+`}
-              on={minElevationDeg === value}
+              selected={minElevationDeg === value}
               onPress={() => onMinElevationChange(value)}
-            />
+            >
+              {`${value}°+`}
+            </Chip>
           ))}
         </View>
       </View>
@@ -270,28 +279,6 @@ export function SatellitePassSheet({
         </Text>
       </ScrollView>
     </BottomSheet>
-  );
-}
-
-function Chip({
-  label,
-  on,
-  onPress,
-  disabled = false,
-}: {
-  label: string;
-  on: boolean;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <Pressable
-      style={[styles.chip, on ? styles.chipOn : null, disabled ? styles.disabled : null]}
-      onPress={onPress}
-      disabled={disabled}
-    >
-      <Text style={[styles.chipText, on ? styles.chipTextOn : null]}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -343,18 +330,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   chips: { flexDirection: 'row', gap: 6, marginTop: 7 },
-  chip: {
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 11,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.border,
-    borderRadius: 8,
-  },
-  chipOn: { borderColor: theme.accent, backgroundColor: theme.accentFaint },
-  chipText: { color: theme.text, fontSize: 12 },
-  chipTextOn: { color: theme.accent, fontWeight: '700' },
-  disabled: { opacity: 0.5 },
   listHeading: {
     flexDirection: 'row',
     alignItems: 'baseline',

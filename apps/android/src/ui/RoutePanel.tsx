@@ -20,6 +20,7 @@ import {
   useTollEstimate,
   type FetchNearbyFn,
   type StopGeocodeFn,
+  flattenFolders,
 } from '@atlas/app-hooks';
 import type { TrackData } from '@atlas/gpx';
 import type { GarminState } from '@atlas/app-hooks';
@@ -63,7 +64,6 @@ import type { SearchBias } from '../search/geoSearch';
 import { BottomSheet, type BottomSheetHandle } from './BottomSheet';
 import { ElevationChart } from './ElevationChart';
 import { FolderPicker } from './FolderPicker';
-import { flattenFolders } from './folders';
 import { ReorderableList } from './ReorderableList';
 import { GarminCourseEditBar, GarminReplaceConfirm } from './GarminCourseEdit';
 import { useGeocode } from './useGeocode';
@@ -75,6 +75,7 @@ import {
   SlidersIcon,
   TramIcon,
 } from './modeIcons';
+import { Button, Chip } from './controls';
 import { theme } from './theme';
 import { TransitResults } from './TransitResults';
 
@@ -664,29 +665,26 @@ export function RoutePanel({
           under none. Web's twin (apps/web/src/routing/RoutePanel.tsx). */}
         <View style={styles.sourceRow}>
           {stops[0]?.name !== 'My location' ? (
-            <Pressable
-              style={[styles.chip, locating && styles.chipBusy]}
+            <Chip
               disabled={locating}
               onPress={() => void addMyLocation()}
-              accessibilityRole="button"
               accessibilityLabel="Use my location as the start"
               testID="route-my-location"
             >
-              <Text style={styles.chipText}>{locating ? 'Locating…' : '◎ My location'}</Text>
-            </Pressable>
+              {locating ? 'Locating…' : '◎ My location'}
+            </Chip>
           ) : null}
           {!transitMode ? (
-            <Pressable
-              style={[styles.chip, optionsSummary.count > 0 && styles.chipSelected]}
+            <Chip
+              selected={optionsSummary.count > 0}
+              icon={<SlidersIcon color={theme.icon} size={14} />}
               onPress={() => setOptionsOpen((open) => !open)}
-              accessibilityRole="button"
               accessibilityLabel={optionsSummary.ariaLabel}
               accessibilityState={{ expanded: optionsOpen }}
               testID="route-options"
             >
-              <SlidersIcon color={theme.icon} size={14} />
-              <Text style={styles.chipText}>{optionsSummary.label}</Text>
-            </Pressable>
+              {optionsSummary.label}
+            </Chip>
           ) : null}
           {/* Outside the fold, and only once a vehicle is described: the height
             a plan is costed for is the strongest thing the panel can say about
@@ -694,16 +692,15 @@ export function RoutePanel({
             here because a motorhome driver had no reason to believe the feature
             existed. Unset, it is one more control and lives inside the fold. */}
           {!transitMode && vehicleLabel ? (
-            <Pressable
-              style={[styles.chip, styles.chipSelected]}
+            <Chip
+              selected
+              icon={<CarIcon color={theme.icon} size={14} />}
               onPress={onOpenVehicleSettings}
-              accessibilityRole="button"
               accessibilityLabel={`Vehicle: ${vehicleLabel}. Change in settings`}
               testID="route-vehicle"
             >
-              <CarIcon color={theme.icon} size={14} />
-              <Text style={styles.chipText}>{vehicleLabel}</Text>
-            </Pressable>
+              {vehicleLabel}
+            </Chip>
           ) : null}
         </View>
 
@@ -716,47 +713,42 @@ export function RoutePanel({
           <View style={styles.optionsFold} testID="route-options-fold">
             <View style={styles.optionsRow}>
               {routeOptionsFor(route.profile).map((option) => (
-                <Pressable
+                <Chip
+                  selected={route.preferences[option.key]}
                   key={option.key}
-                  style={[styles.chip, route.preferences[option.key] && styles.chipSelected]}
                   onPress={() => route.setPreference(option.key, !route.preferences[option.key])}
                   accessibilityRole="checkbox"
-                  // The full sentence rather than the chip's own words, unlike
-                  // web: there is no hover here to carry it, so TalkBack is the
-                  // only place "Paved" can be spelled out as what it does.
                   accessibilityLabel={option.label}
                   accessibilityState={{ checked: route.preferences[option.key] }}
                   testID={`route-option-${option.key}`}
                 >
-                  <Text style={styles.chipText}>{option.chipLabel}</Text>
-                </Pressable>
+                  {option.chipLabel}
+                </Chip>
               ))}
-              <Pressable
-                style={[styles.chip, route.roundTrip && styles.chipSelected]}
+              <Chip
+                selected={route.roundTrip}
                 onPress={() => route.setRoundTrip(!route.roundTrip)}
                 accessibilityRole="checkbox"
                 accessibilityLabel="Come back to the start instead of ending at a destination"
                 accessibilityState={{ checked: route.roundTrip }}
                 testID="route-roundtrip"
               >
-                <Text style={styles.chipText}>Round trip</Text>
-              </Pressable>
+                Round trip
+              </Chip>
               {/* Driving only: a described vehicle changes both the road chosen
                 and the arrival time, but it lives in Settings → Navigation,
                 where a driver planning a trip has no reason to look. Reads
                 `preferences.vehicle` — what will actually be sent to the engine
                 — never the raw setting. */}
               {route.profile === 'car' && !vehicleLabel ? (
-                <Pressable
-                  style={styles.chip}
+                <Chip
+                  icon={<CarIcon color={theme.icon} size={14} />}
                   onPress={onOpenVehicleSettings}
-                  accessibilityRole="button"
                   accessibilityLabel="Describe a taller or slower vehicle"
                   testID="route-vehicle"
                 >
-                  <CarIcon color={theme.icon} size={14} />
-                  <Text style={styles.chipText}>Vehicle</Text>
-                </Pressable>
+                  Vehicle
+                </Chip>
               ) : null}
             </View>
 
@@ -779,27 +771,24 @@ export function RoutePanel({
                     ['counterclockwise', 'Counterclockwise'],
                   ] as const
                 ).map(([direction, label]) => (
-                  <Pressable
+                  <Chip
+                    selected={route.roundTripDirection === direction}
                     key={direction}
-                    style={[
-                      styles.chip,
-                      route.roundTripDirection === direction && styles.chipSelected,
-                    ]}
                     onPress={() => route.setRoundTripDirection(direction)}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: route.roundTripDirection === direction }}
                     testID={`route-roundtrip-${direction}`}
                   >
-                    <Text style={styles.chipText}>{label}</Text>
-                  </Pressable>
+                    {label}
+                  </Chip>
                 ))}
-                <Pressable
-                  style={[styles.button, styles.buttonQuiet]}
+                <Button
+                  kind="tonal"
                   onPress={route.newLoop}
                   disabled={route.waypoints.length === 0}
                 >
-                  <Text style={styles.buttonQuietText}>New loop</Text>
-                </Pressable>
+                  New loop
+                </Button>
               </View>
             ) : null}
           </View>
@@ -819,26 +808,24 @@ export function RoutePanel({
         ) : null}
 
         <View style={styles.roundRow}>
-          <Pressable
-            style={[styles.button, styles.buttonQuiet]}
+          <Button
+            kind="tonal"
             onPress={route.undo}
             disabled={!route.canUndo}
-            accessibilityRole="button"
             accessibilityState={{ disabled: !route.canUndo }}
             testID="route-undo"
           >
-            <Text style={styles.buttonQuietText}>Undo</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.button, styles.buttonQuiet]}
+            Undo
+          </Button>
+          <Button
+            kind="tonal"
             onPress={route.redo}
             disabled={!route.canRedo}
-            accessibilityRole="button"
             accessibilityState={{ disabled: !route.canRedo }}
             testID="route-redo"
           >
-            <Text style={styles.buttonQuietText}>Redo</Text>
-          </Pressable>
+            Redo
+          </Button>
         </View>
 
         {route.waypoints.length > 0 ? (
@@ -947,7 +934,7 @@ export function RoutePanel({
                       }}
                       testID="route-list-point-remove"
                     >
-                      <Text style={styles.buttonQuietText}>Remove</Text>
+                      <Text style={styles.wpActionText}>Remove</Text>
                     </Pressable>
                     {([-1, 1] as const).map((step) =>
                       route.waypoints[index + step] ? (
@@ -960,7 +947,7 @@ export function RoutePanel({
                           }}
                           testID={`route-list-point-${step < 0 ? 'earlier' : 'later'}`}
                         >
-                          <Text style={styles.buttonQuietText}>
+                          <Text style={styles.wpActionText}>
                             {step < 0 ? 'Move earlier' : 'Move later'}
                           </Text>
                         </Pressable>
@@ -976,7 +963,7 @@ export function RoutePanel({
                         }}
                         testID="route-list-point-start"
                       >
-                        <Text style={styles.buttonQuietText}>Make start</Text>
+                        <Text style={styles.wpActionText}>Make start</Text>
                       </Pressable>
                     ) : null}
                     {index < route.waypoints.length - 1 ? (
@@ -990,7 +977,7 @@ export function RoutePanel({
                           }}
                           testID="route-list-point-finish"
                         >
-                          <Text style={styles.buttonQuietText}>Make finish</Text>
+                          <Text style={styles.wpActionText}>Make finish</Text>
                         </Pressable>
                         {!route.roundTrip ? (
                           <Pressable
@@ -1002,7 +989,7 @@ export function RoutePanel({
                             }}
                             testID="route-list-point-straight"
                           >
-                            <Text style={styles.buttonQuietText}>
+                            <Text style={styles.wpActionText}>
                               {point.straightAfter
                                 ? 'Follow paths to next'
                                 : 'Straight line to next'}
@@ -1019,7 +1006,7 @@ export function RoutePanel({
                             }}
                             testID="route-list-point-reroute"
                           >
-                            <Text style={styles.buttonQuietText}>Route along paths to next</Text>
+                            <Text style={styles.wpActionText}>Route along paths to next</Text>
                           </Pressable>
                         ) : null}
                       </>
@@ -1040,7 +1027,7 @@ export function RoutePanel({
                       }}
                       testID="route-list-point-name-save"
                     >
-                      <Text style={styles.buttonQuietText}>Save name</Text>
+                      <Text style={styles.wpActionText}>Save name</Text>
                     </Pressable>
                   </View>
                 );
@@ -1150,13 +1137,14 @@ export function RoutePanel({
                 keeps the full sentence. */}
             </View>
             {profileData ? (
-              <Pressable
-                style={[styles.chip, profileOpen && styles.chipSelected, styles.selfStart]}
+              <Chip
+                selected={profileOpen}
+                style={styles.selfStart}
                 onPress={() => setProfileOpen((o) => !o)}
                 testID="route-profile-toggle"
               >
-                <Text style={styles.chipText}>Profile</Text>
-              </Pressable>
+                Profile
+              </Chip>
             ) : null}
             {/* The toll total for the saved vehicle (web's route-tolls twin):
               the figure leads, and a tap unfolds what it assumes and what each
@@ -1215,16 +1203,14 @@ export function RoutePanel({
         {!transitMode && route.paths && route.paths.length > 1 ? (
           <View style={styles.chipRow}>
             {route.paths.map((p, i) => (
-              <Pressable
+              <Chip
+                selected={i === route.selectedPath}
                 key={i}
-                style={[styles.chip, i === route.selectedPath && styles.chipSelected]}
                 onPress={() => route.selectPath(i)}
                 testID={`route-alt-${i}`}
               >
-                <Text style={styles.chipText}>
-                  {altChipLabel(route.paths!, i, vias)} · {fmtKm(p.distanceM)}
-                </Text>
-              </Pressable>
+                {altChipLabel(route.paths!, i, vias)} · {fmtKm(p.distanceM)}
+              </Chip>
             ))}
           </View>
         ) : null}
@@ -1287,26 +1273,22 @@ export function RoutePanel({
             />
             {garmin.devices.length > 0 ? (
               <View style={styles.chipRow}>
-                <Pressable
-                  style={[styles.chip, !garminDevice && styles.chipSelected]}
-                  onPress={() => setGarminDevice('')}
-                >
-                  <Text style={styles.chipText}>Connect only</Text>
-                </Pressable>
+                <Chip selected={!garminDevice} onPress={() => setGarminDevice('')}>
+                  Connect only
+                </Chip>
                 {garmin.devices.map((device) => (
-                  <Pressable
+                  <Chip
+                    selected={garminDevice === device.id}
                     key={device.id}
-                    style={[styles.chip, garminDevice === device.id && styles.chipSelected]}
                     onPress={() => setGarminDevice(device.id)}
                     testID={`garmin-device-${device.id}`}
                   >
-                    <Text style={styles.chipText}>{device.name}</Text>
-                  </Pressable>
+                    {device.name}
+                  </Chip>
                 ))}
               </View>
             ) : null}
-            <Pressable
-              style={styles.button}
+            <Button
               disabled={garmin.busy || !garminName.trim()}
               onPress={() =>
                 void garmin.uploadCourse(
@@ -1318,8 +1300,8 @@ export function RoutePanel({
               }
               testID="garmin-course-send"
             >
-              <Text style={styles.buttonText}>{garmin.busy ? 'Sending…' : 'Send course'}</Text>
-            </Pressable>
+              {garmin.busy ? 'Sending…' : 'Send course'}
+            </Button>
             {garmin.error ? <Text style={styles.error}>{garmin.error}</Text> : null}
             {garmin.lastCourseUrl && garminDevice ? (
               <Text style={styles.fieldLabel}>
@@ -1358,8 +1340,7 @@ export function RoutePanel({
               testID="route-save-folder"
             />
             <View style={styles.actionRow}>
-              <Pressable
-                style={[styles.button, !saveName.trim() || saving ? styles.buttonDisabled : null]}
+              <Button
                 disabled={!saveName.trim() || saving}
                 onPress={() => {
                   setSaving(true);
@@ -1376,14 +1357,11 @@ export function RoutePanel({
                 }}
                 testID="route-save-confirm"
               >
-                <Text style={styles.buttonText}>{saving ? 'Saving…' : 'Save'}</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.button, styles.buttonQuiet]}
-                onPress={() => setSaveOpen(false)}
-              >
-                <Text style={styles.buttonQuietText}>Cancel</Text>
-              </Pressable>
+                {saving ? 'Saving…' : 'Save'}
+              </Button>
+              <Button kind="tonal" onPress={() => setSaveOpen(false)}>
+                Cancel
+              </Button>
             </View>
           </View>
         ) : null}
@@ -1449,17 +1427,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'transparent',
   },
-  chipSelected: { borderColor: theme.accent, backgroundColor: theme.surfaceActive },
   chipText: { fontSize: 13, color: theme.text, fontWeight: '600' },
-  addStop: {
-    alignSelf: 'flex-start',
-    minHeight: 36,
-    paddingHorizontal: 9,
-    justifyContent: 'center',
-    borderRadius: 9,
-    backgroundColor: theme.surfaceMuted,
-  },
-  addStopText: { color: theme.accent, fontSize: 13, fontWeight: '700' },
   /** The route's terms, one chip each — costing, loop and described vehicle. */
   optionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   /* Framed and inset, so an open fold reads as belonging to the button that
@@ -1568,7 +1536,6 @@ const styles = StyleSheet.create({
     gap: 8,
     flexWrap: 'wrap',
   },
-  chipBusy: { opacity: 0.6 },
   hint: { fontSize: 12, color: theme.textMuted },
   /* The result and its one action, on one line: the trip time leads, the rest
      of the numbers read beneath it, and Start sits beside them. It replaced a
@@ -1625,18 +1592,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   iconActionText: { color: theme.text, fontWeight: '600' },
-  button: {
-    backgroundColor: theme.accent,
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-  },
-  buttonDisabled: { opacity: 0.5 },
-  buttonText: { color: theme.onAccent, fontWeight: '600' },
   buttonQuiet: { backgroundColor: theme.surfaceMuted },
   /** A toolbar button whose panel is open, e.g. the stops browser. */
   buttonQuietOn: { backgroundColor: theme.accentFaint },
-  buttonQuietText: { color: theme.text, fontWeight: '600' },
+  wpActionText: { color: theme.text, fontWeight: '600' },
   /* The fold under "More": indented and ruled, so it reads as belonging to the
      row above rather than as a second toolbar of equal standing. */
   actionRowMore: {

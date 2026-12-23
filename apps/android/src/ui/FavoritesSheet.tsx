@@ -10,7 +10,6 @@ import {
   type LibraryTrackSort,
   ancestorFolderIds,
   collectionDropZone,
-  collectionTagSuggestions,
   filterCollectionRecords,
   activityDate,
   activityYearCounts,
@@ -29,6 +28,8 @@ import {
   importedCount,
   parseCollectionQuery,
   promoteParentId,
+  tagLabeller,
+  tagOptions,
   tagQuery,
   tracksForList,
   type PinLabelsController,
@@ -45,11 +46,15 @@ import {
   cancelledImportMessage,
   type TransferMonitor,
   useTransferActive,
+  flattenFolders,
+  type FlatFolder,
 } from '@atlas/app-hooks';
 import {
   fmtShortDate,
   insetBbox,
   folderHasPinLabels,
+  recentLucideIcons,
+  type LucideIconId,
   tagHasPinLabels,
   type CollectionRevealTarget,
   type LatLng,
@@ -78,14 +83,16 @@ import { Pressable } from './Pressable';
 import type { ImportOptions, ImportResult } from '../useUserData';
 import { BottomSheet, type SheetSnap } from './BottomSheet';
 import { FolderPicker } from './FolderPicker';
-import { flattenFolders, type FlatFolder } from './folders';
-import { confirmDelete, ItemEditor } from './ItemEditor';
+import { FolderIconSheet } from './FolderIconSheet';
+import { confirmDelete, ItemEditSheet, type EditableItem } from './ItemEditor';
+import { FolderGlyph, PlaceBadge } from './PlaceIcon';
 import { ReorderableList } from './ReorderableList';
 import { NavArrowIcon, PinLabelIcon } from './icons';
 import { ActionMenu, ActionSheet, FilterMenu, FilterToggle, type MenuAction } from './FilterMenu';
 import { GarminCourses } from './GarminCourses';
 import { GarminSendSheet } from './GarminSendSheet';
-import { FolderIcon, FolderPlusIcon, LayersIcon, MapPinIcon } from './modeIcons';
+import { FolderPlusIcon, LayersIcon, MapPinIcon } from './modeIcons';
+import { Button } from './controls';
 import { theme } from './theme';
 import { TransferProgress } from './TransferProgress';
 import { TrackThumb } from './TrackThumb';
@@ -164,77 +171,6 @@ export type EditableTrackPatch = Pick<
   'name' | 'notes' | 'tags' | 'visible' | 'collectionId'
 >;
 
-/** Focused editor opened from a map pin; the collections browser stays closed. */
-export function PlaceEditSheet({
-  visible,
-  place,
-  collections,
-  places,
-  tracks,
-  onPatch,
-  onDelete,
-  onClose,
-  bottomInset = 0,
-}: {
-  visible: boolean;
-  place: PlaceRecord | null;
-  collections: CollectionRecord[];
-  /** Every saved place and track: the editor's tag suggestions come from all of them. */
-  places: PlaceRecord[];
-  tracks: TrackRecord[];
-  onPatch: (id: string, patch: EditablePlacePatch) => void;
-  onDelete: (id: string) => void;
-  onClose: () => void;
-  bottomInset?: number;
-}) {
-  const folders = useMemo(() => flattenFolders(collections), [collections]);
-  const tagSuggestions = useMemo(
-    () => collectionTagSuggestions([...places, ...tracks]),
-    [places, tracks],
-  );
-  if (!place) return null;
-  return (
-    <BottomSheet
-      visible={visible}
-      onClose={onClose}
-      initialSnap="half"
-      bottomInset={bottomInset}
-      testID="place-edit-sheet"
-    >
-      <View style={styles.headerRow}>
-        <Text style={styles.heading}>Edit place</Text>
-        <Pressable
-          onPress={onClose}
-          accessibilityLabel="Close"
-          hitSlop={16}
-          testID="place-edit-close"
-        >
-          <Text style={styles.close}>✕</Text>
-        </Pressable>
-      </View>
-      <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">
-        <ItemEditor
-          key={place.id}
-          id={place.id}
-          noun="place"
-          testPrefix="favorite"
-          name={place.name}
-          address={place.address}
-          style={{ icon: place.icon, color: place.color }}
-          collectionId={place.collectionId}
-          notes={place.notes}
-          tags={place.tags}
-          folders={folders}
-          tagSuggestions={tagSuggestions}
-          onSave={(patch) => onPatch(place.id, patch)}
-          onDelete={() => onDelete(place.id)}
-          onClose={onClose}
-        />
-      </ScrollView>
-    </BottomSheet>
-  );
-}
-
 /**
  * A drawn eye / crossed-out eye for the visibility toggles (an emoji eye reads
  * as alarming and renders inconsistently across Android skins).
@@ -310,7 +246,15 @@ function PinLabelToggle({
  * kept and the user could not use. Tapping one writes `#tag` into the filter
  * box — visibly, so it can be edited or cleared like anything else typed there.
  */
-function TagChips({ tags, onPick }: { tags: readonly string[]; onPick: (query: string) => void }) {
+function TagChips({
+  tags,
+  labelOf,
+  onPick,
+}: {
+  tags: readonly string[];
+  labelOf: (tag: string) => string;
+  onPick: (query: string) => void;
+}) {
   if (tags.length === 0) return null;
   return (
     <View style={styles.tagRow}>
@@ -318,11 +262,11 @@ function TagChips({ tags, onPick }: { tags: readonly string[]; onPick: (query: s
         <Pressable
           key={tag}
           style={styles.tagChip}
-          onPress={() => onPick(tagQuery(tag))}
-          accessibilityLabel={`Filter by ${tag}`}
+          onPress={() => onPick(tagQuery(labelOf(tag)))}
+          accessibilityLabel={`Filter by ${labelOf(tag)}`}
           testID={`tag-chip-${tag}`}
         >
-          <Text style={styles.tagChipText}>{tag}</Text>
+          <Text style={styles.tagChipText}>{labelOf(tag)}</Text>
         </Pressable>
       ))}
     </View>
@@ -444,14 +388,14 @@ function ImportControls({
           testID="import-folder-name"
         />
       ) : null}
-      <Pressable
-        style={[styles.button, styles.importButton, importDisabled ? styles.buttonDisabled : null]}
+      <Button
+        style={styles.importButton}
         disabled={importDisabled}
         onPress={() => void runImport()}
         testID="tracks-import"
       >
-        <Text style={styles.buttonText}>Choose files</Text>
-      </Pressable>
+        Choose files
+      </Button>
       <Text style={styles.muted}>
         GPX, KML and KMZ tracks or waypoints use this folder. Atlas backups keep their original
         folders.
@@ -474,18 +418,15 @@ function ImportControls({
           accessibilityLabel="iNatur offer link or id"
           testID="inatur-input"
         />
-        <Pressable
-          style={[styles.button, inaturDisabled ? styles.buttonDisabled : null]}
+        <Button
+          busy={inaturBusy}
           disabled={inaturDisabled}
           onPress={() => void runInatur()}
+          accessibilityLabel="Add area"
           testID="inatur-add"
         >
-          {inaturBusy ? (
-            <ActivityIndicator color={theme.onAccent} />
-          ) : (
-            <Text style={styles.buttonText}>Add area</Text>
-          )}
-        </Pressable>
+          Add area
+        </Button>
       </View>
       {message ? <Text style={styles.muted}>{message}</Text> : null}
     </View>
@@ -538,6 +479,7 @@ export function FavoritesSheet({
   onExportTrack,
   onCreateFolder,
   onRenameFolder,
+  onSetFolderIcon,
   onMoveFolder,
   onSetFolderVisible,
   onDeleteFolder,
@@ -594,6 +536,8 @@ export function FavoritesSheet({
   /** Create a folder — at the root, or nested under `parentId` (subfolder). */
   onCreateFolder: (name: string, parentId: string | null) => void;
   onRenameFolder: (id: string, name: string) => void;
+  /** Null puts the plain folder back. */
+  onSetFolderIcon: (id: string, icon: LucideIconId | null) => void;
   /** Re-parent a collection; the row action moves it up exactly one level. */
   onMoveFolder: (id: string, parentId: string | null) => void;
   onSetFolderVisible: (id: string, visible: boolean) => void;
@@ -631,10 +575,10 @@ export function FavoritesSheet({
   /** System nav-bar inset — keeps the Close button clear of it (edge-to-edge). */
   bottomInset?: number;
 }) {
-  // Which row's edit panel is currently open (the ✎ button or icon badge
-  // toggles it). Keyed `place:<id>` / `track:<id>`, as on web — two record
-  // kinds now share the list, and only one editor is ever open.
+  // Which row the editor is open on, `place:<id>` or `track:<id>`: two record kinds
+  // share the list, and only one editor is ever open.
   const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [iconFolderId, setIconFolderId] = useState<string | null>(null);
   // The import block, folded away by default: it is four controls deep and the
   // list underneath is what the sheet is for.
   const [importOpen, setImportOpen] = useState(false);
@@ -934,19 +878,27 @@ export function FavoritesSheet({
   // Pickers (move-to-folder, import destination) offer *every* folder: a filter
   // narrows what you are looking at, never where you are allowed to put things.
   const flatFolders = useMemo(() => flattenFolders(collections), [collections]);
-  // Tag pills offer the whole vocabulary for the same reason.
-  const tagSuggestions = useMemo(
-    () => collectionTagSuggestions([...places, ...tracks]),
-    [places, tracks],
-  );
+  const labelOf = useMemo(() => tagLabeller([...places, ...tracks]), [places, tracks]);
+  const editing = useMemo((): EditableItem | null => {
+    const place = places.find(({ id }) => `place:${id}` === editingKey);
+    if (place) return { kind: 'place', record: place };
+    const track = tracks.find(({ id }) => `track:${id}` === editingKey);
+    return track ? { kind: 'track', record: track } : null;
+  }, [editingKey, places, tracks]);
+  const iconFolder = collections.find(({ id }) => id === iconFolderId);
   // A `#tag` filter naming a whole tag the user has is where that tag's labels
   // are switched: the rows on screen are exactly the pins it would name. A
   // partial `#sta` names no tag yet, so it offers nothing.
   const query = useMemo(() => parseCollectionQuery(filter), [filter]);
   const filterTag = useMemo(() => {
     if (!query.tagOnly || !query.text) return null;
-    return tagSuggestions.find((tag) => tag.toLocaleLowerCase() === query.text) ?? null;
-  }, [query, tagSuggestions]);
+    // By its name as shown, which is what a tapped chip writes, or as stored.
+    return (
+      tagOptions([...places, ...tracks]).find(({ tag, label }) =>
+        [tag, label].some((name) => name.toLocaleLowerCase() === query.text),
+      ) ?? null
+    );
+  }, [query, places, tracks]);
 
   const allShown =
     places.every((p) => p.visible) &&
@@ -1076,9 +1028,7 @@ export function FavoritesSheet({
             accessibilityHint="Shows it on the map. Long-press for more actions."
             testID={`favorite-${place.id}`}
           >
-            <View style={[styles.badge, { backgroundColor: place.color }]}>
-              <Text style={styles.badgeIcon}>{place.icon}</Text>
-            </View>
+            <PlaceBadge icon={place.icon} color={place.color} size={34} />
             <View style={styles.rowMain}>
               <Text style={styles.rowText} numberOfLines={2}>
                 {name}
@@ -1088,6 +1038,7 @@ export function FavoritesSheet({
               </Text>
               <TagChips
                 tags={place.tags.filter((tag) => tag !== 'quick-access')}
+                labelOf={labelOf}
                 onPick={setFilter}
               />
             </View>
@@ -1103,25 +1054,6 @@ export function FavoritesSheet({
             <EyeIcon off={mapState !== 'On map'} />
           </Pressable>
         </View>
-        {editingKey === key ? (
-          <ItemEditor
-            id={place.id}
-            noun="place"
-            testPrefix="favorite"
-            name={place.name}
-            address={place.address}
-            style={{ icon: place.icon, color: place.color }}
-            collectionId={place.collectionId}
-            notes={place.notes}
-            tags={place.tags}
-            folders={flatFolders}
-            tagSuggestions={tagSuggestions}
-            onSave={(patch) => onPatch(place.id, patch)}
-            onDelete={() => onDelete(place.id)}
-            onClose={() => setEditingKey(null)}
-            inset
-          />
-        ) : null}
       </View>
     );
   };
@@ -1194,7 +1126,7 @@ export function FavoritesSheet({
               <Text style={styles.muted} numberOfLines={1}>
                 {libraryTrackLine(track, Date.now(), libraryTrackAwayM(track, trackNear))}
               </Text>
-              <TagChips tags={libraryTrackTags(track)} onPick={setFilter} />
+              <TagChips tags={libraryTrackTags(track)} labelOf={labelOf} onPick={setFilter} />
             </View>
           </Pressable>
           {canFollowTrack(track) ? (
@@ -1222,23 +1154,6 @@ export function FavoritesSheet({
             <EyeIcon off={mapState !== 'On map'} />
           </Pressable>
         </View>
-        {editingKey === key ? (
-          <ItemEditor
-            id={track.id}
-            noun="track"
-            testPrefix="track"
-            name={track.name}
-            collectionId={track.collectionId}
-            notes={track.notes}
-            tags={track.tags}
-            folders={flatFolders}
-            tagSuggestions={tagSuggestions}
-            onSave={(patch) => onPatchTrack(track.id, patch)}
-            onDelete={() => onDeleteTrack(track.id)}
-            onClose={() => setEditingKey(null)}
-            inset
-          />
-        ) : null}
       </View>
     );
   };
@@ -1252,15 +1167,14 @@ export function FavoritesSheet({
       <View>
         {ordered.slice(0, trackLimit).map(trackRow)}
         {rest > 0 ? (
-          <Pressable
-            style={[styles.button, styles.buttonQuiet, styles.moreButton]}
+          <Button
+            kind="tonal"
+            style={styles.moreButton}
             onPress={() => setTrackLimit((limit) => limit + TRACK_PAGE)}
             testID="collections-more-tracks"
           >
-            <Text style={styles.buttonQuietText}>
-              Show {Math.min(rest, TRACK_PAGE)} more of {rest}
-            </Text>
-          </Pressable>
+            Show {Math.min(rest, TRACK_PAGE)} more of {rest}
+          </Button>
         ) : null}
       </View>
     );
@@ -1281,7 +1195,7 @@ export function FavoritesSheet({
           shown.map((place) => <View key={place.id}>{placeRow(place, null)}</View>)
         ) : (
           <ReorderableList
-            holdToDrag={reordering && editingKey === null}
+            holdToDrag={reordering}
             showHandles={reordering && !filtered.active}
             items={shown}
             keyOf={(place) => place.id}
@@ -1295,15 +1209,14 @@ export function FavoritesSheet({
           />
         )}
         {rest > 0 ? (
-          <Pressable
-            style={[styles.button, styles.buttonQuiet, styles.moreButton]}
+          <Button
+            kind="tonal"
+            style={styles.moreButton}
             onPress={() => setPlaceLimit((limit) => limit + PLACE_PAGE)}
             testID="collections-more-places"
           >
-            <Text style={styles.buttonQuietText}>
-              Show {Math.min(rest, PLACE_PAGE)} more of {rest}
-            </Text>
-          </Pressable>
+            Show {Math.min(rest, PLACE_PAGE)} more of {rest}
+          </Button>
         ) : null}
       </View>
     );
@@ -1343,7 +1256,7 @@ export function FavoritesSheet({
           testID={`folder-open-${folder.id}`}
         >
           <View style={styles.rowIcon}>
-            <FolderIcon color={theme.icon} />
+            <FolderGlyph icon={folder.icon} />
           </View>
           <View style={styles.rowMain}>
             <Text style={styles.rowText} numberOfLines={2}>
@@ -1376,7 +1289,7 @@ export function FavoritesSheet({
     if (level.length === 0) return null;
     return (
       <ReorderableList
-        holdToDrag={reordering && editingKey === null}
+        holdToDrag={reordering}
         showHandles={reordering && !filtered.active}
         items={level}
         keyOf={(folder) => folder.id}
@@ -1470,6 +1383,11 @@ export function FavoritesSheet({
             testID: 'collections-reorder',
           },
           { label: 'Rename', onPress: () => setRenaming(true), testID: `folder-name-${folder.id}` },
+          {
+            label: 'Change icon',
+            onPress: () => setIconFolderId(folder.id),
+            testID: `folder-icon-${folder.id}`,
+          },
           ...(folder.parentId !== null
             ? [
                 {
@@ -1547,9 +1465,7 @@ export function FavoritesSheet({
                     accessibilityLabel={`Show ${name} on the map`}
                     testID={`quick-place-${place.id}`}
                   >
-                    <View style={[styles.tileBadge, { backgroundColor: place.color }]}>
-                      <Text style={styles.tileIcon}>{place.icon}</Text>
-                    </View>
+                    <PlaceBadge icon={place.icon} color={place.color} size={32} />
                     <Text style={styles.tileName} numberOfLines={2}>
                       {name}
                     </Text>
@@ -1601,14 +1517,9 @@ export function FavoritesSheet({
           onSubmitEditing={addFolder}
           testID="folder-new-name"
         />
-        <Pressable
-          style={[styles.button, newFolder.trim() ? null : styles.buttonDisabled]}
-          disabled={!newFolder.trim()}
-          onPress={addFolder}
-          testID="folder-add"
-        >
-          <Text style={styles.buttonText}>Add</Text>
-        </Pressable>
+        <Button disabled={!newFolder.trim()} onPress={addFolder} testID="folder-add">
+          Add
+        </Button>
       </View>
     ) : null;
 
@@ -1974,8 +1885,8 @@ export function FavoritesSheet({
           and import the file here.
         </Text>
         <View style={styles.buttonRow}>
-          <Pressable
-            style={[styles.button, styles.buttonQuiet, transferring ? styles.buttonDisabled : null]}
+          <Button
+            kind="tonal"
             disabled={transferring}
             onPress={() =>
               void onImport(
@@ -1986,8 +1897,8 @@ export function FavoritesSheet({
             }
             testID="garmin-locations-import"
           >
-            <Text style={styles.buttonQuietText}>Import GPX</Text>
-          </Pressable>
+            Import GPX
+          </Button>
         </View>
       </View>
     );
@@ -2055,19 +1966,15 @@ export function FavoritesSheet({
           {/* Also in Settings → Account & data. Two homes on purpose: web puts
               it on this header, and a user who learned it there should find it
               here (rule 5 is about the data, not about one route to it). */}
-          <Pressable
-            style={[
-              styles.button,
-              styles.buttonQuiet,
-              styles.exportButton,
-              transferring ? styles.buttonDisabled : null,
-            ]}
+          <Button
+            kind="tonal"
+            style={styles.exportButton}
             disabled={transferring}
             onPress={onExportAll}
             testID="favorites-export-all"
           >
-            <Text style={styles.buttonQuietText}>Export everything (backup file)</Text>
-          </Pressable>
+            Export everything (backup file)
+          </Button>
         </View>
       ) : null}
 
@@ -2115,21 +2022,21 @@ export function FavoritesSheet({
           />
           {filterTag !== null ? (
             <PinLabelToggle
-              on={tagHasPinLabels(pinLabels.prefs, filterTag)}
-              what={`#${filterTag}`}
-              onToggle={() => void pinLabels.toggleTag(filterTag)}
+              on={tagHasPinLabels(pinLabels.prefs, filterTag.tag)}
+              what={`#${filterTag.label}`}
+              onToggle={() => void pinLabels.toggleTag(filterTag.tag)}
               testID="collections-filter-labels"
             />
           ) : null}
           {filtered.active ? (
-            <Pressable
-              style={[styles.button, styles.buttonQuiet]}
+            <Button
+              kind="tonal"
               onPress={() => setFilter('')}
               accessibilityLabel="Clear filter"
               testID="collections-filter-clear"
             >
-              <Text style={styles.buttonQuietText}>✕</Text>
-            </Pressable>
+              ✕
+            </Button>
           ) : null}
         </View>
       ) : null}
@@ -2228,6 +2135,30 @@ export function FavoritesSheet({
         onClose={() => setMenu(null)}
       />
       <GarminSendSheet track={sendingTrack} garmin={garmin} onClose={() => setSendingTrack(null)} />
+      {editing ? (
+        <ItemEditSheet
+          key={editingKey}
+          item={editing}
+          places={places}
+          tracks={tracks}
+          collections={collections}
+          onSave={(patch) =>
+            (editing.kind === 'place' ? onPatch : onPatchTrack)(editing.record.id, patch)
+          }
+          onDelete={() => (editing.kind === 'place' ? onDelete : onDeleteTrack)(editing.record.id)}
+          onClose={() => setEditingKey(null)}
+          bottomInset={bottomInset}
+        />
+      ) : null}
+      {iconFolder ? (
+        <FolderIconSheet
+          folder={iconFolder}
+          recent={recentLucideIcons([...places, ...collections])}
+          onPick={(icon) => onSetFolderIcon(iconFolder.id, icon)}
+          onClose={() => setIconFolderId(null)}
+          bottomInset={bottomInset}
+        />
+      ) : null}
     </BottomSheet>
   );
 }
@@ -2283,11 +2214,9 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 8,
   },
-  summaryText: { flexShrink: 1, fontSize: 13, color: theme.textMuted, fontWeight: '600' },
   link: { color: theme.accent, fontWeight: '600', fontSize: 14 },
   error: { fontSize: 13, color: theme.danger, marginTop: 6 },
   emptyBlock: { marginTop: 8, gap: 8, alignItems: 'flex-start' },
-  emptyButton: { marginTop: 4 },
   card: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.border,
@@ -2298,8 +2227,6 @@ const styles = StyleSheet.create({
   },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cardTitle: { fontSize: 15, fontWeight: '700', color: theme.text },
-  cardActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  cardLink: { alignSelf: 'flex-start', paddingVertical: 6 },
   iconButton: {
     width: 36,
     height: 36,
@@ -2309,16 +2236,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconButtonText: { fontSize: 20, lineHeight: 22, color: theme.accent, fontWeight: '700' },
-  headerButton: {
-    backgroundColor: theme.surfaceMuted,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    minHeight: 36,
-    justifyContent: 'center',
-  },
   headerIcon: { minWidth: 36, minHeight: 36, alignItems: 'center', justifyContent: 'center' },
   exportButton: { marginTop: 8, alignItems: 'center' },
-  newFolderButton: { paddingVertical: 12 },
   listFoot: { height: 24 },
   textField: {
     borderWidth: 1,
@@ -2382,7 +2301,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tileBadgeMore: { backgroundColor: theme.surface },
-  tileIcon: { fontSize: 16 },
   tileMoreIcon: { fontSize: 16, color: theme.text, fontWeight: '700' },
   tileName: { fontSize: 15, fontWeight: '600', color: theme.text },
   tileCorner: {
@@ -2414,24 +2332,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   backText: { fontSize: 22, lineHeight: 24, color: theme.text, fontWeight: '600' },
-  crumbs: { flexGrow: 1, flexShrink: 1 },
-  crumb: { fontSize: 13, color: theme.accent, fontWeight: '600', paddingVertical: 4 },
-  folderTitle: { fontSize: 18, fontWeight: '700', color: theme.text, paddingVertical: 2 },
   folderTitleInput: { fontSize: 18, fontWeight: '700' },
   folderActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8, marginBottom: 4 },
-  chipButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderColor: theme.border,
-    borderRadius: 16,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  chipButtonOn: { borderColor: theme.accent },
-  chipButtonText: { fontSize: 13, color: theme.text, fontWeight: '600' },
-  dangerText: { color: theme.danger },
   moreButton: { alignItems: 'center', marginTop: 6 },
   folderName: {
     flexGrow: 1,
@@ -2447,28 +2349,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
   },
-  badge: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeIcon: { fontSize: 17 },
   // Same footprint as a place's colour badge, so track and place names line up.
   rowMain: { flexShrink: 1, flexGrow: 1 },
   rowText: { fontSize: 16, color: theme.text },
   buttonRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
-  button: {
-    backgroundColor: theme.accent,
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-  },
   buttonDisabled: { opacity: 0.5 },
-  buttonText: { color: theme.onAccent, fontWeight: '600' },
   buttonQuiet: { backgroundColor: theme.surfaceMuted },
-  buttonQuietText: { color: theme.text, fontWeight: '600' },
-  // A quiet button that is currently *doing* something — the open disclosure.
-  buttonOn: { borderWidth: 1, borderColor: theme.accent },
 });

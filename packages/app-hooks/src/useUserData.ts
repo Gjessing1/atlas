@@ -19,6 +19,7 @@ import {
   inaturTrackName,
   isAbortError,
   type InaturArea,
+  type LucideIconId,
 } from '@atlas/core';
 import type {
   AtlasStorage,
@@ -263,6 +264,8 @@ export interface UserData<TFile> extends StorageAvailability {
   renameCollection: (id: string, name: string) => Promise<void>;
   moveCollection: (id: string, parentId: string | null) => Promise<void>;
   setCollectionVisible: (id: string, visible: boolean) => Promise<void>;
+  /** Give a folder an icon of its own; null puts the plain folder back. */
+  setCollectionIcon: (id: string, icon: LucideIconId | null) => Promise<void>;
   deleteCollection: (id: string) => Promise<void>;
 
   /** Show or hide every place and folder at once (the "show/hide all" action). */
@@ -1013,6 +1016,18 @@ export function useUserData<TFile extends { name: string }>(
     [refreshCollections, reportWriteFailure],
   );
 
+  const setCollectionIcon = useCallback(
+    async (id: string, icon: LucideIconId | null) => {
+      try {
+        await storageRef.current?.updateCollection(id, { icon });
+        await refreshCollections();
+      } catch (err) {
+        reportWriteFailure('Updating folder', err);
+      }
+    },
+    [refreshCollections, reportWriteFailure],
+  );
+
   const deleteCollection = useCallback(
     async (id: string) => {
       try {
@@ -1186,6 +1201,7 @@ export function useUserData<TFile extends { name: string }>(
     renameCollection,
     moveCollection,
     setCollectionVisible,
+    setCollectionIcon,
     deleteCollection,
     setAllVisible,
     showOnlyTracks,

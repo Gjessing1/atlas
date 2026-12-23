@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 
 import { BottomSheet } from './BottomSheet';
+import { Button, Chip } from './controls';
 import { theme } from './theme';
 
 /**
@@ -83,16 +84,16 @@ export function MeasureSheet({
           {MEASURE_RADII_M.map((r) => {
             const on = radii.includes(r);
             return (
-              <Pressable
+              <Chip
+                selected={on}
                 key={r}
-                style={[styles.chip, on && styles.chipOn]}
                 onPress={() => measure.toggleRadius(r)}
                 accessibilityRole="switch"
                 accessibilityState={{ checked: on }}
                 testID={`measure-radius-${r}`}
               >
-                <Text style={[styles.chipText, on && styles.chipTextOn]}>{fmtRadius(r)}</Text>
-              </Pressable>
+                {fmtRadius(r)}
+              </Chip>
             );
           })}
         </View>
@@ -109,22 +110,24 @@ export function MeasureSheet({
       </View>
 
       <View style={styles.actions}>
-        <Pressable
-          style={[styles.button, !hasWork && styles.buttonDisabled]}
+        <Button
+          kind="tonal"
+          style={styles.action}
           disabled={!hasWork}
           onPress={measure.undo}
           testID="measure-undo"
         >
-          <Text style={styles.buttonText}>Undo</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.button, !hasWork && styles.buttonDisabled]}
+          Undo
+        </Button>
+        <Button
+          kind="tonal"
+          style={styles.action}
           disabled={!hasWork}
           onPress={measure.clear}
           testID="measure-clear"
         >
-          <Text style={styles.buttonText}>Clear</Text>
-        </Pressable>
+          Clear
+        </Button>
       </View>
     </BottomSheet>
   );
@@ -147,29 +150,10 @@ const styles = StyleSheet.create({
   modeText: { color: theme.text, fontSize: 14, fontWeight: '600' },
   modeTextOn: { color: theme.accent, fontWeight: '800' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  chip: {
-    minHeight: 48,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-    borderRadius: 999,
-    backgroundColor: theme.surfaceMuted,
-  },
-  chipOn: { backgroundColor: theme.accentFaint },
-  chipText: { color: theme.text, fontSize: 13 },
-  chipTextOn: { color: theme.accent, fontWeight: '800' },
   body: { marginTop: 12, minHeight: 44 },
   readout: { color: theme.text, fontSize: 26, fontWeight: '800' },
   detail: { color: theme.textMuted, fontSize: 12, marginTop: 2 },
   hint: { color: theme.textMuted, fontSize: 13 },
+  action: { flex: 1 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  button: {
-    flex: 1,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 10,
-    backgroundColor: theme.surfaceMuted,
-  },
-  buttonDisabled: { opacity: 0.45 },
-  buttonText: { color: theme.text, fontSize: 14, fontWeight: '700' },
 });

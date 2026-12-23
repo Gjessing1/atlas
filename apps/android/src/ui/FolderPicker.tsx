@@ -1,9 +1,10 @@
+import { folderPath, type FlatFolder } from '@atlas/app-hooks';
 import { useState, type ReactNode } from 'react';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
 
-import { folderPath, type FlatFolder } from './folders';
 import { CheckIcon, ChevronRightIcon } from './icons';
-import { FolderIcon, FolderPlusIcon } from './modeIcons';
+import { FolderPlusIcon } from './modeIcons';
+import { FolderGlyph } from './PlaceIcon';
 import { Pressable } from './Pressable';
 import { theme } from './theme';
 
@@ -11,16 +12,13 @@ import { theme } from './theme';
 const MAX_INDENT_DEPTH = 5;
 
 /**
- * Which folder something belongs in: the current one's path, which opens the
- * folder tree in place. The only folder picker — the editor, the import form and
- * the planner's Save track all use it.
- *
- * One folder per full-width row, never a chip sized to its text. Android can
- * draw a name wider than React Native measured it (bold text in the system's
- * accessibility settings does it), and a chip then wrapped the name onto a
- * second line it had no height for: only the folder glyph showed.
+ * The folder tree as a choice of one: a full-width row per folder, never a chip
+ * sized to its text. Android can draw a name wider than React Native measured it
+ * (bold text in the system's accessibility settings does it), and a chip then
+ * wrapped the name onto a second line it had no height for: only the folder
+ * glyph showed.
  */
-export function FolderPicker({
+export function FolderList({
   folders,
   value,
   onChange,
@@ -33,14 +31,10 @@ export function FolderPicker({
   onChange: (id: string | null) => void;
   /** Offers "New folder"; the caller asks for its name while `selected`. */
   newFolder?: { selected: boolean; onSelect: () => void };
-  /** Also the rows' prefix: `<testID>-none`, `<testID>-<folder id>`, `<testID>-new`. */
+  /** The rows' prefix: `<testID>-none`, `<testID>-<folder id>`, `<testID>-new`. */
   testID: string;
 }) {
-  const [open, setOpen] = useState(false);
   const creating = newFolder?.selected ?? false;
-  const path = folderPath(folders, value);
-  const current = creating ? 'New folder' : (path ?? 'No folder');
-
   const row = (
     key: string,
     label: string,
@@ -57,10 +51,7 @@ export function FolderPicker({
         { paddingLeft: 12 + 20 * Math.min(depth, MAX_INDENT_DEPTH) },
         selected && styles.rowSelected,
       ]}
-      onPress={() => {
-        onPress();
-        setOpen(false);
-      }}
+      onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
       accessibilityLabel={spoken}
@@ -73,7 +64,51 @@ export function FolderPicker({
       {selected ? <CheckIcon color={theme.accent} /> : null}
     </Pressable>
   );
+  return (
+    <View accessibilityRole="radiogroup">
+      {row(
+        'none',
+        'No folder',
+        'No folder',
+        !creating && folderPath(folders, value) === null,
+        () => onChange(null),
+        <View style={styles.noIcon} />,
+      )}
+      {folders.map(({ folder, depth }) =>
+        row(
+          folder.id,
+          folder.name,
+          folderPath(folders, folder.id) ?? folder.name,
+          !creating && folder.id === value,
+          () => onChange(folder.id),
+          <FolderGlyph icon={folder.icon} size={20} />,
+          depth,
+        ),
+      )}
+      {newFolder
+        ? row(
+            'new',
+            'New folder',
+            'New folder',
+            creating,
+            newFolder.onSelect,
+            <FolderPlusIcon color={theme.icon} size={20} />,
+          )
+        : null}
+    </View>
+  );
+}
 
+/**
+ * Which folder something belongs in: the current one's path, which opens the
+ * tree in place. For a form with room for it (the import form, the planner's
+ * Save track); the item editor gives the tree a page of its own.
+ */
+export function FolderPicker({ onChange, newFolder, ...list }: Parameters<typeof FolderList>[0]) {
+  const [open, setOpen] = useState(false);
+  const { folders, value, testID } = list;
+  const current = newFolder?.selected ? 'New folder' : (folderPath(folders, value) ?? 'No folder');
+  const chosen = folders.find(({ folder }) => folder.id === value)?.folder;
   return (
     <View style={styles.picker}>
       <Pressable
@@ -86,7 +121,7 @@ export function FolderPicker({
         accessibilityState={{ expanded: open }}
         testID={`${testID}-toggle`}
       >
-        <FolderIcon color={theme.icon} size={20} />
+        <FolderGlyph icon={newFolder?.selected ? null : (chosen?.icon ?? null)} size={20} />
         <Text style={styles.name} numberOfLines={2}>
           {current}
         </Text>
@@ -95,36 +130,23 @@ export function FolderPicker({
         </View>
       </Pressable>
       {open ? (
-        <View style={styles.list} accessibilityRole="radiogroup">
-          {row(
-            'none',
-            'No folder',
-            'No folder',
-            !creating && path === null,
-            () => onChange(null),
-            <View style={styles.noIcon} />,
-          )}
-          {folders.map(({ folder, depth }) =>
-            row(
-              folder.id,
-              folder.name,
-              folderPath(folders, folder.id) ?? folder.name,
-              !creating && folder.id === value,
-              () => onChange(folder.id),
-              <FolderIcon color={theme.icon} size={20} />,
-              depth,
-            ),
-          )}
-          {newFolder
-            ? row(
-                'new',
-                'New folder',
-                'New folder',
-                creating,
-                newFolder.onSelect,
-                <FolderPlusIcon color={theme.icon} size={20} />,
-              )
-            : null}
+        <View style={styles.list}>
+          <FolderList
+            {...list}
+            onChange={(id) => {
+              setOpen(false);
+              onChange(id);
+            }}
+            newFolder={
+              newFolder && {
+                selected: newFolder.selected,
+                onSelect: () => {
+                  setOpen(false);
+                  newFolder.onSelect();
+                },
+              }
+            }
+          />
         </View>
       ) : null}
     </View>

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type maplibregl from 'maplibre-gl';
 
 /** MapView exposes the live map for tests as window.__atlasMap. */
@@ -306,4 +306,13 @@ export async function closePlaceEditor(page: Page): Promise<void> {
   );
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached', timeout: 10_000 });
+}
+
+/** Assign tags (comma-separated) in an open place or track editor, and return to its summary. */
+export async function addTags(editor: Locator, tags: string): Promise<void> {
+  await editor.getByRole('button', { name: 'Add tags' }).click();
+  const field = editor.getByLabel('Search or create a tag');
+  await field.fill(tags);
+  await field.press('Enter');
+  await editor.getByRole('button', { name: /^Back to the/ }).click();
 }

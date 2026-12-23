@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  collectionTagSuggestions,
   filterCollectionRecords,
   includesTag,
   parseCollectionQuery,
@@ -10,17 +9,6 @@ import {
   tagQuery,
   toggleTag,
 } from './collectionFilter.js';
-
-describe('collectionTagSuggestions', () => {
-  it('builds one sorted, reusable vocabulary across saved records', () => {
-    expect(
-      collectionTagSuggestions([
-        { name: 'One', tags: [' family ', 'Hike'] },
-        { name: 'Two', tags: ['hike', 'permit', ''] },
-      ]),
-    ).toEqual(['family', 'Hike', 'permit']);
-  });
-});
 
 describe('parseTagList', () => {
   it('drops blanks and keeps a tag repeated in another case once', () => {

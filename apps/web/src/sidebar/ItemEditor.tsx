@@ -1,13 +1,31 @@
 import {
+  flattenFolders,
+  folderPath,
+  includesTag,
   libraryEditableTags,
   mergeLibraryTags,
-  includesTag,
-  parseTagList,
+  searchTagOptions,
+  tagLabeller,
+  tagOptions,
   toggleTag,
+  withAssignedTags,
+  type TagOption,
 } from '@atlas/app-hooks';
-import { PLACE_COLORS, PLACE_ICONS } from '@atlas/core';
-import type { CollectionRecord } from '@atlas/storage';
-import { useState } from 'react';
+import {
+  fmtCoords,
+  isLucideIconId,
+  placeColorChoices,
+  placeColorName,
+  recentLucideIcons,
+  storedIconLabel,
+  type LucideGlyphId,
+} from '@atlas/core';
+import type { CollectionRecord, PlaceRecord, TrackRecord } from '@atlas/storage';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Glyph } from '../LucideIcon.js';
+import { LucideIconPicker } from '../LucideIconPicker.js';
+import { FolderGlyph, PlaceIcon } from '../PlaceIcon.js';
+import { FolderChoices } from './RowDialogs.js';
 
 /** The fields the editor can change; every key is optional and auto-saved. */
 export interface ItemPatch {
@@ -21,164 +39,371 @@ export interface ItemPatch {
 }
 
 interface EditorProps {
-  name: string;
-  /** Present for places; tracks have no address field. */
-  address?: string;
-  notes: string;
-  tags: string[];
-  collectionId: string | null;
+  /** A track has no address, icon or colour: nothing draws them. */
+  item: { kind: 'place'; record: PlaceRecord } | { kind: 'track'; record: TrackRecord };
+  /** Everything saved: the tags and icons already in use come from all of it. */
+  places: readonly PlaceRecord[];
+  tracks: readonly TrackRecord[];
   collections: CollectionRecord[];
   onPatch: (patch: ItemPatch) => void;
+  /** Asks first; that is the caller's to do. */
   onDelete: () => void;
-  /** Present for places: the current icon/colour, enabling the style picker. */
-  style?: { icon: string; color: string };
-  /** Extra actions rendered beside Delete (e.g. track downloads). */
-  actions?: React.ReactNode;
-  /**
-   * Every tag already in use across saved places and tracks, offered as pills
-   * so filing into a group is a tap instead of retyping its exact spelling.
-   */
-  tagSuggestions?: readonly string[];
+  /** Extra actions rendered beside Delete. */
+  actions?: ReactNode;
 }
 
-/** Inline detail editor shared by places and tracks; every change auto-saves. */
+type Page = 'summary' | 'icon' | 'folder' | 'tags';
+
+const PAGE_TITLES: Record<Exclude<Page, 'summary'>, string> = {
+  icon: 'Choose an icon',
+  folder: 'Choose a folder',
+  tags: 'Tags',
+};
+
+/**
+ * Inline detail editor shared by places and tracks: what the item is set to, with
+ * the longer choices on a page each. Every change saves itself, unlike the phone's
+ * (`ItemEditSheet`), where no blur can be told from a tap that missed.
+ */
 export function ItemEditor({
-  name,
-  address,
-  notes,
-  tags,
-  collectionId,
+  item,
+  places,
+  tracks,
   collections,
   onPatch,
   onDelete,
-  style,
   actions,
-  tagSuggestions = [],
 }: EditorProps) {
-  const [tagText, setTagText] = useState(libraryEditableTags(tags).join(', '));
-  const typedTags = parseTagList(tagText);
-  // Auto-saved like every other field, but only when the list really changed:
-  // blur fires on every tab through the editor.
+  const { kind, record } = item;
+  const place = item.kind === 'place' ? item.record : null;
+  const [page, setPage] = useState<Page>('summary');
+  // Kept here as well as in the record, so two quick clicks build on each other.
+  const [tags, setTags] = useState(() => libraryEditableTags(record.tags));
+  const root = useRef<HTMLDivElement>(null);
+
+  const folders = useMemo(() => flattenFolders(collections), [collections]);
+  const records = useMemo(() => [...places, ...tracks], [places, tracks]);
+  const labelOf = useMemo(() => tagLabeller(records), [records]);
+  const options = useMemo(() => tagOptions(records), [records]);
+
+  // Changing page removes the button that had focus. Typing narrows a picker
+  // fastest, but on a touch screen that would raise the keyboard over it.
+  const shown = useRef(page);
+  useEffect(() => {
+    const from = shown.current;
+    shown.current = page;
+    if (from === page) return;
+    const field = window.matchMedia('(pointer: fine)').matches
+      ? root.current?.querySelector<HTMLElement>('input[type="search"]')
+      : null;
+    const row = root.current?.querySelector<HTMLElement>(`[data-page="${from}"]`);
+    (row ?? field ?? root.current?.querySelector('button'))?.focus();
+  }, [page]);
+
   const commitTags = (next: string[]) => {
-    if (next.join('\n') !== libraryEditableTags(tags).join('\n'))
-      onPatch({ tags: mergeLibraryTags(tags, next) });
+    setTags(next);
+    onPatch({ tags: mergeLibraryTags(record.tags, next) });
   };
-  return (
-    <div className="item-editor">
-      {style && (
-        <div className="style-picker">
-          <div className="icon-choices">
-            {PLACE_ICONS.map((ic) => (
-              <button
-                key={ic}
-                type="button"
-                className={`icon-choice${ic === style.icon ? ' selected' : ''}`}
-                aria-label={`Icon ${ic}`}
-                aria-pressed={ic === style.icon}
-                onClick={() => onPatch({ icon: ic })}
-              >
-                {ic}
-              </button>
-            ))}
-          </div>
-          <div className="color-choices">
-            {PLACE_COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                className={`color-choice${c === style.color ? ' selected' : ''}`}
-                style={{ background: c }}
-                aria-label={`Colour ${c}`}
-                aria-pressed={c === style.color}
-                onClick={() => onPatch({ color: c })}
-              />
-            ))}
-          </div>
+
+  if (page !== 'summary') {
+    return (
+      <div
+        ref={root}
+        className="item-editor"
+        // Escape leaves the page before it leaves whatever the editor sits in.
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          event.stopPropagation();
+          setPage('summary');
+        }}
+      >
+        <div className="item-editor-page-head">
+          <button
+            type="button"
+            aria-label={`Back to the ${kind}`}
+            onClick={() => setPage('summary')}
+          >
+            <Glyph name="chevron-left" />
+          </button>
+          <strong>{PAGE_TITLES[page]}</strong>
         </div>
-      )}
-      <label>
-        Name
-        <input
-          defaultValue={name}
-          onBlur={(e) => {
-            const value = e.target.value.trim();
-            if (value && value !== name) onPatch({ name: value });
-          }}
-        />
-      </label>
-      <label>
-        Folder
-        <select
-          value={collectionId ?? ''}
-          onChange={(e) => onPatch({ collectionId: e.target.value || null })}
-        >
-          <option value="">(none)</option>
-          {collections.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {address !== undefined && (
-        <label>
-          Address
-          <input
-            defaultValue={address}
-            placeholder="Street, postcode, city"
-            onBlur={(e) => {
-              if (e.target.value !== address) onPatch({ address: e.target.value });
+        {page === 'icon' ? (
+          <LucideIconPicker
+            value={place && isLucideIconId(place.icon) ? place.icon : null}
+            recent={recentLucideIcons([...places, ...collections])}
+            onPick={(icon) => {
+              onPatch({ icon });
+              setPage('summary');
             }}
           />
-        </label>
+        ) : page === 'folder' ? (
+          <FolderChoices
+            collections={collections}
+            value={record.collectionId}
+            onPick={(collectionId) => {
+              if (collectionId !== record.collectionId) onPatch({ collectionId });
+              setPage('summary');
+            }}
+          />
+        ) : (
+          <TagPicker
+            options={withAssignedTags(options, tags, labelOf)}
+            value={tags}
+            onChange={commitTags}
+          />
+        )}
+      </div>
+    );
+  }
+
+  const row = (target: Exclude<Page, 'summary'>, icon: ReactNode, title: string, value: string) => (
+    <button
+      type="button"
+      className="item-editor-row"
+      data-page={target}
+      aria-label={value ? `${title}: ${value}` : title}
+      onClick={() => setPage(target)}
+    >
+      {icon}
+      <span className="item-editor-row-text">
+        <span>{title}</span>
+        {target === 'folder' && <span>{value}</span>}
+      </span>
+      {target === 'icon' && place && (
+        <span className="item-editor-icon">
+          <PlaceIcon icon={place.icon} size={20} />
+        </span>
       )}
-      <label>
-        Tags
-        <input
-          value={tagText}
-          placeholder="hike, family, todo"
-          onChange={(e) => setTagText(e.target.value)}
-          onBlur={() => commitTags(typedTags)}
-        />
-      </label>
-      {tagSuggestions.length > 0 && (
-        <div className="tag-suggestions">
-          {tagSuggestions.map((tag) => {
-            const on = includesTag(typedTags, tag);
-            return (
-              <button
-                key={tag}
-                type="button"
-                className={`tag-pill${on ? ' selected' : ''}`}
-                aria-pressed={on}
-                onClick={() => {
-                  const next = toggleTag(typedTags, tag);
-                  setTagText(next.join(', '));
-                  commitTags(next);
+      <Glyph name={target === 'tags' ? 'plus' : 'chevron-right'} />
+    </button>
+  );
+
+  return (
+    <div ref={root} className="item-editor">
+      <div className="item-editor-identity">
+        {place && (
+          <button
+            type="button"
+            className="item-editor-tile"
+            style={{
+              color: place.color,
+              background: `color-mix(in srgb, ${place.color} 18%, transparent)`,
+            }}
+            aria-label="Change icon"
+            onClick={() => setPage('icon')}
+          >
+            <PlaceIcon icon={place.icon} size={26} />
+          </button>
+        )}
+        <div className="item-editor-names">
+          <label>
+            {place ? 'Place name' : 'Track name'}
+            <span className="item-editor-name">
+              <input
+                defaultValue={record.name}
+                onBlur={(e) => {
+                  const value = e.target.value.trim();
+                  if (value && value !== record.name) onPatch({ name: value });
                 }}
-              >
-                {tag}
-              </button>
-            );
-          })}
+              />
+              <Glyph name="pencil" size={16} />
+            </span>
+          </label>
+          {place && <small>{fmtCoords(place)}</small>}
+        </div>
+      </div>
+      {place && (
+        <>
+          <h4>Appearance</h4>
+          {row('icon', <Glyph name="shapes" />, 'Icon', storedIconLabel(place.icon))}
+          <div className="item-editor-row item-editor-colours">
+            <Glyph name="palette" />
+            <span id={`colour-${place.id}`}>Colour</span>
+            <span role="group" aria-labelledby={`colour-${place.id}`}>
+              {placeColorChoices(place.color).map((c) => {
+                const on = c.toLowerCase() === place.color.toLowerCase();
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    style={{ '--swatch': c } as React.CSSProperties}
+                    aria-label={placeColorName(c)}
+                    title={placeColorName(c)}
+                    aria-pressed={on}
+                    onClick={() => onPatch({ color: c })}
+                  >
+                    {on && <Glyph name="check" size={14} />}
+                  </button>
+                );
+              })}
+            </span>
+          </div>
+        </>
+      )}
+      <h4>Organisation</h4>
+      {row(
+        'folder',
+        <FolderGlyph
+          icon={collections.find(({ id }) => id === record.collectionId)?.icon ?? null}
+          size={20}
+        />,
+        'Collections',
+        folderPath(folders, record.collectionId) ?? 'No folder',
+      )}
+      {row('tags', <Glyph name="tags" />, 'Add tags', '')}
+      {tags.length > 0 && (
+        <div className="item-editor-tags">
+          {tags.map((tag) => (
+            <button
+              key={tag}
+              type="button"
+              aria-label={`Remove ${labelOf(tag)}`}
+              onClick={() => commitTags(tags.filter((other) => other !== tag))}
+            >
+              {labelOf(tag)}
+              <Glyph name="x" size={14} />
+            </button>
+          ))}
         </div>
       )}
-      <label>
-        Notes
-        <textarea
-          defaultValue={notes}
-          rows={2}
-          onBlur={(e) => {
-            if (e.target.value !== notes) onPatch({ notes: e.target.value });
+      <hr />
+      {place && (
+        <TextRow
+          icon="map-pin"
+          title="Address"
+          value={place.address}
+          hint="Street, postcode, city"
+          onCommit={(address) => onPatch({ address })}
+        />
+      )}
+      <TextRow
+        icon="notebook-pen"
+        title="Notes"
+        value={record.notes}
+        hint={`Add details about this ${kind}`}
+        multiline
+        onCommit={(notes) => onPatch({ notes })}
+      />
+      <div className="editor-actions">
+        <button type="button" className="danger" onClick={onDelete}>
+          <Glyph name="trash" size={16} />
+          Delete {kind}
+        </button>
+        {actions}
+      </div>
+    </div>
+  );
+}
+
+/** A row that shows a text's first line, and opens the field to change it in its place. */
+function TextRow({
+  icon,
+  title,
+  value,
+  hint,
+  multiline = false,
+  onCommit,
+}: {
+  icon: LucideGlyphId;
+  title: string;
+  value: string;
+  hint: string;
+  multiline?: boolean;
+  onCommit: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    const first = value.trim().split('\n')[0];
+    return (
+      <button
+        type="button"
+        className="item-editor-row"
+        aria-label={first ? `${title}: ${first}` : `Add ${title.toLowerCase()}`}
+        onClick={() => setOpen(true)}
+      >
+        <Glyph name={icon} />
+        <span className="item-editor-row-text">
+          <span>{title}</span>
+        </span>
+        <span className="item-editor-value">{first || `Add ${title.toLowerCase()}`}</span>
+        <Glyph name="chevron-right" />
+      </button>
+    );
+  }
+  const field = {
+    defaultValue: value,
+    placeholder: hint,
+    autoFocus: true,
+    onBlur: (event: { target: { value: string } }) => {
+      if (event.target.value !== value) onCommit(event.target.value);
+    },
+  };
+  return (
+    <label>
+      {title}
+      {multiline ? <textarea rows={4} {...field} /> : <input {...field} />}
+    </label>
+  );
+}
+
+/** The tags already in use, to tick, over a search field that can also make a new one. */
+function TagPicker({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly TagOption[];
+  value: readonly string[];
+  onChange: (tags: string[]) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const { matches, create, named } = searchTagOptions(options, query);
+  const add = (tags: readonly string[]) => {
+    onChange([...value, ...tags.filter((tag) => !includesTag(value, tag))]);
+    setQuery('');
+  };
+  return (
+    <>
+      <label className="row-dialog-field">
+        Search or create a tag
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            if (named.length > 0) add(named);
           }}
         />
       </label>
-      <div className="editor-actions">
-        {actions}
-        <button type="button" className="danger" onClick={onDelete}>
-          Delete
-        </button>
+      <div className="move-dialog-list" role="group" aria-label="Tags">
+        {create.length > 0 && (
+          <button type="button" className="current" onClick={() => add(create)}>
+            <Glyph name="plus" size={16} />
+            Create {create.map((tag) => `“${tag}”`).join(', ')}
+          </button>
+        )}
+        {matches.map(({ tag, label }) => {
+          const on = includesTag(value, tag);
+          return (
+            <button
+              key={tag}
+              type="button"
+              className={on ? 'current' : undefined}
+              aria-pressed={on}
+              onClick={() => onChange(toggleTag(value, tag))}
+            >
+              <span>{label}</span>
+              {on && <Glyph name="check" size={16} />}
+            </button>
+          );
+        })}
+        {matches.length + create.length === 0 && (
+          <p className="confirm-body">No tags yet. Type one to create it.</p>
+        )}
       </div>
-    </div>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { GARMIN_ACTIVITY_TAG, GARMIN_COURSE_TAG, type LatLng } from '@atlas/core';
+import { GARMIN_COURSE_TAG, garminTypeTag, type LatLng } from '@atlas/core';
 import { computeTrackDigest, type TrackData, type TrackDigest } from '@atlas/gpx';
 import { isRoutingProfile, type RoutingProfile } from '@atlas/routing';
 import type { PlaceRecord, TrackRecord } from '@atlas/storage';
@@ -96,10 +96,7 @@ export function libraryTrackProfile(track: TrackRecord): RoutingProfile | null {
       ?.slice('atlas-profile:'.length);
     return saved && isRoutingProfile(saved) ? saved : null;
   }
-  const type = track.tags.find(
-    (tag) => tag && !tag.startsWith(GARMIN_ACTIVITY_TAG) && !tag.startsWith(GARMIN_COURSE_TAG),
-  );
-  return garminCourseProfile(type ?? null);
+  return garminCourseProfile(garminTypeTag(track.tags));
 }
 
 /**

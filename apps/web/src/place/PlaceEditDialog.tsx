@@ -1,4 +1,4 @@
-import type { CollectionRecord, PlaceRecord } from '@atlas/storage';
+import type { CollectionRecord, PlaceRecord, TrackRecord } from '@atlas/storage';
 import { useEffect, useRef, useState } from 'react';
 import { useModalFocus } from '../useModalFocus.js';
 import { ConfirmDialog, type ConfirmRequest } from '../sidebar/ConfirmDialog.js';
@@ -7,8 +7,9 @@ import { ItemEditor, type ItemPatch } from '../sidebar/ItemEditor.js';
 interface PlaceEditDialogProps {
   place: PlaceRecord;
   collections: CollectionRecord[];
-  /** Tags already in use anywhere in the collection, offered as pills. */
-  tagSuggestions: readonly string[];
+  /** Everything saved, for the tags and icons already in use. */
+  places: readonly PlaceRecord[];
+  tracks: readonly TrackRecord[];
   onPatch: (patch: ItemPatch) => void;
   onDelete: () => void;
   /** Show this place in the Collections tree, in its folder, instead. */
@@ -23,7 +24,7 @@ interface PlaceEditDialogProps {
  * panel: the card's Edit action is answered where the user is looking, instead
  * of sliding the whole Collections tree over the card they were reading and
  * leaving them to find the row. Android has taken this path since its map-pin
- * Edit action (`PlaceEditSheet`); this is the web half.
+ * Edit action (`ItemEditSheet`); this is the web half.
  *
  * Every field auto-saves on blur, so there is no Save button — closing is not a
  * discard. Escape and a backdrop click both close, and the name field takes
@@ -33,7 +34,8 @@ interface PlaceEditDialogProps {
 export function PlaceEditDialog({
   place,
   collections,
-  tagSuggestions,
+  places,
+  tracks,
   onPatch,
   onDelete,
   onShowInCollections,
@@ -84,14 +86,10 @@ export function PlaceEditDialog({
             <ItemEditor
               // Remount on a different place so the uncontrolled fields reload.
               key={place.id}
-              name={place.name}
-              address={place.address}
-              notes={place.notes}
-              tags={place.tags}
-              collectionId={place.collectionId}
+              item={{ kind: 'place', record: place }}
+              places={places}
+              tracks={tracks}
               collections={collections}
-              tagSuggestions={tagSuggestions}
-              style={{ icon: place.icon, color: place.color }}
               onPatch={onPatch}
               onDelete={() =>
                 setConfirm({

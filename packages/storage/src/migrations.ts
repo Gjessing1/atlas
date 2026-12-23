@@ -56,7 +56,7 @@ export const MIGRATIONS: readonly string[] = [
     PRIMARY KEY (entity, id)
   );
   `,
-  // Per-place icon + colour (defaults match @atlas/core DEFAULT_PLACE_ICON/COLOR).
+  // Per-place icon + colour (defaults match @atlas/core LEGACY_PLACE_ICON and DEFAULT_PLACE_COLOR).
   `
   ALTER TABLE places ADD COLUMN icon TEXT NOT NULL DEFAULT '📍';
   ALTER TABLE places ADD COLUMN color TEXT NOT NULL DEFAULT '#e11d48';
@@ -135,6 +135,11 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE tracks ADD COLUMN content_version INTEGER NOT NULL DEFAULT 0;
   UPDATE tracks SET content_version = updated_at;
+  `,
+  // A folder may carry an icon of its own (a Lucide id, see @atlas/core LUCIDE_ICONS). NULL is
+  // the plain folder every existing one keeps.
+  `
+  ALTER TABLE collections ADD COLUMN icon TEXT;
   `,
 ];
 

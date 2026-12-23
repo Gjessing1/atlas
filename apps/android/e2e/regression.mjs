@@ -1040,9 +1040,23 @@ async function verifyCollectionBrowsing({ placeId, folderId }) {
   // Restore its folder through the normal editor so later scenarios keep their fixture.
   await longPress(`favorite-${placeId}`);
   await tap(`favorite-edit-${placeId}`);
-  await tapAfterScroll(`favorite-folder-${placeId}-toggle`, 'collections-scroll');
-  await tapAfterScroll(`favorite-folder-${placeId}-none`, 'collections-scroll');
-  await tapAfterScroll(`favorite-save-${placeId}`, 'collections-scroll');
+  // Each row opens a page of choices and picking one returns; Save is always on screen.
+  await waitForSettled(`favorite-save-${placeId}`);
+  await tap(`favorite-icon-${placeId}`);
+  await waitForId('icon-picker-house');
+  keepScreenshot('place-editor-icons.png');
+  await tap('icon-picker-house');
+  await waitFor('the chosen icon in the editor', hierarchy, (xml) =>
+    xml.includes('content-desc="Icon: Home"'),
+  );
+  await tap(`favorite-folder-${placeId}`);
+  await tap(`favorite-folder-${placeId}-none`);
+  await waitFor('the chosen folder in the editor', hierarchy, (xml) =>
+    xml.includes('content-desc="Collections: No folder"'),
+  );
+  keepScreenshot('place-editor.png');
+  await tap(`favorite-save-${placeId}`);
+  await waitForId('item-edit-sheet', false);
   await tap('collections-back');
   await waitForId(`favorite-${placeId}`);
   keepScreenshot('collections-places.png');

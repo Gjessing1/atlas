@@ -27,6 +27,7 @@ import { useState } from 'react';
 
 import type { TransitPlan } from '../routing/useTransit';
 import { transitIcon } from './modeIcons';
+import { Button, Chip } from './controls';
 import { theme } from './theme';
 
 /** Mode glyph at board size — vector, so it takes the row's colour. */
@@ -360,20 +361,12 @@ function TripCard({
       {expanded ? (
         <View style={styles.legs}>
           <View style={styles.tripActions}>
-            <Pressable
-              style={styles.showMapButton}
-              onPress={onShowMap}
-              testID={`transit-show-map-${index}`}
-            >
-              <Text style={styles.showMapText}>Show on map</Text>
-            </Pressable>
-            <Pressable
-              style={[styles.showMapButton, styles.startButton]}
-              onPress={onStartGuidance}
-              testID={`transit-start-${index}`}
-            >
-              <Text style={styles.startButtonText}>Start journey</Text>
-            </Pressable>
+            <Button kind="tonal" onPress={onShowMap} testID={`transit-show-map-${index}`}>
+              Show on map
+            </Button>
+            <Button onPress={onStartGuidance} testID={`transit-start-${index}`}>
+              Start journey
+            </Button>
           </View>
           {trip.legs.map((leg, i) => (
             <LegRow key={i} leg={leg} />
@@ -412,26 +405,22 @@ export function TransitResults({
     <View style={styles.board}>
       <View style={styles.chipRow}>
         {(['now', 'depart', 'arrive'] as const).map((choice) => (
-          <Pressable
+          <Chip
+            selected={board.timing === choice}
             key={choice}
-            style={[styles.chip, board.timing === choice && styles.chipSelected]}
             onPress={() => board.chooseTiming(choice)}
             testID={`transit-when-${choice}`}
           >
-            <Text style={styles.chipText}>
-              {choice === 'now' ? 'Leave now' : choice === 'depart' ? 'Depart at' : 'Arrive by'}
-            </Text>
-          </Pressable>
+            {choice === 'now' ? 'Leave now' : choice === 'depart' ? 'Depart at' : 'Arrive by'}
+          </Chip>
         ))}
-        <Pressable
-          style={[styles.chip, board.filtered && styles.chipSelected]}
+        <Chip
+          selected={board.filtered}
           onPress={() => setShowFilters((v) => !v)}
           testID="transit-modes-toggle"
         >
-          <Text style={styles.chipText}>
-            Modes{board.filtered ? ` (${transit.modes.length})` : ''}
-          </Text>
-        </Pressable>
+          Modes{board.filtered ? ` (${transit.modes.length})` : ''}
+        </Chip>
       </View>
 
       {board.timing === 'now' ? (
@@ -453,23 +442,24 @@ export function TransitResults({
       {showFilters ? (
         <View style={styles.chipRow}>
           {RIDE_MODES.map((mode) => (
-            <Pressable
+            <Chip
               key={mode}
-              style={[styles.chip, styles.modeChip, board.accepts(mode) && styles.chipSelected]}
+              selected={board.accepts(mode)}
+              icon={
+                <ModeIcon
+                  mode={mode}
+                  size={15}
+                  color={board.accepts(mode) ? theme.accent : theme.icon}
+                />
+              }
               onPress={() => transit.toggleMode(mode)}
-              accessibilityState={{ selected: board.accepts(mode) }}
               testID={`transit-mode-${mode}`}
             >
               {/* Labelled here, unlike the travel-mode picker: a filter is a
                   list of promises about what will be excluded, and "no ferries"
                   has to be unambiguous in a way a glyph alone is not. */}
-              <ModeIcon
-                mode={mode}
-                size={15}
-                color={board.accepts(mode) ? theme.accent : theme.icon}
-              />
-              <Text style={styles.chipText}> {TRANSIT_MODE_LABEL[mode]}</Text>
-            </Pressable>
+              {TRANSIT_MODE_LABEL[mode]}
+            </Chip>
           ))}
           <Text style={styles.muted}>Walking to and between stops is always included.</Text>
           {board.filtered ? (
@@ -537,17 +527,6 @@ export function TransitResults({
 const styles = StyleSheet.create({
   board: { gap: 8 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
-  chip: {
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: theme.surfaceMuted,
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  chipSelected: { borderColor: theme.accent, backgroundColor: theme.surfaceActive },
-  chipText: { fontSize: 13, color: theme.text, fontWeight: '600' },
-  modeChip: { flexDirection: 'row', alignItems: 'center' },
   timeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -578,17 +557,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   tripSelected: { borderColor: theme.accent, backgroundColor: theme.surfaceMuted },
-  showMapButton: {
-    alignSelf: 'flex-start',
-    borderRadius: 16,
-    backgroundColor: theme.surfaceActive,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  showMapText: { fontSize: 13, fontWeight: '700', color: theme.accent },
   tripActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  startButton: { backgroundColor: theme.accent },
-  startButtonText: { fontSize: 13, fontWeight: '800', color: theme.onAccent },
   tripHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tripTimes: { fontSize: 15, fontWeight: '700', color: theme.text },
   tripDeparture: { fontSize: 11, fontWeight: '600', color: theme.textMuted },

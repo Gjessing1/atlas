@@ -1,4 +1,4 @@
-import { libraryEditableTags } from './libraryViews.js';
+import { garminTypeLabel } from '@atlas/core';
 
 /**
  * Filtering the collections tree — one matcher for both apps.
@@ -53,32 +53,14 @@ export function parseCollectionQuery(query: string): CollectionQuery {
   return { text: (tagOnly ? raw.slice(1) : raw).trim().toLowerCase(), tagOnly };
 }
 
-/** The query a tag chip writes when tapped. */
+/** The query a tag chip writes when tapped: the tag as the chip shows it. */
 export function tagQuery(tag: string): string {
   return `#${tag}`;
 }
 
 /**
- * The user's existing tag vocabulary, shared by both item editors.
- * Case-insensitive de-duplication prevents `Hike` and `hike` becoming two
- * suggestions while preserving the spelling already stored in user data.
- */
-export function collectionTagSuggestions(records: readonly FilterableRecord[]): string[] {
-  const tags = new Map<string, string>();
-  for (const record of records) {
-    for (const raw of libraryEditableTags(record.tags ?? [])) {
-      const tag = raw.trim();
-      const key = tag.toLocaleLowerCase();
-      if (tag && !tags.has(key)) tags.set(key, tag);
-    }
-  }
-  return [...tags.values()].sort((a, b) => a.localeCompare(b));
-}
-
-/**
- * The tags in an editor's comma-separated field. A tag repeated in another
- * case is kept once, in the spelling typed first — `Hike, hike` is one tag,
- * exactly as the suggestions count it.
+ * The tags in a comma-separated text. A tag repeated in another
+ * case is kept once, in the spelling typed first — `Hike, hike` is one tag.
  */
 export function parseTagList(text: string): string[] {
   const seen = new Set<string>();
@@ -100,9 +82,9 @@ export function includesTag(tags: readonly string[], tag: string): boolean {
 }
 
 /**
- * A suggestion pill pressed: add the tag, or take it off when the record
- * already has it. Removal ignores case because the pill shows the vocabulary's
- * spelling, which need not be the one this record stored.
+ * A listed tag pressed: add it, or take it off when the record already has it.
+ * Removal ignores case because the list shows the vocabulary's spelling, which
+ * need not be the one this record stored.
  */
 export function toggleTag(tags: readonly string[], tag: string): string[] {
   if (!includesTag(tags, tag)) return [...tags, tag];
@@ -110,8 +92,16 @@ export function toggleTag(tags: readonly string[], tag: string): string[] {
   return tags.filter((candidate) => candidate.toLocaleLowerCase() !== key);
 }
 
+/**
+ * A Garmin type matches by its name too: the chip for `skating_ws` reads "Ice skating", and
+ * that is what tapping it writes into the box (see tagLabels.ts).
+ */
 const hasTag = (record: FilterableRecord, text: string): boolean =>
-  (record.tags ?? []).some((tag) => tag.toLowerCase().includes(text));
+  (record.tags ?? []).some(
+    (tag) =>
+      tag.toLowerCase().includes(text) ||
+      (tag.includes('_') && garminTypeLabel(tag).toLowerCase().includes(text)),
+  );
 
 /**
  * Whether one record answers the query. Tag mode is deliberately a `includes`

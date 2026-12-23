@@ -13,6 +13,7 @@ import { Pressable } from './Pressable';
 
 import type { OverlaysController } from '../layers/useOverlays';
 import { BottomSheet } from './BottomSheet';
+import { Button } from './controls';
 import { theme } from './theme';
 
 /** Opacity choices as chips — no native slider dependency, OTA-friendly. */
@@ -350,9 +351,9 @@ export function LayersSheet({
       <ScrollView style={styles.scroll}>
         <LayersContent overlays={overlays} keepOffline={keepOffline} />
       </ScrollView>
-      <Pressable style={styles.closeButton} onPress={onClose} testID="layers-close">
-        <Text style={styles.closeButtonText}>Close</Text>
-      </Pressable>
+      <Button style={styles.closeButton} onPress={onClose} testID="layers-close">
+        Close
+      </Button>
     </BottomSheet>
   );
 }
@@ -464,13 +465,5 @@ const styles = StyleSheet.create({
   opacityChipOn: { backgroundColor: theme.accent },
   opacityChipText: { fontSize: 13, fontWeight: '600', color: theme.text },
   opacityChipTextOn: { color: theme.onAccent },
-  closeButton: {
-    marginTop: 12,
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    backgroundColor: theme.accent,
-    borderRadius: 8,
-    paddingVertical: 9,
-  },
-  closeButtonText: { color: theme.onAccent, fontWeight: '600' },
+  closeButton: { marginTop: 12 },
 });

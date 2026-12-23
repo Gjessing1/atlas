@@ -34,7 +34,6 @@ import {
   type ShareFormat,
 } from '@atlas/core';
 import {
-  collectionTagSuggestions,
   useMapProfile,
   useMapProfilePreferences,
   useMapStyleEditor,
@@ -1398,10 +1397,6 @@ export function App() {
     () => (editPlaceId ? (userData.places.find((p) => p.id === editPlaceId) ?? null) : null),
     [editPlaceId, userData.places],
   );
-  const tagSuggestions = useMemo(
-    () => collectionTagSuggestions([...userData.places, ...userData.tracks]),
-    [userData.places, userData.tracks],
-  );
 
   const onSaveTarget = useCallback(() => {
     if (!target) return;
@@ -1994,7 +1989,8 @@ export function App() {
         <PlaceEditDialog
           place={editPlace}
           collections={userData.collections}
-          tagSuggestions={tagSuggestions}
+          places={userData.places}
+          tracks={userData.tracks}
           onPatch={(patch) => void userData.updatePlace(editPlace.id, patch)}
           onDelete={() => void userData.deletePlace(editPlace.id)}
           onShowInCollections={() => {

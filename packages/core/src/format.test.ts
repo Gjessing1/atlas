@@ -43,6 +43,8 @@ describe('Garmin activity labels', () => {
     expect(garminActivityLabel(['garmin:123', 'trail_running'])).toBe('Trail running');
     expect(garminActivityLabel(['garmin:124', 'backcountry_skiing'])).toBe('Backcountry skiing');
     expect(garminActivityLabel(['garmin:125'])).toBeNull();
+    expect(garminActivityLabel(['garmin:127', 'kayaking_v2'])).toBe('Kayaking');
+    expect(garminActivityLabel(['garmin:128', 'skating_ws_v2'])).toBe('Ice skating');
     expect(garminActivityLabel(['trail_running'])).toBeNull();
     expect(garminActivityLabel(['garmin-course:9', 'skating_ws'])).toBe('Ice skating');
     expect(garminActivityLabel(['garmin:126', 'resort_skiing_snowboarding_ws'])).toBe(

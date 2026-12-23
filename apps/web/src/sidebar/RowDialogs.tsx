@@ -1,7 +1,11 @@
-import { buildCollectionTree, flattenCollectionTree, garminCourseIdOf } from '@atlas/app-hooks';
+import { flattenFolders, garminCourseIdOf } from '@atlas/app-hooks';
 import type { GarminState } from '@atlas/app-hooks';
+import { isLucideIconId, type LucideIconId } from '@atlas/core';
 import type { CollectionRecord, TrackRecord } from '@atlas/storage';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Glyph } from '../LucideIcon.js';
+import { LucideIconPicker } from '../LucideIconPicker.js';
+import { FolderGlyph } from '../PlaceIcon.js';
 import { useModalFocus } from '../useModalFocus.js';
 
 /** The backdrop and box every small dialog shares with ConfirmDialog; Escape and a click outside close it. */
@@ -46,6 +50,74 @@ export function RowDialog({
   );
 }
 
+/** Every folder, indented as in the tree, with the current one marked. */
+export function FolderChoices({
+  collections,
+  value,
+  onPick,
+}: {
+  collections: CollectionRecord[];
+  value: string | null;
+  onPick: (id: string | null) => void;
+}) {
+  const option = (id: string | null, label: string, depth: number, icon: ReactNode) => (
+    <button
+      key={id ?? 'root'}
+      type="button"
+      className={id === value ? 'current' : undefined}
+      aria-current={id === value ? 'true' : undefined}
+      style={{ paddingLeft: 10 + depth * 14 }}
+      onClick={() => onPick(id)}
+    >
+      {icon}
+      <span>{label}</span>
+      {id === value && <Glyph name="check" size={16} />}
+    </button>
+  );
+  return (
+    <div className="move-dialog-list">
+      {option(null, 'No folder', 0, null)}
+      {flattenFolders(collections).map(({ folder, depth }) =>
+        option(folder.id, folder.name, depth, <FolderGlyph icon={folder.icon} size={16} />),
+      )}
+    </div>
+  );
+}
+
+/** Give a folder an icon of its own, or put the plain folder back. */
+export function FolderIconDialog({
+  folder,
+  recent,
+  onPick,
+  onClose,
+}: {
+  folder: CollectionRecord;
+  recent: readonly LucideIconId[];
+  onPick: (icon: LucideIconId | null) => void;
+  onClose: () => void;
+}) {
+  const value = isLucideIconId(folder.icon) ? folder.icon : null;
+  const pick = (icon: LucideIconId | null) => {
+    onPick(icon);
+    onClose();
+  };
+  return (
+    <RowDialog title={`Icon for “${folder.name}”`} onClose={onClose} testId="folder-icon-dialog">
+      <LucideIconPicker value={value} recent={recent} onPick={pick} />
+      <div className="confirm-actions">
+        {value && (
+          <button type="button" onClick={() => pick(null)}>
+            Use the plain folder
+          </button>
+        )}
+        <button type="button" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </RowDialog>
+  );
+}
+
 /**
  * A row's Move to folder: every folder, indented as in the tree, with the record's current
  * one marked. Picking one files it there at once — the list is the whole decision.
@@ -63,30 +135,13 @@ export function MoveDialog({
   onMove: (collectionId: string | null) => void;
   onClose: () => void;
 }) {
-  const folders = flattenCollectionTree(buildCollectionTree({ collections }));
   const pick = (id: string | null) => {
     if (id !== collectionId) onMove(id);
     onClose();
   };
-  const option = (id: string | null, label: string, depth: number) => (
-    <button
-      key={id ?? 'root'}
-      type="button"
-      className={id === collectionId ? 'current' : undefined}
-      aria-current={id === collectionId ? 'true' : undefined}
-      style={{ paddingLeft: 10 + depth * 14 }}
-      onClick={() => pick(id)}
-    >
-      {label}
-      {id === collectionId ? ' ✓' : ''}
-    </button>
-  );
   return (
     <RowDialog title={`Move “${name}” to…`} onClose={onClose} testId="move-dialog">
-      <div className="move-dialog-list">
-        {option(null, 'No folder', 0)}
-        {folders.map(({ folder, depth }) => option(folder.id, folder.name, depth))}
-      </div>
+      <FolderChoices collections={collections} value={collectionId} onPick={pick} />
       <div className="confirm-actions">
         <button type="button" onClick={onClose}>
           Cancel

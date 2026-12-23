@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { isLucideIconId, LUCIDE_GLYPHS, LUCIDE_ICONS, searchLucideIcons } from './lucide-icons.js';
+import {
+  isLucideIconId,
+  LUCIDE_GLYPHS,
+  LUCIDE_ICONS,
+  lucideIconSections,
+  recentLucideIcons,
+  searchLucideIcons,
+  storedIcon,
+  storedIconLabel,
+} from './lucide-icons.js';
 
 const ARGS: Record<string, number> = { m: 2, l: 2, h: 1, v: 1, c: 6, s: 4, q: 4, t: 2, a: 7, z: 0 };
 
@@ -34,8 +43,40 @@ describe('Lucide icons', () => {
   it('finds icons by label or keyword, every word counting', () => {
     expect(searchLucideIcons('home').map((icon) => icon.id)).toContain('house');
     expect(searchLucideIcons('  Parking ').map((icon) => icon.id)).toContain('square-letter-p');
+    expect(searchLucideIcons('tent')[0]!.id).toBe('tent');
     expect(searchLucideIcons('home zebra')).toEqual([]);
     expect(searchLucideIcons('')).toBe(LUCIDE_ICONS);
     expect(isLucideIconId('rocket')).toBe(false);
+  });
+});
+
+describe('stored icons', () => {
+  it('tells a Lucide id from an emoji, and draws an unknown id as a pin', () => {
+    expect(storedIcon('mountain')).toEqual({ lucide: 'mountain' });
+    expect(storedIcon('🏔️')).toEqual({ emoji: '🏔️' });
+    expect(storedIcon('icon-from-a-newer-version')).toEqual({ lucide: 'map-pin' });
+    expect(storedIcon('')).toEqual({ lucide: 'map-pin' });
+    expect(storedIconLabel('square-letter-p')).toBe('Parking');
+  });
+
+  it('leads a picker with the icons last put to use, then every icon by category', () => {
+    const recent = recentLucideIcons([
+      { icon: 'fish', updatedAt: 1 },
+      { icon: 'tent', updatedAt: 3 },
+      { icon: '⭐', updatedAt: 4 },
+      { icon: null, updatedAt: 5 },
+      { icon: 'fish', updatedAt: 2 },
+    ]);
+    expect(recent).toEqual(['tent', 'fish']);
+    const sections = lucideIconSections('', recent);
+    expect(sections[0]).toMatchObject({ title: 'Recently used' });
+    expect(sections.slice(1).flatMap(({ icons }) => icons)).toHaveLength(LUCIDE_ICONS.length);
+    expect(lucideIconSections('tent')).toMatchObject([{ title: null }]);
+    expect(lucideIconSections('zebra crossing')).toEqual([]);
+  });
+
+  it('finds the cabin, hunting and berry icons by the words people use', () => {
+    for (const word of ['hytte', 'jakt', 'sopp', 'ski'])
+      expect(searchLucideIcons(word), word).not.toEqual([]);
   });
 });

@@ -9,6 +9,7 @@
 
 import { isLucideIconId, type LucideIconId } from './lucide-icons.js';
 import { jsonSetting } from './persisted.js';
+import { DEFAULT_PLACE_ICON } from './places.js';
 
 /** One row on the narrowest phone, at a comfortable distance between targets. */
 export const SEARCH_SHORTCUT_SLOTS = 4;
@@ -85,6 +86,7 @@ export function suggestSearchShortcutIcon(place: { name: string; icon: string })
   const words = place.name.toLocaleLowerCase().match(/\p{L}+/gu) ?? [];
   return (
     ICON_WORDS.find(([, pattern]) => words.some((word) => pattern.test(word)))?.[0] ??
+    (isLucideIconId(place.icon) && place.icon !== DEFAULT_PLACE_ICON ? place.icon : undefined) ??
     PIN_ICONS[place.icon] ??
     'star'
   );

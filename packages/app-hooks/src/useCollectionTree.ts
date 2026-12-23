@@ -17,6 +17,7 @@
 
 import { useMemo } from 'react';
 import { collectionIsVisible, type VisibilityFolder } from '@atlas/core';
+import type { CollectionRecord } from '@atlas/storage';
 
 /** The folder fields the tree needs; apps pass their full records through. */
 export interface TreeFolder {
@@ -276,4 +277,33 @@ export function useCollectionTree<
     () => buildCollectionTree({ collections, places, tracks }),
     [collections, places, tracks],
   );
+}
+
+/** One folder in depth-first order, with how deep it is nested. */
+export interface FlatFolder {
+  folder: CollectionRecord;
+  depth: number;
+}
+
+/** Every folder depth-first, for the indented pickers, in the tree's own order. */
+export function flattenFolders(collections: CollectionRecord[]): FlatFolder[] {
+  return flattenCollectionTree(buildCollectionTree({ collections }));
+}
+
+/**
+ * "Outdoor activities / Walking" for a folder in a flattened list, or null when
+ * the list does not hold it. Depth-first order puts every parent before its
+ * children, so the ancestors are the nearest shallower rows above it.
+ */
+export function folderPath(folders: readonly FlatFolder[], id: string | null): string | null {
+  const at = folders.findIndex(({ folder }) => folder.id === id);
+  if (at < 0) return null;
+  const names = [folders[at]!.folder.name];
+  let { depth } = folders[at]!;
+  for (let i = at - 1; i >= 0 && depth > 0; i -= 1) {
+    if (folders[i]!.depth >= depth) continue;
+    names.unshift(folders[i]!.folder.name);
+    ({ depth } = folders[i]!);
+  }
+  return names.join(' / ');
 }

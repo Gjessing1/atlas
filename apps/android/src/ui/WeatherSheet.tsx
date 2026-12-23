@@ -20,6 +20,7 @@ import { Pressable } from './Pressable';
 import type { UserData } from '../useUserData';
 import type { WeatherState } from '../weather/useWeather';
 import { BottomSheet } from './BottomSheet';
+import { Button, Chip } from './controls';
 import { theme } from './theme';
 
 // Sheet prefs are device-local (`local.` keys never sync) — same keys as the web panel.
@@ -181,15 +182,14 @@ export function WeatherSheet({
       {mode === 'fishing' ? (
         <View style={styles.speciesRow}>
           {SPECIES.map((s) => (
-            <Pressable
+            <Chip
               key={s}
-              style={[styles.chip, species === s ? styles.chipActive : null]}
+              selected={species === s}
+              style={styles.species}
               onPress={() => pickSpecies(s)}
             >
-              <Text style={[styles.chipText, species === s ? styles.chipTextActive : null]}>
-                {s}
-              </Text>
-            </Pressable>
+              {s[0]!.toUpperCase() + s.slice(1)}
+            </Chip>
           ))}
         </View>
       ) : null}
@@ -260,27 +260,29 @@ export function WeatherSheet({
           </ScrollView>
 
           <View style={styles.stepButtons}>
-            <Pressable
-              style={styles.stepButton}
+            <Button
+              kind="tonal"
+              style={styles.step}
               onPress={() => setSelected(Math.max(0, idx - 1))}
               disabled={idx <= 0}
             >
-              <Text style={styles.stepButtonText}>‹ Earlier</Text>
-            </Pressable>
-            <Pressable style={styles.stepButton} onPress={goToNow}>
-              <Text style={styles.stepButtonText}>Now</Text>
-            </Pressable>
-            <Pressable
-              style={styles.stepButton}
+              ‹ Earlier
+            </Button>
+            <Button kind="tonal" style={styles.step} onPress={goToNow}>
+              Now
+            </Button>
+            <Button
+              kind="tonal"
+              style={styles.step}
               onPress={() => setSelected(Math.min(rows.length - 1, idx + 1))}
               disabled={idx >= rows.length - 1}
             >
-              <Text style={styles.stepButtonText}>Later ›</Text>
-            </Pressable>
+              Later ›
+            </Button>
             {mode !== 'weather' && windows.length > 0 ? (
-              <Pressable style={[styles.stepButton, styles.nextBest]} onPress={goToNextBest}>
-                <Text style={[styles.stepButtonText, styles.nextBestText]}>Next best</Text>
-              </Pressable>
+              <Button style={styles.step} onPress={goToNextBest}>
+                Next best
+              </Button>
             ) : null}
           </View>
 
@@ -563,16 +565,6 @@ const styles = StyleSheet.create({
   modeLabelActive: { color: theme.onAccent },
 
   speciesRow: { flexDirection: 'row', gap: 6, marginTop: 8 },
-  chip: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 6,
-    borderRadius: 12,
-    backgroundColor: theme.surfaceMuted,
-  },
-  chipActive: { backgroundColor: theme.surfaceActive },
-  chipText: { fontSize: 12, color: theme.text, textTransform: 'capitalize' },
-  chipTextActive: { color: theme.accent, fontWeight: '700' },
 
   muted: { fontSize: 13, color: theme.textMuted, marginTop: 8 },
 
@@ -594,17 +586,9 @@ const styles = StyleSheet.create({
   tick: { width: 6, height: 20, borderRadius: 2 },
   tickSelected: { borderWidth: 2, borderColor: theme.text },
 
-  stepButtons: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  stepButton: {
-    alignItems: 'center',
-    paddingVertical: 5,
-    paddingHorizontal: 9,
-    borderRadius: 8,
-    backgroundColor: theme.surfaceMuted,
-  },
-  stepButtonText: { fontSize: 11, color: theme.textMuted, fontWeight: '600' },
-  nextBest: { marginLeft: 'auto', borderWidth: 1, borderColor: theme.accent },
-  nextBestText: { color: theme.accent, fontWeight: '700' },
+  species: { flex: 1, paddingHorizontal: 6 },
+  step: { paddingHorizontal: 12 },
+  stepButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
 
   facts: {
     marginTop: 14,

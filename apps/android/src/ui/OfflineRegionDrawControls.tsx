@@ -1,8 +1,8 @@
 import type { BBox, LatLng } from '@atlas/core';
 import { StyleSheet, Text, View } from 'react-native';
-import { Pressable } from './Pressable';
 
 import { useSideInsets } from './insets';
+import { Button } from './controls';
 import { theme } from './theme';
 
 /**
@@ -52,21 +52,16 @@ export function OfflineRegionDrawControls({
       </View>
       <View style={styles.buttons}>
         {corner ? (
-          <Pressable style={[styles.button, styles.buttonQuiet]} onPress={onReset}>
-            <Text style={styles.buttonQuietText}>Reset</Text>
-          </Pressable>
+          <Button kind="tonal" onPress={onReset}>
+            Reset
+          </Button>
         ) : null}
-        <Pressable style={[styles.button, styles.buttonQuiet]} onPress={onCancel}>
-          <Text style={styles.buttonQuietText}>Cancel</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.button, !bbox && styles.buttonDisabled]}
-          disabled={!bbox}
-          onPress={onBuild}
-          testID="offline-region-build"
-        >
-          <Text style={styles.buttonText}>Build region</Text>
-        </Pressable>
+        <Button kind="tonal" onPress={onCancel}>
+          Cancel
+        </Button>
+        <Button disabled={!bbox} onPress={onBuild} testID="offline-region-build">
+          Build region
+        </Button>
       </View>
     </View>
   );
@@ -96,14 +91,4 @@ const styles = StyleSheet.create({
     backgroundColor: theme.surfaceOverlay,
     elevation: 5,
   },
-  button: {
-    backgroundColor: theme.accent,
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-  },
-  buttonDisabled: { opacity: 0.42 },
-  buttonText: { color: theme.onAccent, fontWeight: '700' },
-  buttonQuiet: { backgroundColor: theme.surfaceMuted },
-  buttonQuietText: { color: theme.text, fontWeight: '700' },
 });

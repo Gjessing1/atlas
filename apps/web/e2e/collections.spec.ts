@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closePlaceEditor, waitForMap } from './helpers';
+import { addTags, closePlaceEditor, waitForMap } from './helpers';
 
 async function collectionAction(page: Page, title: string, label: string) {
   await page.getByRole('button', { name: `More actions for ${title}`, exact: true }).click();
@@ -243,8 +243,7 @@ test('the tree can be filtered by name and by a tapped tag', async ({ page }) =>
 
   // Tag the place, so the chip has something to say.
   await collectionAction(page, 'Elgpost nord', 'Edit Elgpost nord');
-  await page.getByLabel('Tags').fill('hunt, stand');
-  await page.keyboard.press('Tab');
+  await addTags(page.locator('.item-editor'), 'hunt, stand');
   await expect(page.getByRole('button', { name: 'Filter by stand' })).toBeVisible();
 
   const filter = page.getByLabel('Filter collections');
@@ -263,7 +262,9 @@ test('the tree can be filtered by name and by a tapped tag', async ({ page }) =>
   await expect(page.locator('.folder-name .folder-name-text')).toHaveCount(0);
 });
 
-test('a tag already in use is offered as a pill in another place’s editor', async ({ page }) => {
+test('a tag already in use is offered in another place’s editor, and comes off again', async ({
+  page,
+}) => {
   await page.goto('/');
   await waitForMap(page);
 
@@ -281,18 +282,24 @@ test('a tag already in use is offered as a pill in another place’s editor', as
 
   // The first place writes the vocabulary by hand…
   await savePin(0, 'Elgpost nord');
-  await dialog.getByLabel('Tags').fill('Stand, family');
-  await page.keyboard.press('Tab');
+  await addTags(dialog, 'Stand, family');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 
   // …and the second files into it with a tap, in the spelling already stored.
   await savePin(160, 'Elgpost sør');
-  const pill = dialog.getByRole('button', { name: 'Stand', exact: true });
-  await expect(pill).toHaveAttribute('aria-pressed', 'false');
-  await pill.click();
-  await expect(pill).toHaveAttribute('aria-pressed', 'true');
-  await expect(dialog.getByLabel('Tags')).toHaveValue('Stand');
+  await dialog.getByRole('button', { name: 'Add tags' }).click();
+  await dialog.getByLabel('Search or create a tag').fill('sta');
+  const option = dialog.getByRole('button', { name: 'Stand', exact: true });
+  await expect(option).toHaveAttribute('aria-pressed', 'false');
+  await option.click();
+  await expect(option).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByLabel('Search or create a tag').fill('family');
+  await page.keyboard.press('Enter');
+  // Escape leaves the page, not the editor, whose summary shows only what is assigned.
+  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: 'Remove family' }).click();
+  await expect(dialog.getByRole('button', { name: /^Remove / })).toHaveText(['Stand']);
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Collections', exact: true }).click();
@@ -337,8 +344,8 @@ test('a folder or a tag can label its pins on the map', async ({ page }) => {
     await page.locator('.place-card').getByRole('button', { name: 'Save', exact: true }).click();
     await expect(dialog).toBeVisible();
     await dialog.getByLabel('Name').fill(name);
-    if (tags) await dialog.getByLabel('Tags').fill(tags);
     await page.keyboard.press('Tab');
+    if (tags) await addTags(dialog, tags);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   };
@@ -365,7 +372,9 @@ test('a folder or a tag can label its pins on the map', async ({ page }) => {
   await page.getByPlaceholder('New folder name').press('Enter');
   await collectionAction(page, 'Mormor', 'Edit Mormor');
   // Filed into the (collapsed) folder, the row and its editor leave the root.
-  await page.getByRole('combobox', { name: /^Folder/ }).selectOption({ label: 'Family' });
+  const editor = page.locator('.item-editor');
+  await editor.getByRole('button', { name: 'Collections: No folder' }).click();
+  await editor.getByRole('button', { name: 'Family', exact: true }).click();
 
   // The folder's switch names its pins, and only them.
   const folderSwitch = page.getByRole('button', { name: 'Names of Family on the map' });
@@ -832,4 +841,48 @@ test('In view lists what the visible map holds, follows a pan and marks its matc
   await expect(library).toContainText('Nothing here is in view');
   await library.getByRole('button', { name: 'In view', exact: true }).click();
   await expect(names).toHaveText(['Here', 'There']);
+});
+
+test('a place and a folder take a Lucide icon, and the pin draws it', async ({ page }) => {
+  await page.goto('/');
+  await waitForMap(page);
+
+  const canvas = (await page.locator('canvas').first().boundingBox())!;
+  await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2, {
+    button: 'right',
+  });
+  await page.locator('.place-card').getByRole('button', { name: 'Save', exact: true }).click();
+  const dialog = page.locator('.place-edit-dialog');
+  await dialog.getByLabel('Name').fill('Cabin');
+  await dialog.getByRole('button', { name: /^Icon: / }).click();
+  // The name typed on the way there was saved by leaving it.
+  await dialog.getByLabel('Search icons').fill('hytte');
+  const house = dialog.getByRole('group', { name: 'Icons' }).getByRole('button').first();
+  const drawn = await house.locator('path').getAttribute('d');
+  await house.click();
+  await expect(dialog.getByLabel('Name')).toHaveValue('Cabin');
+  await expect(dialog.locator('.item-editor-tile path')).toHaveAttribute('d', drawn!);
+  await expect(page.locator('.place-marker-badge path')).toHaveAttribute('d', drawn!);
+  await dialog.getByRole('button', { name: 'Green' }).click();
+  await expect(dialog.getByRole('button', { name: 'Green' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await dialog.getByRole('button', { name: 'Add notes' }).click();
+  await dialog.getByLabel('Notes').fill('Key under the stone');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Collections', exact: true }).click();
+  await newFolder(page);
+  await page.getByPlaceholder('New folder name').fill('Cabins');
+  await page.getByPlaceholder('New folder name').press('Enter');
+  await page.getByRole('button', { name: 'More actions for Cabins' }).click();
+  await page.getByRole('button', { name: 'Change the icon of Cabins' }).click();
+  const icons = page.getByTestId('folder-icon-dialog');
+  // Icons already in use lead the list.
+  await expect(icons.getByRole('heading').first()).toHaveText('Recently used');
+  await icons.getByRole('group', { name: 'Icons' }).getByRole('button').first().click();
+  await expect(page.locator('.folder-icon path')).toHaveAttribute('d', drawn!);
 });

@@ -18,6 +18,7 @@ import {
   type SearchableFolder,
   type SearchResult,
 } from '@atlas/core';
+import { PlaceIcon } from './PlaceIcon.js';
 import type { PlaceRecord, TrackRecord } from '@atlas/storage';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { PlayIcon } from './icons.js';
@@ -236,7 +237,7 @@ export function SearchBox({
               style={{ background: quickPlace.color }}
               aria-hidden="true"
             >
-              {quickPlace.icon}
+              <PlaceIcon icon={quickPlace.icon} size={15} />
             </span>
           )}
           <span className="result-text">

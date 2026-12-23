@@ -2,9 +2,9 @@ import { garminCourseIdOf, type GarminState } from '@atlas/app-hooks';
 import type { TrackRecord } from '@atlas/storage';
 import { useEffect, useState } from 'react';
 import { Linking, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Pressable } from './Pressable';
 
 import { useSideInsets } from './insets';
+import { Button, Chip } from './controls';
 import { theme } from './theme';
 
 /**
@@ -62,23 +62,23 @@ export function GarminSendSheet({
               <Text style={styles.label}>Device</Text>
               <View style={styles.chips}>
                 {existing ? null : (
-                  <Pressable
-                    style={[styles.chip, !device && styles.chipOn]}
+                  <Chip
+                    selected={!device}
                     onPress={() => setDevice('')}
                     testID="garmin-send-connect-only"
                   >
-                    <Text style={styles.chipText}>Garmin Connect only</Text>
-                  </Pressable>
+                    Garmin Connect only
+                  </Chip>
                 )}
                 {garmin.devices.map((item) => (
-                  <Pressable
+                  <Chip
+                    selected={device === item.id}
                     key={item.id}
-                    style={[styles.chip, device === item.id && styles.chipOn]}
                     onPress={() => setDevice(item.id)}
                     testID={`garmin-send-device-${item.id}`}
                   >
-                    <Text style={styles.chipText}>{item.name}</Text>
-                  </Pressable>
+                    {item.name}
+                  </Chip>
                 ))}
               </View>
             </View>
@@ -105,12 +105,11 @@ export function GarminSendSheet({
             </Text>
           ) : null}
           <View style={styles.buttonRow}>
-            <Pressable style={[styles.button, styles.buttonQuiet]} onPress={onClose}>
-              <Text style={styles.buttonQuietText}>{done ? 'Close' : 'Cancel'}</Text>
-            </Pressable>
+            <Button kind="tonal" onPress={onClose}>
+              {done ? 'Close' : 'Cancel'}
+            </Button>
             {done ? null : (
-              <Pressable
-                style={[styles.button, blocked && styles.buttonOff]}
+              <Button
                 disabled={blocked}
                 onPress={() => {
                   if (!track) return;
@@ -119,8 +118,8 @@ export function GarminSendSheet({
                 }}
                 testID="garmin-send-submit"
               >
-                <Text style={styles.buttonText}>{garmin.busy && sent ? 'Sending…' : 'Send'}</Text>
-              </Pressable>
+                {garmin.busy && sent ? 'Sending…' : 'Send'}
+              </Button>
             )}
           </View>
         </View>
@@ -157,28 +156,8 @@ const styles = StyleSheet.create({
     color: theme.text,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: theme.border,
-  },
-  chipOn: { borderColor: theme.accent, backgroundColor: theme.accentFaint },
-  chipText: { color: theme.text },
   muted: { color: theme.textMuted, opacity: 0.8 },
   error: { color: theme.danger },
   link: { color: theme.accent, fontWeight: '600' },
   buttonRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
-  button: {
-    backgroundColor: theme.accent,
-    borderRadius: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-  },
-  buttonOff: { opacity: 0.5 },
-  buttonText: { color: theme.onAccent, fontWeight: '600' },
-  buttonQuiet: { backgroundColor: theme.surfaceMuted },
-  buttonQuietText: { color: theme.text, fontWeight: '600' },
 });

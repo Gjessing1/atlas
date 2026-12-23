@@ -15,6 +15,8 @@ import {
   type MapStyleOverrides,
   type PlaceTarget,
   type PoiCategoryId,
+  lucideIcon,
+  storedIcon,
 } from '@atlas/core';
 import type { PlaceRecord } from '@atlas/storage';
 import maplibregl, { type MapMouseEvent, type StyleSpecification } from 'maplibre-gl';
@@ -78,9 +80,11 @@ async function loadStyle(
   }
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
 /**
- * A colour-badged teardrop marker element (Android PlacePin twin): an emoji
- * badge when an icon is given, a plain white dot otherwise (the dropped pin).
+ * A colour-badged teardrop marker element (Android PlacePin twin): its icon
+ * when an icon is given, a plain white dot otherwise (the dropped pin).
  */
 function teardropElement(color: string, icon?: string, selected = false): HTMLElement {
   const el = document.createElement('div');
@@ -96,7 +100,17 @@ function teardropElement(color: string, icon?: string, selected = false): HTMLEl
   badge.style.setProperty('--place-color', color);
   if (icon) {
     const glyph = document.createElement('span');
-    glyph.textContent = icon;
+    const stored = storedIcon(icon);
+    if ('lucide' in stored) {
+      const svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      const path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d', lucideIcon(stored.lucide).path);
+      svg.appendChild(path);
+      glyph.appendChild(svg);
+    } else {
+      glyph.textContent = stored.emoji;
+    }
     badge.appendChild(glyph);
   } else {
     const dot = document.createElement('div');

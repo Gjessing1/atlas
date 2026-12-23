@@ -1,4 +1,4 @@
-import { PLACE_ICONS } from '@atlas/core';
+import { LUCIDE_ICONS, PLACE_ICONS } from '@atlas/core';
 import { unzlibSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
@@ -19,8 +19,10 @@ const rgbAt = (img: ReturnType<typeof renderPinPixels>, x: number, y: number) =>
   Array.from(img.data.slice((y * img.width + x) * 4, (y * img.width + x) * 4 + 3));
 
 describe('pin glyphs', () => {
-  it('has a baked glyph for every icon the place picker offers', () => {
-    // Fails after PLACE_ICONS grows: run apps/android/scripts/build-pin-glyphs.py.
+  it('has a baked glyph for every icon a place can have', () => {
+    // Fails after LUCIDE_ICONS grows on its own: run scripts/build-lucide-icons.mjs, which
+    // writes both files. The emoji come from apps/android/scripts/build-pin-glyphs.py.
+    expect(LUCIDE_ICONS.filter(({ id }) => !hasPinGlyph(id))).toEqual([]);
     expect(PLACE_ICONS.filter((icon) => !hasPinGlyph(icon))).toEqual([]);
     expect(hasPinGlyph('🏁')).toBe(true);
   });
@@ -77,6 +79,23 @@ describe('renderPinPixels', () => {
     const plain = renderPinPixels({ color: '#7c3aed' });
     const star = renderPinPixels({ color: '#7c3aed', icon: '⭐' });
     expect(Buffer.from(star.data).equals(Buffer.from(plain.data))).toBe(false);
+  });
+
+  it('draws a Lucide icon as white line art, small enough for the body', () => {
+    const plain = renderPinPixels({ color: '#2563eb' });
+    const target = renderPinPixels({ color: '#2563eb', icon: 'target' });
+    const mid = Math.floor(target.width / 2);
+    const centreY = target.height - Math.round((14 * Math.SQRT2 + PIN_TIP_PAD) * PIN_IMAGE_SCALE);
+    // The innermost ring, and the pin's own colour outside it.
+    expect(rgbAt(target, mid + 1.5 * PIN_IMAGE_SCALE - 0.5, centreY)).toEqual([255, 255, 255]);
+    expect(rgbAt(target, mid + 3 * PIN_IMAGE_SCALE, centreY)).toEqual([0x25, 0x63, 0xeb]);
+    // Nothing reaches the border or outside it: the silhouette is the plain pin's.
+    const alphas = (img: typeof plain) => img.data.filter((_, i) => i % 4 === 3);
+    expect(Buffer.from(alphas(target)).equals(Buffer.from(alphas(plain)))).toBe(true);
+    // An icon from a newer version draws as a pin, not as nothing.
+    expect(pinImageId({ color: '#2563eb', icon: 'some-later-icon' })).toBe(
+      pinImageId({ color: '#2563eb', icon: 'map-pin' }),
+    );
   });
 
   it('makes the selected pin larger, with the halo behind it', () => {

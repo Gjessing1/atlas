@@ -179,9 +179,10 @@ const GARMIN_TYPE_NAMES: Record<string, string> = {
 
 /** Human-readable name for a Garmin `typeKey` (`trail_running` → "Trail running"). */
 export function garminTypeLabel(typeKey: string): string {
+  const key = typeKey.replace(/_v\d+$/, ''); // a revised type (`kayaking_v2`) is the same sport
   return (
-    GARMIN_TYPE_NAMES[typeKey] ??
-    typeKey
+    GARMIN_TYPE_NAMES[key] ??
+    key
       .replace(/_ws$/, '') // Garmin's winter-sports suffix, never part of the name
       .replace(/[_-]+/g, ' ')
       .replace(/^\w/, (letter) => letter.toUpperCase())
@@ -197,10 +198,18 @@ export function userTags(tags: readonly string[]): string[] {
   return tags.filter((tag) => !isGarminIdTag(tag));
 }
 
+/**
+ * The raw Garmin type (`trail_running`) kept with an imported activity or course: its first tag
+ * that is not an id. Null for anything that did not come from Garmin, whose tags are the user's.
+ */
+export function garminTypeTag(tags: readonly string[]): string | null {
+  if (!tags.some(isGarminIdTag)) return null;
+  return tags.find((tag) => tag !== '' && !isGarminIdTag(tag)) ?? null;
+}
+
 /** Human-readable Garmin activity from the raw type tag kept with an imported GPX. */
 export function garminActivityLabel(tags: readonly string[]): string | null {
-  if (!tags.some(isGarminIdTag)) return null;
-  const type = tags.find((tag) => tag !== '' && !isGarminIdTag(tag));
+  const type = garminTypeTag(tags);
   return type ? garminTypeLabel(type) : null;
 }
 

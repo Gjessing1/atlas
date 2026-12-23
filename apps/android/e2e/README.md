@@ -404,6 +404,16 @@ before that destination. Also:
   check that the bundle holds your change. `apksigner` needs `JAVA_HOME=/home/gjessing/android-sdk/jdk`.
 - **`-gpu swangle` drops the top strip of a sheet at full height** (handle and half the title) and
   leaves a sliver under it, though UiAutomator reports the right bounds. v0.300.0 does the same.
+- **Map-mode sheets can screenshot blank on a loaded host.** On 2026-12-23 (1-minute load above 10)
+  Collections and the place card came out as an empty white box under `swiftshader_indirect`, while
+  UiAutomator saw and tapped their contents. The same build drew them once the load was below 2.
+- **React Native's keyboard height leaves out the navigation bar** (`ime - systemBars`), so a sheet
+  that must clear the keyboard adds the bottom inset. Until v0.303.0 every sheet's last 24-48 dp sat
+  under the keyboard, and UiAutomator still reported a Save button there as fully visible: compare
+  its bounds with `dumpsys window InputMethod` (`touchable region`) before believing it can be tapped.
+- **The place editor is a sheet of its own** (`item-edit-sheet`, v0.303.0) with a page per choice:
+  `favorite-icon-<id>` then `icon-picker-<icon>`, `favorite-folder-<id>` then `…-none`. Picking an
+  icon or folder returns to the summary; Save (`favorite-save-<id>`) needs no scrolling.
 - **The place card opens on its header, icons and one heading.** Anything lower (facts, contact,
   Explore chips) is in `destination-body`, which scrolls: raise the sheet by its handle first.
 - **Pointing the app at a local backend:** Settings → Server → `http://10.0.2.2:<port>` (the host

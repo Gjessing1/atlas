@@ -7,24 +7,21 @@ export const LUCIDE_ICONS = [
   {
     id: 'house',
     label: 'Home',
-    keywords: 'house home living building residence architecture homepage',
+    category: 'Everyday',
+    keywords: 'house home living building residence architecture homepage cabin hut hytte hjem',
     path: 'M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   },
   {
     id: 'briefcase',
     label: 'Work',
+    category: 'Everyday',
     keywords: 'briefcase work bag baggage folder job career employment hiring experience',
     path: 'M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z',
   },
   {
-    id: 'church',
-    label: 'Church',
-    keywords: 'church temple building',
-    path: 'M10 9h4M12 7v5M14 21v-3a2 2 0 0 0-4 0v3M18 9l3.52 2.147a1 1 0 0 1 .48.854V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6.999a1 1 0 0 1 .48-.854L6 9M6 21V7a1 1 0 0 1 .376-.782l5-3.999a1 1 0 0 1 1.249.001l5 4A1 1 0 0 1 18 7v14',
-  },
-  {
     id: 'star',
     label: 'Star',
+    category: 'Everyday',
     keywords:
       'star starred featured favorite favourite save wishlist bookmark highlight important priority rating review score quality award achievement excellence like',
     path: 'M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z',
@@ -32,307 +29,22 @@ export const LUCIDE_ICONS = [
   {
     id: 'heart',
     label: 'Heart',
+    category: 'Everyday',
     keywords:
       'heart favorite favourite like love save wishlist reaction health emotion suit playing cards',
     path: 'M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5',
   },
   {
-    id: 'user',
-    label: 'User',
-    keywords:
-      'user people identity individual personal person account contact profile member client participant guest customer username',
-    path: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M8 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0',
-  },
-  {
-    id: 'users',
-    label: 'Users',
-    keywords:
-      'users user people identity individual personal person account contact profile member client participant guest customer username group',
-    path: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.128a4 4 0 0 1 0 7.744M22 21v-2a4 4 0 0 0-3-3.87M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0',
-  },
-  {
-    id: 'baby',
-    label: 'Baby',
-    keywords: 'baby child childproof children',
-    path: 'M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5M15 12h.01M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1M9 12h.01',
-  },
-  {
-    id: 'school',
-    label: 'School',
-    keywords:
-      'school building education childhood university learning campus scholar student lecture degree course academia study knowledge classroom research diploma graduation professor tutorial homework assignment exam',
-    path: 'M14 21v-3a2 2 0 0 0-4 0v3M18 4.933V21M4 6l7.106-3.79a2 2 0 0 1 1.788 0L20 6M6 11l-3.52 2.147a1 1 0 0 0-.48.854V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a1 1 0 0 0-.48-.853L18 11M6 4.933V21M10 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
-  },
-  {
-    id: 'graduation-cap',
-    label: 'Education',
-    keywords:
-      "graduation cap school university learn study mortarboard education ceremony academic hat diploma bachelor's master's doctorate skill skills expertise",
-    path: 'M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0zM22 10v6M6 12.5V16a6 3 0 0 0 12 0v-3.5',
-  },
-  {
-    id: 'building',
-    label: 'Building',
-    keywords: 'building organisation organization',
-    path: 'M12 10h.01M12 14h.01M12 6h.01M16 10h.01M16 14h.01M16 6h.01M8 10h.01M8 14h.01M8 6h.01M9 22v-3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-16a2 2 0 0 1 2 -2z',
-  },
-  {
-    id: 'building-complex',
-    label: 'Offices',
-    keywords:
-      'building complex organisation organization business company enterprise skyscraper city',
-    path: 'M10 12h4M10 8h4M14 21v-3a2 2 0 0 0-4 0v3M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16',
-  },
-  {
-    id: 'hospital',
-    label: 'Hospital',
-    keywords:
-      'hospital infirmary sanatorium healthcare doctor hospice clinic emergency room ward building medical vet sick patient',
-    path: 'M12 7v4M14 21v-3a2 2 0 0 0-4 0v3M14 9h-4M18 11h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2M18 21V5a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16',
-  },
-  {
-    id: 'stethoscope',
-    label: 'Stethoscope',
-    keywords: 'stethoscope phonendoscope medical heart lungs sound patient',
-    path: 'M11 2v2M5 2v2M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1M8 15a6 6 0 0 0 12 0v-3M18 10a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
-  },
-  {
-    id: 'pill',
-    label: 'Pill',
-    keywords: 'pill medicine medication drug prescription tablet pharmacy sick illness',
-    path: 'M10.5 20.5l10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7M8.5 8.5l7 7',
-  },
-  {
-    id: 'dumbbell',
-    label: 'Dumbbell',
-    keywords: 'dumbbell barbell weight workout gym',
-    path: 'M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829zM2.5 21.5l1.4-1.4M20.1 3.9l1.4-1.4M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829zM9.6 14.4l4.8-4.8',
-  },
-  {
-    id: 'person-cycling',
-    label: 'Cycling',
-    keywords:
-      'person cycling people human body stick figure bicycle bike cyclist ride pedal race road race track velodrome bmx mountain bike time trial triathlon olympics athlete commute transport trip exercise fitness bicycling bicyclist biking rider',
-    path: 'M12 17.5v-2.672a2 2 0 0 0-.586-1.414l-2.006-2.006a.5.5 0 0 1 .053-.754l3.116-2.337a.5.5 0 0 1 .716.123l1.113 1.67a2 2 0 0 0 1.664.89H17M15 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M15 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M2 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0',
-  },
-  {
-    id: 'footprints',
-    label: 'Footprints',
-    keywords: 'footprints steps walking foot feet trail shoe',
-    path: 'M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0M16 17h4M4 13h4',
-  },
-  {
-    id: 'volleyball',
-    label: 'Volleyball',
-    keywords:
-      'volleyball beach sand net holiday vacation summer soccer football futbol kick pitch goal score bounce leather wool yarn knitting sewing thread embroidery textile',
-    path: 'M11 7a16 16 20 0 1 10.98 4.362M12 12a13 13 0 0 1-8.66 5M16.83 13.634a16 16 0 0 1-9.267 7.328M20.66 17A13 13 0 0 0 12 12a13 13 0 0 1 0-10M8.17 15.366a16 16 0 0 1-1.713-11.69M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0',
-  },
-  {
-    id: 'goal',
-    label: 'Goal',
-    keywords: 'goal flag bullseye result outcome objective okr',
-    path: 'M12 13V2l8 4-8 4M20.561 10.222a9 9 0 1 1-12.55-5.29M8.002 9.997a5 5 0 1 0 8.9 2.02',
-  },
-  {
-    id: 'trophy',
-    label: 'Trophy',
-    keywords:
-      'trophy prize sports winner achievement award champion celebration victory competition tournament leaderboard ranking success reward cup first gold result',
-    path: 'M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3M4 22h16M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1zM6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3',
-  },
-  {
-    id: 'mountain',
-    label: 'Mountain',
-    keywords:
-      'mountain climb hike rock peak summit terrain elevation altitude landscape outdoors wilderness hiking trekking mountaineering alpine ridge cliff',
-    path: 'M9.895 2.553a1 1 0 0 0-1.777-.021l-.061.135-6 17A1 1 0 0 0 3 21h18a1 1 0 0 0 .942-1.336l-5-14a1 1 0 0 0-1.717-.296l-1.208 1.993a1 1 0 0 1-1.752-.067z',
-  },
-  {
-    id: 'mountain-snow',
-    label: 'Mountain snow',
-    keywords:
-      'mountain snow climb hike rock peak summit terrain elevation altitude landscape outdoors wilderness hiking trekking mountaineering alpine ridge cliff winter ice glacier ski skiing snowboarding resort cold',
-    path: 'M4.557 12.585l3.161 3.1a1 1 0 0 0 1.475-.082l1.835-2.248a1 1 0 0 1 1.49-.068l1.407 1.438a1 1 0 0 0 1.347.076l3.821-3.114M9.895 2.553a1 1 0 0 0-1.777-.021l-.06.135-6 17A1 1 0 0 0 3.001 21h18a1 1 0 0 0 .941-1.336l-5-14a1 1 0 0 0-1.717-.296l-1.208 1.993a1 1 0 0 1-1.752-.067z',
-  },
-  {
-    id: 'tent',
-    label: 'Tent',
-    keywords:
-      'tent tipi teepee wigwam lodge camping campsite holiday retreat nomadic native american indian wilderness outdoors',
-    path: 'M3.5 21 14 3M20.5 21 10 3M15.5 21 12 15l-3.5 6M2 21h20',
-  },
-  {
-    id: 'tent-tree',
-    label: 'Tent tree',
-    keywords:
-      'tent tree tipi teepee wigwam lodge camping campsite holiday retreat nomadic native american indian wilderness outdoors',
-    path: 'M2 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 5l3-3 3 3M14 10l3-3 3 3M17 14V2M17 14H7l-5 8h20ZM8 14v8M9 14l5 8',
-  },
-  {
-    id: 'tree-pine',
-    label: 'Forest',
-    keywords: 'tree pine tree pine forest park nature',
-    path: 'M17 14l3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7zM12 22v-3',
-  },
-  {
-    id: 'trees',
-    label: 'Trees',
-    keywords: 'trees tree forest park nature',
-    path: 'M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0M7 16v6M13 19v3M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5',
-  },
-  {
-    id: 'leaf',
-    label: 'Leaf',
-    keywords: 'leaf sustainability nature energy plant autumn',
-    path: 'M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13',
-  },
-  {
-    id: 'flower',
-    label: 'Flower',
-    keywords: 'flower sustainability nature plant spring',
-    path: 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5M12 7.5V9M7.5 12H9M16.5 12H15M12 16.5V15M8 8l1.88 1.88M14.12 9.88 16 8M8 16l1.88-1.88M14.12 14.12 16 16',
-  },
-  {
-    id: 'waves-horizontal',
-    label: 'Waves',
-    keywords: 'waves horizontal water sea sound hertz wavelength vibrate ocean swimming frequency',
-    path: 'M2 12q2.5 2 5 0t5 0 5 0 5 0M2 19q2.5 2 5 0t5 0 5 0 5 0M2 5q2.5 2 5 0t5 0 5 0 5 0',
-  },
-  {
-    id: 'waves-ladder',
-    label: 'Swimming',
-    keywords: 'waves ladder swimming water pool lifeguard ocean 🌊 🏊‍♂️ 🏊‍♀️ 🏊 🥽',
-    path: 'M19 5a2 2 0 0 0-2 2v11M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M7 13h10M7 9h10M9 5a2 2 0 0 0-2 2v11',
-  },
-  {
-    id: 'umbrella',
-    label: 'Umbrella',
-    keywords: 'umbrella rain weather insurance coverage',
-    path: 'M12 13v7a2 2 0 0 0 4 0M12 2v2M20.992 13a1 1 0 0 0 .97-1.274 10.284 10.284 0 0 0-19.923 0A1 1 0 0 0 3 13z',
-  },
-  {
-    id: 'sailboat',
-    label: 'Sailboat',
-    keywords: 'sailboat ship boat harbor harbour dock',
-    path: 'M10 2v15M7 22a4 4 0 0 1-4-4 1 1 0 0 1 1-1h16a1 1 0 0 1 1 1 4 4 0 0 1-4 4zM9.159 2.46a1 1 0 0 1 1.521-.193l9.977 8.98A1 1 0 0 1 20 13H4a1 1 0 0 1-.824-1.567z',
-  },
-  {
-    id: 'ship',
-    label: 'Ship',
-    keywords:
-      'ship boat knots nautical mile maritime sailing yacht cruise ocean liner tanker vessel navy trip releases',
-    path: 'M12 2v2M12 9.189V13M19 12V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6M19.38 19A11.6 11.6 0 0 0 21 13l-8.188-3.639a2 2 0 0 0-1.624 0L3 13.001a11.6 11.6 0 0 0 2.81 7.76M2 20c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1s1.2 1 2.5 1c2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1',
-  },
-  {
-    id: 'anchor',
-    label: 'Anchor',
-    keywords: 'anchor ship',
-    path: 'M12 6v16M19 13l2-1a9 9 0 0 1-18 0l2 1M9 11h6M10 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
-  },
-  {
-    id: 'kayak',
-    label: 'Kayak',
-    keywords: 'kayak boat paddle water sport recreation adventure outdoors equipment lake ocean',
-    path: 'M18 17a1 1 0 0 0-1 1v1a2 2 0 1 0 2-2zM20.97 3.61a.45.45 0 0 0-.58-.58C10.2 6.6 6.6 10.2 3.03 20.39a.45.45 0 0 0 .58.58C13.8 17.4 17.4 13.8 20.97 3.61M6.707 6.707l10.586 10.586M7 5a2 2 0 1 0-2 2h1a1 1 0 0 0 1-1z',
-  },
-  {
-    id: 'fish',
-    label: 'Fish',
-    keywords: 'fish dish restaurant course meal seafood pet sea marine',
-    path: 'M6.5 12c.94-3.46 4.94-6 8.5-6s6.06 2.54 7 6c-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6M18 12v.5M16 17.93a9.77 9.77 0 0 1 0-11.86M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4M16.01 17.93l-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98',
-  },
-  {
-    id: 'fishing-rod',
-    label: 'Fishing rod',
-    keywords: 'fishing rod fishing rod hobby equipment reel',
-    path: 'M4 11h1M8 15a2 2 0 0 1-4 0V3a1 1 0 0 1 1-1h.5C14 2 20 9 20 18v4M16 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
-  },
-  {
-    id: 'bird',
-    label: 'Bird',
-    keywords: 'bird peace freedom wing avian tweet',
-    path: 'M16 7h.01M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20M20 7l2 .5-2 .5M10 18v3M14 17.75V21M7 18a6 6 0 0 0 3.84-10.61',
-  },
-  {
-    id: 'paw-print',
-    label: 'Animals',
-    keywords: 'paw print pets vets veterinarian domesticated cat dog bear',
-    path: 'M9 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M16 8a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M18 16a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045q-.64-2.065-2.7-2.705A3.5 3.5 0 0 1 5.5 10Z',
-  },
-  {
-    id: 'dog',
-    label: 'Dog',
-    keywords: 'dog animal pet puppy hound canine',
-    path: 'M11.25 16.25h1.5L12 17zM16 14v.5M4.42 11.247A13.2 13.2 0 0 0 4 14.556C4 18.728 7.582 21 12 21s8-2.272 8-6.444a11.7 11.7 0 0 0-.493-3.309M8 14v.5M8.5 8.5c-.384 1.05-1.083 2.028-2.344 2.5-1.931.722-3.576-.297-3.656-1-.113-.994 1.177-6.53 4-7 1.923-.321 3.651.845 3.651 2.235A7.5 7.5 0 0 1 14 5.277c0-1.39 1.844-2.598 3.767-2.277 2.823.47 4.113 6.006 4 7-.08.703-1.725 1.722-3.656 1-1.261-.472-1.855-1.45-2.239-2.5',
-  },
-  {
-    id: 'cat',
-    label: 'Cat',
-    keywords: 'cat animal pet kitten feline',
-    path: 'M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7s4.72.23 6.5 2.23A9 9 0 0 1 12 5M8 14v.5M16 14v.5M11.25 16.25h1.5L12 17z',
-  },
-  {
-    id: 'rabbit',
-    label: 'Rabbit',
-    keywords: 'rabbit animal rodent pet pest bunny hare fast speed hop',
-    path: 'M13 16a3 3 0 0 1 2.24 5M18 12h.01M18 21h-8a4 4 0 0 1-4-4 7 7 0 0 1 7-7h.2L9.6 6.4a1 1 0 1 1 2.8-2.8L15.8 7h.2c3.3 0 6 2.7 6 6v1a2 2 0 0 1-2 2h-1a3 3 0 0 0-3 3M20 8.54V4a2 2 0 1 0-4 0v3M7.612 12.524a3 3 0 1 0-1.6 4.3',
-  },
-  {
-    id: 'squirrel',
-    label: 'Squirrel',
-    keywords: 'squirrel animal rodent pet pest nuts retrieve updates storage stash',
-    path: 'M15.236 22a3 3 0 0 0-2.2-5M16 20a3 3 0 0 1 3-3h1a2 2 0 0 0 2-2v-2a4 4 0 0 0-4-4V4M18 13h.01M18 6a4 4 0 0 0-4 4 7 7 0 0 0-7 7c0-5 4-5 4-10.5a4.5 4.5 0 1 0-9 0 2.5 2.5 0 0 0 5 0C7 10 3 11 3 17c0 2.8 2.2 5 5 5h10',
-  },
-  {
-    id: 'target',
-    label: 'Target',
-    keywords:
-      'target logo bullseye deadline projects overview work productivity result outcome objective okr',
-    path: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M6 12a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
-  },
-  {
-    id: 'binoculars',
-    label: 'Binoculars',
-    keywords:
-      'binoculars field glasses lorgnette pince-nez observation sightseeing nature wildlife birdwatching scouting surveillance search discovery monitoring lookout viewpoint travel tourism research',
-    path: 'M10 10h4M19 7V4a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3M20 21a2 2 0 0 0 2-2v-3.851c0-1.39-2-2.962-2-4.829V8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v11a2 2 0 0 0 2 2zM22 16H2M4 21a2 2 0 0 1-2-2v-3.851c0-1.39 2-2.962 2-4.829V8a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2zM9 7V4a1 1 0 0 0-1-1H6a1 1 0 0 0-1 1v3',
-  },
-  {
-    id: 'camera',
-    label: 'Camera',
-    keywords:
-      'camera photography lens focus capture shot visual image device equipment photo webcam video',
-    path: 'M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4zM9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
-  },
-  {
-    id: 'flame',
-    label: 'Flame',
-    keywords:
-      'flame heat burn light glow ignite passion ember fire lit burning spark embers smoke firefighter fireman department brigade station emergency',
-    path: 'M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4',
-  },
-  {
-    id: 'sun',
-    label: 'Sun',
-    keywords: 'sun brightness weather light summer',
-    path: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41',
-  },
-  {
-    id: 'snowflake',
-    label: 'Snowflake',
-    keywords: 'snowflake cold weather freeze snow winter',
-    path: 'M10 20l-1.25-2.5L6 18M10 4 8.75 6.5 6 6M14 20l1.25-2.5L18 18M14 4l1.25 2.5L18 6M17 21l-3-6h-4M17 3l-3 6 1.5 3M2 12h6.5L10 9M20 10l-1.5 2 1.5 2M22 12h-6.5L14 15M4 10l1.5 2L4 14M7 21l3-6-1.5-3M7 3l3 6h4',
-  },
-  {
     id: 'map-pin',
     label: 'Map pin',
+    category: 'Everyday',
     keywords: 'map pin location waypoint marker drop',
     path: 'M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0M9 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
   },
   {
     id: 'flag',
     label: 'Flag',
+    category: 'Everyday',
     keywords:
       'flag report marker notification warning milestone goal notice signal attention banner',
     path: 'M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528',
@@ -340,246 +52,46 @@ export const LUCIDE_ICONS = [
   {
     id: 'bookmark',
     label: 'Bookmark',
+    category: 'Everyday',
     keywords:
       'bookmark save favorite favourite mark label attachment file stick pin read clip marker tag',
     path: 'M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z',
   },
   {
-    id: 'landmark',
-    label: 'Landmark',
+    id: 'target',
+    label: 'Target',
+    category: 'Everyday',
     keywords:
-      'landmark bank building capitol finance money museum art gallery hall institute pediment portico doric columns pillars classical architecture government institution monument site history historic library temple ancient structure loan lending',
-    path: 'M10 18v-7M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949zM14 18v-7M18 18v-7M3 22h18M6 18v-7',
+      'target logo bullseye deadline projects overview work productivity result outcome objective okr',
+    path: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M6 12a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
   },
   {
-    id: 'castle',
-    label: 'Castle',
-    keywords: 'castle fortress stronghold palace chateau building',
-    path: 'M10 5V3M14 5V3M15 21v-3a3 3 0 0 0-6 0v3M18 3v8M18 5H6M22 11H2M22 9v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9M6 3v8',
-  },
-  {
-    id: 'hotel',
-    label: 'Hotel',
-    keywords: 'hotel building hostel motel inn',
-    path: 'M10 22v-6.57M12 11h.01M12 7h.01M14 15.43V22M15 16a5 5 0 0 0-6 0M16 11h.01M16 7h.01M8 11h.01M8 7h.01M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-16a2 2 0 0 1 2 -2z',
-  },
-  {
-    id: 'bed',
-    label: 'Bed',
-    keywords: 'bed sleep hotel furniture',
-    path: 'M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9',
-  },
-  {
-    id: 'shopping-cart',
-    label: 'Shopping cart',
+    id: 'user',
+    label: 'User',
+    category: 'Everyday',
     keywords:
-      'shopping cart trolley cart basket e-commerce store purchase products items ingredients',
-    path: 'M2.05 2.05l1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25M16 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+      'user people identity individual personal person account contact profile member client participant guest customer username',
+    path: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M8 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0',
   },
   {
-    id: 'shopping-bag',
-    label: 'Shopping bag',
-    keywords: 'shopping bag ecommerce cart purchase store',
-    path: 'M16 10a4 4 0 0 1-8 0M3.103 6.034h17.794M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z',
-  },
-  {
-    id: 'store',
-    label: 'Store',
-    keywords: 'store shop supermarket stand boutique building sell selling merchant',
-    path: 'M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05',
-  },
-  {
-    id: 'utensils',
-    label: 'Restaurant',
+    id: 'users',
+    label: 'Users',
+    category: 'Everyday',
     keywords:
-      'utensils fork knife cutlery flatware tableware silverware food restaurant meal breakfast dinner supper',
-    path: 'M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7',
+      'users user people identity individual personal person account contact profile member client participant guest customer username group',
+    path: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.128a4 4 0 0 1 0 7.744M22 21v-2a4 4 0 0 0-3-3.87M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0',
   },
   {
-    id: 'coffee',
-    label: 'Coffee',
-    keywords: 'coffee drink cup mug tea cafe hot beverage',
-    path: 'M10 2v2M14 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1M6 2v2',
-  },
-  {
-    id: 'pizza',
-    label: 'Pizza',
-    keywords: 'pizza pie quiche food',
-    path: 'M12 14l-1 1M13.75 18.25l-1.25 1.42M17.775 5.654a15.68 15.68 0 0 0-12.121 12.12M18.8 9.3a1 1 0 0 0 2.1 7.7M21.964 20.732a1 1 0 0 1-1.232 1.232l-18-5a1 1 0 0 1-.695-1.232A19.68 19.68 0 0 1 15.732 2.037a1 1 0 0 1 1.232.695z',
-  },
-  {
-    id: 'beer',
-    label: 'Beer',
-    keywords: 'beer alcohol bar beverage brewery drink',
-    path: 'M17 11h1a3 3 0 0 1 0 6h-1M9 12v6M13 12v6M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8',
-  },
-  {
-    id: 'wine',
-    label: 'Wine',
-    keywords: 'wine alcohol beverage bar drink glass sommelier vineyard winery',
-    path: 'M8 22h8M7 10h10M12 15v7M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5',
-  },
-  {
-    id: 'cake',
-    label: 'Cake',
-    keywords:
-      'cake birthday birthdate celebration party surprise gateaux dessert fondant icing sugar sweet baking candles wish',
-    path: 'M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M7 8v3M12 8v3M17 8v3M7 4h.01M12 4h.01M17 4h.01',
-  },
-  {
-    id: 'car',
-    label: 'Car',
-    keywords: 'car vehicle drive trip journey',
-    path: 'M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2M5 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M9 17h6M15 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
-  },
-  {
-    id: 'truck',
-    label: 'Truck',
-    keywords: 'truck delivery van shipping haulage lorry',
-    path: 'M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
-  },
-  {
-    id: 'fuel',
-    label: 'Fuel',
-    keywords: 'fuel filling-station gas petrol tank',
-    path: 'M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0v-6.998a2 2 0 0 0-.59-1.42L18 5M14 21V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v16M2 21h13M3 9h11',
-  },
-  {
-    id: 'ev-charger',
-    label: 'Charging',
-    keywords:
-      'ev charger electric charger station vehicle fast plug ev power electricity energy accumulator charge',
-    path: 'M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0v-6.998a2 2 0 0 0-.59-1.42L18 5M14 21V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v16M2 21h13M3 7h11M9 11l-2 3h3l-2 3',
-  },
-  {
-    id: 'square-letter-p',
-    label: 'Parking',
-    keywords:
-      'square letter p parking lot car park alphabet character text font typography uppercase parking phosphorus chemistry p-value statistics piano soft music page probability math',
-    path: 'M9 12h4a2 2 0 0 0 0-4H9.5a.5.5 0 0 0-.5.5V16M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z',
-  },
-  {
-    id: 'bus',
-    label: 'Bus',
-    keywords: 'bus vehicle transport trip coach road',
-    path: 'M8 6v6M15 6v6M2 12h19.6M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M9 18h5M14 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
-  },
-  {
-    id: 'train-front',
-    label: 'Train',
-    keywords:
-      'train front railway metro subway underground high-speed bullet fast track line station transportation vehicle commute travel rail liner passenger',
-    path: 'M8 3.1V7a4 4 0 0 0 8 0V3.1M9 15l-1-1M15 15l1-1M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5ZM8 19l-2 3M16 19l2 3',
-  },
-  {
-    id: 'tram-front',
-    label: 'Tram',
-    keywords: 'tram front railway metro subway underground track line tourism',
-    path: 'M6 3h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2zM4 11h16M12 3v8M8 19l-2 3M18 22l-2-3M8 15h.01M16 15h.01',
-  },
-  {
-    id: 'plane',
-    label: 'Plane',
-    keywords: 'plane trip airplane',
-    path: 'M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2',
-  },
-  {
-    id: 'luggage',
-    label: 'Luggage',
-    keywords: 'luggage baggage travel suitcase',
-    path: 'M6 20a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2M8 18V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v14M10 20h4M14 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
-  },
-  {
-    id: 'eighth-notes',
-    label: 'Music',
-    keywords: 'eighth notes audio music sound notes quavers',
-    path: 'M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19M15 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M3 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
-  },
-  {
-    id: 'theater',
-    label: 'Theater',
-    keywords: 'theater theatre entertainment podium stage musical',
-    path: 'M2 10s3-3 3-8M22 10s-3-3-3-8M10 2c0 4.4-3.6 8-8 8M14 2c0 4.4 3.6 8 8 8M2 10s2 2 2 5M22 10s-2 2-2 5M8 15h8M2 22v-1a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1M14 22v-1a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1',
-  },
-  {
-    id: 'clapperboard',
-    label: 'Clapperboard',
-    keywords:
-      'clapperboard movie film video camera cinema cut action television tv show entertainment',
-    path: 'M12.296 3.464l3.02 3.956M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3zM3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM6.18 5.276l3.1 3.899',
-  },
-  {
-    id: 'library',
-    label: 'Library',
-    keywords:
-      'library books reading written authors stories fiction novels information knowledge education high school university college academy learning study research collection vinyl records albums music package wiki knowledge base',
-    path: 'M16 6l4 14M12 6v14M8 8v12M4 4v16',
-  },
-  {
-    id: 'book-open',
-    label: 'Book open',
-    keywords:
-      'book open reading paperback booklet magazine leaflet pamphlet tome library writing written writer author story script fiction novel information knowledge education high school university college academy student study learning homework research documentation pages screenplay revealed blank plain',
-    path: 'M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z',
-  },
-  {
-    id: 'palette',
-    label: 'Palette',
-    keywords: 'palette colors colours theme scheme paint watercolor watercolour artist',
-    path: 'M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8zM13 6.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M17 10.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M6 12.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M8 7.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0',
-  },
-  {
-    id: 'gamepad-2',
-    label: 'Games',
-    keywords: 'gamepad console',
-    path: 'M6 11L10 11M8 9L8 13M15 12L15.01 12M18 10L18.01 10M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5',
-  },
-  {
-    id: 'scissors',
-    label: 'Scissors',
-    keywords: 'scissors cut snip chop stationery crafts',
-    path: 'M3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M8.12 8.12 12 12M20 4 8.12 15.88M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M14.8 14.8 20 20',
-  },
-  {
-    id: 'shirt',
-    label: 'Shirt',
-    keywords: 'shirt t-shirt shopping store clothing clothes',
-    path: 'M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23',
-  },
-  {
-    id: 'wrench',
-    label: 'Wrench',
-    keywords: 'wrench account settings spanner diy toolbox build construction',
-    path: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z',
-  },
-  {
-    id: 'hammer',
-    label: 'Hammer',
-    keywords: 'hammer mallet nails diy toolbox build construction',
-    path: 'M15 12l-9.373 9.373a1 1 0 0 1-3.001-3L12 9M18 15l4-4M21.5 11.5l-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5',
-  },
-  {
-    id: 'warehouse',
-    label: 'Warehouse',
-    keywords:
-      'warehouse storage storehouse depot depository repository stockroom logistics building',
-    path: 'M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 1.132-1.803l7.95-3.974a2 2 0 0 1 1.837 0l7.948 3.974A2 2 0 0 1 22 8zM6 13h12M6 17h12',
-  },
-  {
-    id: 'factory',
-    label: 'Factory',
-    keywords: 'factory building business energy industry manufacture sector',
-    path: 'M12 16h.01M16 16h.01M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5a.5.5 0 0 0-.769-.422l-4.462 2.844A.5.5 0 0 1 15 10.5v-2a.5.5 0 0 0-.769-.422L9.77 10.922A.5.5 0 0 1 9 10.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2zM8 16h.01',
-  },
-  {
-    id: 'recycle',
-    label: 'Recycle',
-    keywords: 'recycle sustainability salvage arrows',
-    path: 'M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.79 1.79 0 0 1-.004-1.784L7.196 9.5M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.78 1.78 0 0 0 0-1.775l-1.226-2.12M14 16l-3 3 3 3M8.293 13.596 7.196 9.5 3.1 10.598M9.344 5.811l1.093-1.892A1.83 1.83 0 0 1 11.985 3a1.78 1.78 0 0 1 1.546.888l3.943 6.843M13.378 9.633l4.096 1.098 1.097-4.096',
+    id: 'baby',
+    label: 'Baby',
+    category: 'Everyday',
+    keywords: 'baby child childproof children',
+    path: 'M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5M15 12h.01M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1M9 12h.01',
   },
   {
     id: 'key',
     label: 'Key',
+    category: 'Everyday',
     keywords:
       'key password security secure keychain key ring access credentials unlocked permission authentication authorization passkey secret token api key encryption protection protected privacy private public license ownership login fob',
     path: 'M2 21l9.6-9.6M7.5 15.5l2.3 2.3a1 1 0 0 1 0 1.4l-2.1 2.1a1 1 0 0 1-1.4 0L4 19M10 7.5a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0',
@@ -587,20 +99,888 @@ export const LUCIDE_ICONS = [
   {
     id: 'gift',
     label: 'Gift',
+    category: 'Everyday',
     keywords: 'gift present box birthday party',
     path: 'M12 7v14M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5M4 7h16a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1z',
   },
   {
+    id: 'triangle-exclamation-point',
+    label: 'Warning',
+    category: 'Everyday',
+    keywords:
+      'triangle exclamation point alert warning danger caution notice error risk concern hazard exclamation mark exclamation point ! critical urgent severity punctuation symbol linter',
+    path: 'M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01',
+  },
+  {
     id: 'phone',
     label: 'Phone',
+    category: 'Everyday',
     keywords: 'phone call',
     path: 'M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384',
   },
   {
     id: 'laptop',
     label: 'Laptop',
+    category: 'Everyday',
     keywords: 'laptop computer screen remote',
     path: 'M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2zM20.054 15.987H3.946',
+  },
+  {
+    id: 'mountain',
+    label: 'Mountain',
+    category: 'Outdoors',
+    keywords:
+      'mountain climb hike rock peak summit terrain elevation altitude landscape outdoors wilderness hiking trekking mountaineering alpine ridge cliff',
+    path: 'M9.895 2.553a1 1 0 0 0-1.777-.021l-.061.135-6 17A1 1 0 0 0 3 21h18a1 1 0 0 0 .942-1.336l-5-14a1 1 0 0 0-1.717-.296l-1.208 1.993a1 1 0 0 1-1.752-.067z',
+  },
+  {
+    id: 'mountain-snow',
+    label: 'Mountain snow',
+    category: 'Outdoors',
+    keywords:
+      'mountain snow climb hike rock peak summit terrain elevation altitude landscape outdoors wilderness hiking trekking mountaineering alpine ridge cliff winter ice glacier ski skiing snowboarding resort cold',
+    path: 'M4.557 12.585l3.161 3.1a1 1 0 0 0 1.475-.082l1.835-2.248a1 1 0 0 1 1.49-.068l1.407 1.438a1 1 0 0 0 1.347.076l3.821-3.114M9.895 2.553a1 1 0 0 0-1.777-.021l-.06.135-6 17A1 1 0 0 0 3.001 21h18a1 1 0 0 0 .941-1.336l-5-14a1 1 0 0 0-1.717-.296l-1.208 1.993a1 1 0 0 1-1.752-.067z',
+  },
+  {
+    id: 'tent',
+    label: 'Tent',
+    category: 'Outdoors',
+    keywords:
+      'tent tipi teepee wigwam lodge camping campsite holiday retreat nomadic native american indian wilderness outdoors',
+    path: 'M3.5 21 14 3M20.5 21 10 3M15.5 21 12 15l-3.5 6M2 21h20',
+  },
+  {
+    id: 'tent-tree',
+    label: 'Tent tree',
+    category: 'Outdoors',
+    keywords:
+      'tent tree tipi teepee wigwam lodge camping campsite holiday retreat nomadic native american indian wilderness outdoors cabin hut hytte',
+    path: 'M2 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 5l3-3 3 3M14 10l3-3 3 3M17 14V2M17 14H7l-5 8h20ZM8 14v8M9 14l5 8',
+  },
+  {
+    id: 'flame-kindling',
+    label: 'Campfire',
+    category: 'Outdoors',
+    keywords:
+      'flame kindling campfire camping wilderness outdoors lit warmth wood twigs sticks bonfire fire bål',
+    path: 'M12 2c1 3 2.5 3.5 3.5 4.5A5 5 0 0 1 17 10a5 5 0 1 1-10 0c0-.3 0-.6.1-.9a2 2 0 1 0 3.3-2C8 4.5 11 2 12 2M5 22l14-4M5 18l14 4',
+  },
+  {
+    id: 'tree-pine',
+    label: 'Forest',
+    category: 'Outdoors',
+    keywords: 'tree pine tree pine forest park nature',
+    path: 'M17 14l3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7zM12 22v-3',
+  },
+  {
+    id: 'trees',
+    label: 'Trees',
+    category: 'Outdoors',
+    keywords: 'trees tree forest park nature berries mushroom sopp',
+    path: 'M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0M7 16v6M13 19v3M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5',
+  },
+  {
+    id: 'leaf',
+    label: 'Leaf',
+    category: 'Outdoors',
+    keywords: 'leaf sustainability nature energy plant autumn',
+    path: 'M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13',
+  },
+  {
+    id: 'flower',
+    label: 'Flower',
+    category: 'Outdoors',
+    keywords: 'flower sustainability nature plant spring',
+    path: 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5M12 7.5V9M7.5 12H9M16.5 12H15M12 16.5V15M8 8l1.88 1.88M14.12 9.88 16 8M8 16l1.88-1.88M14.12 14.12 16 16',
+  },
+  {
+    id: 'sprout',
+    label: 'Sprout',
+    category: 'Outdoors',
+    keywords: 'sprout eco green growth leaf nature plant seed spring sustainability',
+    path: 'M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4M5 21h14',
+  },
+  {
+    id: 'footprints',
+    label: 'Footprints',
+    category: 'Outdoors',
+    keywords: 'footprints steps walking foot feet trail shoe hike hiking boots tur',
+    path: 'M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0M16 17h4M4 13h4',
+  },
+  {
+    id: 'person-walking',
+    label: 'Walking',
+    category: 'Outdoors',
+    keywords:
+      'person walking people human body stick figure walk pedestrian steps stroll hike hiking footpath fitness exercise ambulation trekking trail outdoors',
+    path: 'M17 21l-1.774-4.119a2 2 0 0 0-.694-.85l-2.275-1.584a2 2 0 0 1-.74-2.317L13 8M6 21l2.429-1.62a2 2 0 0 0 .788-1.031l.442-1.325M7 12l1.16-2.32a2 2 0 0 1 1.046-.962l1.436-.575A2 2 0 0 1 11.385 8h2.174a2 2 0 0 1 1.897 1.367l.282.847a2 2 0 0 0 1.003 1.156L18 12M13 4a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
+  },
+  {
+    id: 'signpost',
+    label: 'Signpost',
+    category: 'Outdoors',
+    keywords:
+      'signpost navigation direction arrow wayfinding guide location pointer route indicator marker bidirectional left right east west milestone checkpoint',
+    path: 'M12 13v8M12 3v3M2.354 10.354a1.207 1.207 0 0 1 0-1.708l2.06-2.06A2 2 0 0 1 5.828 6h12.344a2 2 0 0 1 1.414.586l2.06 2.06a1.207 1.207 0 0 1 0 1.708l-2.06 2.06a2 2 0 0 1-1.414.586H5.828a2 2 0 0 1-1.414-.586z',
+  },
+  {
+    id: 'compass',
+    label: 'Compass',
+    category: 'Outdoors',
+    keywords: 'compass direction north east south west browser',
+    path: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M16.24 7.76l-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z',
+  },
+  {
+    id: 'binoculars',
+    label: 'Binoculars',
+    category: 'Outdoors',
+    keywords:
+      'binoculars field glasses lorgnette pince-nez observation sightseeing nature wildlife birdwatching scouting surveillance search discovery monitoring lookout viewpoint travel tourism research utsikt hunting',
+    path: 'M10 10h4M19 7V4a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3M20 21a2 2 0 0 0 2-2v-3.851c0-1.39-2-2.962-2-4.829V8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v11a2 2 0 0 0 2 2zM22 16H2M4 21a2 2 0 0 1-2-2v-3.851c0-1.39 2-2.962 2-4.829V8a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2zM9 7V4a1 1 0 0 0-1-1H6a1 1 0 0 0-1 1v3',
+  },
+  {
+    id: 'telescope',
+    label: 'Telescope',
+    category: 'Outdoors',
+    keywords:
+      'telescope astronomy space discovery exploration explore vision perspective focus stargazing observe view',
+    path: 'M10.065 12.493l-6.18 1.318a.934.934 0 0 1-1.108-.702l-.537-2.15a1.07 1.07 0 0 1 .691-1.265l13.504-4.44M13.56 11.747l4.332-.924M16 21l-3.105-6.21M16.485 5.94a2 2 0 0 1 1.455-2.425l1.09-.272a1 1 0 0 1 1.212.727l1.515 6.06a1 1 0 0 1-.727 1.213l-1.09.272a2 2 0 0 1-2.425-1.455zM6.158 8.633l1.114 4.456M8 21l3.105-6.21M10 13a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+  },
+  {
+    id: 'bow-arrow',
+    label: 'Hunting',
+    category: 'Outdoors',
+    keywords: 'bow arrow archer archery game war weapon hunt hunting jakt deer hjort elg',
+    path: 'M17 3h4v4M18.575 11.082a13 13 0 0 1 1.048 9.027 1.17 1.17 0 0 1-1.914.597L14 17M7 10 3.29 6.29a1.17 1.17 0 0 1 .6-1.91 13 13 0 0 1 9.03 1.05M7 14a1.7 1.7 0 0 0-1.207.5l-2.646 2.646A.5.5 0 0 0 3.5 18H5a1 1 0 0 1 1 1v1.5a.5.5 0 0 0 .854.354L9.5 18.207A1.7 1.7 0 0 0 10 17v-2a1 1 0 0 0-1-1zM9.707 14.293 21 3',
+  },
+  {
+    id: 'axe',
+    label: 'Axe',
+    category: 'Outdoors',
+    keywords:
+      'axe hatchet weapon chop sharp equipment fireman firefighter brigade lumberjack woodcutter logger forestry',
+    path: 'M14 12l-8.381 8.38a1 1 0 0 1-3.001-3L11 9M15 15.5a.5.5 0 0 0 .5.5A6.5 6.5 0 0 0 22 9.5a.5.5 0 0 0-.5-.5h-1.672a2 2 0 0 1-1.414-.586l-5.062-5.062a1.205 1.205 0 0 0-1.704 0L9.352 5.648a1.205 1.205 0 0 0 0 1.704l5.062 5.062A2 2 0 0 1 15 13.828z',
+  },
+  {
+    id: 'camera',
+    label: 'Camera',
+    category: 'Outdoors',
+    keywords:
+      'camera photography lens focus capture shot visual image device equipment photo webcam video',
+    path: 'M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4zM9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+  },
+  {
+    id: 'flame',
+    label: 'Flame',
+    category: 'Outdoors',
+    keywords:
+      'flame heat burn light glow ignite passion ember fire lit burning spark embers smoke firefighter fireman department brigade station emergency',
+    path: 'M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4',
+  },
+  {
+    id: 'sun',
+    label: 'Sun',
+    category: 'Outdoors',
+    keywords: 'sun brightness weather light summer',
+    path: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41',
+  },
+  {
+    id: 'sunset',
+    label: 'Sunset',
+    category: 'Outdoors',
+    keywords: 'sunset weather time evening night',
+    path: 'M12 9V3M15 6l-3 3-3-3M16 17a4 4 0 0 0-8 0M19.07 9.93l-1.41 1.41M2 17h2M20 17h2M22 21H2M4.93 9.93l1.41 1.41',
+  },
+  {
+    id: 'snowflake',
+    label: 'Snowflake',
+    category: 'Outdoors',
+    keywords: 'snowflake cold weather freeze snow winter ski skiing',
+    path: 'M10 20l-1.25-2.5L6 18M10 4 8.75 6.5 6 6M14 20l1.25-2.5L18 18M14 4l1.25 2.5L18 6M17 21l-3-6h-4M17 3l-3 6 1.5 3M2 12h6.5L10 9M20 10l-1.5 2 1.5 2M22 12h-6.5L14 15M4 10l1.5 2L4 14M7 21l3-6-1.5-3M7 3l3 6h4',
+  },
+  {
+    id: 'waves-horizontal',
+    label: 'Waves',
+    category: 'Water',
+    keywords: 'waves horizontal water sea sound hertz wavelength vibrate ocean swimming frequency',
+    path: 'M2 12q2.5 2 5 0t5 0 5 0 5 0M2 19q2.5 2 5 0t5 0 5 0 5 0M2 5q2.5 2 5 0t5 0 5 0 5 0',
+  },
+  {
+    id: 'waves-ladder',
+    label: 'Swimming',
+    category: 'Water',
+    keywords: 'waves ladder swimming water pool lifeguard ocean 🌊 🏊‍♂️ 🏊‍♀️ 🏊 🥽',
+    path: 'M19 5a2 2 0 0 0-2 2v11M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M7 13h10M7 9h10M9 5a2 2 0 0 0-2 2v11',
+  },
+  {
+    id: 'person-swimming',
+    label: 'Swimmer',
+    category: 'Water',
+    keywords:
+      'person swimming people human body stick figure swim swimmer pool water aquatic freestyle backstroke breaststroke butterfly medley open water triathlon olympics laps exercise fitness',
+    path: 'M11 10l-4 5M2 15q2.5 2 5 0t5 0 5 0 5 0M2 20q2.5 2 5 0t5 0 5 0 5 0M6 4s.17 4.706 5 6c.978.262 2.092.617 2.745 1C16.315 12.507 17 15 17 15M13.914 6.414a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
+  },
+  {
+    id: 'umbrella',
+    label: 'Umbrella',
+    category: 'Water',
+    keywords: 'umbrella rain weather insurance coverage',
+    path: 'M12 13v7a2 2 0 0 0 4 0M12 2v2M20.992 13a1 1 0 0 0 .97-1.274 10.284 10.284 0 0 0-19.923 0A1 1 0 0 0 3 13z',
+  },
+  {
+    id: 'droplet',
+    label: 'Droplet',
+    category: 'Water',
+    keywords: 'droplet water weather liquid fluid wet moisture damp bead globule',
+    path: 'M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5S5 13 5 15a7 7 0 0 0 7 7',
+  },
+  {
+    id: 'life-buoy',
+    label: 'Life buoy',
+    category: 'Water',
+    keywords:
+      'life buoy preserver life belt lifesaver help rescue ship ring raft inflatable wheel donut customer service customer support helpdesk',
+    path: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M4.93 4.93l4.24 4.24M14.83 9.17l4.24-4.24M14.83 14.83l4.24 4.24M9.17 14.83l-4.24 4.24M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0',
+  },
+  {
+    id: 'sailboat',
+    label: 'Sailboat',
+    category: 'Water',
+    keywords: 'sailboat ship boat harbor harbour dock',
+    path: 'M10 2v15M7 22a4 4 0 0 1-4-4 1 1 0 0 1 1-1h16a1 1 0 0 1 1 1 4 4 0 0 1-4 4zM9.159 2.46a1 1 0 0 1 1.521-.193l9.977 8.98A1 1 0 0 1 20 13H4a1 1 0 0 1-.824-1.567z',
+  },
+  {
+    id: 'ship',
+    label: 'Ship',
+    category: 'Water',
+    keywords:
+      'ship boat knots nautical mile maritime sailing yacht cruise ocean liner tanker vessel navy trip releases',
+    path: 'M12 2v2M12 9.189V13M19 12V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6M19.38 19A11.6 11.6 0 0 0 21 13l-8.188-3.639a2 2 0 0 0-1.624 0L3 13.001a11.6 11.6 0 0 0 2.81 7.76M2 20c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1s1.2 1 2.5 1c2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1',
+  },
+  {
+    id: 'anchor',
+    label: 'Anchor',
+    category: 'Water',
+    keywords: 'anchor ship',
+    path: 'M12 6v16M19 13l2-1a9 9 0 0 1-18 0l2 1M9 11h6M10 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+  },
+  {
+    id: 'kayak',
+    label: 'Kayak',
+    category: 'Water',
+    keywords: 'kayak boat paddle water sport recreation adventure outdoors equipment lake ocean',
+    path: 'M18 17a1 1 0 0 0-1 1v1a2 2 0 1 0 2-2zM20.97 3.61a.45.45 0 0 0-.58-.58C10.2 6.6 6.6 10.2 3.03 20.39a.45.45 0 0 0 .58.58C13.8 17.4 17.4 13.8 20.97 3.61M6.707 6.707l10.586 10.586M7 5a2 2 0 1 0-2 2h1a1 1 0 0 0 1-1z',
+  },
+  {
+    id: 'fish',
+    label: 'Fish',
+    category: 'Water',
+    keywords: 'fish dish restaurant course meal seafood pet sea marine',
+    path: 'M6.5 12c.94-3.46 4.94-6 8.5-6s6.06 2.54 7 6c-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6M18 12v.5M16 17.93a9.77 9.77 0 0 1 0-11.86M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4M16.01 17.93l-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98',
+  },
+  {
+    id: 'fishing-rod',
+    label: 'Fishing rod',
+    category: 'Water',
+    keywords: 'fishing rod fishing rod hobby equipment reel fiske angling',
+    path: 'M4 11h1M8 15a2 2 0 0 1-4 0V3a1 1 0 0 1 1-1h.5C14 2 20 9 20 18v4M16 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+  },
+  {
+    id: 'lighthouse',
+    label: 'Lighthouse',
+    category: 'Water',
+    keywords:
+      'lighthouse beacon coast navigation tower sea ocean maritime guide safety light shine port marine faro signal nautical harbor shore light beam wayfinding guidance onboarding help landmark',
+    path: 'M12 3V2M16.066 16.865 7 22l2-11V6a3 3 0 0 1 6 0v5l2 11M19.792 4.5l.866-.5M19.797 13.5l.866.5M21 9h1M3 9H2M4.203 13.5l-.866.5M4.208 4.5 3.342 4M5.5 22h13M7.932 16.875l7.377-4.178M8 11h8M8 7h8',
+  },
+  {
+    id: 'bird',
+    label: 'Bird',
+    category: 'Animals',
+    keywords: 'bird peace freedom wing avian tweet',
+    path: 'M16 7h.01M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20M20 7l2 .5-2 .5M10 18v3M14 17.75V21M7 18a6 6 0 0 0 3.84-10.61',
+  },
+  {
+    id: 'duck',
+    label: 'Duck',
+    category: 'Animals',
+    keywords:
+      'duck waterfowl quack feather swan mallard duvet nature ducky rubber duck wildlife animal bird fowl avian',
+    path: 'M14 7.5h.01M17.744 6H20a2 2 0 0 1 0 4h-2.758M9 18H7a5 5 0 0 1-5-5 1 1 0 0 1 1-1h7.5a.5.5 0 0 0 .3-.9 4.5 4.5 0 1 1 5.117.197A4.75 4.75 0 0 1 20 16a8 6 0 0 1-15.87 1.1',
+  },
+  {
+    id: 'paw-print',
+    label: 'Animals',
+    category: 'Animals',
+    keywords: 'paw print pets vets veterinarian domesticated cat dog bear',
+    path: 'M9 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M16 8a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M18 16a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045q-.64-2.065-2.7-2.705A3.5 3.5 0 0 1 5.5 10Z',
+  },
+  {
+    id: 'dog',
+    label: 'Dog',
+    category: 'Animals',
+    keywords: 'dog animal pet puppy hound canine',
+    path: 'M11.25 16.25h1.5L12 17zM16 14v.5M4.42 11.247A13.2 13.2 0 0 0 4 14.556C4 18.728 7.582 21 12 21s8-2.272 8-6.444a11.7 11.7 0 0 0-.493-3.309M8 14v.5M8.5 8.5c-.384 1.05-1.083 2.028-2.344 2.5-1.931.722-3.576-.297-3.656-1-.113-.994 1.177-6.53 4-7 1.923-.321 3.651.845 3.651 2.235A7.5 7.5 0 0 1 14 5.277c0-1.39 1.844-2.598 3.767-2.277 2.823.47 4.113 6.006 4 7-.08.703-1.725 1.722-3.656 1-1.261-.472-1.855-1.45-2.239-2.5',
+  },
+  {
+    id: 'cat',
+    label: 'Cat',
+    category: 'Animals',
+    keywords: 'cat animal pet kitten feline',
+    path: 'M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7s4.72.23 6.5 2.23A9 9 0 0 1 12 5M8 14v.5M16 14v.5M11.25 16.25h1.5L12 17z',
+  },
+  {
+    id: 'rabbit',
+    label: 'Rabbit',
+    category: 'Animals',
+    keywords: 'rabbit animal rodent pet pest bunny hare fast speed hop',
+    path: 'M13 16a3 3 0 0 1 2.24 5M18 12h.01M18 21h-8a4 4 0 0 1-4-4 7 7 0 0 1 7-7h.2L9.6 6.4a1 1 0 1 1 2.8-2.8L15.8 7h.2c3.3 0 6 2.7 6 6v1a2 2 0 0 1-2 2h-1a3 3 0 0 0-3 3M20 8.54V4a2 2 0 1 0-4 0v3M7.612 12.524a3 3 0 1 0-1.6 4.3',
+  },
+  {
+    id: 'squirrel',
+    label: 'Squirrel',
+    category: 'Animals',
+    keywords: 'squirrel animal rodent pet pest nuts retrieve updates storage stash',
+    path: 'M15.236 22a3 3 0 0 0-2.2-5M16 20a3 3 0 0 1 3-3h1a2 2 0 0 0 2-2v-2a4 4 0 0 0-4-4V4M18 13h.01M18 6a4 4 0 0 0-4 4 7 7 0 0 0-7 7c0-5 4-5 4-10.5a4.5 4.5 0 1 0-9 0 2.5 2.5 0 0 0 5 0C7 10 3 11 3 17c0 2.8 2.2 5 5 5h10',
+  },
+  {
+    id: 'turtle',
+    label: 'Turtle',
+    category: 'Animals',
+    keywords: 'turtle animal pet tortoise slow speed',
+    path: 'M12 10l2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a8 8 0 1 0-16 0v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3l2-4zM4.82 7.9 8 10M15.18 7.9 12 10M16.93 10H20a2 2 0 0 1 0 4H2',
+  },
+  {
+    id: 'bug',
+    label: 'Bug',
+    category: 'Animals',
+    keywords: 'bug issue error defect testing troubleshoot problem report debug code insect beetle',
+    path: 'M12 20v-9M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4zM14.12 3.88 16 2M21 21a4 4 0 0 0-3.81-4M21 5a4 4 0 0 1-3.55 3.97M22 13h-4M3 21a4 4 0 0 1 3.81-4M3 5a4 4 0 0 0 3.55 3.97M6 13H2M8 2l1.88 1.88M9 7.13V6a3 3 0 1 1 6 0v1.13',
+  },
+  {
+    id: 'utensils',
+    label: 'Restaurant',
+    category: 'Food and drink',
+    keywords:
+      'utensils fork knife cutlery flatware tableware silverware food restaurant meal breakfast dinner supper',
+    path: 'M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7',
+  },
+  {
+    id: 'coffee',
+    label: 'Coffee',
+    category: 'Food and drink',
+    keywords: 'coffee drink cup mug tea cafe hot beverage',
+    path: 'M10 2v2M14 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1M6 2v2',
+  },
+  {
+    id: 'pizza',
+    label: 'Pizza',
+    category: 'Food and drink',
+    keywords: 'pizza pie quiche food',
+    path: 'M12 14l-1 1M13.75 18.25l-1.25 1.42M17.775 5.654a15.68 15.68 0 0 0-12.121 12.12M18.8 9.3a1 1 0 0 0 2.1 7.7M21.964 20.732a1 1 0 0 1-1.232 1.232l-18-5a1 1 0 0 1-.695-1.232A19.68 19.68 0 0 1 15.732 2.037a1 1 0 0 1 1.232.695z',
+  },
+  {
+    id: 'beer',
+    label: 'Beer',
+    category: 'Food and drink',
+    keywords: 'beer alcohol bar beverage brewery drink',
+    path: 'M17 11h1a3 3 0 0 1 0 6h-1M9 12v6M13 12v6M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8',
+  },
+  {
+    id: 'wine',
+    label: 'Wine',
+    category: 'Food and drink',
+    keywords: 'wine alcohol beverage bar drink glass sommelier vineyard winery',
+    path: 'M8 22h8M7 10h10M12 15v7M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5',
+  },
+  {
+    id: 'cake',
+    label: 'Cake',
+    category: 'Food and drink',
+    keywords:
+      'cake birthday birthdate celebration party surprise gateaux dessert fondant icing sugar sweet baking candles wish',
+    path: 'M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M7 8v3M12 8v3M17 8v3M7 4h.01M12 4h.01M17 4h.01',
+  },
+  {
+    id: 'ice-cream-cone',
+    label: 'Ice cream',
+    category: 'Food and drink',
+    keywords: 'ice cream cone gelato food',
+    path: 'M7 11l4.08 10.35a1 1 0 0 0 1.84 0L17 11M17 7A5 5 0 0 0 7 7M17 7a2 2 0 0 1 0 4H7a2 2 0 0 1 0-4',
+  },
+  {
+    id: 'cooking-pot',
+    label: 'Cooking',
+    category: 'Food and drink',
+    keywords:
+      'cooking pot pod cooking recipe food kitchen chef restaurant dinner lunch breakfast meal eat',
+    path: 'M2 12h20M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8M4 8l16-4M8.86 6.78l-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8',
+  },
+  {
+    id: 'apple',
+    label: 'Apple',
+    category: 'Food and drink',
+    keywords:
+      'apple fruit food healthy snack nutrition fresh produce grocery organic harvest vitamin red green juicy sweet tart bite orchard plant core raw diet',
+    path: 'M12 6.528V3a1 1 0 0 1 1-1M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21',
+  },
+  {
+    id: 'glass-water',
+    label: 'Drinking water',
+    category: 'Food and drink',
+    keywords: 'glass water beverage drink glass water',
+    path: 'M5.116 4.104A1 1 0 0 1 6.11 3h11.78a1 1 0 0 1 .994 1.105L17.19 20.21A2 2 0 0 1 15.2 22H8.8a2 2 0 0 1-2-1.79zM6 12a5 5 0 0 1 6 0 5 5 0 0 0 6 0',
+  },
+  {
+    id: 'car',
+    label: 'Car',
+    category: 'Transport',
+    keywords: 'car vehicle drive trip journey',
+    path: 'M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2M5 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M9 17h6M15 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+  },
+  {
+    id: 'truck',
+    label: 'Truck',
+    category: 'Transport',
+    keywords: 'truck delivery van shipping haulage lorry',
+    path: 'M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+  },
+  {
+    id: 'bus',
+    label: 'Bus',
+    category: 'Transport',
+    keywords: 'bus vehicle transport trip coach road',
+    path: 'M8 6v6M15 6v6M2 12h19.6M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M9 18h5M14 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+  },
+  {
+    id: 'train-front',
+    label: 'Train',
+    category: 'Transport',
+    keywords:
+      'train front railway metro subway underground high-speed bullet fast track line station transportation vehicle commute travel rail liner passenger',
+    path: 'M8 3.1V7a4 4 0 0 0 8 0V3.1M9 15l-1-1M15 15l1-1M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5ZM8 19l-2 3M16 19l2 3',
+  },
+  {
+    id: 'tram-front',
+    label: 'Tram',
+    category: 'Transport',
+    keywords: 'tram front railway metro subway underground track line tourism',
+    path: 'M6 3h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2zM4 11h16M12 3v8M8 19l-2 3M18 22l-2-3M8 15h.01M16 15h.01',
+  },
+  {
+    id: 'plane',
+    label: 'Plane',
+    category: 'Transport',
+    keywords: 'plane trip airplane',
+    path: 'M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2',
+  },
+  {
+    id: 'helicopter',
+    label: 'Helicopter',
+    category: 'Transport',
+    keywords:
+      'helicopter transport flying rotor aviation helipad gear flyer technology aircraft vehicle',
+    path: 'M11 17v4M14 3v8a2 2 0 0 0 2 2h5.865M17 17v4M18 17a4 4 0 0 0 4-4 8 6 0 0 0-8-6 6 5 0 0 0-6 5v3a2 2 0 0 0 2 2zM2 10v5M6 3h16M7 21h14M8 13H2',
+  },
+  {
+    id: 'motorbike',
+    label: 'Motorbike',
+    category: 'Transport',
+    keywords:
+      'motorbike moto motorcycle transport vehicle drive ride trip race racing journey delivery',
+    path: 'M18 14l-1-3M3 9l6 2a2 2 0 0 1 2-2h2a2 2 0 0 1 1.99 1.81M8 17h3a1 1 0 0 0 1-1 6 6 0 0 1 6-6 1 1 0 0 0 1-1v-.75A5 5 0 0 0 17 5M16 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M2 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+  },
+  {
+    id: 'scooter',
+    label: 'Scooter',
+    category: 'Transport',
+    keywords: 'scooter vehicle drive trip journey transport electric ride urban commute speed',
+    path: 'M21 4h-3.5l2 11.05M6.95 17h5.142c.523 0 .95-.406 1.063-.916a6.5 6.5 0 0 1 5.345-5.009M17 17.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M2 17.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0',
+  },
+  {
+    id: 'caravan',
+    label: 'Caravan',
+    category: 'Transport',
+    keywords:
+      'caravan trailer tow camping campsite mobile home holiday nomadic wilderness outdoors',
+    path: 'M18 19V9a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v8a2 2 0 0 0 2 2h2M2 9h3a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H2M22 17v1a1 1 0 0 1-1 1H10v-9a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v9M6 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+  },
+  {
+    id: 'fuel',
+    label: 'Fuel',
+    category: 'Transport',
+    keywords: 'fuel filling-station gas petrol tank',
+    path: 'M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0v-6.998a2 2 0 0 0-.59-1.42L18 5M14 21V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v16M2 21h13M3 9h11',
+  },
+  {
+    id: 'ev-charger',
+    label: 'Charging',
+    category: 'Transport',
+    keywords:
+      'ev charger electric charger station vehicle fast plug ev power electricity energy accumulator charge',
+    path: 'M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0v-6.998a2 2 0 0 0-.59-1.42L18 5M14 21V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v16M2 21h13M3 7h11M9 11l-2 3h3l-2 3',
+  },
+  {
+    id: 'square-letter-p',
+    label: 'Parking',
+    category: 'Transport',
+    keywords:
+      'square letter p parking lot car park alphabet character text font typography uppercase parking phosphorus chemistry p-value statistics piano soft music page probability math',
+    path: 'M9 12h4a2 2 0 0 0 0-4H9.5a.5.5 0 0 0-.5.5V16M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z',
+  },
+  {
+    id: 'bridge',
+    label: 'Bridge',
+    category: 'Transport',
+    keywords:
+      'bridge overpass cross over traverse viaduct suspension infrastructure transportation crossing road river gate golden travel landmark route maritime clearance',
+    path: 'M10 9.728V16M14 9.728V16M18 20V4M22 11l-4-4A7.5 7.5 0 0 1 6 7l-4 4M22 16H2M6 20V4',
+  },
+  {
+    id: 'luggage',
+    label: 'Luggage',
+    category: 'Transport',
+    keywords: 'luggage baggage travel suitcase',
+    path: 'M6 20a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2M8 18V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v14M10 20h4M14 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+  },
+  {
+    id: 'dumbbell',
+    label: 'Dumbbell',
+    category: 'Sport and leisure',
+    keywords: 'dumbbell barbell weight workout gym',
+    path: 'M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829zM2.5 21.5l1.4-1.4M20.1 3.9l1.4-1.4M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829zM9.6 14.4l4.8-4.8',
+  },
+  {
+    id: 'person-cycling',
+    label: 'Cycling',
+    category: 'Sport and leisure',
+    keywords:
+      'person cycling people human body stick figure bicycle bike cyclist ride pedal race road race track velodrome bmx mountain bike time trial triathlon olympics athlete commute transport trip exercise fitness bicycling bicyclist biking rider',
+    path: 'M12 17.5v-2.672a2 2 0 0 0-.586-1.414l-2.006-2.006a.5.5 0 0 1 .053-.754l3.116-2.337a.5.5 0 0 1 .716.123l1.113 1.67a2 2 0 0 0 1.664.89H17M15 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M15 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M2 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0',
+  },
+  {
+    id: 'volleyball',
+    label: 'Volleyball',
+    category: 'Sport and leisure',
+    keywords:
+      'volleyball beach sand net holiday vacation summer soccer football futbol kick pitch goal score bounce leather wool yarn knitting sewing thread embroidery textile',
+    path: 'M11 7a16 16 20 0 1 10.98 4.362M12 12a13 13 0 0 1-8.66 5M16.83 13.634a16 16 0 0 1-9.267 7.328M20.66 17A13 13 0 0 0 12 12a13 13 0 0 1 0-10M8.17 15.366a16 16 0 0 1-1.713-11.69M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0',
+  },
+  {
+    id: 'football',
+    label: 'Football',
+    category: 'Sport and leisure',
+    keywords: 'football soccer futbol kick pitch goal score bounce',
+    path: 'M12 7.055l-4.703 3.417-2.905-.944M15.651 21.312l1.051-2.84-1.795-2.471 1.797-5.53L12 7.056V4M16.702 18.472l3.026-.122M16.704 10.472l2.905-.944.819-2.915M19.609 9.528l2.376 1.877M3.573 6.612l.819 2.916-2.376 1.877M7.297 10.472 9.094 16h5.813M8.35 21.312l-1.052-2.84-3.026-.122M9.094 16l-1.796 2.472M9.48 2.32 12 4l2.52-1.68M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0',
+  },
+  {
+    id: 'golf-ball',
+    label: 'Golf ball',
+    category: 'Sport and leisure',
+    keywords:
+      'golf ball score club course tee fairway green putting putt golfer hole tournament recreation leisure outdoor',
+    path: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M10 16h.01M13 13h.01M14 17h.01M16 10h.01M17 14h.01',
+  },
+  {
+    id: 'goal',
+    label: 'Goal',
+    category: 'Sport and leisure',
+    keywords: 'goal flag bullseye result outcome objective okr',
+    path: 'M12 13V2l8 4-8 4M20.561 10.222a9 9 0 1 1-12.55-5.29M8.002 9.997a5 5 0 1 0 8.9 2.02',
+  },
+  {
+    id: 'trophy',
+    label: 'Trophy',
+    category: 'Sport and leisure',
+    keywords:
+      'trophy prize sports winner achievement award champion celebration victory competition tournament leaderboard ranking success reward cup first gold result',
+    path: 'M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3M4 22h16M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1zM6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3',
+  },
+  {
+    id: 'eighth-notes',
+    label: 'Music',
+    category: 'Sport and leisure',
+    keywords: 'eighth notes audio music sound notes quavers',
+    path: 'M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19M15 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M3 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+  },
+  {
+    id: 'theater',
+    label: 'Theater',
+    category: 'Sport and leisure',
+    keywords: 'theater theatre entertainment podium stage musical',
+    path: 'M2 10s3-3 3-8M22 10s-3-3-3-8M10 2c0 4.4-3.6 8-8 8M14 2c0 4.4 3.6 8 8 8M2 10s2 2 2 5M22 10s-2 2-2 5M8 15h8M2 22v-1a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1M14 22v-1a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1',
+  },
+  {
+    id: 'clapperboard',
+    label: 'Clapperboard',
+    category: 'Sport and leisure',
+    keywords:
+      'clapperboard movie film video camera cinema cut action television tv show entertainment',
+    path: 'M12.296 3.464l3.02 3.956M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3zM3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM6.18 5.276l3.1 3.899',
+  },
+  {
+    id: 'ticket',
+    label: 'Ticket',
+    category: 'Sport and leisure',
+    keywords: 'ticket entry pass voucher event concert show perforated dashed invite invitation',
+    path: 'M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2ZM13 5v2M13 17v2M13 11v2',
+  },
+  {
+    id: 'ferris-wheel',
+    label: 'Ferris wheel',
+    category: 'Sport and leisure',
+    keywords:
+      'ferris wheel big wheel daisy wheel observation attraction entertainment amusement park theme park funfair',
+    path: 'M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M12 2v4M6.8 15l-3.5 2M20.7 7l-3.5 2M6.8 9 3.3 7M20.7 17l-3.5-2M9 22l3-8 3 8M8 22h8M18 18.7a9 9 0 1 0-12 0',
+  },
+  {
+    id: 'library',
+    label: 'Library',
+    category: 'Sport and leisure',
+    keywords:
+      'library books reading written authors stories fiction novels information knowledge education high school university college academy learning study research collection vinyl records albums music package wiki knowledge base',
+    path: 'M16 6l4 14M12 6v14M8 8v12M4 4v16',
+  },
+  {
+    id: 'book-open',
+    label: 'Book open',
+    category: 'Sport and leisure',
+    keywords:
+      'book open reading paperback booklet magazine leaflet pamphlet tome library writing written writer author story script fiction novel information knowledge education high school university college academy student study learning homework research documentation pages screenplay revealed blank plain',
+    path: 'M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z',
+  },
+  {
+    id: 'palette',
+    label: 'Palette',
+    category: 'Sport and leisure',
+    keywords: 'palette colors colours theme scheme paint watercolor watercolour artist',
+    path: 'M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8zM13 6.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M17 10.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M6 12.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M8 7.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0',
+  },
+  {
+    id: 'gamepad-2',
+    label: 'Games',
+    category: 'Sport and leisure',
+    keywords: 'gamepad console',
+    path: 'M6 11L10 11M8 9L8 13M15 12L15.01 12M18 10L18.01 10M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5',
+  },
+  {
+    id: 'church',
+    label: 'Church',
+    category: 'Places and services',
+    keywords: 'church temple building',
+    path: 'M10 9h4M12 7v5M14 21v-3a2 2 0 0 0-4 0v3M18 9l3.52 2.147a1 1 0 0 1 .48.854V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6.999a1 1 0 0 1 .48-.854L6 9M6 21V7a1 1 0 0 1 .376-.782l5-3.999a1 1 0 0 1 1.249.001l5 4A1 1 0 0 1 18 7v14',
+  },
+  {
+    id: 'mosque',
+    label: 'Mosque',
+    category: 'Places and services',
+    keywords:
+      'mosque masjid islam muslim ramadan eid prayer worship building minaret dome architecture faith religion holy sacred landmark community spiritual tourism map heritage',
+    path: 'M12.268 2a2 2 0 0 0 3.465 2M14 5v3M16 22v-3a2 2 0 0 0-4 0v3M21 13c-.662-1.497-1.666-2.753-2.9-3.63C16.825 8.47 15.422 8 14 8s-2.826.47-4.1 1.37C8.668 10.248 7.663 11.504 7 13zM3 9h4M7 22V6a5 5 0 0 0-2-4 5 5 0 0 0-2 4v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7',
+  },
+  {
+    id: 'school',
+    label: 'School',
+    category: 'Places and services',
+    keywords:
+      'school building education childhood university learning campus scholar student lecture degree course academia study knowledge classroom research diploma graduation professor tutorial homework assignment exam',
+    path: 'M14 21v-3a2 2 0 0 0-4 0v3M18 4.933V21M4 6l7.106-3.79a2 2 0 0 1 1.788 0L20 6M6 11l-3.52 2.147a1 1 0 0 0-.48.854V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a1 1 0 0 0-.48-.853L18 11M6 4.933V21M10 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+  },
+  {
+    id: 'graduation-cap',
+    label: 'Education',
+    category: 'Places and services',
+    keywords:
+      "graduation cap school university learn study mortarboard education ceremony academic hat diploma bachelor's master's doctorate skill skills expertise",
+    path: 'M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0zM22 10v6M6 12.5V16a6 3 0 0 0 12 0v-3.5',
+  },
+  {
+    id: 'building',
+    label: 'Building',
+    category: 'Places and services',
+    keywords: 'building organisation organization',
+    path: 'M12 10h.01M12 14h.01M12 6h.01M16 10h.01M16 14h.01M16 6h.01M8 10h.01M8 14h.01M8 6h.01M9 22v-3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-16a2 2 0 0 1 2 -2z',
+  },
+  {
+    id: 'building-complex',
+    label: 'Offices',
+    category: 'Places and services',
+    keywords:
+      'building complex organisation organization business company enterprise skyscraper city',
+    path: 'M10 12h4M10 8h4M14 21v-3a2 2 0 0 0-4 0v3M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16',
+  },
+  {
+    id: 'hospital',
+    label: 'Hospital',
+    category: 'Places and services',
+    keywords:
+      'hospital infirmary sanatorium healthcare doctor hospice clinic emergency room ward building medical vet sick patient',
+    path: 'M12 7v4M14 21v-3a2 2 0 0 0-4 0v3M14 9h-4M18 11h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2M18 21V5a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16',
+  },
+  {
+    id: 'stethoscope',
+    label: 'Stethoscope',
+    category: 'Places and services',
+    keywords: 'stethoscope phonendoscope medical heart lungs sound patient',
+    path: 'M11 2v2M5 2v2M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1M8 15a6 6 0 0 0 12 0v-3M18 10a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+  },
+  {
+    id: 'pill',
+    label: 'Pill',
+    category: 'Places and services',
+    keywords: 'pill medicine medication drug prescription tablet pharmacy sick illness',
+    path: 'M10.5 20.5l10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7M8.5 8.5l7 7',
+  },
+  {
+    id: 'landmark',
+    label: 'Landmark',
+    category: 'Places and services',
+    keywords:
+      'landmark bank building capitol finance money museum art gallery hall institute pediment portico doric columns pillars classical architecture government institution monument site history historic library temple ancient structure loan lending',
+    path: 'M10 18v-7M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949zM14 18v-7M18 18v-7M3 22h18M6 18v-7',
+  },
+  {
+    id: 'castle',
+    label: 'Castle',
+    category: 'Places and services',
+    keywords: 'castle fortress stronghold palace chateau building',
+    path: 'M10 5V3M14 5V3M15 21v-3a3 3 0 0 0-6 0v3M18 3v8M18 5H6M22 11H2M22 9v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9M6 3v8',
+  },
+  {
+    id: 'hotel',
+    label: 'Hotel',
+    category: 'Places and services',
+    keywords: 'hotel building hostel motel inn',
+    path: 'M10 22v-6.57M12 11h.01M12 7h.01M14 15.43V22M15 16a5 5 0 0 0-6 0M16 11h.01M16 7h.01M8 11h.01M8 7h.01M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-16a2 2 0 0 1 2 -2z',
+  },
+  {
+    id: 'bed',
+    label: 'Bed',
+    category: 'Places and services',
+    keywords: 'bed sleep hotel furniture',
+    path: 'M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9',
+  },
+  {
+    id: 'toilet',
+    label: 'Toilet',
+    category: 'Places and services',
+    keywords: 'toilet potty bathroom washroom',
+    path: 'M7 12h13a1 1 0 0 1 1 1 5 5 0 0 1-5 5h-.598a.5.5 0 0 0-.424.765l1.544 2.47a.5.5 0 0 1-.424.765H5.402a.5.5 0 0 1-.424-.765L7 18M8 18a5 5 0 0 1-5-5V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8',
+  },
+  {
+    id: 'shower-head',
+    label: 'Shower',
+    category: 'Places and services',
+    keywords: 'shower head shower bath bathroom amenities services',
+    path: 'M4 4l2.5 2.5M13.5 6.5a4.95 4.95 0 0 0-7 7M15 5 5 15M14 17v.01M10 16v.01M13 13v.01M16 10v.01M11 20v.01M17 14v.01M20 11v.01',
+  },
+  {
+    id: 'person-wheelchair',
+    label: 'Accessible',
+    category: 'Places and services',
+    keywords:
+      'person wheelchair people human body stick figure accessibility accessible disability disabled seating parking ramp assistance',
+    path: 'M5 13a5 5 0 0 0 8 6M9 11h4M9 8v6a1 1 0 0 0 1 1h5.256a1 1 0 0 1 .958.713l1.072 3.574a1 1 0 0 0 .958.713H19M8 4a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
+  },
+  {
+    id: 'shopping-cart',
+    label: 'Shopping cart',
+    category: 'Places and services',
+    keywords:
+      'shopping cart trolley cart basket e-commerce store purchase products items ingredients',
+    path: 'M2.05 2.05l1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25M16 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+  },
+  {
+    id: 'shopping-bag',
+    label: 'Shopping bag',
+    category: 'Places and services',
+    keywords: 'shopping bag ecommerce cart purchase store',
+    path: 'M16 10a4 4 0 0 1-8 0M3.103 6.034h17.794M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z',
+  },
+  {
+    id: 'store',
+    label: 'Store',
+    category: 'Places and services',
+    keywords: 'store shop supermarket stand boutique building sell selling merchant',
+    path: 'M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05',
+  },
+  {
+    id: 'banknote',
+    label: 'Banknote',
+    category: 'Places and services',
+    keywords: 'banknote currency money payment bill cash funds transaction finance salary',
+    path: 'M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 12h.01M18 12h.01',
+  },
+  {
+    id: 'mail',
+    label: 'Mail',
+    category: 'Places and services',
+    keywords: 'mail email message letter unread',
+    path: 'M22 7l-8.991 5.727a2 2 0 0 1-2.009 0L2 7M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z',
+  },
+  {
+    id: 'scissors',
+    label: 'Scissors',
+    category: 'Places and services',
+    keywords: 'scissors cut snip chop stationery crafts',
+    path: 'M3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M8.12 8.12 12 12M20 4 8.12 15.88M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M14.8 14.8 20 20',
+  },
+  {
+    id: 'shirt',
+    label: 'Shirt',
+    category: 'Places and services',
+    keywords: 'shirt t-shirt shopping store clothing clothes',
+    path: 'M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23',
+  },
+  {
+    id: 'wrench',
+    label: 'Wrench',
+    category: 'Places and services',
+    keywords: 'wrench account settings spanner diy toolbox build construction',
+    path: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z',
+  },
+  {
+    id: 'hammer',
+    label: 'Hammer',
+    category: 'Places and services',
+    keywords: 'hammer mallet nails diy toolbox build construction',
+    path: 'M15 12l-9.373 9.373a1 1 0 0 1-3.001-3L12 9M18 15l4-4M21.5 11.5l-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5',
+  },
+  {
+    id: 'warehouse',
+    label: 'Warehouse',
+    category: 'Places and services',
+    keywords:
+      'warehouse storage storehouse depot depository repository stockroom logistics building',
+    path: 'M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 1.132-1.803l7.95-3.974a2 2 0 0 1 1.837 0l7.948 3.974A2 2 0 0 1 22 8zM6 13h12M6 17h12',
+  },
+  {
+    id: 'factory',
+    label: 'Factory',
+    category: 'Places and services',
+    keywords: 'factory building business energy industry manufacture sector',
+    path: 'M12 16h.01M16 16h.01M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5a.5.5 0 0 0-.769-.422l-4.462 2.844A.5.5 0 0 1 15 10.5v-2a.5.5 0 0 0-.769-.422L9.77 10.922A.5.5 0 0 1 9 10.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2zM8 16h.01',
+  },
+  {
+    id: 'tractor',
+    label: 'Tractor',
+    category: 'Places and services',
+    keywords: 'tractor farming farmer ranch harvest equipment vehicle',
+    path: 'M10 11l11 .9a1 1 0 0 1 .8 1.1l-.665 4.158a1 1 0 0 1-.988.842H20M16 18h-5M18 5a1 1 0 0 0-1 1v5.573M3 4h8.129a1 1 0 0 1 .99.863L13 11.246M4 11V4M7 15h.01M8 10.1V4M16 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M2 15a5 5 0 1 0 10 0a5 5 0 1 0 -10 0',
+  },
+  {
+    id: 'radio-tower',
+    label: 'Mast',
+    category: 'Places and services',
+    keywords: 'radio tower signal broadcast connectivity live frequency',
+    path: 'M4.9 16.1C1 12.2 1 5.8 4.9 1.9M7.8 4.7a6.14 6.14 0 0 0-.8 7.5M10 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M16.2 4.8c2 2 2.26 5.11.8 7.47M19.1 1.9a9.96 9.96 0 0 1 0 14.1M9.5 18h5M8 22l4-11 4 11',
+  },
+  {
+    id: 'recycle',
+    label: 'Recycle',
+    category: 'Places and services',
+    keywords: 'recycle sustainability salvage arrows',
+    path: 'M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.79 1.79 0 0 1-.004-1.784L7.196 9.5M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.78 1.78 0 0 0 0-1.775l-1.226-2.12M14 16l-3 3 3 3M8.293 13.596 7.196 9.5 3.1 10.598M9.344 5.811l1.093-1.892A1.83 1.83 0 0 1 11.985 3a1.78 1.78 0 0 1 1.546.888l3.943 6.843M13.378 9.633l4.096 1.098 1.097-4.096',
   },
 ] as const;
 
@@ -647,4 +1027,20 @@ export const LUCIDE_GLYPHS = {
     'M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z',
   'cloud-sun':
     'M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41M15.947 12.65a4 4 0 0 0-5.925-4.128M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6',
+  shapes:
+    'M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1ZM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1zM14 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0',
+  palette:
+    'M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8zM13 6.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M17 10.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M6 12.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M8 7.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0',
+  folder:
+    'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z',
+  tags: 'M13.172 2a2 2 0 0 1 1.414.586l6.71 6.71a2.4 2.4 0 0 1 0 3.408l-4.592 4.592a2.4 2.4 0 0 1-3.408 0l-6.71-6.71A2 2 0 0 1 6 9.172V3a1 1 0 0 1 1-1zM2 7v6.172a2 2 0 0 0 .586 1.414l6.71 6.71a2.4 2.4 0 0 0 3.191.193M10 6.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0',
+  'notebook-pen':
+    'M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4M2 6h4M2 10h4M2 14h4M2 18h4M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z',
+  trash:
+    'M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+  plus: 'M5 12h14M12 5v14',
+  'chevron-right': 'M9 18l6-6-6-6',
+  'chevron-left': 'M15 18l-6-6 6-6',
+  check: 'M20 6 9 17l-5-5',
+  search: 'M21 21l-4.34-4.34M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0',
 } as const;

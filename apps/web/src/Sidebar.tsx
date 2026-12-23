@@ -12,7 +12,6 @@ import {
   type LibraryPlaceSort,
   type LibraryTrackSort,
   ancestorFolderIds,
-  collectionTagSuggestions,
   filterCollectionRecords,
   activityYears,
   librarySports,
@@ -33,6 +32,8 @@ import {
   libraryTrackActions,
   type LibraryPlaceVerb,
   type LibraryTrackVerb,
+  tagLabeller,
+  tagOptions,
   tagQuery,
   useCollectionTree,
   cancelledImportMessage,
@@ -44,6 +45,7 @@ import {
   tagHasPinLabels,
   type CollectionRevealTarget,
   type LatLng,
+  recentLucideIcons,
 } from '@atlas/core';
 import type { ImportSummary, PlaceRecord, TrackRecord } from '@atlas/storage';
 import type maplibregl from 'maplibre-gl';
@@ -64,7 +66,8 @@ import { CollectionMenu } from './sidebar/CollectionMenu.js';
 import { GarminCourses } from './settings/GarminCourses.js';
 import type { ConfirmRequest } from './sidebar/ConfirmDialog.js';
 import { ConfirmDialog } from './sidebar/ConfirmDialog.js';
-import { GarminSendDialog, MoveDialog } from './sidebar/RowDialogs.js';
+import { PlaceIcon, FolderGlyph } from './PlaceIcon.js';
+import { FolderIconDialog, GarminSendDialog, MoveDialog } from './sidebar/RowDialogs.js';
 import { ItemEditor } from './sidebar/ItemEditor.js';
 import { TrackThumb } from './sidebar/TrackThumb.js';
 import { useMapInView } from './sidebar/useMapInView.js';
@@ -185,7 +188,15 @@ function FolderNameInput({
  * and the user could not use. Tapping one writes `#tag` into the filter box —
  * visibly, so it can be edited or cleared like anything else typed there.
  */
-function TagChips({ tags, onPick }: { tags: readonly string[]; onPick: (query: string) => void }) {
+function TagChips({
+  tags,
+  labelOf,
+  onPick,
+}: {
+  tags: readonly string[];
+  labelOf: (tag: string) => string;
+  onPick: (query: string) => void;
+}) {
   if (tags.length === 0) return null;
   return (
     <div className="item-tags">
@@ -196,11 +207,11 @@ function TagChips({ tags, onPick }: { tags: readonly string[]; onPick: (query: s
           className="tag-chip"
           // The word alone is the label a screen reader would otherwise read,
           // and "stand" says nothing about what pressing it does.
-          aria-label={`Filter by ${tag}`}
-          title={`Filter by ${tag}`}
-          onClick={() => onPick(tagQuery(tag))}
+          aria-label={`Filter by ${labelOf(tag)}`}
+          title={`Filter by ${labelOf(tag)}`}
+          onClick={() => onPick(tagQuery(labelOf(tag)))}
         >
-          {tag}
+          {labelOf(tag)}
         </button>
       ))}
     </div>
@@ -289,6 +300,8 @@ export function Sidebar({
   const [creating, setCreating] = useState<{ parentId: string | null } | null>(null);
   // Pending destructive action, awaiting the confirmation dialog.
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const [iconFolderId, setIconFolderId] = useState<string | null>(null);
+  const iconFolder = data.collections.find(({ id }) => id === iconFolderId);
   // A row's Move to folder and Send to Garmin, each its own small dialog.
   const [moving, setMoving] = useState<
     { kind: 'place'; record: PlaceRecord } | { kind: 'track'; record: TrackRecord } | null
@@ -454,10 +467,8 @@ export function Sidebar({
     [viewTracks, data.tracks, data.collections],
   );
   const years = useMemo(() => activityYears(viewSource), [viewSource]);
-  // The whole vocabulary, not the filtered one: a filter narrows what is on
-  // screen, never which tags an editor may offer.
-  const tagSuggestions = useMemo(
-    () => collectionTagSuggestions([...data.places, ...data.tracks]),
+  const labelOf = useMemo(
+    () => tagLabeller([...data.places, ...data.tracks]),
     [data.places, data.tracks],
   );
   // A `#tag` filter naming a whole tag the user has is the place to switch that
@@ -466,8 +477,13 @@ export function Sidebar({
   const filterTag = useMemo(() => {
     const query = parseCollectionQuery(filter);
     if (!query.tagOnly || !query.text) return null;
-    return tagSuggestions.find((tag) => tag.toLocaleLowerCase() === query.text) ?? null;
-  }, [filter, tagSuggestions]);
+    // By its name as shown, which is what a clicked chip writes, or as stored.
+    return (
+      tagOptions([...data.places, ...data.tracks]).find(({ tag, label }) =>
+        [tag, label].some((name) => name.toLocaleLowerCase() === query.text),
+      ) ?? null
+    );
+  }, [filter, data.places, data.tracks]);
   // The shared tree derivation: one orphan policy for both apps (a folder whose
   // parent is gone shows at the root instead of vanishing with its subtree).
   const tree = useCollectionTree({
@@ -745,7 +761,7 @@ export function Sidebar({
         >
           {reordering && <ReorderHandle {...reorderProps('place', place.id, place.name)} />}
           <span className="item-icon place-icon" style={{ color: place.color }} title={place.name}>
-            {place.icon}
+            <PlaceIcon icon={place.icon} size={18} />
           </span>
           <button
             type="button"
@@ -785,17 +801,17 @@ export function Sidebar({
             <EyeIcon off={mapState !== 'On map'} size={18} />
           </button>
         </div>
-        <TagChips tags={place.tags.filter((tag) => tag !== 'quick-access')} onPick={setFilter} />
+        <TagChips
+          tags={place.tags.filter((tag) => tag !== 'quick-access')}
+          labelOf={labelOf}
+          onPick={setFilter}
+        />
         {expanded === key && (
           <ItemEditor
-            name={place.name}
-            address={place.address}
-            notes={place.notes}
-            tags={place.tags}
-            collectionId={place.collectionId}
+            item={{ kind: 'place', record: place }}
+            places={data.places}
+            tracks={data.tracks}
             collections={data.collections}
-            tagSuggestions={tagSuggestions}
-            style={{ icon: place.icon, color: place.color }}
             onPatch={(patch) => void data.updatePlace(place.id, patch)}
             onDelete={() =>
               setConfirm({
@@ -884,15 +900,13 @@ export function Sidebar({
             <EyeIcon off={mapState !== 'On map'} size={18} />
           </button>
         </div>
-        <TagChips tags={libraryTrackTags(track)} onPick={setFilter} />
+        <TagChips tags={libraryTrackTags(track)} labelOf={labelOf} onPick={setFilter} />
         {expanded === key && (
           <ItemEditor
-            name={track.name}
-            notes={track.notes}
-            tags={track.tags}
-            collectionId={track.collectionId}
+            item={{ kind: 'track', record: track }}
+            places={data.places}
+            tracks={data.tracks}
             collections={data.collections}
-            tagSuggestions={tagSuggestions}
             onPatch={(patch) => void data.updateTrack(track.id, patch)}
             onDelete={() =>
               setConfirm({
@@ -994,7 +1008,7 @@ export function Sidebar({
                   <ChevronIcon size={14} className={`folder-chevron${open ? ' open' : ''}`} />
                 </button>
                 <span className="item-icon folder-icon">
-                  <FolderIcon open={open} size={16} />
+                  <FolderGlyph icon={folder.icon} open={open} size={16} />
                 </span>
                 {renaming === folder.id ? (
                   <FolderNameInput
@@ -1055,6 +1069,13 @@ export function Sidebar({
                       onClick={() => setRenaming(folder.id)}
                     >
                       Rename
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Change the icon of ${folder.name}`}
+                      onClick={() => setIconFolderId(folder.id)}
+                    >
+                      Change icon
                     </button>
                     <button
                       type="button"
@@ -1187,7 +1208,7 @@ export function Sidebar({
                     onClick={() => onShowPlace(place)}
                   >
                     <span className="quick-tile-icon" style={{ background: place.color }}>
-                      {place.icon}
+                      <PlaceIcon icon={place.icon} size={16} />
                     </span>
                     <span className="quick-tile-name">{name}</span>
                   </button>
@@ -1380,9 +1401,9 @@ export function Sidebar({
             />
             {filterTag !== null && (
               <PinLabelToggle
-                on={tagHasPinLabels(pinLabels.prefs, filterTag)}
-                what={`#${filterTag}`}
-                onToggle={() => void pinLabels.toggleTag(filterTag)}
+                on={tagHasPinLabels(pinLabels.prefs, filterTag.tag)}
+                what={`#${filterTag.label}`}
+                onToggle={() => void pinLabels.toggleTag(filterTag.tag)}
               />
             )}
             {filtered.active && (
@@ -1777,6 +1798,14 @@ export function Sidebar({
           ))}
       </div>
       {confirm && <ConfirmDialog request={confirm} onCancel={closeConfirm} />}
+      {iconFolder && (
+        <FolderIconDialog
+          folder={iconFolder}
+          recent={recentLucideIcons([...data.places, ...data.collections])}
+          onPick={(icon) => void data.setCollectionIcon(iconFolder.id, icon)}
+          onClose={() => setIconFolderId(null)}
+        />
+      )}
       {moving && (
         <MoveDialog
           name={moving.record.name}

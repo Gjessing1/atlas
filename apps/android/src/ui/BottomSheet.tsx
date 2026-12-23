@@ -131,7 +131,10 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
   // Keep the entire sheet physically above three-button/gesture navigation.
   // Padding alone was not sufficient on devices whose translucent nav window
   // clips the composited modal after React Native has laid its children out.
-  const sheetBottom = keyboardHeight > 0 ? keyboardHeight : safeBottom;
+  // React Native reports the keyboard's height without that bar, which the
+  // keyboard also covers: leaving it out put a sheet's last control half under
+  // the keyboard's edge.
+  const sheetBottom = keyboardHeight + safeBottom;
   const availableHeight = Math.max(240, window.height - sheetBottom);
   const compactHeight = compact?.height;
   const snaps = useMemo<SnapHeights>(() => {

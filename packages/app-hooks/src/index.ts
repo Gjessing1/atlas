@@ -229,6 +229,9 @@ export {
   ancestorFolderIds,
   buildCollectionTree,
   flattenCollectionTree,
+  flattenFolders,
+  folderPath,
+  type FlatFolder,
   folderContentsLine,
   promoteParentId,
   tracksForList,
@@ -239,7 +242,13 @@ export {
   type TreeItem,
 } from './useCollectionTree.js';
 export {
-  collectionTagSuggestions,
+  searchTagOptions,
+  tagLabeller,
+  tagOptions,
+  withAssignedTags,
+  type TagOption,
+} from './tagLabels.js';
+export {
   filterCollectionRecords,
   includesTag,
   parseCollectionQuery,

@@ -51,42 +51,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## B17. Edit place redesign
-
-*Why together:* one surface, and the icon change reaches the editor, the pins and the place cards.
-*Ships as:* backend + OTA.
-
-Today every option is on screen at once, so changing a name or an icon means scrolling past all of
-them. Redesign around Material 3 with progressive disclosure: the sheet shows current values, and
-each row opens its own picker. Mockups (local only):
-[top](./notes/edit-place-mockup-top.jpg), [bottom](./notes/edit-place-mockup-bottom.jpg).
-
-- [ ] **Shared Android buttons, chips and list rows.** Button styles are defined in 17 files and
-      chip styles in 9. Build the shared parts for this sheet, then replace the copies.
-- [ ] **The sheet.** A header with icon, name (edited in place) and coordinates; *Appearance* with
-      Icon and Colour; *Organisation* with Collections and Tags; then Address and Notes rows.
-      - Colour: small swatches in one row, a check mark on the selected one. The mockup shows seven
-        and `PLACE_COLORS` has nine; places already using the other two keep their colour.
-      - Collections: the row shows the path ("Outdoor activities / Walking") and opens
-        `FolderPicker` (v0.302.0). A place still belongs to one folder.
-      - Save stays anchored at the bottom at every scroll position and above the keyboard.
-      - Delete is a quiet red text action that asks first, away from Save.
-      - Tracks use the same editor without icon, colour and address. Web gets the same structure
-        but keeps saving each field as it changes.
-- [ ] **Lucide icons for saved places.** Replace the emoji grid with the searchable
-      `LucideIconPicker`, adding categories and recently used icons, and use the same icons in
-      quick actions and place cards. Pins must draw either kind (Android from baked bitmaps),
-      existing emoji keep working, and a phone on an older version must still show a pin.
-- [ ] **Lucide icons for folders.** Folders have no icon at all today: a new synced column.
-- [ ] **Tags show only what is assigned,** each with a remove button. Add opens a searchable list
-      of existing tags with an option to create one.
-- [ ] **Readable tag names everywhere.** Never show identifiers such as `kayaking_v2` or
-      `skating_ws`. `garminTypeLabel` covers most of it but not `_v2`, and the editor shows raw
-      tags. Change only the label: the stored tag drives Garmin matching and filters, and a tag
-      the user typed is shown as typed.
-
----
-
 ## B18. Faster, clearer test failures
 
 *Why together:* one safety net, wanted before B19 moves code around.
@@ -97,7 +61,7 @@ each row opens its own picker. Mockups (local only):
       preloaded data, a way to run it alone and its own result, and keep typing only where typing
       is what is tested. A publish still requires every scenario to pass.
 - [ ] **Component tests in the gate.** The web app has no unit tests, and its browser tests run
-      only by hand. Start with the B17 editor, the folder picker, search and the Back order.
+      only by hand. Start with the place editor, the folder picker, search and the Back order.
       Text that is laid out but not drawn, like the blank folders, still needs a device or a
       screenshot check.
 

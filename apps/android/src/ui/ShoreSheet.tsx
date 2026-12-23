@@ -9,6 +9,7 @@ import {
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { BottomSheet } from './BottomSheet';
+import { MapPill } from './controls';
 import { theme } from './theme';
 
 export function ShoreButton({
@@ -21,14 +22,9 @@ export function ShoreButton({
   onPress: () => void;
 }) {
   return (
-    <Pressable
-      style={[styles.button, { top, left }]}
-      onPress={onPress}
-      accessibilityRole="button"
-      testID="shore-button"
-    >
-      <Text style={styles.buttonText}>Shore fishing</Text>
-    </Pressable>
+    <MapPill top={top} left={left} onPress={onPress} testID="shore-button">
+      Shore fishing
+    </MapPill>
   );
 }
 
@@ -135,15 +131,6 @@ export function ShoreSheet({
 }
 
 const styles = StyleSheet.create({
-  button: {
-    position: 'absolute',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: theme.surfaceOverlay,
-    elevation: 3,
-  },
-  buttonText: { color: theme.text, fontSize: 12, fontWeight: '700' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { color: theme.text, fontSize: 17, fontWeight: '700' },
   heading: { color: theme.text, fontSize: 14, fontWeight: '700' },

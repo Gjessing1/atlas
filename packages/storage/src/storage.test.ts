@@ -225,7 +225,7 @@ describe('AtlasStorage', () => {
     expect(place.id).toMatch(/[0-9a-f-]{36}/);
     expect(place.tags).toEqual([]);
     // New places get the default icon/colour.
-    expect(place).toMatchObject({ icon: '📍', color: '#e11d48' });
+    expect(place).toMatchObject({ icon: 'map-pin', color: '#e11d48' });
 
     await storage.updatePlace(place.id, {
       notes: 'Steep!',
@@ -248,6 +248,29 @@ describe('AtlasStorage', () => {
 
     await storage.deletePlace(place.id);
     expect(await storage.listPlaces()).toEqual([]);
+  });
+
+  it('keeps a folder icon through export, sync and an older bundle’s edit', async () => {
+    const folder = await storage.createCollection('Fishing');
+    expect(folder.icon).toBeNull();
+    await storage.updateCollection(folder.id, { icon: 'fish' });
+    expect((await storage.exportAll()).collections[0]).toMatchObject({ icon: 'fish' });
+    const sent = (await storage.readSyncRecord('collection', folder.id))!;
+    expect(sent.data).toMatchObject({ icon: 'fish' });
+
+    // A phone that has never heard of folder icons renames it: silence is not "no icon".
+    const change = (updatedAt: number, data: Record<string, unknown>) =>
+      storage.applyRemoteChange({
+        entity: 'collection',
+        id: folder.id,
+        updatedAt,
+        deleted: false,
+        data,
+      });
+    await change(sent.updatedAt + 1, { name: 'Fiske', parentId: null });
+    expect((await storage.listCollections())[0]).toMatchObject({ name: 'Fiske', icon: 'fish' });
+    await change(sent.updatedAt + 2, { name: 'Fiske', parentId: null, icon: null });
+    expect((await storage.listCollections())[0]!.icon).toBeNull();
   });
 
   it('defaults places and folders to visible and toggles them', async () => {

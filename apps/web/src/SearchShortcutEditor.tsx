@@ -1,5 +1,5 @@
 import { searchShortcutChoices, type SearchShortcuts } from '@atlas/app-hooks';
-import { lucideIcon } from '@atlas/core';
+import { lucideIcon, recentLucideIcons } from '@atlas/core';
 import type { PlaceRecord } from '@atlas/storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -92,6 +92,7 @@ export function SearchShortcutEditor({
         ) : page === 'icon' ? (
           <LucideIconPicker
             value={slot?.icon ?? null}
+            recent={recentLucideIcons(places)}
             onPick={(icon) => {
               shortcuts.setIcon(index, icon);
               setPage('summary');

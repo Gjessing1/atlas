@@ -2,7 +2,7 @@ import { garminResendDevice, type GarminState } from '@atlas/app-hooks';
 import type { RoutePath, RoutingProfile } from '@atlas/routing';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Pressable } from './Pressable';
+import { Button, Chip } from './controls';
 import { theme } from './theme';
 
 /**
@@ -37,39 +37,34 @@ export function GarminCourseEditBar({
       {garmin.devices.length > 0 ? (
         <View style={styles.row}>
           {targets.map((item) => (
-            <Pressable
+            <Chip
+              selected={item.id === deviceId}
               key={item.id || 'none'}
-              style={[styles.chip, item.id === deviceId && styles.chipOn]}
               onPress={() => setDeviceId(item.id)}
               accessibilityRole="radio"
               accessibilityState={{ checked: item.id === deviceId }}
             >
-              <Text style={styles.chipText}>{item.name}</Text>
-            </Pressable>
+              {item.name}
+            </Chip>
           ))}
         </View>
       ) : null}
       <View style={styles.row}>
-        <Pressable
-          style={[styles.button, disabled && styles.disabled]}
+        <Button
           disabled={disabled}
           onPress={() => path && void garmin.replaceCourse(path, profile, deviceId || undefined)}
-          accessibilityRole="button"
           testID="garmin-course-update"
         >
-          <Text style={styles.buttonText}>
-            {pending ? 'Creating…' : 'Create replacement on Garmin'}
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[styles.button, styles.quiet]}
+          {pending ? 'Creating…' : 'Create replacement on Garmin'}
+        </Button>
+        <Button
+          kind="tonal"
           disabled={pending}
           onPress={garmin.cancelCourseEdit}
-          accessibilityRole="button"
           testID="garmin-course-edit-stop"
         >
-          <Text style={styles.quietText}>Stop editing</Text>
-        </Pressable>
+          Stop editing
+        </Button>
       </View>
       {profile === 'car' ? (
         <Text style={styles.muted}>
@@ -106,24 +101,22 @@ export function GarminReplaceConfirm({ garmin }: { garmin: GarminState }) {
         too.
       </Text>
       <View style={styles.row}>
-        <Pressable
-          style={[styles.button, styles.danger, pending && styles.disabled]}
+        <Button
+          kind="danger"
           disabled={pending}
           onPress={() => void garmin.deleteReplacedCourse()}
-          accessibilityRole="button"
           testID="garmin-replace-delete"
         >
-          <Text style={styles.buttonText}>{pending ? 'Deleting…' : 'Delete old version'}</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.button, styles.quiet]}
+          {pending ? 'Deleting…' : 'Delete old version'}
+        </Button>
+        <Button
+          kind="tonal"
           disabled={pending}
           onPress={garmin.keepReplacedCourse}
-          accessibilityRole="button"
           testID="garmin-replace-keep"
         >
-          <Text style={styles.quietText}>Keep both</Text>
-        </Pressable>
+          Keep both
+        </Button>
       </View>
       {!pending && garmin.courseError ? (
         <Text style={styles.error}>{garmin.courseError}</Text>
@@ -144,28 +137,6 @@ const styles = StyleSheet.create({
   text: { fontSize: 14, color: theme.text },
   strong: { fontWeight: '700' },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  chip: {
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: theme.accentFaint,
-  },
-  chipOn: { backgroundColor: theme.accentFaint, borderColor: theme.accent },
-  chipText: { color: theme.text, fontSize: 13 },
-  button: {
-    minHeight: 48,
-    justifyContent: 'center',
-    backgroundColor: theme.accent,
-    borderRadius: 8,
-    paddingHorizontal: 14,
-  },
-  buttonText: { color: theme.onAccent, fontWeight: '600' },
-  quiet: { backgroundColor: theme.surfaceActive },
-  quietText: { color: theme.text, fontWeight: '600' },
-  danger: { backgroundColor: theme.danger },
-  disabled: { opacity: 0.5 },
   muted: { fontSize: 13, color: theme.textMuted, opacity: 0.75 },
   error: { fontSize: 13, color: theme.danger },
 });

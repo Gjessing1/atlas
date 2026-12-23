@@ -80,6 +80,7 @@ import { BottomSheet } from './BottomSheet';
 import { ChevronLeftIcon, ChevronRightIcon } from './icons';
 import { LayersContent } from './LayersSheet';
 import { mapProfileIcon } from './modeIcons';
+import { Button } from './controls';
 import { theme } from './theme';
 import { TransferProgress } from './TransferProgress';
 
@@ -152,21 +153,12 @@ function ChangePasswordForm({ sync }: { sync: SyncState }) {
       <Text style={styles.muted}>Your other devices will be signed out.</Text>
       {problem ? <Text style={styles.error}>{problem}</Text> : null}
       <View style={styles.buttonRow}>
-        <Pressable
-          style={[styles.button, busy && styles.buttonDisabled]}
-          disabled={busy}
-          onPress={submit}
-          testID="change-password-submit"
-        >
-          <Text style={styles.buttonText}>Change password</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.button, styles.buttonQuiet]}
-          disabled={busy}
-          onPress={() => setOpen(false)}
-        >
-          <Text style={styles.buttonQuietText}>Cancel</Text>
-        </Pressable>
+        <Button disabled={busy} onPress={submit} testID="change-password-submit">
+          Change password
+        </Button>
+        <Button kind="tonal" disabled={busy} onPress={() => setOpen(false)}>
+          Cancel
+        </Button>
       </View>
     </View>
   );
@@ -228,25 +220,17 @@ function DeleteAccountForm({ sync }: { sync: SyncState }) {
       />
       {problem ? <Text style={styles.error}>{problem}</Text> : null}
       <View style={styles.buttonRow}>
-        <Pressable
-          style={[
-            styles.button,
-            styles.buttonDanger,
-            (busy || confirm !== 'DELETE' || !password) && styles.buttonDisabled,
-          ]}
+        <Button
+          kind="danger"
           disabled={busy || confirm !== 'DELETE' || !password}
           onPress={submit}
           testID="delete-account-submit"
         >
-          <Text style={styles.buttonText}>Delete account</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.button, styles.buttonQuiet]}
-          disabled={busy}
-          onPress={() => setOpen(false)}
-        >
-          <Text style={styles.buttonQuietText}>Cancel</Text>
-        </Pressable>
+          Delete account
+        </Button>
+        <Button kind="tonal" disabled={busy} onPress={() => setOpen(false)}>
+          Cancel
+        </Button>
       </View>
     </View>
   );
@@ -285,9 +269,7 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
       <View>
         <Text style={styles.muted}>Couldn’t reach the server to check sync availability.</Text>
         <View style={styles.buttonRow}>
-          <Pressable style={styles.button} onPress={sync.retryProbe}>
-            <Text style={styles.buttonText}>Retry</Text>
-          </Pressable>
+          <Button onPress={sync.retryProbe}>Retry</Button>
         </View>
       </View>
     );
@@ -336,22 +318,21 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
         ) : null}
         <View style={styles.buttonRow}>
           {sync.status === 'authExpired' ? (
-            <Pressable
-              style={styles.button}
+            <Button
               disabled={busy || password.length === 0}
               onPress={() => void submit('login', sync.email!)}
               testID="account-reauth"
             >
-              <Text style={styles.buttonText}>{busy ? 'Signing in…' : 'Sign in again'}</Text>
-            </Pressable>
+              {busy ? 'Signing in…' : 'Sign in again'}
+            </Button>
           ) : (
-            <Pressable style={styles.button} onPress={sync.syncNow} testID="sync-now">
-              <Text style={styles.buttonText}>Sync now</Text>
-            </Pressable>
+            <Button onPress={sync.syncNow} testID="sync-now">
+              Sync now
+            </Button>
           )}
-          <Pressable style={[styles.button, styles.buttonQuiet]} onPress={sync.signOut}>
-            <Text style={styles.buttonQuietText}>Sign out</Text>
-          </Pressable>
+          <Button kind="tonal" onPress={sync.signOut}>
+            Sign out
+          </Button>
         </View>
         <View style={styles.accountManage}>
           <ChangePasswordForm sync={sync} />
@@ -395,25 +376,24 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
       ) : null}
       {message ? <Text style={styles.error}>{message}</Text> : null}
       <View style={styles.buttonRow}>
-        <Pressable
-          style={styles.button}
+        <Button
           disabled={busy || !sync.ready}
           onPress={() => void submit('login')}
           testID="account-signin"
         >
-          <Text style={styles.buttonText}>Sign in</Text>
-        </Pressable>
+          Sign in
+        </Button>
         {/* The server decides whether new accounts are possible; don't offer a
             button it will refuse. */}
         {sync.registration !== 'closed' ? (
-          <Pressable
-            style={[styles.button, styles.buttonQuiet]}
+          <Button
+            kind="tonal"
             disabled={busy || !sync.ready}
             onPress={() => void submit('register')}
             testID="account-register"
           >
-            <Text style={styles.buttonQuietText}>Register</Text>
-          </Pressable>
+            Register
+          </Button>
         ) : null}
         {busy ? <ActivityIndicator /> : null}
       </View>
@@ -428,9 +408,9 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
           <Text style={styles.error}>
             {describeStorageUnavailable(storage.errorReason ?? 'failed')}
           </Text>
-          <Pressable style={[styles.button, styles.buttonQuiet]} onPress={storage.retry}>
-            <Text style={styles.buttonQuietText}>Try again</Text>
-          </Pressable>
+          <Button kind="tonal" onPress={storage.retry}>
+            Try again
+          </Button>
         </View>
       ) : !sync.ready ? (
         <Text style={styles.muted}>Opening local storage…</Text>
@@ -547,34 +527,28 @@ function RegionsSection({
           action === null ? (
             <ActivityIndicator />
           ) : (
-            <Pressable
-              style={[styles.button, action === 'cancel' && styles.buttonQuiet]}
+            <Button
+              kind={action === 'cancel' ? 'tonal' : 'filled'}
               onPress={() =>
                 action === 'cancel' ? downloads.cancel(region.id) : downloads.start(region)
               }
               testID={`region-${action}-${region.id}`}
             >
-              <Text style={action === 'cancel' ? styles.buttonQuietText : styles.buttonText}>
-                {action === 'cancel' ? 'Cancel' : action === 'resume' ? 'Resume' : 'Retry'}
-              </Text>
-            </Pressable>
+              {action === 'cancel' ? 'Cancel' : action === 'resume' ? 'Resume' : 'Retry'}
+            </Button>
           )
         ) : installed && installed.manifest.version >= region.version ? (
-          <Pressable
-            style={[styles.button, styles.buttonQuiet]}
+          <Button
+            kind="tonal"
             onPress={() => void remove(region.id)}
             testID={`region-delete-${region.id}`}
           >
-            <Text style={styles.buttonQuietText}>Delete</Text>
-          </Pressable>
+            Delete
+          </Button>
         ) : (
-          <Pressable
-            style={styles.button}
-            onPress={() => downloads.start(region)}
-            testID={`region-download-${region.id}`}
-          >
-            <Text style={styles.buttonText}>{installed ? 'Update' : 'Download'}</Text>
-          </Pressable>
+          <Button onPress={() => downloads.start(region)} testID={`region-download-${region.id}`}>
+            {installed ? 'Update' : 'Download'}
+          </Button>
         )}
       </View>
     );
@@ -587,9 +561,9 @@ function RegionsSection({
         routing and search from the smallest published region that fully contains it.
       </Text>
       <View style={styles.buttonRow}>
-        <Pressable style={styles.button} onPress={onDrawRegion} testID="region-draw">
-          <Text style={styles.buttonText}>Draw custom region</Text>
-        </Pressable>
+        <Button onPress={onDrawRegion} testID="region-draw">
+          Draw custom region
+        </Button>
       </View>
       <View style={styles.switchRow}>
         <Text style={styles.rowText}>Auto-update on Wi-Fi</Text>
@@ -640,13 +614,13 @@ function RegionsSection({
             </Text>
           </View>
           {packJobAction(job) === 'cancel' ? (
-            <Pressable
-              style={[styles.button, styles.buttonQuiet]}
+            <Button
+              kind="tonal"
               onPress={() => downloads.cancel(job.id)}
               testID={`region-cancel-${job.id}`}
             >
-              <Text style={styles.buttonQuietText}>Cancel</Text>
-            </Pressable>
+              Cancel
+            </Button>
           ) : (
             <ActivityIndicator />
           )}
@@ -703,23 +677,18 @@ function ServerSection({ storage }: { storage: AtlasStorage | null }) {
       />
       {message ? <Text style={styles.muted}>{message}</Text> : null}
       <View style={styles.buttonRow}>
-        <Pressable
-          style={[styles.button, !storage || !dirty ? styles.buttonDisabled : null]}
-          disabled={!storage || !dirty}
-          onPress={() => void save()}
-          testID="server-save"
-        >
-          <Text style={styles.buttonText}>Save</Text>
-        </Pressable>
+        <Button disabled={!storage || !dirty} onPress={() => void save()} testID="server-save">
+          Save
+        </Button>
         {!isDefault ? (
-          <Pressable
-            style={[styles.button, styles.buttonQuiet]}
+          <Button
+            kind="tonal"
             disabled={!storage}
             onPress={() => void reset()}
             testID="server-reset"
           >
-            <Text style={styles.buttonQuietText}>Reset to default</Text>
-          </Pressable>
+            Reset to default
+          </Button>
         ) : null}
       </View>
     </View>
@@ -787,14 +756,14 @@ function StatusSection({ visible }: { visible: boolean }) {
         </View>
       ) : null}
       <View style={styles.buttonRow}>
-        <Pressable
-          style={[styles.button, styles.buttonQuiet, status.loading && styles.buttonDisabled]}
+        <Button
+          kind="tonal"
           disabled={status.loading}
           onPress={status.refresh}
           testID="status-refresh"
         >
-          <Text style={styles.buttonQuietText}>{status.loading ? 'Checking…' : 'Refresh'}</Text>
-        </Pressable>
+          {status.loading ? 'Checking…' : 'Refresh'}
+        </Button>
         {status.data ? (
           <View style={styles.statusOverall}>
             <View
@@ -809,32 +778,22 @@ function StatusSection({ visible }: { visible: boolean }) {
         it stays an explicit press. Refresh above only reads what the server
         already knows; this makes it go and ask.
       */}
-      <Pressable
-        style={[styles.button, styles.buttonQuiet, status.checking && styles.buttonDisabled]}
-        disabled={status.checking}
-        onPress={status.check}
-        testID="status-check"
-      >
-        <Text style={styles.buttonQuietText}>
-          {status.checking ? 'Checking upstreams…' : 'Re-check every upstream now'}
-        </Text>
-      </Pressable>
+      <Button kind="tonal" disabled={status.checking} onPress={status.check} testID="status-check">
+        {status.checking ? 'Checking upstreams…' : 'Re-check every upstream now'}
+      </Button>
       {status.error && !status.data ? (
         <Text style={styles.error}>Status unavailable — {status.error}.</Text>
       ) : null}
       {!status.data && !status.error ? <Text style={styles.muted}>Loading…</Text> : null}
       {status.data && other.length > 0 ? (
-        <Pressable
-          style={[styles.button, styles.buttonQuiet]}
+        <Button
+          kind="tonal"
           onPress={() => setShowAllSources((current) => !current)}
-          accessibilityRole="button"
           accessibilityState={{ expanded: showAllSources }}
           testID="status-show-sources"
         >
-          <Text style={styles.buttonQuietText}>
-            {showAllSources ? 'Hide' : 'Show'} other {other.length} data sources
-          </Text>
-        </Pressable>
+          {showAllSources ? 'Hide' : 'Show'} other {other.length} data sources
+        </Button>
       ) : null}
       {status.data && showAllSources
         ? groupUpstreams(other).map(([group, sources]) => (
@@ -871,20 +830,13 @@ function UpdateSection() {
         // Full APK (native change on the server side — higher versionCode).
         <>
           <View style={styles.buttonRow}>
-            <Pressable
-              style={styles.button}
-              disabled={busy}
-              onPress={download}
-              testID="app-update-download"
-            >
-              <Text style={styles.buttonText}>
-                {phase === 'downloading'
-                  ? `Downloading ${update.versionName}… ${Math.round(progress * 100)} %`
-                  : phase === 'installing'
-                    ? `Installing ${update.versionName}…`
-                    : `Update to ${update.versionName} (${mb(update.bytes)})`}
-              </Text>
-            </Pressable>
+            <Button disabled={busy} onPress={download} testID="app-update-download">
+              {phase === 'downloading'
+                ? `Downloading ${update.versionName}… ${Math.round(progress * 100)} %`
+                : phase === 'installing'
+                  ? `Installing ${update.versionName}…`
+                  : `Update to ${update.versionName} (${mb(update.bytes)})`}
+            </Button>
           </View>
           {phase === 'permission' ? (
             <Text style={styles.muted}>
@@ -905,35 +857,29 @@ function UpdateSection() {
       {ota.enabled ? (
         ota.status === 'ready' ? (
           <View style={styles.buttonRow}>
-            <Pressable style={styles.button} onPress={ota.restart} testID="ota-restart-settings">
-              <Text style={styles.buttonText}>Restart to finish update</Text>
-            </Pressable>
+            <Button onPress={ota.restart} testID="ota-restart-settings">
+              Restart to finish update
+            </Button>
           </View>
         ) : (
           <View style={styles.buttonRow}>
-            <Pressable
-              style={[styles.button, styles.buttonQuiet]}
+            <Button
+              kind="tonal"
               disabled={ota.status === 'checking' || ota.status === 'downloading'}
               onPress={ota.check}
               testID="ota-check"
             >
-              <Text style={styles.buttonQuietText}>
-                {ota.status === 'checking'
-                  ? 'Checking…'
-                  : ota.status === 'downloading'
-                    ? 'Downloading…'
-                    : 'Check for updates'}
-              </Text>
-            </Pressable>
+              {ota.status === 'checking'
+                ? 'Checking…'
+                : ota.status === 'downloading'
+                  ? 'Downloading…'
+                  : 'Check for updates'}
+            </Button>
             {/* The update restart's own path, minus the update: the device
                 regression has no update server to stage one from. */}
-            <Pressable
-              style={[styles.button, styles.buttonQuiet]}
-              onPress={ota.restart}
-              testID="app-restart"
-            >
-              <Text style={styles.buttonQuietText}>Restart app</Text>
-            </Pressable>
+            <Button kind="tonal" onPress={ota.restart} testID="app-restart">
+              Restart app
+            </Button>
             {ota.status === 'uptodate' ? <Text style={styles.muted}>Up to date.</Text> : null}
             {ota.status === 'error' ? <Text style={styles.muted}>Check failed.</Text> : null}
           </View>
@@ -1133,9 +1079,9 @@ function MapStyleSection({ editor }: { editor: MapStyleEditorController }) {
         onChange={editor.setPoiScale}
       />
       <View style={styles.buttonRow}>
-        <Pressable style={[styles.button, styles.buttonQuiet]} onPress={editor.reset}>
-          <Text style={styles.buttonQuietText}>Reset map style</Text>
-        </Pressable>
+        <Button kind="tonal" onPress={editor.reset}>
+          Reset map style
+        </Button>
       </View>
     </View>
   );
@@ -1222,17 +1168,16 @@ function ProfileIdentityForm({
         })}
       </View>
       <View style={styles.buttonRow}>
-        <Pressable
-          style={[styles.button, !label.trim() && styles.buttonDisabled]}
+        <Button
           disabled={!label.trim()}
           onPress={() => onSubmit(label, icon)}
           testID={`${testPrefix}-save`}
         >
-          <Text style={styles.buttonText}>{submitLabel}</Text>
-        </Pressable>
-        <Pressable style={[styles.button, styles.buttonQuiet]} onPress={onCancel}>
-          <Text style={styles.buttonQuietText}>Cancel</Text>
-        </Pressable>
+          {submitLabel}
+        </Button>
+        <Button kind="tonal" onPress={onCancel}>
+          Cancel
+        </Button>
       </View>
     </View>
   );
@@ -1438,20 +1383,16 @@ function ProfileSection({
       ) : null}
       <View style={styles.buttonRow}>
         {!creating ? (
-          <Pressable
-            style={[
-              styles.button,
-              preferences.value.custom.length >= MAX_CUSTOM_PROFILES && styles.buttonDisabled,
-            ]}
+          <Button
             disabled={preferences.value.custom.length >= MAX_CUSTOM_PROFILES}
             onPress={() => setCreating(true)}
             testID="profile-new"
           >
-            <Text style={styles.buttonText}>New profile</Text>
-          </Pressable>
+            New profile
+          </Button>
         ) : null}
-        <Pressable
-          style={[styles.button, styles.buttonQuiet]}
+        <Button
+          kind="tonal"
           onPress={() => {
             const resetAll = () => {
               for (const profile of all) applyDefaults(profile.id);
@@ -1471,8 +1412,8 @@ function ProfileSection({
           }}
           testID="profile-reset-all"
         >
-          <Text style={styles.buttonQuietText}>Reset all profiles</Text>
-        </Pressable>
+          Reset all profiles
+        </Button>
       </View>
     </View>
   );
@@ -1546,8 +1487,7 @@ function DiagnosticTripRow({
         </Text>
       ) : null}
       <View style={styles.buttonRow}>
-        <Pressable
-          style={[styles.button, (busy || trip.uploaded !== null) && styles.buttonDisabled]}
+        <Button
           disabled={busy || trip.uploaded !== null}
           onPress={() => {
             setBusy(true);
@@ -1561,12 +1501,10 @@ function DiagnosticTripRow({
           }}
           testID={`nav-diagnostics-upload-${trip.id}`}
         >
-          <Text style={styles.buttonText}>
-            {trip.uploaded ? 'Uploaded' : busy ? 'Uploading…' : 'Upload'}
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[styles.button, styles.buttonQuiet]}
+          {trip.uploaded ? 'Uploaded' : busy ? 'Uploading…' : 'Upload'}
+        </Button>
+        <Button
+          kind="tonal"
           onPress={() => {
             void diagnostics.share(trip.id).then((shared) => {
               if (!shared) onMessage('That trip is no longer on this device.');
@@ -1574,15 +1512,15 @@ function DiagnosticTripRow({
           }}
           testID={`nav-diagnostics-share-${trip.id}`}
         >
-          <Text style={styles.buttonQuietText}>Share</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.button, styles.buttonQuiet]}
+          Share
+        </Button>
+        <Button
+          kind="tonal"
           onPress={() => void diagnostics.remove(trip.id)}
           testID={`nav-diagnostics-delete-${trip.id}`}
         >
-          <Text style={styles.buttonQuietText}>Delete</Text>
-        </Pressable>
+          Delete
+        </Button>
       </View>
     </View>
   );
@@ -1647,15 +1585,15 @@ function NavigationDiagnosticsSection({
       ))}
       {diagnostics.trips.length > 0 ? (
         <View style={styles.buttonRow}>
-          <Pressable
-            style={[styles.button, styles.buttonQuiet]}
+          <Button
+            kind="tonal"
             onPress={() => {
               void diagnostics.clear().then(() => setMessage('All diagnostic logs cleared.'));
             }}
             testID="nav-diagnostics-clear"
           >
-            <Text style={styles.buttonQuietText}>Clear all logs</Text>
-          </Pressable>
+            Clear all logs
+          </Button>
         </View>
       ) : null}
       {message ? <Text style={styles.muted}>{message}</Text> : null}
@@ -1774,16 +1712,13 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
           accessibilityLabel="Registration number"
           testID="vehicle-plate"
         />
-        <Pressable
-          style={[styles.button, (lookup?.state === 'busy' || !plate.trim()) && styles.buttonQuiet]}
+        <Button
           disabled={lookup?.state === 'busy' || !plate.trim()}
           onPress={() => void runLookup()}
           testID="vehicle-lookup"
         >
-          <Text style={styles.buttonText}>
-            {lookup?.state === 'busy' ? 'Looking up…' : 'Look up'}
-          </Text>
-        </Pressable>
+          {lookup?.state === 'busy' ? 'Looking up…' : 'Look up'}
+        </Button>
       </View>
       {lookup?.state === 'done' ? (
         <View testID="vehicle-lookup-result">
@@ -1934,14 +1869,14 @@ function GarminSection({ garmin }: { garmin: GarminState }) {
             all of it is imported. Turn this on for one device only, so two don’t import the same
             activity at once.
           </Text>
-          <Pressable
-            style={[styles.button, styles.buttonQuiet]}
+          <Button
+            kind="tonal"
             disabled={garmin.busy}
             onPress={() => void garmin.disconnect()}
             testID="garmin-disconnect"
           >
-            <Text style={styles.buttonQuietText}>Disconnect</Text>
-          </Pressable>
+            Disconnect
+          </Button>
           <Text style={styles.muted}>
             Disconnect removes Atlas’s stored sign-in. Revoke access from your Garmin account if
             needed.
@@ -1957,8 +1892,7 @@ function GarminSection({ garmin }: { garmin: GarminState }) {
             autoComplete="one-time-code"
             testID="garmin-code"
           />
-          <Pressable
-            style={styles.button}
+          <Button
             disabled={garmin.busy || !code.trim()}
             onPress={() => {
               void garmin.completeMfa(code.trim());
@@ -1966,8 +1900,8 @@ function GarminSection({ garmin }: { garmin: GarminState }) {
             }}
             testID="garmin-verify"
           >
-            <Text style={styles.buttonText}>Verify</Text>
-          </Pressable>
+            Verify
+          </Button>
         </View>
       ) : (
         <View>
@@ -1990,8 +1924,7 @@ function GarminSection({ garmin }: { garmin: GarminState }) {
             autoComplete="password"
             testID="garmin-password"
           />
-          <Pressable
-            style={styles.button}
+          <Button
             disabled={garmin.busy || !email.trim() || !password}
             onPress={() => {
               void garmin.connect(email.trim(), password);
@@ -1999,8 +1932,8 @@ function GarminSection({ garmin }: { garmin: GarminState }) {
             }}
             testID="garmin-connect"
           >
-            <Text style={styles.buttonText}>Connect Garmin</Text>
-          </Pressable>
+            Connect Garmin
+          </Button>
         </View>
       )}
       {garmin.error ? <Text style={styles.error}>{garmin.error}</Text> : null}
@@ -2442,14 +2375,9 @@ export function SettingsSheet({
             <Text style={styles.heading}>Your data</Text>
             <Text style={styles.muted}>Export everything (places, folders, tracks) as a file.</Text>
             <View style={styles.buttonRow}>
-              <Pressable
-                style={[styles.button, transferring ? styles.buttonDisabled : null]}
-                disabled={transferring}
-                onPress={onExportAll}
-                testID="export-all"
-              >
-                <Text style={styles.buttonText}>Export all data</Text>
-              </Pressable>
+              <Button disabled={transferring} onPress={onExportAll} testID="export-all">
+                Export all data
+              </Button>
             </View>
             <TransferProgress transfer={transfer} />
           </>
@@ -2465,13 +2393,13 @@ export function SettingsSheet({
           </>
         ) : null}
       </ScrollView>
-      <Pressable
-        style={[styles.button, styles.closeButton]}
+      <Button
+        style={styles.closeButton}
         onPress={active ? () => setSection(null) : onClose}
         testID="settings-close"
       >
-        <Text style={styles.buttonText}>{active ? 'Back' : 'Close'}</Text>
-      </Pressable>
+        {active ? 'Back' : 'Close'}
+      </Button>
     </BottomSheet>
   );
 }
@@ -2534,17 +2462,7 @@ const styles = StyleSheet.create({
     borderTopColor: theme.border,
   },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  button: {
-    backgroundColor: theme.accent,
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-  },
-  buttonText: { color: theme.onAccent, fontWeight: '600' },
   buttonDisabled: { opacity: 0.5 },
-  buttonQuiet: { backgroundColor: theme.surfaceMuted },
-  buttonQuietText: { color: theme.text, fontWeight: '600' },
-  buttonDanger: { backgroundColor: theme.danger },
   // Rare account actions read as links rather than buttons, so the two that
   // matter daily (Sync now, Sign out) keep the visual weight.
   linkAction: { color: theme.accent, fontWeight: '600', marginTop: 14 },
@@ -2655,7 +2573,6 @@ const styles = StyleSheet.create({
     borderColor: theme.border,
     backgroundColor: theme.surfaceMuted,
   },
-  profileVisible: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   profileLayers: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
   profileLayer: {
     paddingHorizontal: 9,

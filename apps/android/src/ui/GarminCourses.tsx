@@ -15,6 +15,7 @@ import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { FilterMenu } from './FilterMenu';
 import { GarminReplaceConfirm } from './GarminCourseEdit';
+import { Button, Chip } from './controls';
 import { theme } from './theme';
 
 /**
@@ -137,8 +138,7 @@ export function GarminCourses({
                     {/* Seeing the course is the first thing wanted from it: save
                         the copy if there is none yet, then draw and frame it.
                         Opening Collections alone left the line unseen. */}
-                    <Pressable
-                      style={[styles.button, pending && styles.disabled]}
+                    <Button
                       disabled={pending}
                       onPress={() => {
                         if (savedTrack) {
@@ -152,65 +152,58 @@ export function GarminCourses({
                       }}
                       testID="garmin-course-show"
                     >
-                      <Text style={styles.buttonText}>
-                        {savedTrack ? 'Show on map' : 'Save & show on map'}
-                      </Text>
-                    </Pressable>
+                      {savedTrack ? 'Show on map' : 'Save & show on map'}
+                    </Button>
                     {savedTrack ? (
-                      <Pressable
-                        style={[styles.button, styles.quiet, !onMap && styles.disabled]}
+                      <Button
+                        kind="tonal"
                         disabled={!onMap}
                         onPress={() => void garmin.setCourseVisible(course.id, false)}
                         testID="garmin-course-hide"
                       >
-                        <Text style={styles.quietText}>Hide from map</Text>
-                      </Pressable>
+                        Hide from map
+                      </Button>
                     ) : null}
                     {savedTrack ? (
-                      <Pressable
-                        style={[styles.button, styles.quiet]}
+                      <Button
+                        kind="tonal"
                         onPress={() => onReveal({ kind: 'track', id: savedTrack })}
                         testID="garmin-course-reveal"
                       >
-                        <Text style={styles.quietText}>In Collections</Text>
-                      </Pressable>
+                        In Collections
+                      </Button>
                     ) : null}
-                    <Pressable
-                      style={[styles.button, styles.quiet, pending && styles.disabled]}
+                    <Button
+                      kind="tonal"
                       disabled={pending}
                       onPress={() => onEditRoute(course.id)}
                       testID="garmin-course-edit-route"
                     >
-                      <Text style={styles.quietText}>Edit route</Text>
-                    </Pressable>
+                      Edit route
+                    </Button>
                     {garmin.devices.length > 0 ? (
-                      <Pressable
-                        style={[styles.button, styles.quiet, pending && styles.disabled]}
+                      <Button
+                        kind="tonal"
                         disabled={pending}
                         onPress={() => void garmin.sendCourse(course.id, device)}
                         testID="garmin-course-send"
                       >
-                        <Text style={styles.quietText}>
-                          Send to{' '}
-                          {garmin.devices.find((item) => item.id === device)?.name ?? 'watch'}
-                        </Text>
-                      </Pressable>
+                        Send to {garmin.devices.find((item) => item.id === device)?.name ?? 'watch'}
+                      </Button>
                     ) : null}
                   </View>
                   {garmin.devices.length > 1 ? (
                     <View style={styles.chips}>
                       {garmin.devices.map((item) => (
-                        <Pressable
+                        <Chip
+                          selected={item.id === device}
                           key={item.id}
-                          style={[styles.chip, item.id === device && styles.chipOn]}
                           onPress={() => setDeviceId(item.id)}
                           accessibilityRole="radio"
                           accessibilityState={{ checked: item.id === device }}
                         >
-                          <Text style={[styles.chipText, item.id === device && styles.chipTextOn]}>
-                            {item.name}
-                          </Text>
-                        </Pressable>
+                          {item.name}
+                        </Chip>
                       ))}
                     </View>
                   ) : null}
@@ -224,36 +217,30 @@ export function GarminCourses({
                       onSubmitEditing={() => void garmin.renameCourse(course.id, name)}
                       testID="garmin-course-name"
                     />
-                    <Pressable
-                      style={[
-                        styles.button,
-                        styles.quiet,
-                        (pending || !name.trim() || name.trim() === course.name) && styles.disabled,
-                      ]}
+                    <Button
+                      kind="tonal"
                       disabled={pending || !name.trim() || name.trim() === course.name}
                       onPress={() => void garmin.renameCourse(course.id, name)}
                       testID="garmin-course-rename"
                     >
-                      <Text style={styles.quietText}>Rename</Text>
-                    </Pressable>
+                      Rename
+                    </Button>
                   </View>
                   <Text style={styles.label}>Sport</Text>
                   <View style={styles.chips}>
                     {GARMIN_COURSE_SPORTS.map((key) => {
                       const on = course.type === key;
                       return (
-                        <Pressable
+                        <Chip
+                          selected={on}
                           key={key}
-                          style={[styles.chip, on && styles.chipOn]}
                           disabled={pending || on}
                           onPress={() => void garmin.setCourseSport(course.id, key)}
                           accessibilityRole="radio"
                           accessibilityState={{ checked: on, disabled: pending }}
                         >
-                          <Text style={[styles.chipText, on && styles.chipTextOn]}>
-                            {garminTypeLabel(key)}
-                          </Text>
-                        </Pressable>
+                          {garminTypeLabel(key)}
+                        </Chip>
                       );
                     })}
                   </View>
@@ -265,8 +252,8 @@ export function GarminCourses({
                         watch may stay there after sync. Remove it on the watch too.
                       </Text>
                       <View style={styles.actionRow}>
-                        <Pressable
-                          style={[styles.button, styles.danger, pending && styles.disabled]}
+                        <Button
+                          kind="danger"
                           disabled={pending}
                           onPress={() =>
                             void garmin.deleteCourse(course.id).then((deleted) => {
@@ -278,14 +265,11 @@ export function GarminCourses({
                           }
                           testID="garmin-course-delete-confirm"
                         >
-                          <Text style={styles.buttonText}>{pending ? 'Deleting…' : 'Delete'}</Text>
-                        </Pressable>
-                        <Pressable
-                          style={[styles.button, styles.quiet]}
-                          onPress={() => setConfirmDelete(false)}
-                        >
-                          <Text style={styles.quietText}>Keep</Text>
-                        </Pressable>
+                          {pending ? 'Deleting…' : 'Delete'}
+                        </Button>
+                        <Button kind="tonal" onPress={() => setConfirmDelete(false)}>
+                          Keep
+                        </Button>
                       </View>
                     </View>
                   ) : (
@@ -346,18 +330,6 @@ const styles = StyleSheet.create({
   error: { fontSize: 13, color: theme.danger, marginTop: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
   filterRow: { flexDirection: 'row', marginBottom: 8 },
-  chip: {
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: theme.accentFaint,
-  },
-  chipOn: { backgroundColor: theme.accentFaint, borderColor: theme.accent },
-  chipText: { color: theme.text, fontSize: 13 },
-  chipTextOn: { fontWeight: '700' },
-  count: { opacity: 0.6, fontWeight: '400' },
   list: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.border,
@@ -393,18 +365,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     fontSize: 15,
   },
-  button: {
-    minHeight: 48,
-    justifyContent: 'center',
-    backgroundColor: theme.accent,
-    borderRadius: 8,
-    paddingHorizontal: 14,
-  },
-  buttonText: { color: theme.onAccent, fontWeight: '600' },
-  quiet: { backgroundColor: theme.surfaceActive },
-  quietText: { color: theme.text, fontWeight: '600' },
-  danger: { backgroundColor: theme.danger },
-  disabled: { opacity: 0.5 },
   foot: { justifyContent: 'space-between', marginTop: 14 },
   confirm: {
     marginTop: 14,

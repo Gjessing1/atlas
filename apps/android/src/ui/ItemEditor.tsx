@@ -1,17 +1,48 @@
 import {
-  libraryEditableTags,
-  mergeLibraryTags,
   includesTag,
-  parseTagList,
+  libraryEditableTags,
+  libraryPlaceName,
+  libraryTrackLine,
+  mergeLibraryTags,
+  searchTagOptions,
+  tagLabeller,
+  tagOptions,
   toggleTag,
+  withAssignedTags,
+  type TagOption,
+  flattenFolders,
+  folderPath,
 } from '@atlas/app-hooks';
-import { PLACE_COLORS, PLACE_ICONS } from '@atlas/core';
-import { useState, type ReactNode } from 'react';
-import { Alert, Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
-import { FolderPicker } from './FolderPicker';
-import type { FlatFolder } from './folders';
-import { Pressable } from './Pressable';
+import {
+  fmtCoords,
+  isLucideIconId,
+  placeColorChoices,
+  placeColorName,
+  recentLucideIcons,
+  storedIconLabel,
+} from '@atlas/core';
+import type { CollectionRecord, PlaceRecord, TrackRecord } from '@atlas/storage';
+import { useMemo, useRef, useState } from 'react';
+import {
+  Alert,
+  FlatList,
+  Keyboard,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
+import { BottomSheet, type BottomSheetHandle } from './BottomSheet';
+import { Button, ListRow, RemovableChip } from './controls';
+import { FolderList } from './FolderPicker';
+import { CheckIcon } from './icons';
+import { Glyph } from './LucideIcon';
+import { LucideIconPicker } from './LucideIconPicker';
+import { useCardColors } from './PlaceCardParts';
+import { FolderGlyph, PlaceIcon } from './PlaceIcon';
+import { Pressable } from './Pressable';
 import { theme } from './theme';
 
 /** The fields the editor can change — a superset of `PlacePatch` and `TrackPatch`. */
@@ -25,6 +56,10 @@ export interface ItemPatch {
   tags?: string[];
 }
 
+/** What the editor is open on. */
+export type EditableItem =
+  { kind: 'place'; record: PlaceRecord } | { kind: 'track'; record: TrackRecord };
+
 /**
  * Ask before a delete. The undo banner catches mistakes afterwards, but these
  * buttons sit in dense rows where a mis-tap is easy — cheaper to ask first.
@@ -36,285 +71,568 @@ export function confirmDelete(title: string, message: string, onConfirm: () => v
   ]);
 }
 
+type Page = 'summary' | 'icon' | 'folder' | 'tags' | 'address' | 'notes';
+
+const PAGE_TITLES: Record<Exclude<Page, 'summary'>, string> = {
+  icon: 'Choose an icon',
+  folder: 'Choose a folder',
+  tags: 'Tags',
+  address: 'Address',
+  notes: 'Notes',
+};
+
 /**
- * The inline detail editor for one saved item — the counterpart of web's
- * `sidebar/ItemEditor`. Places and tracks share it: a track has no address and
- * no icon/colour (nothing draws them), everything else — name, folder, notes,
- * tags, delete — is the same record shape and the same editing.
+ * The editor for one saved item, on a sheet of its own: from the place card, and
+ * over Collections from a row's menu. It shows what the item is set to, and each
+ * row opens the choices on a page inside the sheet. Every option used to be on
+ * screen at once, so changing a name meant scrolling past forty-eight icons.
+ * Places and tracks share it: a track has no address and no icon or colour,
+ * since nothing draws them.
  *
- * The one deliberate difference from web is *when* a change lands. Web
- * auto-saves each field on blur; here everything lands together on Save. On a
- * phone the keyboard covers the row being edited, so "blur" is whatever the
- * next tap happens to be — an explicit Save is the only commit the user can
- * see. Cancel is the sheet's own close.
+ * The one deliberate difference from web's `sidebar/ItemEditor` is *when* a
+ * change lands. Web saves each field as it changes; here everything lands
+ * together on Save, which stays at the sheet's foot. On a phone the keyboard
+ * covers the row being edited, so "blur" is whatever the next tap happens to be:
+ * an explicit Save is the only commit the user can see. Closing the sheet
+ * cancels.
+ *
+ * Mount it with the item's id as `key`: the draft is read once.
  */
-export function ItemEditor({
-  id,
-  noun,
-  testPrefix,
-  name,
-  address,
-  style,
-  collectionId,
-  notes,
-  tags,
-  folders,
-  tagSuggestions = [],
-  actions,
+export function ItemEditSheet({
+  item,
+  places,
+  tracks,
+  collections,
   onSave,
   onDelete,
   onClose,
-  inset = false,
+  bottomInset = 0,
 }: {
-  /** Record id — only used to key the testIDs to a row. */
-  id: string;
-  /** What this is, in the user's words — fills the placeholders and Delete. */
-  noun: 'place' | 'track';
-  /** Prefix for testIDs, e.g. `favorite` or `track`. */
-  testPrefix: string;
-  name: string;
-  /** Present for places; tracks have no address field. */
-  address?: string;
-  /** Present for places: the current icon/colour, enabling the style picker. */
-  style?: { icon: string; color: string };
-  collectionId: string | null;
-  notes: string;
-  tags: string[];
-  folders: FlatFolder[];
-  /**
-   * Every tag already in use across saved places and tracks, offered as pills
-   * so filing into a group is a tap instead of retyping its exact spelling.
-   */
-  tagSuggestions?: readonly string[];
-  /** Extra actions rendered beside Delete (e.g. a track's GPX/KML export). */
-  actions?: ReactNode;
+  item: EditableItem;
+  /** Everything saved: the tags and icons already in use come from all of it. */
+  places: readonly PlaceRecord[];
+  tracks: readonly TrackRecord[];
+  collections: CollectionRecord[];
   onSave: (patch: ItemPatch) => void;
   onDelete: () => void;
   onClose: () => void;
-  inset?: boolean;
+  bottomInset?: number;
 }) {
-  const [nameValue, setNameValue] = useState(name);
-  const [addressValue, setAddressValue] = useState(address ?? '');
-  const [icon, setIcon] = useState(style?.icon ?? '');
-  const [color, setColor] = useState(style?.color ?? '');
-  const [folderId, setFolderId] = useState(collectionId);
-  const [notesValue, setNotesValue] = useState(notes);
-  const [tagsValue, setTagsValue] = useState(libraryEditableTags(tags).join(', '));
-  const Noun = noun[0]!.toUpperCase() + noun.slice(1);
-  const typedTags = parseTagList(tagsValue);
+  const { kind, record } = item;
+  const place = item.kind === 'place' ? item.record : null;
+  // The testIDs each kind's rows have always been keyed by.
+  const testID = (part: string) => `${place ? 'favorite' : 'track'}-${part}-${record.id}`;
+  const colors = useCardColors();
 
+  const [page, setPage] = useState<Page>('summary');
+  const [name, setName] = useState(record.name);
+  const [address, setAddress] = useState(place?.address ?? '');
+  const [icon, setIcon] = useState(place?.icon ?? '');
+  const [color, setColor] = useState(place?.color ?? '');
+  const [folderId, setFolderId] = useState(record.collectionId);
+  const [notes, setNotes] = useState(record.notes);
+  const [tags, setTags] = useState(() => libraryEditableTags(record.tags));
+  const nameField = useRef<TextInput>(null);
+  const sheet = useRef<BottomSheetHandle>(null);
+
+  const folders = useMemo(() => flattenFolders(collections), [collections]);
+  const records = useMemo(() => [...places, ...tracks], [places, tracks]);
+  const labelOf = useMemo(() => tagLabeller(records), [records]);
+  const options = useMemo(() => tagOptions(records), [records]);
+  const recentIcons = useMemo(
+    () => recentLucideIcons([...places, ...collections]),
+    [places, collections],
+  );
+
+  const show = (next: Page) => {
+    Keyboard.dismiss();
+    setPage(next);
+  };
   const save = () => {
-    const trimmedName = nameValue.trim();
+    const trimmedName = name.trim();
     if (!trimmedName) return;
     Keyboard.dismiss();
     onSave({
       name: trimmedName,
       // Only places carry these; sending them for a track would put keys the
       // track patch has no column for through storage.
-      ...(address !== undefined ? { address: addressValue.trim() } : {}),
-      ...(style ? { icon, color } : {}),
+      ...(place ? { address: address.trim(), icon, color } : {}),
       collectionId: folderId,
-      notes: notesValue,
-      tags: mergeLibraryTags(tags, typedTags),
+      notes,
+      tags: mergeLibraryTags(record.tags, tags),
     });
     onClose();
   };
+  const askDelete = () => {
+    Keyboard.dismiss();
+    const title = place ? libraryPlaceName(place) : record.name;
+    confirmDelete(`Delete “${title}”?`, 'You can undo this right after.', () => {
+      onClose();
+      onDelete();
+    });
+  };
 
-  return (
-    <View style={[styles.picker, inset && styles.pickerInset]}>
-      <View style={styles.field}>
-        <Text style={styles.fieldLabel}>Name</Text>
-        <TextInput
-          style={styles.nameInput}
-          value={nameValue}
-          onChangeText={setNameValue}
-          placeholder={`${Noun} name`}
-          returnKeyType="done"
-          accessibilityLabel="Name"
-          testID={`${testPrefix}-name-${id}`}
-        />
+  const muted = { color: colors.onSurfaceVariant };
+  const rowGlyph = (glyph: 'shapes' | 'tags' | 'map-pin' | 'notebook-pen') => (
+    <Glyph name={glyph} size={24} color={colors.onSurfaceVariant} />
+  );
+  const divider = <View style={styles.divider} />;
+
+  const summary = () => (
+    <>
+      <View style={styles.header}>
+        <Text style={styles.title} accessibilityRole="header">
+          Edit {kind}
+        </Text>
+        <Pressable
+          style={styles.close}
+          onPress={onClose}
+          accessibilityLabel="Close without saving"
+          testID="item-edit-close"
+        >
+          <Glyph name="x" size={24} color={colors.onSurfaceVariant} />
+        </Pressable>
       </View>
-      {address !== undefined ? (
-        <View style={styles.field}>
-          <Text style={styles.fieldLabel}>Address</Text>
-          <TextInput
-            style={styles.nameInput}
-            value={addressValue}
-            onChangeText={setAddressValue}
-            placeholder="Street, postcode, city"
-            returnKeyType="done"
-            accessibilityLabel="Address"
-            testID={`${testPrefix}-address-${id}`}
-          />
-        </View>
-      ) : null}
-      {style ? (
-        <>
-          <Text style={styles.fieldLabel}>Icon</Text>
-          <View style={styles.choiceRow}>
-            {PLACE_ICONS.map((candidate) => (
+      <ScrollView style={styles.body} keyboardShouldPersistTaps="handled" testID="item-edit-scroll">
+        <View style={styles.identity}>
+          {place ? (
+            <Pressable
+              style={[styles.tile, { backgroundColor: tint(color) }]}
+              onPress={() => show('icon')}
+              accessibilityLabel="Change icon"
+            >
+              <PlaceIcon icon={icon} color={color} size={30} />
+            </Pressable>
+          ) : null}
+          <View style={styles.names}>
+            <Text style={[styles.caption, muted]}>{place ? 'Place name' : 'Track name'}</Text>
+            <View style={styles.nameRow}>
+              <TextInput
+                ref={nameField}
+                style={styles.name}
+                value={name}
+                onChangeText={setName}
+                placeholder={place ? 'Name this place' : 'Name this track'}
+                placeholderTextColor={colors.onSurfaceVariant}
+                returnKeyType="done"
+                selectTextOnFocus={false}
+                disableFullscreenUI
+                accessibilityLabel="Name"
+                testID={testID('name')}
+              />
               <Pressable
-                key={candidate}
-                style={[styles.iconChoice, candidate === icon && styles.choiceSelected]}
-                onPress={() => setIcon(candidate)}
-                testID={`${testPrefix}-icon-${id}-${candidate}`}
+                style={styles.pencil}
+                onPress={() => nameField.current?.focus()}
+                accessibilityLabel="Edit name"
               >
-                <Text style={styles.iconChoiceText}>{candidate}</Text>
+                <Glyph name="pencil" color={colors.onSurfaceVariant} />
               </Pressable>
-            ))}
+            </View>
+            <Text style={[styles.caption, muted]} numberOfLines={1}>
+              {item.kind === 'place' ? fmtCoords(item.record) : libraryTrackLine(item.record)}
+            </Text>
           </View>
-          <Text style={styles.fieldLabel}>Colour</Text>
-          <View style={styles.choiceRow}>
-            {PLACE_COLORS.map((candidate) => (
-              <Pressable
-                key={candidate}
-                style={[
-                  styles.colorChoice,
-                  { backgroundColor: candidate },
-                  candidate === color && styles.colorChoiceSelected,
-                ]}
-                onPress={() => setColor(candidate)}
-                accessibilityRole="radio"
-                accessibilityLabel={`Colour ${candidate}`}
-                accessibilityState={{ checked: candidate === color }}
-                testID={`${testPrefix}-color-${id}-${candidate}`}
+        </View>
+        {place ? (
+          <>
+            {divider}
+            <Text style={[styles.section, muted]} accessibilityRole="header">
+              Appearance
+            </Text>
+            <ListRow
+              icon={rowGlyph('shapes')}
+              title="Icon"
+              accessibilityLabel={`Icon: ${storedIconLabel(icon)}`}
+              trailing={
+                <View style={styles.trailing}>
+                  <PlaceIcon icon={icon} color={colors.onSurfaceVariant} size={24} />
+                  <Glyph name="chevron-right" color={colors.onSurfaceVariant} />
+                </View>
+              }
+              onPress={() => show('icon')}
+              testID={testID('icon')}
+            />
+            <View style={styles.colourRow}>
+              <Glyph name="palette" size={24} color={colors.onSurfaceVariant} />
+              <Text style={styles.colourTitle}>Colour</Text>
+              <View style={styles.swatches} accessibilityRole="radiogroup">
+                {placeColorChoices(place.color).map((choice) => {
+                  const on = choice.toLowerCase() === color.toLowerCase();
+                  return (
+                    <Pressable
+                      key={choice}
+                      style={styles.swatchTarget}
+                      onPress={() => setColor(choice)}
+                      accessibilityRole="radio"
+                      accessibilityLabel={placeColorName(choice)}
+                      accessibilityState={{ checked: on }}
+                      testID={`${testID('color')}-${choice}`}
+                    >
+                      <View style={[styles.swatch, { backgroundColor: choice }]}>
+                        {on ? <Glyph name="check" size={18} color={theme.onAccent} /> : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          </>
+        ) : null}
+        {divider}
+        <Text style={[styles.section, muted]} accessibilityRole="header">
+          Organisation
+        </Text>
+        <ListRow
+          icon={
+            <FolderGlyph
+              icon={folders.find(({ folder }) => folder.id === folderId)?.folder.icon ?? null}
+              color={colors.onSurfaceVariant}
+              size={24}
+            />
+          }
+          title="Collections"
+          value={folderPath(folders, folderId) ?? 'No folder'}
+          stacked
+          onPress={() => show('folder')}
+          testID={testID('folder')}
+        />
+        <ListRow
+          icon={rowGlyph('tags')}
+          title="Tags"
+          accessibilityLabel="Add tags"
+          trailing={<Glyph name="plus" color={colors.onSurfaceVariant} />}
+          onPress={() => show('tags')}
+          testID={testID('tags')}
+        />
+        {tags.length > 0 ? (
+          <View style={styles.chips}>
+            {tags.map((tag) => (
+              <RemovableChip
+                key={tag}
+                label={labelOf(tag)}
+                onRemove={() => setTags(tags.filter((other) => other !== tag))}
+                testID={`${testID('tag')}-${tag}`}
               />
             ))}
           </View>
-        </>
-      ) : null}
-      <Text style={styles.fieldLabel}>Folder</Text>
-      <FolderPicker
-        folders={folders}
-        value={folderId}
-        onChange={setFolderId}
-        testID={`${testPrefix}-folder-${id}`}
+        ) : null}
+        {divider}
+        {place ? (
+          <ListRow
+            icon={rowGlyph('map-pin')}
+            title="Address"
+            value={address.trim() || 'Add address'}
+            onPress={() => show('address')}
+            testID={testID('address')}
+          />
+        ) : null}
+        <ListRow
+          icon={rowGlyph('notebook-pen')}
+          title="Notes"
+          value={notes.trim().split('\n')[0] || 'Add notes'}
+          onPress={() => show('notes')}
+          testID={testID('notes')}
+        />
+        {divider}
+        <Button
+          kind="dangerText"
+          style={styles.delete}
+          icon={<Glyph name="trash" color={theme.danger} />}
+          onPress={askDelete}
+          testID={testID('delete')}
+        >
+          Delete {kind}
+        </Button>
+      </ScrollView>
+      <Button style={styles.footer} disabled={!name.trim()} onPress={save} testID={testID('save')}>
+        Save changes
+      </Button>
+    </>
+  );
+
+  const textPage = (
+    label: string,
+    value: string,
+    onChange: (text: string) => void,
+    placeholder: string,
+    id: string,
+    multiline: boolean,
+  ) => (
+    <View style={styles.body}>
+      <TextInput
+        style={[styles.field, multiline && styles.fieldTall]}
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={colors.onSurfaceVariant}
+        autoFocus
+        multiline={multiline}
+        returnKeyType={multiline ? undefined : 'done'}
+        onSubmitEditing={multiline ? undefined : () => show('summary')}
+        disableFullscreenUI
+        accessibilityLabel={label}
+        testID={id}
       />
-      <View style={styles.field}>
-        <Text style={styles.fieldLabel}>Notes</Text>
-        <TextInput
-          style={[styles.nameInput, styles.notesInput]}
-          value={notesValue}
-          onChangeText={setNotesValue}
-          placeholder={`Add details about this ${noun}`}
-          multiline
-          accessibilityLabel="Notes"
-          testID={`${testPrefix}-notes-${id}`}
-        />
-      </View>
-      <View style={styles.field}>
-        <Text style={styles.fieldLabel}>Tags</Text>
-        <TextInput
-          style={styles.nameInput}
-          value={tagsValue}
-          onChangeText={setTagsValue}
-          placeholder="hike, family, todo"
-          returnKeyType="done"
-          accessibilityLabel="Tags"
-          testID={`${testPrefix}-tags-${id}`}
-        />
-      </View>
-      {tagSuggestions.length > 0 ? (
-        <View style={styles.choiceRow}>
-          {tagSuggestions.map((tag) => {
-            const on = includesTag(typedTags, tag);
-            return (
-              <Pressable
-                key={tag}
-                style={[styles.tagChip, on && styles.tagChipSelected]}
-                onPress={() => setTagsValue(toggleTag(typedTags, tag).join(', '))}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                testID={`${testPrefix}-tag-${id}-${tag}`}
-              >
-                <Text style={styles.tagChipText}>{tag}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-      <View style={styles.editorActions}>
-        <Pressable
-          style={[styles.button, !nameValue.trim() && styles.buttonDisabled]}
-          disabled={!nameValue.trim()}
-          onPress={save}
-          testID={`${testPrefix}-save-${id}`}
-        >
-          <Text style={styles.buttonText}>Save</Text>
-        </Pressable>
-        {actions}
-        <Pressable
-          style={[styles.button, styles.buttonDanger]}
-          onPress={() => {
-            Keyboard.dismiss();
-            confirmDelete(`Delete “${name}”?`, 'You can undo this right after.', () => {
-              onClose();
-              onDelete();
-            });
-          }}
-          testID={`${testPrefix}-delete-${id}`}
-        >
-          <Text style={styles.buttonText}>Delete {noun}</Text>
-        </Pressable>
-      </View>
     </View>
+  );
+
+  return (
+    <BottomSheet
+      ref={sheet}
+      visible
+      // Back, the backdrop and a swipe leave a page before they leave the editor. After a
+      // swipe the sheet is down at its lowest, so the summary asks for its height back.
+      onClose={() => {
+        if (page === 'summary') return onClose();
+        show('summary');
+        sheet.current?.snapTo('full');
+      }}
+      initialSnap="full"
+      bottomInset={bottomInset}
+      testID="item-edit-sheet"
+    >
+      {page === 'summary' ? (
+        summary()
+      ) : (
+        <>
+          <View style={styles.header}>
+            <Pressable
+              style={styles.back}
+              onPress={() => show('summary')}
+              accessibilityLabel={`Back to the ${kind}`}
+              testID="item-edit-back"
+            >
+              <Glyph name="chevron-left" size={24} color={colors.onSurfaceVariant} />
+            </Pressable>
+            <Text style={styles.title} accessibilityRole="header">
+              {PAGE_TITLES[page]}
+            </Text>
+          </View>
+          {page === 'icon' ? (
+            <LucideIconPicker
+              value={isLucideIconId(icon) ? icon : null}
+              recent={recentIcons}
+              onPick={(next) => {
+                setIcon(next);
+                show('summary');
+              }}
+            />
+          ) : page === 'folder' ? (
+            <ScrollView style={styles.body} testID="item-edit-scroll">
+              <FolderList
+                folders={folders}
+                value={folderId}
+                onChange={(next) => {
+                  setFolderId(next);
+                  show('summary');
+                }}
+                testID={testID('folder')}
+              />
+            </ScrollView>
+          ) : page === 'tags' ? (
+            <TagPicker
+              options={withAssignedTags(options, tags, labelOf)}
+              value={tags}
+              onChange={setTags}
+            />
+          ) : page === 'address' ? (
+            textPage(
+              'Address',
+              address,
+              setAddress,
+              'Street, postcode, city',
+              testID('address-field'),
+              false,
+            )
+          ) : (
+            textPage(
+              'Notes',
+              notes,
+              setNotes,
+              `Add details about this ${kind}`,
+              testID('notes-field'),
+              true,
+            )
+          )}
+          {/* Icon and folder are one choice, and picking it returns; these take more. */}
+          {page === 'icon' || page === 'folder' ? null : (
+            <Button
+              kind="tonal"
+              style={styles.footer}
+              onPress={() => show('summary')}
+              testID="item-edit-done"
+            >
+              Done
+            </Button>
+          )}
+        </>
+      )}
+    </BottomSheet>
   );
 }
 
+/** The tags already in use, to tick, over a search field that can also make a new one. */
+function TagPicker({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly TagOption[];
+  value: readonly string[];
+  onChange: (tags: string[]) => void;
+}) {
+  const colors = useCardColors();
+  const [query, setQuery] = useState('');
+  const { matches, create, named } = searchTagOptions(options, query);
+  const add = (tags: readonly string[]) => {
+    onChange([...value, ...tags.filter((tag) => !includesTag(value, tag))]);
+    setQuery('');
+  };
+  return (
+    <>
+      <TextInput
+        style={styles.search}
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search or create a tag"
+        placeholderTextColor={colors.onSurfaceVariant}
+        autoCapitalize="none"
+        returnKeyType="done"
+        onSubmitEditing={() => add(named)}
+        disableFullscreenUI
+        accessibilityLabel="Search or create a tag"
+        testID="tag-search"
+      />
+      <FlatList
+        style={styles.body}
+        data={matches}
+        keyExtractor={({ tag }) => tag}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          create.length > 0 ? (
+            <Pressable style={styles.tagRow} onPress={() => add(create)} testID="tag-create">
+              <Glyph name="plus" color={theme.accent} />
+              <Text style={[styles.tagName, styles.tagCreate]}>
+                Create {create.map((tag) => `“${tag}”`).join(', ')}
+              </Text>
+            </Pressable>
+          ) : null
+        }
+        ListEmptyComponent={
+          create.length > 0 ? null : (
+            <Text style={[styles.empty, { color: colors.onSurfaceVariant }]}>
+              No tags yet. Type one to create it.
+            </Text>
+          )
+        }
+        renderItem={({ item: { tag, label } }) => {
+          const on = includesTag(value, tag);
+          return (
+            <Pressable
+              style={styles.tagRow}
+              onPress={() => onChange(toggleTag(value, tag))}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
+              testID={`tag-option-${tag}`}
+            >
+              <Text style={styles.tagName}>{label}</Text>
+              {on ? <CheckIcon color={theme.accent} /> : null}
+            </Pressable>
+          );
+        }}
+      />
+    </>
+  );
+}
+
+/** The place's colour thinned out behind its icon; any other spelling than #rrggbb stays plain. */
+const tint = (color: string) => (/^#[0-9a-f]{6}$/i.test(color) ? `${color}2e` : theme.accentFaint);
+
 const styles = StyleSheet.create({
-  picker: { paddingBottom: 10, gap: 8 },
-  pickerInset: { paddingLeft: 42 },
-  field: { gap: 5 },
-  fieldLabel: { fontSize: 12, fontWeight: '700', color: theme.textMuted },
-  nameInput: {
-    borderWidth: 1,
-    borderColor: theme.border,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    fontSize: 15,
-    color: theme.text,
-  },
-  notesInput: { minHeight: 60, textAlignVertical: 'top' },
-  choiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  iconChoice: {
-    width: 44,
-    height: 44,
-    borderRadius: 8,
+  header: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { flex: 1, fontSize: 22, fontWeight: '700', color: theme.text },
+  // The glyph lines up with the sheet's margin; the target reaches past it.
+  close: {
+    width: 48,
+    height: 48,
+    marginRight: -12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: theme.surfaceMuted,
-    borderWidth: 2,
-    borderColor: 'transparent',
   },
-  iconChoiceText: { fontSize: 18 },
-  colorChoice: {
-    width: 44,
-    height: 44,
+  back: { width: 48, height: 48, marginLeft: -14, alignItems: 'center', justifyContent: 'center' },
+  body: { flex: 1 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 4, marginBottom: 16 },
+  tile: {
+    width: 76,
+    height: 76,
     borderRadius: 22,
-    borderWidth: 3,
-    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  colorChoiceSelected: { borderColor: theme.text },
-  choiceSelected: { borderColor: theme.accent },
-  tagChip: {
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: theme.surfaceMuted,
-    borderWidth: 2,
-    borderColor: 'transparent',
+  names: { flex: 1 },
+  caption: { fontSize: 14 },
+  nameRow: { flexDirection: 'row', alignItems: 'center' },
+  name: { flex: 1, minHeight: 44, padding: 0, fontSize: 22, fontWeight: '700', color: theme.text },
+  pencil: {
+    width: 48,
+    height: 44,
+    marginRight: -12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  tagChipSelected: { borderColor: theme.accent, backgroundColor: theme.surfaceActive },
-  tagChipText: { fontSize: 13, color: theme.text, fontWeight: '600' },
-  editorActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: {
-    backgroundColor: theme.accent,
-    borderRadius: 8,
+  divider: { height: 1, backgroundColor: theme.outlineVariant },
+  section: { fontSize: 14, marginTop: 16, marginBottom: 2 },
+  trailing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  colourRow: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 8,
+  },
+  colourTitle: { fontSize: 16, color: theme.text },
+  // Shares what the label leaves, so eight fit beside it on the narrowest phone.
+  swatches: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end' },
+  swatchTarget: {
+    flex: 1,
+    maxWidth: 44,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swatch: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  delete: { alignSelf: 'flex-start', paddingHorizontal: 2, marginVertical: 8 },
+  footer: { marginTop: 8 },
+  field: {
+    minHeight: 52,
+    borderWidth: 1,
+    borderColor: theme.outlineVariant,
+    borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: theme.text,
   },
-  buttonDisabled: { opacity: 0.5 },
-  buttonText: { color: theme.onAccent, fontWeight: '600' },
-  buttonDanger: { backgroundColor: theme.danger, alignSelf: 'flex-start' },
+  fieldTall: { flex: 1, textAlignVertical: 'top' },
+  search: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: theme.outlineVariant,
+    borderRadius: 24,
+    paddingHorizontal: 18,
+    fontSize: 15,
+    color: theme.text,
+    marginBottom: 4,
+  },
+  tagRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tagName: { flex: 1, fontSize: 16, color: theme.text },
+  tagCreate: { color: theme.accent, fontWeight: '600' },
+  empty: { fontSize: 14, paddingVertical: 16 },
 });

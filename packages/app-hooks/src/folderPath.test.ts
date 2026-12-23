@@ -1,7 +1,7 @@
 import type { CollectionRecord } from '@atlas/storage';
 import { describe, expect, it } from 'vitest';
 
-import { folderPath, type FlatFolder } from './folders';
+import { folderPath, type FlatFolder } from './useCollectionTree.js';
 
 const flat = (id: string, name: string, depth: number): FlatFolder => ({
   folder: { id, name } as CollectionRecord,

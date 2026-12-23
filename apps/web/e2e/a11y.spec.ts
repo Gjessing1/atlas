@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { REVIEW_LIBRARY } from '../../../scripts/review-library.mjs';
-import { mockRouting, mockSearch, openRoutePlannerAt, waitForMap } from './helpers.js';
+import { addTags, mockRouting, mockSearch, openRoutePlannerAt, waitForMap } from './helpers.js';
 
 /**
  * The accessibility baseline: axe finds nothing, every control is big enough for
@@ -43,6 +43,13 @@ const settings = (tab: string) => async (page: Page) => {
   await page.getByRole('tab', { name: tab, exact: true }).click();
 };
 
+async function editNewPlace(page: Page): Promise<void> {
+  await page.mouse.click(195, 260, { button: 'right' });
+  await page.locator('.place-card').getByRole('button', { name: 'Save', exact: true }).click();
+  await page.locator('.place-edit-dialog').waitFor();
+  await addTags(page.locator('.place-edit-dialog'), 'cabin');
+}
+
 const SCREENS: Record<string, (page: Page) => Promise<void>> = {
   'the idle map': async () => {},
   'search results': async (page) => {
@@ -61,6 +68,12 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
   'a place card with its share options': async (page) => {
     await page.mouse.click(195, 260, { button: 'right' });
     await page.getByRole('button', { name: 'Share', exact: true }).click();
+  },
+  'a place being edited': editNewPlace,
+  'the tags of a place': async (page) => {
+    await editNewPlace(page);
+    await addTags(page.locator('.place-edit-dialog'), 'cabin, family');
+    await page.getByRole('button', { name: 'Add tags' }).click();
   },
   'a filled library': importLibrary,
   'Explore categories': async (page) => {

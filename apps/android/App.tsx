@@ -2339,6 +2339,7 @@ function AppInner() {
           {destination && !planning && !navActive ? (
             <DestinationCard
               target={destination}
+              savedPlace={savedAtDestination}
               userAt={poiOrigin}
               packs={packs}
               potential={potentialExplain.data}
