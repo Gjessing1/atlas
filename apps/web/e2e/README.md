@@ -252,3 +252,10 @@ Review locator trap (2026-11-13): the search input is `type="search"`, whose imp
 The Layers switcher opens beside its button on desktop and above the controls on phone-sized
 portrait viewports. The menu scrolls below the title and **Search layers** field. Filtered recipes
 fill that field, then clear it before checking the Active list, which a query replaces with results.
+
+**A map test that times out on a busy host may only be slow to draw** (`lakes.spec.ts`, 2026-12-23).
+The container has no GPU, so every full-screen layer costs CPU time per frame: Fish & Hunt with the
+live catalog took 487 ms a frame against 121 ms in Explore, at a host load of 15 on 4 cores. The symptoms
+move around (a click that never lands, a text that never changes), and the deployed build fails the
+same way. Filter `**/api/layers` down to the layer under test and use a smaller window before looking
+for an app fault.

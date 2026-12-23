@@ -119,6 +119,13 @@ test('tapping a lake scopes the shortlist and Anything nearby restores the frame
       ],
     ],
   };
+  // Without a GPU this profile's live catalog costs half a second a frame, and a busy host
+  // spent the test's whole minute drawing it. One layer in a smaller window is a third of that.
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.route('**/api/layers', async (route) => {
+    const { layers } = (await (await route.fetch()).json()) as { layers: { id: string }[] };
+    await route.fulfill({ json: { layers: layers.filter(({ id }) => id === 'lake-fishing') } });
+  });
   await page.route('**/api/potential/prepare', (route) =>
     route.fulfill({ json: { cells: [], ready: 0, working: 0, outsideCoverage: false } }),
   );
