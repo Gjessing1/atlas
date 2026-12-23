@@ -1,0 +1,153 @@
+/* ---- small screens ----
+   The desktop layout assumes a wide viewport: four labelled topbar buttons
+   next to a 320 px search box overflow a phone, and the side panels are sized
+   for a desktop window. This is the cheap pass — the full bottom-sheet
+   interaction model (peek → half → full) is still ahead. */
+@media (max-width: 640px) {
+  /* The bar spans the width: the map's own controls have moved to the bottom
+     right, so nothing up here to stay clear of. Wrapping is kept for the
+     narrowest phones, where four buttons plus the search box still overflow. */
+  .topbar {
+    right: 12px;
+    flex-wrap: wrap;
+  }
+
+  .searchbox {
+    width: 100%;
+  }
+
+  /* Pinch and two-finger rotate already do this on touch, and the buttons cost
+     screen the map wants. The geolocate control has no gesture, so it stays —
+     and the switch stack above drops by the height the buttons freed. */
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) {
+    display: none;
+  }
+
+  /* Panels span the viewport instead of floating at a desktop width, and clear
+     the now two-row topbar. */
+  .sidebar,
+  .settings-panel,
+  .explore-panel {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    top: 116px;
+    max-height: calc(100% - 128px);
+  }
+
+  /* Same treatment for the derived-surface column — it clears the two-row
+     topbar and spans the width rather than floating at a desktop width. */
+  .potential-bar {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    top: 116px;
+    max-height: calc(100% - 212px);
+  }
+
+  /* The planner docks to the bottom as a draggable sheet rather than floating
+     near the topbar: on a phone the search box and map controls own the top,
+     and a panel up there competes with them for the same corner. The
+     sheet is a fixed frame anchored to the bottom; useBottomSheet moves it with
+     translateY between three snaps (peek / half / full) and the grabber is the
+     drag handle. The frame is capped so the map always reads above the full
+     snap; the body scrolls internally when the content (a long transit board)
+     outgrows it. */
+  .route-panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: auto;
+    max-height: 88vh;
+    /* Translated content past the frame edge is clipped, not scrolled — the
+       body below owns scrolling. */
+    overflow: hidden;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -2px 18px rgba(0, 0, 0, 0.32);
+    padding: 0 12px;
+    /* The sheet is dragged imperatively; hint the compositor. */
+    will-change: transform;
+    touch-action: pan-y;
+  }
+
+  .sheet-grabber {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* Generous hit target for the thumb, and the whole strip drags. */
+    padding: 10px 0 6px;
+    flex: 0 0 auto;
+    cursor: grab;
+    /* The browser must not claim the gesture (scroll/refresh) while dragging. */
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .sheet-grabber:active {
+    cursor: grabbing;
+  }
+
+  .sheet-grabber-pill {
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--border);
+  }
+
+  .sheet-grabber:focus-visible {
+    outline: none;
+  }
+
+  .sheet-grabber:focus-visible .sheet-grabber-pill {
+    background: var(--accent, var(--text-muted));
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.12);
+  }
+
+  /* The scroll region beneath the grabber; the frame itself does not scroll. */
+  .route-panel-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  /* The sheet is the full width of the phone, which fits all six modes in one
+     row. The 72px basis exists for the desktop panel's 276px, where it is what
+     makes six wrap 3 + 3 instead of 4 + 2 with two modes stretched to half the
+     panel each; applied here it would strand Transit on a row of its own. */
+  .route-profiles button {
+    flex: 1 1 48px;
+  }
+
+  /* Above the attribution and scale bar, which must stay readable. */
+  .place-card {
+    left: 8px;
+    right: 8px;
+    bottom: 34px;
+    width: auto;
+    border-radius: 28px;
+  }
+
+  .place-card-titles {
+    min-height: 44px;
+  }
+
+  /* On a phone there is no room beside the sidebar to shift into; the card
+     keeps its own row at the bottom and the panels stop above it. */
+  .place-card-shifted {
+    left: 8px;
+  }
+
+  .elevation-panel {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    transform: none;
+  }
+}

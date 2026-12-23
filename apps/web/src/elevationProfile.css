@@ -1,0 +1,142 @@
+/* ---- elevation profile panel ---- */
+
+.elevation-panel {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 12px;
+  width: min(720px, calc(100vw - 24px));
+  background: var(--surface);
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  padding: 8px 12px 4px;
+}
+
+/* The planner's panel is 300px wide, 56px from the right edge. Where the centred
+   chart would run under it, and lose its close button there, it moves left and
+   then narrows. */
+@media (min-width: 641px) {
+  .route-panel ~ .elevation-panel {
+    left: auto;
+    right: max(calc(50vw - 360px), 368px);
+    transform: none;
+    width: min(720px, calc(100vw - 380px));
+  }
+}
+
+.elevation-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.elevation-header strong {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.elevation-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.elevation-chart {
+  position: relative;
+}
+
+.elevation-chart svg {
+  display: block;
+  outline: none;
+}
+
+.elevation-empty {
+  padding: 10px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.grid-line {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.axis-label {
+  fill: #898781;
+  font-size: 10px;
+}
+
+.profile-area {
+  fill: var(--accent);
+  fill-opacity: 0.1;
+}
+
+.profile-segment {
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.surface-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 3px 10px 7px 44px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.surface-breakdown strong {
+  color: var(--text);
+}
+
+.crosshair {
+  stroke: #c3c2b7;
+  stroke-width: 1;
+}
+
+.profile-dot {
+  fill: var(--accent);
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.elevation-tooltip {
+  position: absolute;
+  top: 6px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 8px;
+  background: var(--surface-overlay);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  pointer-events: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+.elevation-tooltip strong {
+  font-size: 13px;
+}
+
+.elevation-tooltip span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Dot shown on the track while hovering the elevation profile. */
+.track-hover-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}

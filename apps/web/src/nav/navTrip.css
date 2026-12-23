@@ -1,0 +1,339 @@
+.nav-state-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 2px;
+}
+
+.nav-state-eyebrow {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.nav-arrival-summary {
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 3px;
+}
+
+.nav-trip-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.nav-eta {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+}
+
+.nav-eta strong {
+  color: var(--text);
+  font-size: 19px;
+  font-weight: 780;
+  line-height: 1;
+}
+
+.nav-progress-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(26, 115, 232, 0.14);
+  margin-top: 9px;
+  overflow: hidden;
+}
+
+.nav-progress-fill {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.nav-elevation-ahead {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 8px;
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.nav-elevation-ahead svg {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 48px;
+  margin-top: 2px;
+  overflow: visible;
+}
+
+.nav-elevation-area {
+  fill: rgba(26, 115, 232, 0.12);
+}
+
+.nav-elevation-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.nav-summary {
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* No bar behind the controls — each one is its own floating chip, so the map
+   shows through the gaps instead of a full-width slab. */
+.nav-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+}
+
+/* The driver's own speed: a round dial mirroring the posted-limit sign. */
+.nav-speed,
+.nav-widget {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 46px;
+  padding: 0 7px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--surface-overlay);
+  border: 1px solid rgba(52, 64, 79, 0.1);
+  box-shadow: 0 5px 18px rgba(28, 39, 51, 0.2);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  line-height: 1;
+}
+
+.nav-speed-cluster {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 4px 5px 4px 12px;
+  border: var(--floating-border);
+  border-radius: var(--floating-radius);
+  background: var(--surface-overlay);
+  box-shadow: var(--floating-shadow);
+  backdrop-filter: blur(8px);
+}
+
+.nav-speed-reading {
+  display: flex;
+  min-width: 38px;
+  flex-direction: column;
+  align-items: center;
+}
+
+.nav-speed-reading strong {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.nav-speed-reading small {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.nav-speed strong,
+.nav-widget strong {
+  font-size: 18px;
+  font-weight: 780;
+}
+
+.nav-speed small,
+.nav-widget small {
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+  margin-top: 3px;
+  text-transform: uppercase;
+}
+
+.nav-widgets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.nav-widgets::-webkit-scrollbar {
+  display: none;
+}
+
+.nav-actions-arrival .nav-widgets {
+  display: none;
+}
+
+/* The European posted-limit sign: red ring, white face, black number. Drawn
+   rather than themed so it reads as road signage at a glance, and stays the
+   same in a future dark theme — real signs don't invert at night. */
+.nav-speed-limit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #fff;
+  border: 5px solid #d81e05;
+  box-shadow: none;
+  color: #111;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.nav-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* Holds the right edge even when the speed group is hidden (arrival). */
+  margin-left: auto;
+}
+
+.nav-buttons button {
+  border: 1px solid rgba(52, 64, 79, 0.1);
+  border-radius: 22px;
+  min-height: 44px;
+  padding: 7px 16px;
+  background: var(--surface-overlay);
+  box-shadow: 0 5px 18px rgba(28, 39, 51, 0.2);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nav-buttons button:hover {
+  background: var(--surface-muted);
+}
+
+.nav-buttons button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.nav-buttons .nav-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  border-radius: 50%;
+  padding: 0;
+}
+
+.nav-action-icon {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nav-orientation-button {
+  color: var(--accent) !important;
+  font-size: 17px !important;
+  font-weight: 850 !important;
+}
+
+.nav-buttons .nav-stop {
+  background: var(--danger);
+  color: #fff;
+  padding-inline: 17px;
+}
+
+.nav-buttons .nav-stop:hover {
+  background: #982018;
+}
+
+.nav-buttons .nav-pause {
+  background: var(--surface-overlay);
+  color: var(--text);
+  border-color: var(--warning);
+  padding-inline: 15px;
+}
+
+/* Completing the trip, not abandoning it — green reads as "done", against the
+   red End beside it. */
+.nav-buttons .nav-arrived {
+  background: #1e8e3e;
+  color: #fff;
+}
+
+.nav-buttons .nav-arrived:hover {
+  background: #187533;
+}
+
+/* A short viewport (a phone held sideways) has no vertical room to spare: the
+   banner gives back padding, type scale and the ETA's second line so the road
+   ahead keeps the screen. */
+@media (max-height: 560px) {
+  .nav-banner {
+    top: 8px;
+    gap: 8px;
+    width: min(calc(100vw - 24px), 420px);
+  }
+
+  .nav-card {
+    border-radius: 16px;
+    padding: 10px 12px 8px;
+  }
+
+  .nav-turn-panel {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+  }
+
+  .nav-maneuver {
+    font-size: 17px;
+    line-height: 21px;
+  }
+
+  .nav-distance-to {
+    font-size: 15px;
+  }
+
+  .nav-trip-row {
+    margin-top: 8px;
+    padding-top: 7px;
+  }
+
+  .nav-eta strong {
+    font-size: 15px;
+  }
+}
+
+.topbar-nav-hidden {
+  display: none;
+}

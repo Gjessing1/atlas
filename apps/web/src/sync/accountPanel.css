@@ -1,0 +1,104 @@
+/* ---- account & sync panel (sidebar footer) ---- */
+
+.account-panel {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.account-panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.account-panel input {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.account-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.account-actions button {
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.account-actions button:hover:enabled {
+  background: var(--surface-muted);
+}
+
+.account-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.account-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.account-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.account-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.account-line strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Password change / account deletion: secondary to the sync status above, so
+   they sit below a divider as quiet links until opened. */
+.account-manage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.account-subform {
+  width: 100%;
+}
+
+.link-danger {
+  color: var(--danger);
+}
+
+.account-actions button.button-danger {
+  border-color: var(--border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.account-actions button.button-danger:hover:enabled {
+  background: var(--danger-bg);
+}

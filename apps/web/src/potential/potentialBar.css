@@ -1,0 +1,85 @@
+/* ---- Derived potential surfaces ---- */
+
+/* The preparation pill: under the search box, gone once the surface is ready. */
+/* One column under the search box for everything the derived surfaces say: the
+   preparation pill, the "best spots" affordance and the shortlist itself.
+   Stacking them beats three independent absolute offsets, which would overlap
+   as soon as the pill has something to say while the panel is open. */
+.potential-bar {
+  position: absolute;
+  top: 58px;
+  left: 12px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: min(340px, calc(100vw - 24px));
+  max-height: calc(100% - 72px);
+  pointer-events: none;
+}
+
+.potential-bar > * {
+  pointer-events: auto;
+}
+
+.potential-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 20%);
+  font-size: 12px;
+  color: var(--text);
+}
+
+.potential-pill-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.potential-pill button {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: var(--border);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* Zoom-in, outside-coverage and empty-coverage are statements about the data
+   rather than work in progress, so they read as quiet notes. */
+.potential-pill-zoom-in,
+.potential-pill-outside,
+.potential-pill-empty {
+  color: var(--text-muted);
+}
+
+.potential-pill-spinner {
+  flex-shrink: 0;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: potential-spin 0.9s linear infinite;
+}
+
+@keyframes potential-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .potential-pill-spinner {
+    animation: none;
+  }
+}

@@ -1,0 +1,257 @@
+/* ---- Collections as a workspace ----
+   Three tiers that must not blur: sections (Quick access, Folders, Not in a
+   folder) are small uppercase labels with a count and a rule above; folders
+   are tinted rows with a turning chevron and a guide line down their contents;
+   places and tracks are plain rows with their own icon. */
+.sidebar-body {
+  padding: 4px 10px 14px;
+}
+
+.sidebar-section-head {
+  gap: 8px;
+  margin: 14px 4px 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.quick-access > .sidebar-section-head {
+  margin-top: 6px;
+  padding-top: 0;
+  border-top: none;
+}
+
+.sidebar-section-head h4,
+.sidebar-section-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.sidebar-section-head h4 {
+  flex: 1;
+}
+
+.sidebar-section-label {
+  margin: 16px 4px 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-section-count {
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--text-muted);
+  opacity: 0.8;
+}
+
+.sidebar-section-action {
+  font-size: 12px;
+}
+
+.item-line {
+  min-height: 34px;
+  padding: 2px 6px;
+}
+
+.item-row > .item-line:hover {
+  background: var(--surface-muted);
+}
+
+.folder-row > .item-line:hover {
+  background: color-mix(in srgb, var(--surface-muted) 70%, var(--border));
+}
+
+.folder-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.folder-chevron {
+  color: var(--text-muted);
+  transform: rotate(90deg);
+  transition: transform 0.15s ease;
+}
+
+.folder-chevron.open {
+  transform: rotate(180deg);
+}
+
+.folder-name {
+  font-size: 14px;
+}
+
+.folder-context {
+  padding: 2px 12px 6px 52px;
+}
+
+.sidebar-filter {
+  position: relative;
+}
+
+.sidebar-filter-icon {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.sidebar-header .sidebar-filter input {
+  padding-left: 34px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-popover {
+    animation: none;
+  }
+
+  .profile-switch-chevron,
+  .folder-chevron {
+    transition: none;
+  }
+}
+
+/* Touch screens zoom with two fingers; the steps would only lengthen the
+   column a phone has least room for. Reset north stays — no gesture says it. */
+@media (max-width: 640px) and (pointer: coarse) {
+  .map-zoom-step {
+    display: none;
+  }
+
+  .map-zoom-controls > .map-control:not(.map-zoom-step) {
+    border-top: none;
+    border-radius: var(--control-radius);
+  }
+}
+
+/* ---- Collections: calm rows ----
+   Rows are transparent until hovered; a folder is told from its contents by
+   its icon, weight and the count right after its name — not by a grey band,
+   which made a long folder list read as a stack of buttons. */
+.folder-row > .item-line {
+  background: transparent;
+}
+
+.item-row > .item-line:hover,
+.folder-row > .item-line:hover {
+  background: var(--surface-muted);
+}
+
+.folder-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.folder-name:hover {
+  text-decoration: none;
+}
+
+.folder-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-name:hover .folder-name-text {
+  color: var(--accent);
+}
+
+.folder-count,
+.all-places-row small {
+  flex: none;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.all-places-row button > span:nth-child(2) {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.all-places-row small {
+  display: inline;
+}
+
+.item-list > li.all-places-row > button:hover {
+  background: var(--surface-muted);
+}
+
+/* Section headings: small, but with a rule and air enough to start a group. */
+.sidebar-section-head {
+  margin: 12px 4px 4px;
+  padding-top: 10px;
+}
+
+.sidebar-section-label {
+  margin: 12px 4px 4px;
+  padding-top: 10px;
+}
+
+/* A name gets two lines at most and its metadata one: a long activity title
+   or an address no longer wraps the row into a paragraph. Both are in the
+   row's tooltip and accessible description in full. */
+.sidebar .item-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+
+.sidebar .item-context {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tabs: blue text and underline when on, as Places always was; the ring is
+   for the keyboard, in the accent, never the browser's black default. */
+.library-tab:focus {
+  outline: none;
+}
+
+.library-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 6px 6px 0 0;
+}
+
+.library-tab:hover:not(.active) {
+  color: var(--text);
+}
+
+/* Drawer scrollbars: thin and faint until the list is pointed at. */
+.sidebar-body,
+.settings-tab-body,
+.settings-tabs,
+.explore-panel,
+.map-popover,
+.collection-menu-panel,
+.searchbox-results {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text-muted) 30%, transparent) transparent;
+}
+
+.sidebar-body:hover,
+.settings-tab-body:hover,
+.settings-tabs:hover,
+.explore-panel:hover,
+.map-popover:hover,
+.collection-menu-panel:hover,
+.searchbox-results:hover {
+  scrollbar-color: color-mix(in srgb, var(--text-muted) 55%, transparent) transparent;
+}

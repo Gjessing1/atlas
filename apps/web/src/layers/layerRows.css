@@ -1,0 +1,96 @@
+.layer-switch-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.layer-switch-control {
+  position: relative;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 18px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.layer-switch-control::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  transition: transform 120ms ease;
+}
+
+.layer-switch-control-on {
+  background: var(--accent);
+}
+
+.layer-switch-control-on::after {
+  transform: translateX(12px);
+}
+
+.layer-switch-item:hover {
+  background: var(--surface-muted);
+}
+
+.layer-switch-item-on {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.layer-switch-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Theme heading inside the switcher — the same groups as the Layers panel, so
+   a long profile catalog stays scannable. */
+.layer-switch-heading {
+  padding: 8px 8px 3px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.layer-switch-group:first-child .layer-switch-heading {
+  padding-top: 4px;
+}
+
+/* Which variant an on layer is set to ("Springs", "Severe"). Never bold — it
+   is context for the row, not a second control. */
+.layer-switch-variant {
+  margin-left: 6px;
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.layer-switch-hint {
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--warning-bg);
+  color: var(--warning);
+}

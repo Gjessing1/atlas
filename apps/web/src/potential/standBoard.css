@@ -1,0 +1,113 @@
+/* ---- The saved-stand board ("which of my stands is on tonight?"). ---- */
+
+.stand-sits {
+  display: flex;
+  gap: 4px;
+}
+
+.stand-sit {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.stand-sit-on {
+  border-color: transparent;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.stand-board-list li {
+  align-items: stretch;
+}
+
+.stand-board-row {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* The verdict is the loudest thing in the row on purpose: a prime-scoring stand
+   the wind blows out of is not tonight's plan, and the layout has to agree with
+   the ranking rather than bury the disagreement under a bigger number. */
+.stand-verdict {
+  font-weight: 600;
+}
+
+.stand-verdict-wind {
+  font-weight: 400;
+}
+
+.stand-scent-good {
+  color: #2f8f4e;
+}
+
+.stand-scent-crosswind {
+  color: #b37608;
+}
+
+.stand-scent-blown {
+  color: #c83227;
+}
+
+.stand-day-unknown {
+  color: var(--text-muted);
+}
+
+.stand-coarse-note {
+  font-style: italic;
+}
+
+.stand-days {
+  display: flex;
+  gap: 2px;
+  padding: 0 4px 6px;
+}
+
+.stand-day {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 3px 1px;
+  background: var(--surface-sunken, rgb(127 127 127 / 10%));
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.stand-day-selected {
+  border-color: var(--accent);
+}
+
+/* Past ~3 days met.no turns 6-hourly, and a six-hour average cannot resolve a
+   dawn sit. Hatching says the cell is a *day*, not an hour — the alternative is
+   ten identical-looking cells claiming a precision the last seven do not have. */
+.stand-day-coarse {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 3px,
+    rgb(127 127 127 / 22%) 3px 5px
+  );
+}
+
+.stand-day-name {
+  color: var(--text-muted);
+}
+
+.stand-day-wind {
+  font-size: 12px;
+  line-height: 1;
+}

@@ -1,0 +1,127 @@
+/* Draggable numbered waypoint markers on the map. */
+.route-waypoint-marker {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--route);
+  color: #fff;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: grab;
+}
+
+.route-edit-history {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.route-edit-history button {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.route-edit-history button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.route-leg-tag {
+  color: var(--route);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.route-leg-warnings {
+  color: #a04d00;
+  font-size: 12px;
+}
+.route-leg-warnings p {
+  margin: 3px 0;
+}
+
+.route-list-point-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.route-list-point-actions button,
+.route-list-point-actions input {
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.route-list-point-actions button {
+  cursor: pointer;
+}
+
+.route-point-actions {
+  display: grid;
+  gap: 5px;
+  min-width: 160px;
+  color: var(--text);
+}
+
+.route-point-actions button,
+.route-point-actions input {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.route-point-actions button {
+  cursor: pointer;
+}
+
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.editor-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.editor-actions button:not(.danger) {
+  color: var(--accent);
+}
+
+.editor-actions button.danger {
+  color: var(--danger);
+}
+
+.editor-actions button:hover {
+  text-decoration: underline;
+}

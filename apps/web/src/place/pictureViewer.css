@@ -1,0 +1,83 @@
+/* An answer's picture, full size over the whole window. Dark in both themes. */
+.picture-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: #0b0d0f;
+  color: #fff;
+  outline: none;
+}
+
+.picture-viewer-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.picture-viewer-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: center / contain no-repeat;
+}
+
+.picture-viewer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  font-size: 13px;
+}
+
+/* On a phone the words take the whole row and the arrows go under them. */
+.picture-viewer-words {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.picture-viewer-words p {
+  margin: 2px 0 0;
+}
+
+.picture-viewer-words a {
+  color: inherit;
+}
+
+.picture-viewer-steps {
+  display: flex;
+  margin-left: auto;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.picture-viewer-steps button,
+.picture-viewer-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.picture-viewer-steps button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.picture-viewer-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}

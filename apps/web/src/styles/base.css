@@ -1,0 +1,134 @@
+/* One semantic palette for every map surface. The resolved mode is written by
+   App from the persisted System/Light/Dark preference. */
+:root {
+  --surface: #fff;
+  --surface-overlay: rgba(255, 255, 255, 0.95);
+  --surface-muted: #f5f5f3;
+  --surface-selected: #eaf1fd;
+  --text: #262b31;
+  --text-muted: #686d73;
+  --border: #d8d8d4;
+  /* A place card's Material 3 roles: the tinted box its facts sit in, the quiet
+     line between them, and the round secondary action. */
+  --card-container: #f2f3f3;
+  --card-outline: #e2e4e6;
+  --card-tonal: #e2e9f2;
+  --card-on-tonal: #3f566d;
+  /* 4.7:1 on --surface-selected: the lighter Google blue was 3.96 there. */
+  --accent: #1967d2;
+  --accent-hover: #1558b0;
+  --danger: #a4262c;
+  --danger-bg: #fdecea;
+  --success-bg: #eaf5ec;
+  --warning-bg: #fff5e6;
+  --warning: #8a5300;
+  --success: #1e6b34;
+  --info: #1a4d8f;
+  --route: #7048c9;
+  /* Shared floating-surface language: map information, actions and
+     configuration use the same geometry but distinct emphasis. */
+  --floating-radius: 12px;
+  --floating-gap: 8px;
+  --floating-margin: 12px;
+  --floating-shadow: 0 4px 16px rgba(28, 39, 51, 0.2);
+  --floating-border: 1px solid rgba(52, 64, 79, 0.12);
+  /* Side drawers (Collections left, Settings right, Explore left) and the
+     quick switchers that float above their buttons share one geometry: the
+     same inset from the map edge, top below the topbar, radius, shadow and
+     header height, so opening one never looks like a different app. */
+  --panel-top: 60px;
+  --panel-inset: var(--floating-margin);
+  --panel-width: 360px;
+  --panel-wide-width: 680px;
+  --panel-radius: var(--floating-radius);
+  --panel-shadow: 0 10px 30px rgba(28, 39, 51, 0.18), 0 1px 3px rgba(28, 39, 51, 0.12);
+  --panel-header-height: 52px;
+  --panel-pad: 14px;
+  /* Map controls: one size, one plate. */
+  --control-size: 40px;
+  --control-radius: 10px;
+  --control-shadow: 0 1px 4px rgba(28, 39, 51, 0.22), 0 0 0 1px rgba(52, 64, 79, 0.06);
+  --cluster-gap: 8px;
+  --tooltip-bg: #1f262c;
+  --tooltip-text: #fff;
+  /* The two colours the map paints a fresh launch train in. Light mode reads
+     the dim one and dark mode the bright one, so the card's chip is legible
+     against its surface while still being, literally, one of the dots'
+     colours. */
+  --train: #7e22ce;
+  --train-tint: rgba(126, 34, 206, 0.1);
+  --train-edge: rgba(126, 34, 206, 0.35);
+}
+
+:root[data-theme='dark'] {
+  --surface: #242b30;
+  --surface-overlay: rgba(36, 43, 48, 0.96);
+  --surface-muted: #30383e;
+  --surface-selected: #263f5c;
+  --text: #eef2f5;
+  --text-muted: #aeb7bf;
+  --border: #485159;
+  --card-container: #2f373d;
+  --card-outline: #414a52;
+  --card-tonal: #3a4b5d;
+  --card-on-tonal: #dbe8f6;
+  --accent: #67a8ff;
+  --accent-hover: #89bbff;
+  --danger: #ff9da2;
+  --danger-bg: #4b292d;
+  --success-bg: #233d2d;
+  --warning-bg: #493a22;
+  --warning: #ffc46b;
+  --success: #7fd49a;
+  --info: #83b8ff;
+  --route: #b69aff;
+  --panel-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --control-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --tooltip-bg: #eef2f5;
+  --tooltip-text: #1f262c;
+  --train: #c084fc;
+  --train-tint: rgba(192, 132, 252, 0.14);
+  --train-edge: rgba(192, 132, 252, 0.4);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+  color: var(--text);
+  background: var(--surface);
+}
+
+/* MapLibre's bundled scale-control colors are not theme-aware. Keep the light
+   ruler decisively black over pale roads/land, with an inverse dark variant. */
+.maplibregl-ctrl-scale {
+  color: #111;
+  border-color: #111;
+  background-color: rgba(255, 255, 255, 0.8);
+}
+
+:root[data-theme='dark'] .maplibregl-ctrl-scale {
+  color: #fff;
+  border-color: #fff;
+  background-color: rgba(22, 28, 33, 0.8);
+}
+
+input,
+textarea,
+select,
+button {
+  color: inherit;
+}

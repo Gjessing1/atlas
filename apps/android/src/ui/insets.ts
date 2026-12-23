@@ -28,3 +28,31 @@ export function useSideInsets(): SideInsets {
   // Stable identity: these end up in effect/memo dependency lists.
   return useMemo(() => ({ left, right }), [left, right]);
 }
+
+/** What the system covers on each edge of the screen. */
+export interface ScreenInsets {
+  top: number;
+  bottom: number;
+  side: SideInsets;
+}
+
+/**
+ * Fallback system-bar sizes (dp) used only when the measured safe-area inset is
+ * 0 — a defence against Android edge-to-edge occasionally not delivering the
+ * window insets to JS, which would otherwise leave our controls hidden under the
+ * system navigation bar. A real gesture/3-button bar always reports a non-zero
+ * inset, so these never over-pad a correctly-measured layout.
+ */
+const NAV_BAR_FALLBACK = 48;
+const STATUS_BAR_FALLBACK = 28;
+
+/** All four edges, for the app shell and the cameras that frame things clear of them. */
+export function useScreenInsets(): ScreenInsets {
+  const insets = useSafeAreaInsets();
+  const bottom = insets.bottom || NAV_BAR_FALLBACK;
+  const top = insets.top || STATUS_BAR_FALLBACK;
+  // Landscape moves the system navigation bar to a side of the screen, so
+  // edge-anchored chrome has to clear it there too.
+  const side = useSideInsets();
+  return useMemo(() => ({ top, bottom, side }), [top, bottom, side]);
+}

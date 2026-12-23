@@ -1,0 +1,139 @@
+.searchbox {
+  position: relative;
+  /* On a phone the buttons wrap under the bar; the results open over them. */
+  z-index: 1;
+  width: min(320px, calc(100vw - 160px));
+}
+
+.searchbox input {
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: var(--surface-overlay);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  font: inherit;
+  font-size: 15px;
+  outline-offset: 1px;
+}
+
+.searchbox-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: var(--surface);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: 60dvh;
+}
+
+.searchbox-filters {
+  display: flex;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.searchbox-filters select {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-muted);
+  font: inherit;
+  font-size: 12px;
+}
+
+.searchbox-results {
+  list-style: none;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.searchbox-results li {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.searchbox-results .searchbox-result-row {
+  flex-direction: row;
+  align-items: stretch;
+  padding: 0;
+}
+
+.searchbox-result,
+.searchbox-follow {
+  display: flex;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.searchbox-result {
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.searchbox-follow {
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  color: var(--accent);
+}
+
+.searchbox-results .highlighted {
+  background: var(--surface-selected);
+}
+
+.searchbox-results .result-name {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* The label carries the postcode and county now, so it is routinely long
+   enough to wrap; one line keeps every row the same height to aim at. */
+.searchbox-results .result-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Non-interactive "Recent" header above the recent-picks list. */
+.searchbox-results li.searchbox-tag {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px 0;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.searchbox-results li.searchbox-tag button {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.searchbox-results li.searchbox-status {
+  justify-content: flex-start;
+  padding-bottom: 6px;
+}

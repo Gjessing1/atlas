@@ -1,0 +1,87 @@
+/* Snapped-position puck: blue dot with a white ring (nav only — the idle
+   locate puck is MapLibre's GeolocateControl). */
+.nav-puck {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* GPS signal lost: a grey puck reads as "no signal", not "we're still here". */
+.nav-puck-lost .nav-puck {
+  background: #9aa0a6;
+}
+
+/* The position dot, rotated as one marker to point where the traveller faces. */
+.nav-puck-wrap {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-puck-heading {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* A trustworthy heading adds a small forward pointer. When calibration or a
+   forced source has no direction, the class is absent and the marker is the
+   same honest position-only dot as before. */
+.nav-puck-directional::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 11px solid var(--accent);
+}
+
+.nav-puck-lost .nav-puck-directional::before {
+  border-bottom-color: #9aa0a6;
+}
+
+/* Tunnel dimming: fades in slowly once dead reckoning has persisted (eyes
+   adjusting to the dark), snaps back out at the bright portal. */
+.tunnel-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 8, 16, 0.4);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.tunnel-dim-on {
+  opacity: 1;
+  transition: opacity 0.8s ease;
+}
+
+.nav-dest-marker {
+  font-size: 26px;
+  line-height: 1;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+/* An intermediate stop on a multi-stop trip — a dot on the line, quieter
+   than the destination flag. */
+.nav-via-marker {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #1557b0;
+  border: 3px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}

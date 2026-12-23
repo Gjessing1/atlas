@@ -1,0 +1,182 @@
+/* --- Layer switcher, v0.278.0 layout ---
+   Header with a close button, a search field that is always there, the active
+   layers with a count, then one row per category that opens its layers. Later
+   in the sheet than the rules above, so these win where they differ. */
+.layer-switch-menu {
+  top: 0;
+  right: calc(100% + 8px);
+  bottom: auto;
+  width: 300px;
+  max-height: min(560px, var(--layer-menu-below, 70dvh));
+  overflow: hidden;
+}
+
+.layer-switch-menu-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.layer-switch-menu > :not(.layer-switch-menu-body) {
+  flex: none;
+}
+
+@media (max-width: 640px) {
+  .layer-switch-menu {
+    top: auto;
+    right: 0;
+    bottom: calc(100% + 8px);
+    width: min(300px, calc(100vw - 24px));
+    max-height: min(560px, var(--layer-menu-above, 70dvh));
+  }
+}
+
+/* A short phone viewport leaves little room above the controls. */
+@media (max-width: 640px) and (max-height: 530px) {
+  .layer-switch-menu {
+    top: calc(64px - var(--layer-trigger-top, 64px));
+    right: calc(100% + 8px);
+    bottom: auto;
+    min-width: 0;
+    width: min(300px, calc(100vw - var(--control-size) - 32px));
+    max-height: min(360px, calc(100dvh - 84px));
+  }
+}
+
+.layer-switch-menu-head {
+  padding: 4px 2px 6px 10px;
+  font-size: 16px;
+}
+
+.layer-switch-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.layer-switch-close:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.layer-search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 4px 6px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.layer-search-field:focus-within {
+  border-color: var(--accent);
+}
+
+.layer-search-field .layer-search {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 0;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  color: var(--text);
+  outline: none;
+}
+
+.layer-switch-heading-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  text-transform: uppercase;
+}
+
+.layer-switch-heading-count {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+}
+
+.layer-switch-active .layer-switch-heading {
+  color: var(--text-muted);
+}
+
+.layer-switch-categories .layer-switch-heading {
+  text-transform: uppercase;
+}
+
+.layer-switch-active {
+  margin-bottom: 0;
+  border-bottom: none;
+}
+
+.layer-switch-item > svg:first-child,
+.layer-switch-back svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.layer-switch-category-chevron,
+.profile-switch-customize-chevron {
+  flex: none;
+  transform: rotate(90deg);
+  color: var(--text-muted);
+}
+
+.layer-switch-category-count {
+  flex: none;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-selected);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.layer-switch-back {
+  position: sticky;
+  top: -6px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.layer-switch-back:hover {
+  background: var(--surface-muted);
+}
+
+.layer-switch-back-chevron {
+  transform: rotate(-90deg);
+}
+
+.layer-switch-empty {
+  margin: 6px 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}

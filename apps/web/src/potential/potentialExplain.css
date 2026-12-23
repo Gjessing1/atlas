@@ -1,0 +1,66 @@
+/* The explain block inside the place card. */
+.potential-explain {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+
+.potential-explain-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.potential-explain-target {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.potential-explain-summary {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.potential-explain-missing,
+.potential-explain-note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.potential-explain-sources {
+  align-self: flex-start;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.potential-explain-inputs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.potential-explain-inputs li {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+}
+
+.potential-explain-inputs .input-failed {
+  color: var(--warning);
+}

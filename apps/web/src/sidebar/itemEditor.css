@@ -1,0 +1,267 @@
+/* The editor for one place or track: under its row in the list, and in
+   .place-edit-dialog. */
+.item-editor {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 0 8px 26px;
+  padding: 10px 12px;
+  background: var(--surface-muted);
+  border-radius: 12px;
+}
+
+.item-editor button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.item-editor h4 {
+  margin: 0;
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.item-editor hr {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.item-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.item-editor input,
+.item-editor textarea {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.item-editor textarea {
+  resize: vertical;
+}
+
+.item-editor-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+}
+
+.item-editor .item-editor-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  font-size: 24px;
+}
+
+.item-editor-names {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-editor-names label {
+  gap: 0;
+  margin: 0;
+}
+
+.item-editor-names small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.item-editor-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.item-editor .item-editor-name input {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  margin-left: -6px;
+  padding: 2px 6px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.item-editor .item-editor-name input:hover,
+.item-editor .item-editor-name input:focus {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.item-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 0;
+  border-radius: 8px;
+  font-size: 14px;
+  text-align: left;
+}
+
+button.item-editor-row:hover {
+  background: var(--surface-selected);
+}
+
+.item-editor-row svg {
+  flex: none;
+}
+
+.item-editor-row > svg {
+  color: var(--text-muted);
+}
+
+.item-editor-row-text {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.item-editor-row-text > span + span,
+.item-editor-value {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.item-editor-row-text > span + span {
+  overflow-wrap: anywhere;
+}
+
+.item-editor-row[data-page='folder'] {
+  min-height: 52px;
+}
+
+.item-editor-row[data-page='folder'] .item-editor-row-text {
+  flex-shrink: 1;
+}
+
+.item-editor-value {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-editor-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+  font-size: 18px;
+}
+
+/* The swatches keep a full-height target round a smaller dot. */
+.item-editor-colours > span[role='group'] {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.item-editor-colours button {
+  display: grid;
+  flex: 0 1 32px;
+  place-items: center;
+  height: 44px;
+  padding: 0;
+  color: #fff;
+}
+
+.item-editor-colours button::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--swatch);
+}
+
+.item-editor-colours button svg {
+  grid-area: 1 / 1;
+  z-index: 1;
+}
+
+.item-editor-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 0 8px;
+}
+
+.item-editor-tags button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.item-editor-tags button:hover {
+  border-color: var(--accent);
+}
+
+.item-editor-page-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 8px;
+  font-size: 14px;
+}
+
+.item-editor-page-head button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: -8px;
+  border-radius: 50%;
+}
+
+.item-editor-page-head button:hover {
+  background: var(--surface-selected);
+}
+
+.item-editor .move-dialog-list button {
+  padding: 6px 10px;
+  font-size: 14px;
+}
+
+.item-editor .move-dialog-list button:hover {
+  background: var(--surface-selected);
+}
+
+.place-icon {
+  display: inline-flex;
+  font-size: 15px;
+  line-height: 1;
+}

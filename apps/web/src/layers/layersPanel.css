@@ -1,0 +1,199 @@
+/* ---- Map layers panel (Sidebar section) ---- */
+
+.layers-section {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.layers-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.layers-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.layers-active {
+  margin: 4px 0 8px;
+  padding: 0 8px 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--floating-radius);
+  background: var(--surface-muted);
+}
+
+/* The profile's standing caveat (MapProfile.note) — sits above the whole list,
+   so it reads as being about the activity rather than about one layer. */
+.layers-profile-note {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--warning);
+  border-radius: 0 4px 4px 0;
+  background: var(--warning-bg);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--warning);
+}
+
+.layers-group {
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.layer-row {
+  padding: 4px 0 2px;
+}
+
+.layer-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  cursor: pointer;
+}
+
+.layer-toggle input[type='checkbox'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.layer-toggle-control {
+  position: relative;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 18px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.layer-toggle-control::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  transition: transform 120ms ease;
+}
+
+.layer-toggle input:checked + .layer-toggle-control {
+  background: var(--accent);
+}
+
+.layer-toggle input:checked + .layer-toggle-control::after {
+  transform: translateX(12px);
+}
+
+.layer-name {
+  flex: 1;
+  font-size: 14px;
+}
+
+.layer-opacity {
+  display: block;
+  width: 140px;
+  margin: 2px 0 0 22px;
+}
+
+.layer-desc {
+  margin-left: 22px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.layer-desc a {
+  color: var(--info);
+}
+
+.layer-hint {
+  margin-left: 22px;
+  font-size: 11px;
+  color: var(--warning);
+}
+
+/* Per-layer variant chips (LayerMeta.options): which species the wildlife
+   layer draws, and next the target a derived surface is tuned for. */
+.layer-options {
+  margin: 4px 0 2px;
+}
+
+.layer-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-left: 22px;
+}
+
+.layer-options-row + .layer-options-row {
+  margin-top: 4px;
+}
+
+/* The heading a run of chips sits under (deer, forest grouse…), read as a label
+   on the same line so a grouped picker stays as compact as a flat one. */
+.layer-options-group {
+  margin-right: 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.layer-chip {
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.layer-chip:hover {
+  border-color: var(--accent);
+}
+
+.layer-chip-on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Ramp legend for a derived potential surface. The swatch colours come from
+   the catalog row, not from here — the model owns what "Prime" looks like. */
+.layer-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 6px 0 2px 22px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.layer-legend-band {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.layer-legend-swatch {
+  width: 14px;
+  height: 9px;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+}

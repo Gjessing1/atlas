@@ -45,20 +45,9 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
   the other window closed (`persistence.spec.ts` "a BFCache page hands storage over", 2026-12-22,
   one failure in about 40 runs of v0.301.1, none in 8 of v0.301.0). Not reproduced; save the page
   snapshot when it recurs.
-
----
-
-## B19. Split the app shells
-
-*Why together:* the same kind of change with no new behaviour, so one regression covers it.
-*Ships as:* OTA.
-
-- [ ] **Split both `App.tsx` files by feature.** Android's main component is about 2,350 lines and
-      its file changed in 98 of the 300 commits before 2026-12-22; web's changed in 89. Give
-      navigation, satellites, transit and place selection their own modules that own their state,
-      with shared logic in `app-hooks`. One feature at a time, behaviour unchanged.
-- [ ] **Split `apps/web/src/index.css`** (10,200 lines) into a file per surface, beside its
-      component. Keep the cascade order, and compare screenshots in light and dark.
+- Let the publish scripts accept a recent full device pass instead of repeating it (about 12 min).
+  Only when every scenario passed in one run, on the same APK (SHA-256) and the same source; a
+  partial (`--only`) or failed run never counts, and anything else runs the regression as today.
 
 ---
 

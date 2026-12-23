@@ -1,0 +1,35 @@
+/* The item editor under a finger: every control at least 44 px, the swatches on
+   a row of their own to have the width for it. */
+@media (max-width: 640px), (pointer: coarse) {
+  .item-editor input,
+  .item-editor .item-editor-name input,
+  .item-editor-tags button,
+  .editor-actions button,
+  .move-dialog-list button {
+    min-height: 44px;
+  }
+
+  .item-editor-page-head button,
+  .place-edit-head .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .item-editor-colours {
+    flex-wrap: wrap;
+  }
+
+  .item-editor-colours > span[role='group'] {
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+
+  .item-editor-colours button {
+    flex-basis: 44px;
+  }
+
+  .item-editor-colours button::before {
+    width: 28px;
+    height: 28px;
+  }
+}

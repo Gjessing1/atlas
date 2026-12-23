@@ -1830,7 +1830,10 @@ test('a saved track acts from its row: verbs in order, move, navigate to start',
   ]);
   await menu.getByRole('button', { name: 'Move to folder…' }).click();
   const move = page.getByTestId('move-dialog');
-  await expect(move.getByRole('button', { name: 'No folder ✓' })).toBeVisible();
+  await expect(move.getByRole('button', { name: 'No folder', exact: true })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
   await move.getByRole('button', { name: 'Rides', exact: true }).click();
   await expect(move).toHaveCount(0);
   // Filed inside the folder now: the root no longer lists it until Rides is opened.

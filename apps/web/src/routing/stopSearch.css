@@ -1,0 +1,133 @@
+/* Stop search inside the route panel: saved places first, then addresses. */
+.route-stop-search input,
+.route-along-search input {
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+}
+
+/* Input + cancel-edit ✕ share a row when re-pointing a stop. */
+.route-stop-input-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.route-stop-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Where the plan starts from, and the terms it is planned under: two chips on
+   one line. The "or click the map" reminder that used to sit here is in the
+   empty state above, which says it while it is still news. */
+.route-source-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.route-chip:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.route-stop-search ul,
+.route-along-search ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.route-stop-search li button,
+.route-along-search li button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.route-stop-search li button:hover,
+.route-along-search li button:hover {
+  background: var(--surface-selected);
+}
+
+.route-stop-search .result-name,
+.route-along-search .result-name {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.route-stop-search .result-label,
+.route-along-search .result-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.route-stop-search li.route-stop-status {
+  padding: 6px 10px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* Opened from the toolbar's "Stops along route" rather than from a disclosure
+   of its own, so it needs the frame that button no longer gives it. */
+.route-along-search {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+
+/* One tap per category — the same chip row as the mid-drive add-a-stop panel. */
+.route-along-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.route-along-category {
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.route-along-category:hover {
+  border-color: var(--accent);
+}
+
+.route-along-category.on {
+  border-color: var(--accent);
+  background: var(--surface-selected);
+  font-weight: 600;
+}
+
+.route-along-search .route-hint {
+  margin: 1px 2px;
+}

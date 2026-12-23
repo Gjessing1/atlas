@@ -1,0 +1,207 @@
+/* ---- shared floating surfaces: drawers, quick switchers, tooltips ----
+   Collections (left), Settings (right) and Explore (left) are one kind of
+   surface, and the quick switchers that open above their buttons (profile,
+   layers, filters, quarry) are another. Each kind shares its geometry from the
+   tokens in :root, so sizing, padding, shadows, scrolling and closing are
+   decided once here rather than per component. */
+
+/* Drawer headers: one height, one title size, the close button in one place. */
+.sidebar-header,
+.settings-header {
+  min-height: var(--panel-header-height);
+  padding: 10px var(--panel-pad);
+}
+
+.sidebar-header > strong,
+.settings-header > strong {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+/* Drawer bodies scroll on their own and never chain the scroll to the map. */
+.sidebar-body,
+.settings-tab-body {
+  overscroll-behavior: contain;
+}
+
+/* Quick switcher menus: open upwards from their trigger, right-aligned to it. */
+.map-popover {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 10;
+  min-width: 220px;
+  max-width: min(300px, calc(100vw - 24px));
+  max-height: min(60vh, 500px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border: var(--floating-border);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+  animation: popover-in 0.12s ease-out;
+}
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.map-popover-item,
+.quarry-switch-item,
+.layer-switch-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.map-popover-item:hover,
+.quarry-switch-item:hover,
+.layer-switch-item:hover {
+  background: var(--surface-muted);
+}
+
+.map-popover-item:focus-visible,
+.quarry-switch-item:focus-visible,
+.layer-switch-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Layer switcher categories: each group is its own block under a heading that
+   stays in view while its rows scroll past, with a rule and air between
+   groups — a flat run of switches with small grey labels read as one list. */
+.layer-switch-group + .layer-switch-group {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.layer-switch-heading {
+  position: sticky;
+  /* Sticky offsets count from the scrollport deflated by the menu's 6 px
+     padding; -6 px pins the heading (and the footer below) to the very edge,
+     with no strip for rows to scroll through. */
+  top: -6px;
+  z-index: 1;
+  padding: 8px 10px 4px;
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.layer-switch-active .layer-switch-heading {
+  color: var(--accent);
+}
+
+/* Above the sticky group headings, with a soft edge saying rows continue
+   underneath. */
+.layer-switch-base {
+  bottom: -6px;
+  z-index: 2;
+  box-shadow: 0 -8px 10px -8px rgba(28, 39, 51, 0.18);
+}
+
+.layer-switch-menu-head {
+  padding: 0 2px 4px 10px;
+  font-size: 14px;
+}
+
+/* Desktop tooltips: quicker and more legible than the browser's title bubble,
+   on hover after a short delay or at once on keyboard focus. Beside the
+   right-hand column they open to the left; under the topbar, below. */
+.has-tip {
+  position: relative;
+}
+
+@media (hover: hover) {
+  .has-tip::after {
+    /* The empty alternative keeps the tip out of the accessibility tree: every
+       control already says the same in its aria-label. Browsers without the
+       `/ alt` syntax drop the second line and use the first. */
+    content: attr(data-tip);
+    content: attr(data-tip) / '';
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 10px);
+    z-index: 30;
+    padding: 6px 9px;
+    border-radius: 7px;
+    background: var(--tooltip-bg);
+    color: var(--tooltip-text);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(4px, -50%);
+    transition:
+      opacity 0.12s,
+      transform 0.12s;
+  }
+
+  .has-tip.tip-below::after {
+    top: calc(100% + 8px);
+    right: auto;
+    left: 50%;
+    transform: translate(-50%, -4px);
+  }
+
+  .has-tip:hover::after {
+    opacity: 1;
+    transform: translate(0, -50%);
+    transition-delay: 0.4s;
+  }
+
+  .has-tip:focus-visible::after {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+
+  .has-tip.tip-below:hover::after,
+  .has-tip.tip-below:focus-visible::after {
+    transform: translate(-50%, 0);
+  }
+
+  /* A pointer elsewhere in the column outranks the keyboard focus left on a
+     control (after Escape closes its menu): one tooltip at a time. */
+  .map-control-grid:hover .has-tip:focus-visible:not(:hover)::after {
+    opacity: 0;
+  }
+
+  /* An open menu is its own explanation. */
+  .has-tip.open::after,
+  .has-tip[aria-expanded='true']::after {
+    display: none;
+  }
+}
+
+.sidebar-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sidebar-toggle[aria-expanded='true'],
+.sidebar-toggle[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--surface);
+}

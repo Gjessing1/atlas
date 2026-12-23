@@ -1,0 +1,25 @@
+.searchbox-results .result-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.searchbox-quick-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.searchbox-results li.searchbox-tag + li.searchbox-tag,
+.searchbox-results li.searchbox-result-row + li.searchbox-tag {
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}

@@ -1,0 +1,65 @@
+/* Activity switcher — beside the Layers button, sharing its plate, height and
+   bottom edge so the two primary modes read as one row. Its menu opens
+   upwards, right-aligned to the trigger and never narrower than it. */
+.profile-switch {
+  position: relative;
+  display: block;
+}
+
+.profile-switch-trigger {
+  padding: 0 10px 0 11px;
+}
+
+.profile-switch-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.profile-switch-chevron {
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.profile-switch-trigger.open .profile-switch-chevron {
+  transform: rotate(180deg);
+}
+
+.profile-switch-menu {
+  min-width: max(100%, 196px);
+}
+
+.profile-switch-item svg:first-child {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.profile-switch-item-on svg:first-child {
+  color: var(--accent);
+}
+
+.profile-switch-item-on {
+  background: var(--surface-selected);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.profile-switch-item-on:hover {
+  background: var(--surface-selected);
+}
+
+.profile-switch-check {
+  flex: none;
+  margin-left: auto;
+}
+
+.garmin-library {
+  padding: 12px;
+}
+
+.garmin-library > h4 {
+  margin: 20px 0 6px;
+}
+
+.garmin-library .garmin-courses-head {
+  flex-wrap: wrap;
+}

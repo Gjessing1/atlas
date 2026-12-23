@@ -1,0 +1,141 @@
+.status-overall {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.status-sha {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.status-group {
+  margin-top: 8px;
+}
+
+.status-group-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.status-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+
+.status-name {
+  flex: 0 0 auto;
+  color: var(--text);
+}
+
+.status-detail {
+  flex: 1;
+  text-align: right;
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A silent-failure note ("2025 data has been published") is a sentence, not a
+   timestamp: it needs the room the one-line ellipsis denies it, and enough
+   colour to be read rather than skimmed past. */
+.status-alerts {
+  margin: 8px 0 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(180, 83, 9, 0.45);
+  background: rgba(217, 119, 6, 0.1);
+  font-size: 12px;
+}
+
+.status-alerts-title {
+  font-weight: 700;
+  color: #b45309;
+  margin-bottom: 4px;
+}
+
+.status-alerts ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.status-alerts li + li {
+  margin-top: 2px;
+}
+
+/* The Settings button's count: a source died, and nobody had to open Status to learn it. */
+.status-alert-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #d97706;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.status-alert-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #d97706;
+  vertical-align: middle;
+}
+
+.status-detail-warning {
+  color: #b45309;
+  white-space: normal;
+  text-align: right;
+}
+
+.status-dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #b7b6b0;
+}
+
+.status-ok {
+  background: #16a34a;
+}
+
+.status-degraded {
+  background: #f59e0b;
+}
+
+.status-down {
+  background: #e11d48;
+}
+
+.status-unknown {
+  background: #c7c6c0;
+}

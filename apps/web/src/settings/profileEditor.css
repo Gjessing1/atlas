@@ -1,0 +1,133 @@
+/* --- Profile editor in Settings --- */
+.profile-settings-card-hidden .profile-settings-name {
+  opacity: 0.55;
+}
+
+.profile-settings-name {
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.profile-settings-base {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.profile-settings-order {
+  display: flex;
+  gap: 2px;
+}
+
+.profile-settings-order .icon-button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+
+.profile-settings-order .icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: none;
+}
+
+.profile-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+}
+
+.profile-identity-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.profile-identity-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.profile-identity-field input,
+.profile-identity-field select {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.profile-icon-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.profile-icon-choice {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.profile-icon-choice.on {
+  border-color: var(--accent);
+  background: var(--surface-selected);
+  color: var(--accent);
+}
+
+.profile-identity-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.profile-button {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.profile-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.profile-button-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  /* Surface, not white: dark mode's accent is light, and white on it fails contrast. */
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.profile-settings-new {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.profile-settings-add {
+  display: block;
+  margin-bottom: 10px;
+}

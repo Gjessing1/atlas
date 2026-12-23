@@ -1,0 +1,159 @@
+.poi-control {
+  overflow: hidden;
+  border: var(--floating-border);
+  background: var(--surface-overlay);
+  box-shadow: var(--floating-shadow);
+}
+
+.poi-control-title {
+  flex: 0 0 auto;
+  padding-left: 7px;
+  font-size: 13px;
+}
+
+.poi-category-scroll {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.poi-category-scroll .weather-timeline-switch {
+  width: max-content;
+}
+
+/* The list is a stable reading snapshot while map pins continue following the
+   live viewport underneath it. */
+.poi-results-panel {
+  position: absolute;
+  top: 60px;
+  left: 12px;
+  z-index: 4;
+  width: min(340px, calc(100vw - 24px));
+  max-height: calc(100% - 150px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--floating-border);
+  border-radius: var(--floating-radius);
+  background: var(--surface-overlay);
+  box-shadow: var(--floating-shadow);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+}
+
+.poi-results-panel.stale {
+  border-color: var(--warning);
+}
+
+.poi-results-grabber,
+.poi-results-categories {
+  display: none;
+}
+
+.poi-results-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.poi-results-head > span:first-child {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.poi-results-head small,
+.poi-results-panel > p {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.poi-results-panel > p {
+  margin: 0;
+  padding: 4px 11px 12px;
+}
+
+.poi-results-refresh {
+  align-self: flex-start;
+  margin: 0 11px 9px;
+}
+
+.poi-results-list {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.poi-results-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.poi-results-list button {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.poi-results-list button:hover {
+  background: var(--surface-selected);
+}
+
+.poi-result-number {
+  flex: 0 0 25px;
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #0e7490;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.poi-result-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.poi-result-copy strong,
+.poi-result-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.poi-result-copy small,
+.poi-result-distance {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.poi-result-distance {
+  flex: 0 0 auto;
+}

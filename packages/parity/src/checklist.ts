@@ -429,7 +429,7 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     surface: 'map',
     capability: 'Show my position with one tap, then zoom in close with a second',
     web: { file: 'apps/web/src/MapView.tsx', contains: 'locateTapZoom' },
-    android: { file: 'apps/android/App.tsx', contains: 'locateTapZoom' },
+    android: { file: 'apps/android/src/map/useMyPosition.ts', contains: 'locateTapZoom' },
     note: 'One rule in @atlas/core (`locateTapZoom`, `centredOn`): the first tap reveals and centres the position at the current zoom, a second tap while centred zooms to street level, and the button never hides the dot. The web knows "centred" from the MapLibre control’s lock; Android from the settled camera within a thumb’s width of the fix.',
   },
   {
@@ -513,8 +513,8 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     surface: 'card',
     capability: 'Tap the map with a weather layer on to read the weather there at the time shown',
     hook: 'useWeatherMaps',
-    web: { file: 'apps/web/src/App.tsx', contains: 'weatherPointIdentify' },
-    android: { file: 'apps/android/App.tsx', contains: 'weatherPointIdentify' },
+    web: { file: 'apps/web/src/map/useMapOverlays.ts', contains: 'useWeatherAtTap(' },
+    android: { file: 'apps/android/src/layers/useMapOverlays.ts', contains: 'useWeatherAtTap(' },
     routes: [{ file: 'backend/src/weather-maps-api.ts', contains: "'/api/weather/maps/point'" }],
   },
   {
@@ -625,8 +625,11 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     surface: 'collections',
     capability: 'Keep what kind of place a saved POI or search hit is, and show it on its row',
     hook: 'libraryPlaceLine',
-    web: { file: 'apps/web/src/App.tsx', contains: 'category: target.kind' },
-    android: { file: 'apps/android/App.tsx', contains: 'category: destination.kind' },
+    web: { file: 'apps/web/src/place/usePlaceActions.ts', contains: 'category: target.kind' },
+    android: {
+      file: 'apps/android/src/place/PlaceOverlay.tsx',
+      contains: 'category: destination.kind',
+    },
     note: 'The category is the label the card showed (`PlaceTarget.kind`): a basemap POI’s class, a queried POI’s category, or a search hit’s OSM kind when it names more than an address. A dropped pin saves none. It syncs on the place row; an older peer that omits it keeps the local value.',
   },
   {
@@ -699,8 +702,8 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     surface: 'collections',
     capability: 'Undo a delete for a few seconds afterwards',
     hook: 'useUserData',
-    web: { file: 'apps/web/src/App.tsx', contains: 'undoable.undo()' },
-    android: { file: 'apps/android/App.tsx', contains: 'undoable.undo()' },
+    web: { file: 'apps/web/src/storage/Notices.tsx', contains: 'undoable.undo()' },
+    android: { file: 'apps/android/src/ui/Notices.tsx', contains: 'undoable.undo()' },
   },
   {
     id: 'collections-row-plan-route',
@@ -769,7 +772,10 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     id: 'collections-track-profile',
     surface: 'collections',
     capability: 'Read a saved track’s elevation profile from its row',
-    web: { file: 'apps/web/src/App.tsx', contains: 'title={selectedTrack.track.name}' },
+    web: {
+      file: 'apps/web/src/tracks/ProfileOverlay.tsx',
+      contains: 'title={selected.track.name}',
+    },
     android: { file: 'apps/android/src/ui/TrackProfileSheet.tsx', contains: 'ElevationChart' },
     note: 'One gesture on both clients: tapping the row name frames the track on the map *and* opens its profile. Android used to do only the framing, and kept the chart in a second Tracks sheet that no longer exists.',
   },
@@ -966,8 +972,8 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     surface: 'settings',
     capability: 'Choose the readouts guidance shows',
     hook: 'useNavPrefs',
-    web: { file: 'apps/web/src/App.tsx', contains: 'useNavPrefs' },
-    android: { file: 'apps/android/App.tsx', contains: 'useNavPrefs' },
+    web: { file: 'apps/web/src/nav/NavOverlay.tsx', contains: 'widgets={' },
+    android: { file: 'apps/android/src/nav/NavOverlay.tsx', contains: 'widgets={' },
   },
   {
     id: 'settings-account-sign-in',
@@ -1180,8 +1186,8 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     capability:
       'Edit a saved track in the planner without leaving its line: legs between untouched stops stay the saved line, and Start follows it',
     hook: 'useRoute',
-    web: { file: 'apps/web/src/App.tsx', contains: 'trackToRouteLegs(' },
-    android: { file: 'apps/android/App.tsx', contains: 'trackToRouteLegs(' },
+    web: { file: 'apps/web/src/tracks/useTrackView.ts', contains: 'useTrackActions(' },
+    android: { file: 'apps/android/App.tsx', contains: 'useTrackActions(' },
     note: 'Each stop carries `trackAfter`, the saved vertices to the next stop. Moving, replacing or dragging a stop releases its two legs; removing one joins the lines through it; inserting within 30 m of the line splits it. "Route along paths to next" opts one leg back into routing. Start with saved-line legs hands the drawn line to `nav.follow`.',
   },
   {
@@ -1206,7 +1212,7 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     surface: 'planner',
     capability: 'Share a link that reopens this plan',
     web: { file: 'apps/web/src/map/useShareHash.ts', contains: 'routePlanState' },
-    android: { file: 'apps/android/App.tsx', contains: 'atlasRouteUrl' },
+    android: { file: 'apps/android/src/routing/useRouteSharing.ts', contains: 'atlasRouteUrl' },
     note: 'Recorded as deliberate: web copies the link (its address bar already holds it, kept current by useShareHash), Android hands it to the OS share sheet. Same codec either way.',
   },
   {
@@ -1265,7 +1271,7 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     capability:
       'Follow the live GPS position in any road or pedestrian profile without a destination',
     hook: 'useNavigationController',
-    web: { file: 'apps/web/src/App.tsx', contains: 'onStartExplorer' },
+    web: { file: 'apps/web/src/App.tsx', contains: 'startExplorer' },
     android: { file: 'apps/android/src/ui/MenuCluster.tsx', contains: 'onExplore' },
     note: 'The shared controller owns one destination-free `exploring` phase: raw GPS drives the same follow camera and readouts, while route requests, instructions, voice, rerouting and arrival stay absent by construction. Reached from the map controls on both clients since v0.173.0 — web beside locate, Android beside plan-a-route — having spent a full row inside the route planner, where it read as a routing option despite planning nothing. The profile followed is still `route.profile`, which the planner owns. Web can show both at once, so the mode is picked and the follow started in one place; Android hides the whole map chrome behind the planner sheet (`showIdleChrome`), so a non-default profile is picked in the planner, which persists, and the follow started after closing it. That extra step is the cost of the sheet owning the bottom, not a lost capability — but it is the one place this move made Android worse, and it is why the button was in the planner to begin with.',
   },
@@ -1305,8 +1311,8 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     id: 'nav-map-profile',
     surface: 'navigation',
     capability: 'Switch the map to the route mode during guidance and back when the trip ends',
-    web: { file: 'apps/web/src/App.tsx', contains: 'useNavProfileReturn(' },
-    android: { file: 'apps/android/App.tsx', contains: 'useNavProfileReturn(' },
+    web: { file: 'apps/web/src/nav/useNavView.ts', contains: 'useNavSession(' },
+    android: { file: 'apps/android/src/nav/useNavView.ts', contains: 'useNavSession(' },
     note: 'Drive, Cycle, Hike and Run select their matching map profile for preview, resumed trips and active guidance; plain Walk uses Explore. The previous profile is stored per device and restored when the trip ends, including after a crash and resume.',
   },
   {
@@ -1396,8 +1402,8 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     surface: 'navigation',
     capability: 'Offer to resume the trip that was interrupted',
     hook: 'useNavResume',
-    web: { file: 'apps/web/src/App.tsx', contains: 'useNavResume' },
-    android: { file: 'apps/android/App.tsx', contains: 'useNavResume' },
+    web: { file: 'apps/web/src/nav/NavResumeCard.tsx', contains: 'nav-resume-card' },
+    android: { file: 'apps/android/src/nav/NavResumeCard.tsx', contains: 'onResume' },
   },
   {
     id: 'nav-pause',

@@ -1,0 +1,257 @@
+.layer-switch {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.layer-switch-toggle.layer-switch-toggle-on {
+  color: var(--accent);
+}
+
+/* How many layers are on, as a corner badge so the button stays square. */
+.layer-switch-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 2px solid var(--surface);
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
+
+.layer-switch-menu {
+  display: flex;
+  flex-direction: column;
+}
+
+.layer-switch-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+  padding: 0 4px 2px 8px;
+  font-size: 13px;
+}
+
+.layer-search-toggle {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.layer-search-toggle:hover {
+  background: var(--surface-muted);
+}
+
+.layer-search {
+  width: 100%;
+  margin-bottom: 5px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 13px;
+}
+
+.layer-switch-active {
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* The Fish & Hunt sub-profile: one row above the layer switch, and absent in
+   every other profile because its catalog has no derived surface to tune. */
+.quarry-switch {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.quarry-switch-toggle {
+  max-width: min(240px, calc(100vw - 24px));
+  padding: 0 12px;
+}
+
+.quarry-switch-toggle-on {
+  color: var(--accent);
+}
+
+.quarry-switch-toggle-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quarry-switch-menu {
+  display: flex;
+  flex-direction: column;
+}
+
+.quarry-switch-group + .quarry-switch-group {
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  padding-top: 4px;
+}
+
+/* Which surface an animal belongs to is not decoration: lake and river answer
+   different questions about the same fish. */
+.quarry-switch-group-title {
+  padding: 5px 8px 3px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+/* A kind of animal within one surface — quieter than the surface title above it. */
+.quarry-switch-section-title {
+  padding: 4px 8px 1px 30px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.quarry-switch-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.quarry-switch-item:hover {
+  background: var(--surface-muted);
+}
+
+.quarry-switch-item-on {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.quarry-switch-check {
+  flex: none;
+  width: 14px;
+  font-weight: 800;
+}
+
+.quarry-switch-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quarry-switch-clear {
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 6px 6px;
+  color: var(--text-muted);
+}
+
+/* What the switched-on layers are filtered to: directly above the switcher that
+   turns them on, and absent when nothing on the map has a variant to pick. */
+.layer-filters {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.layer-filters-toggle {
+  max-width: min(240px, calc(100vw - 24px));
+  padding: 0 12px;
+}
+
+/* The trigger reads out the chosen values ("Everything · Severe · Gold"), so
+   the control says what the map is filtered to without being opened. Several
+   filters make that long — one line, ellipsised, never a second row. */
+.layer-filters-toggle-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-filters-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.layer-filters-group + .layer-filters-group {
+  margin-top: 2px;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+
+.layer-filters-layer {
+  padding: 2px 2px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.layer-filters-option + .layer-filters-option {
+  margin-top: 6px;
+}
+
+.layer-filters-label {
+  padding: 0 2px 3px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.layer-filters-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* What the current choice actually changes. The one place a filtered register
+   can teach what it is showing, so it is not optional decoration. */
+.layer-filters-caption {
+  padding: 4px 2px 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+/* Built-in map content at the foot of the switcher: not fetched overlays, but
+   the POIs and map underneath them. Sticky, because Curiosities' catalog is
+   nineteen rows deep and switches hidden at its end are switches nobody finds. */
+.layer-switch-base {
+  position: sticky;
+  bottom: -4px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  padding-top: 4px;
+  padding-bottom: 4px;
+  /* Opaque, not `--surface-overlay`: that is 95 % white, and the rows scrolling
+     under a sticky footer read straight through it. */
+  background: var(--surface);
+}

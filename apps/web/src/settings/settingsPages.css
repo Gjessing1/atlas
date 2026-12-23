@@ -1,0 +1,141 @@
+/* ---- Settings: a page per category ---- */
+.settings-layout {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-tab-body {
+  padding: 0 var(--panel-pad) 18px;
+}
+
+.settings-page-head {
+  padding: 16px 0 6px;
+}
+
+.settings-page-head h2 {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.settings-page-head p {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Related controls sit together under one heading; groups are divided by a
+   rule, not boxed, so the page stays one calm column. */
+.settings-group {
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+
+.settings-page-head + .settings-group {
+  border-top: none;
+  padding-top: 8px;
+}
+
+.settings-group-plain {
+  padding-top: 4px;
+}
+
+.settings-group > h3,
+.settings-group .settings-section > h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+
+/* A heading further down a group (the bike route under Public transport). */
+.settings-group > * + h3 {
+  margin-top: 16px;
+}
+
+.settings-group .settings-section {
+  padding: 0;
+  border: none;
+}
+
+.settings-group h4 {
+  margin: 14px 0 4px;
+  font-size: 13px;
+}
+
+.settings-group .settings-note {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.settings-group .style-range {
+  grid-template-columns: 120px 1fr minmax(48px, auto);
+  margin-top: 10px;
+}
+
+.settings-group .style-range output {
+  white-space: nowrap;
+}
+
+.settings-group .theme-option {
+  font-size: 13px;
+}
+
+/* Wide enough for a category list beside the page: Settings becomes a proper
+   two-pane window instead of a tall column with a cramped tab strip. */
+@media (min-width: 1100px) {
+  .settings-panel {
+    width: min(var(--panel-wide-width), calc(100vw - 2 * var(--panel-inset)));
+  }
+
+  .settings-layout {
+    flex-direction: row;
+  }
+
+  .settings-tabs {
+    flex: none;
+    flex-direction: column;
+    gap: 2px;
+    width: 188px;
+    padding: 12px 8px;
+    overflow-x: visible;
+    overflow-y: auto;
+    border-bottom: none;
+    border-right: 1px solid var(--border);
+    background: var(--surface-muted);
+  }
+
+  .settings-tab {
+    flex: none;
+    padding: 9px 12px;
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 13px;
+    text-align: left;
+  }
+
+  .settings-tab:hover {
+    background: var(--surface);
+  }
+
+  .settings-tab-on,
+  .settings-tab-on:hover {
+    background: var(--surface-selected);
+    color: var(--accent);
+  }
+
+  .settings-tab-body {
+    padding: 0 24px 24px;
+  }
+
+  .settings-page-head {
+    padding-top: 20px;
+  }
+
+  .settings-page-head h2 {
+    font-size: 19px;
+  }
+}

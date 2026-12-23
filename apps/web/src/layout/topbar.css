@@ -1,0 +1,17 @@
+.topbar {
+  position: absolute;
+  /* Above the drawers (Settings is 6): the search dropdown opens over an open
+     Collections or Explore panel instead of underneath it. */
+  z-index: 7;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  /* On a phone the bar spans the width, over the map and the credits' ⓘ. */
+  pointer-events: none;
+}
+
+.topbar > * {
+  pointer-events: auto;
+}

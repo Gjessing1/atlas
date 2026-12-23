@@ -96,7 +96,7 @@ export function useBottomSheet(
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;
 
-  // Arm only on the phone layout; the breakpoint mirrors index.css (640px).
+  // Arm only on the phone layout; the breakpoint mirrors styles/smallScreens.css (640px).
   useEffect(() => {
     const mql = window.matchMedia('(max-width: 640px)');
     const sync = () => setActive(mql.matches);

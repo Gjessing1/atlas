@@ -1,0 +1,134 @@
+/* ---- bottom-right map control grid ---- */
+
+/* The native geolocate control still owns MapLibre's location puck/tracking,
+   but its stock button is replaced by the grid's consistently sized trigger. */
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate) {
+  display: none;
+}
+
+.map-control-grid {
+  position: absolute;
+  right: var(--floating-margin);
+  bottom: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--cluster-gap);
+}
+
+/* Clusters are told apart by their joined plates, so one gap serves between
+   every group: modes / tools / view / position, all flush to the right edge. */
+.map-control-primary {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--cluster-gap);
+}
+
+.map-control-utilities {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--cluster-gap);
+}
+
+/* The profile switcher, out of the column and level with its foot. Its menu
+   still opens upwards, right-aligned to the trigger. */
+.map-control-profile {
+  position: absolute;
+  right: calc(100% + var(--cluster-gap));
+  bottom: 0;
+}
+
+/* Every map control is the same plate: size, radius, shadow, hover, focus. */
+.map-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: var(--control-size);
+  height: var(--control-size);
+  padding: 0;
+  border: none;
+  border-radius: var(--control-radius);
+  background: var(--surface-overlay);
+  box-shadow: var(--control-shadow);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+
+.map-control:hover:enabled,
+.map-control.open {
+  background: var(--surface);
+}
+
+.map-control:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.map-control.on,
+.map-control[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.map-control:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Joined controls: one plate, hairline dividers, no gaps. Not overflow-hidden,
+   or the tooltips would be clipped. */
+.map-control-group {
+  display: flex;
+  flex-direction: column;
+  width: var(--control-size);
+  border-radius: var(--control-radius);
+  background: var(--surface-overlay);
+  box-shadow: var(--control-shadow);
+}
+
+.map-control-group > .map-control {
+  width: 100%;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.map-control-group > .map-control:first-child {
+  border-radius: var(--control-radius) var(--control-radius) 0 0;
+}
+
+.map-control-group > .map-control:last-child {
+  border-radius: 0 0 var(--control-radius) var(--control-radius);
+}
+
+.map-control-group > .map-control + .map-control {
+  border-top: 1px solid var(--border);
+}
+
+.map-control-group > .map-control:hover:enabled {
+  background: var(--surface-muted);
+}
+
+.map-zoom-controls > .map-control {
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.map-terrain-control {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.map-follow-control {
+  color: var(--accent);
+}

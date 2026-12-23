@@ -420,3 +420,33 @@ export {
 } from './libraryActions.js';
 
 export { useStandWind } from './useStandWind.js';
+
+export {
+  useSatelliteSelection,
+  useSelectedSatellite,
+  type SatelliteHorizon,
+  type SatelliteLayerId,
+  type SatelliteLayerSelection,
+  type SatelliteSelection,
+  type SatelliteSelectionController,
+  type SatelliteSource,
+  type SelectedSatellite,
+} from './useSatelliteSelection.js';
+export {
+  useShowTrackWhenListed,
+  useTrackActions,
+  type TrackActions,
+  type TrackActionsInput,
+} from './useTrackActions.js';
+export { useGuidanceStart, type GuidanceStart } from './useGuidanceStart.js';
+export { useNavSession, type NavSession, type NavSessionInput } from './useNavSession.js';
+export {
+  exploreAreaOf,
+  useExploreArea,
+  useExploreBrowse,
+  type ExploreBrowse,
+} from './useExploreBrowse.js';
+export { useNoticeExpiry } from './useNotices.js';
+export { useSavePermit } from './useSavePermit.js';
+export { useWeatherAtTap } from './useWeatherAtTap.js';
+export { usePoiBrowse, type PoiBrowse } from './usePoiBrowse.js';

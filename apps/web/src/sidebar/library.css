@@ -1,0 +1,474 @@
+/* Collections: readable names, quiet map state and occasional actions in menus. */
+.collection-menu {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.collection-menu-panel {
+  position: fixed;
+  right: auto;
+  top: 100%;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 220px;
+  max-width: min(280px, calc(100vw - 16px));
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--surface, #fff);
+  color: var(--text, #172331);
+  border: 1px solid var(--border, #d9e0e6);
+  border-radius: 10px;
+  box-shadow: 0 6px 24px #0002;
+}
+.collection-menu-panel button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  text-align: left;
+  white-space: normal;
+}
+.collection-menu-panel button[aria-pressed='true'] {
+  background: var(--surface-selected);
+}
+.collection-menu-panel button.danger {
+  color: var(--danger);
+}
+
+/* A library row's Move to folder and Send to Garmin dialogs: ConfirmDialog's box, with a
+   field or a list in it. */
+.row-dialog {
+  width: min(360px, 100%);
+}
+.move-dialog-list {
+  display: flex;
+  flex-direction: column;
+  max-height: min(360px, 60vh);
+  overflow-y: auto;
+}
+.move-dialog-list button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.move-dialog-list button:hover {
+  background: var(--surface-muted);
+}
+.move-dialog-list button.current {
+  font-weight: 600;
+}
+.move-dialog-list button svg {
+  flex: none;
+}
+.move-dialog-list button > span {
+  flex: 1;
+}
+.row-dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.row-dialog-field input,
+.row-dialog-field select {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.row-dialog-error {
+  color: var(--danger);
+}
+.confirm-actions button.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.confirm-actions button.primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sidebar-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 13px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+.sidebar .item-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  text-overflow: clip;
+}
+.item-context {
+  display: block;
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+.item-context {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.folder-context {
+  padding: 0 12px 6px 48px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.places-navigation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  font-size: 12px;
+}
+.places-navigation label {
+  margin-left: auto;
+}
+.quick-access {
+  margin-bottom: 14px;
+}
+
+.reorder-grip {
+  cursor: grab;
+  color: var(--text-muted);
+  padding: 4px;
+}
+.sidebar .item-line {
+  align-items: center;
+}
+/* A row's ⋯ stays out of the way until the row is hovered or focused (right-click opens it
+   too); touch screens, which never hover, keep it faintly visible. */
+.sidebar .row-actions {
+  opacity: 0;
+  pointer-events: auto;
+}
+.sidebar .item-line:hover .row-actions,
+.sidebar .item-line:focus-within .row-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .sidebar .row-actions {
+    opacity: 0.5;
+  }
+}
+.sidebar .sidebar-actions {
+  align-items: center;
+}
+.collection-menu-panel .icon-button {
+  width: 100%;
+  height: auto;
+  justify-content: flex-start;
+}
+
+.collection-menu-panel button {
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.collection-menu-panel button:hover {
+  background: var(--surface-muted);
+}
+.collection-menu-panel button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.sidebar-header .library-tabs {
+  order: 1;
+  flex-basis: 100%;
+  padding: 0;
+  gap: 0;
+  flex-wrap: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+/* Tabs, then the search that serves whichever tab is open, then that tab's own controls. */
+.library-tab {
+  flex: 1;
+  min-height: 38px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.library-tab.active {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+.sidebar-header .sidebar-filter {
+  order: 2;
+  flex-basis: 100%;
+  margin: 0;
+}
+.sidebar-header .sidebar-filter input {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  font-size: 14px;
+}
+.sidebar-header .places-navigation {
+  order: 3;
+  flex-basis: 100%;
+  padding: 0;
+}
+.places-navigation strong {
+  flex: 1;
+  font-size: 14px;
+}
+.places-navigation .icon-button {
+  font-size: 18px;
+  line-height: 1;
+}
+.sidebar-header .library-filters {
+  order: 4;
+  flex-basis: 100%;
+  padding: 0;
+}
+.library-filters select {
+  border-radius: 16px;
+  padding: 2px 10px;
+  font-weight: 600;
+}
+/* A filter that is on or off, as a pill among the selects. */
+.library-in-view {
+  min-height: 32px;
+  padding: 2px 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.library-in-view.on {
+  border-color: var(--accent);
+  background: var(--surface-selected);
+  color: var(--accent);
+}
+/* "On map · 3 of 225   Manage": the map state of the whole list, in one line. */
+.library-on-map {
+  order: 5;
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.library-on-map > span:not(.collection-menu) {
+  flex: 1;
+}
+.library-on-map svg {
+  color: var(--text-muted);
+}
+.collection-menu-label,
+.text-link {
+  border: none;
+  background: none;
+  padding: 2px 0;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sidebar-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 4px 6px;
+}
+.sidebar-section-head h4 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+}
+.sidebar-section-label {
+  margin: 12px 4px 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+/* Quick access: compact tiles two to a row — six shortcuts take three rows at most. */
+.quick-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.quick-tile {
+  position: relative;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+.quick-tile-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 12px 12px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.quick-tile-main:hover:not(:disabled) {
+  background: var(--surface-selected);
+}
+.quick-tile-main:disabled {
+  cursor: default;
+}
+/* The place's own badge (as on its row) above its name, which gets the full width; in Edit
+   the corner holds the unpin ✕. */
+.quick-tile-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
+}
+.quick-tile-icon.more {
+  color: var(--text);
+  font-weight: 700;
+}
+.quick-tile-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.quick-tile-corner {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+  cursor: pointer;
+}
+.quick-tile-corner:hover {
+  background: var(--surface-selected);
+}
+.quick-tile-corner.remove {
+  color: var(--danger);
+  font-weight: 700;
+}
+/* All places: a browsing destination after the folders, not a toggle beside their heading. */
+.item-list > li.all-places-row > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: left;
+}
+.all-places-row button > span:nth-child(2) {
+  flex: 1;
+}
+.all-places-row small {
+  display: block;
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.all-places-row svg,
+.all-places-row button > span:last-child {
+  color: var(--text-muted);
+}
+.places-navigation select {
+  max-width: 140px;
+  min-height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 2px 6px;
+}
+.sidebar-empty button,
+.sidebar-body > button,
+.item-list > li > button {
+  min-height: 32px;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.sidebar .item-name:hover {
+  text-decoration: none;
+  color: var(--accent);
+}

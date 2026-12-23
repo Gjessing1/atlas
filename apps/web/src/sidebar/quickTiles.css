@@ -1,0 +1,35 @@
+/* Quick access: three compact tiles to a row, so up to three shortcuts take a
+   single line and six take two. */
+.quick-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.quick-tile,
+.quick-tile-main {
+  border-radius: 10px;
+}
+
+.quick-tile-main {
+  gap: 6px;
+  min-height: 64px;
+  padding: 8px 10px 10px;
+}
+
+.quick-tile-icon {
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+}
+
+.quick-tile-name {
+  font-size: 13px;
+}
+
+.quick-tile-corner {
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+}

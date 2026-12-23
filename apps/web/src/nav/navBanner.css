@@ -1,0 +1,349 @@
+/* ---- turn-by-turn navigation (NavBanner + useNavLayers markers) ---- */
+
+.nav-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(calc(100vw - 24px), 520px);
+}
+
+.nav-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--surface-overlay);
+  color: var(--text);
+  border: 1px solid rgba(52, 64, 79, 0.1);
+  border-radius: 20px;
+  padding: 14px 16px 12px;
+  box-shadow: 0 8px 28px rgba(28, 39, 51, 0.24);
+  backdrop-filter: blur(10px);
+}
+
+.nav-guidance-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.nav-turn-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 60px;
+  width: 60px;
+  height: 60px;
+  border-radius: 17px;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+.nav-turn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+}
+
+.nav-then-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin: 6px 0 0 74px;
+  color: var(--text-muted);
+}
+
+.nav-road-name {
+  display: block;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* Lane guidance uses vector paths shared with Android. The carriageway stays
+   left-to-right; valid lanes read brightly and non-carrying lanes recede. */
+.nav-lanes {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+  margin: 10px 0 0 74px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.nav-lanes::-webkit-scrollbar {
+  display: none;
+}
+
+.nav-lane {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 34px;
+  max-width: 48px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.nav-lane svg {
+  width: 25px;
+  height: 34px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.1px;
+}
+
+.nav-lane-valid,
+.nav-lane-active {
+  border-color: rgba(26, 115, 232, 0.45);
+  background: var(--surface-selected);
+  color: var(--accent);
+}
+
+.nav-lane-active {
+  border-width: 2px;
+  background: var(--surface-selected);
+}
+
+.nav-lane-invalid path {
+  opacity: 0.62;
+}
+
+.nav-lane-valid path:not(.nav-lane-recommended),
+.nav-lane-active path:not(.nav-lane-recommended) {
+  opacity: 0.38;
+}
+
+.nav-lane .nav-lane-recommended {
+  stroke-width: 2.8px;
+  opacity: 1;
+}
+
+.nav-then-text {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Name of the road being driven ("E6"), pinned at the bottom of the screen. */
+.nav-road-chip {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  background: var(--surface-overlay);
+  color: var(--text);
+  border: 1px solid rgba(52, 64, 79, 0.1);
+  border-radius: 16px;
+  padding: 6px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  max-width: 70vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 3px 12px rgba(28, 39, 51, 0.22);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+/* ATK camera guidance, stacked above the road chip: an approach warning for a
+   point camera, or the live average while inside a measured stretch. Amber so
+   it reads as a caution, not another road label; red once the measured average
+   is over the limit — the one number the driver cannot compute alone. */
+.nav-camera-chip {
+  position: absolute;
+  bottom: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  background: #b45309;
+  color: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 16px;
+  padding: 6px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  max-width: 82vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 3px 12px rgba(28, 39, 51, 0.28);
+  pointer-events: none;
+}
+
+.nav-camera-chip.nav-camera-over {
+  background: #b91c1c;
+}
+
+.nav-turn-exit {
+  position: absolute;
+  bottom: -4px;
+  right: -2px;
+  color: currentColor;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.nav-distance-to {
+  color: var(--accent);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.nav-maneuver-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  padding-top: 1px;
+}
+
+.nav-maneuver {
+  font-size: 20px;
+  font-weight: 720;
+  line-height: 1.2;
+}
+
+/* Motorway exit signage ("Exit 43 · E6 · Oslo") — the green road-sign chip. */
+.nav-exit-sign {
+  align-self: flex-start;
+  background: #1f7a3f;
+  color: #fff;
+  border-radius: 5px;
+  padding: 1px 7px;
+  font-size: 13px;
+  font-weight: 700;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-error {
+  color: var(--danger);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.nav-reroute {
+  color: var(--warning);
+  font-size: 13px;
+  font-weight: 650;
+  margin: 8px 0 0 74px;
+}
+
+/* Walking modes: off-route is an offer ("Reroute?"), never a silent
+   recalculation — with the bearing back to the track alongside, which is the
+   half that still works offline. */
+.nav-offroute-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+}
+
+.nav-offroute-text {
+  color: var(--warning);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.nav-offroute-reroute {
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 14px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* The faster-route watch found a better line: an offer, never a silent swap. */
+.nav-faster-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.nav-alternatives-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.nav-alternative-button {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  padding: 7px 8px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nav-faster-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.nav-faster-switch {
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 14px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nav-faster-dismiss {
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 9px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
