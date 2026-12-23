@@ -59,16 +59,22 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 offline copy needs it.
 
 Aim of batches 1–4: a strong second screen on a slow boat by summer 2027, beside a plotter or app with
-updated charts. The free sources all say they are not for navigation, so Atlas never claims to be one.
+updated charts.
 
-- [ ] **Hide and show everything Atlas adds to the chart.** One switch, on the map while the chart is on
-      and in its layer row. Off leaves the chart exactly as Kartverket printed it: no speed zones,
-      anchorages or other overlays on top, no tide card on a tap, no notes. On brings back the same
-      layers as before. The choice is remembered. "Not for navigation" stays readable in the layer's
-      info. Drawings from batches 3 and 4 obey the same switch; a sounding alarm has its own, so
+- [ ] **Three switches on the chart**, on the map while it is on and in its layer row. Each works on its
+      own and is remembered:
+      1. **Kartverket official** — the chart exactly as printed. With the other two off, nothing is
+         drawn on it and a tap adds nothing.
+      2. **Layers** — other agencies' and Kartverket's own data on top, as published: speed zones,
+         anchorages, tide times, later lights and notices. Off and on again brings back the same set.
+      3. **Atlas explanations** — everything Atlas makes or writes itself: notes, interpretations such as
+         "Rising until", later the depth shading and hazard marks from batch 3.
+
+      Tap cards follow the same split and name the source. A sounding alarm has its own switch, so
       hiding clutter never silences one.
-- [ ] **Say whose each thing is.** Tap rows and notes name Kartverket or Kystverket as the source, and
-      Atlas's own wording is marked as Atlas's.
+- [ ] **Remove the "Not for navigation" text** from the Nautical chart layer, and add no such warning to
+      later boat features (owner's decision). Notes that say what the data does or does not hold stay,
+      under Atlas explanations.
 - [ ] **Offline chart for a chosen area**, with the date it was fetched, an "older than 14 days" notice
       (Kartverket's update rhythm) and a one-tap refresh. First settle the terms: the catalogue says
       open with no conditions, the WMS itself says "Norge digital"/copyright. Copy an area at a rate the
