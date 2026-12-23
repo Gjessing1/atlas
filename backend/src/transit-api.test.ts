@@ -1493,3 +1493,50 @@ describe('enturQuota', () => {
     expect(enturQuota(new Headers())).toBeNull();
   });
 });
+
+describe('GET /api/transit/nearby', () => {
+  it('asks for several stops around the place', async () => {
+    respond = () => new Response(JSON.stringify({ data: { nearest: { edges: [] } } }));
+    const res = await app.inject('/api/transit/nearby?lat=59.9149&lon=10.7153&stops=12');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ stops: [], more: false });
+    expect(res.headers['cache-control']).toBe('private, max-age=15');
+    expect(captured?.body.variables).toMatchObject({ lat: 59.9149, lng: 10.7153, stops: 13 });
+    expect(captured?.body.variables).not.toHaveProperty('start');
+  });
+
+  it.each([
+    'lat=x&lon=10',
+    'lat=52.52&lon=13.4',
+    'lat=59.9&lon=10.7&stopId=nope',
+    'lat=59.9&lon=10.7&stops=-1',
+  ])('refuses %s without asking Entur', async (query) => {
+    expect((await app.inject(`/api/transit/nearby?${query}`)).statusCode).toBe(400);
+    expect(captured).toBeUndefined();
+  });
+
+  it('reports an Entur failure as one', async () => {
+    respond = () => new Response('{}', { status: 500 });
+    const res = await app.inject('/api/transit/nearby?lat=59.9149&lon=10.7153');
+    expect(res.statusCode).toBe(502);
+  });
+});
+
+describe('GET /api/transit/service', () => {
+  it('answers 404 for a run Entur no longer has', async () => {
+    respond = () => new Response(JSON.stringify({ data: { serviceJourney: null } }));
+    const res = await app.inject(
+      '/api/transit/service?id=RUT:ServiceJourney:1&date=2026-12-23&quayId=NSR:Quay:1&position=4',
+    );
+    expect(res.statusCode).toBe(404);
+    expect(captured?.body.variables).toEqual({ id: 'RUT:ServiceJourney:1', date: '2026-12-23' });
+  });
+
+  it.each(['id=nope', 'id=RUT:ServiceJourney:1&date=today', 'id=RUT:ServiceJourney:1&quayId=1'])(
+    'refuses %s',
+    async (query) => {
+      expect((await app.inject(`/api/transit/service?${query}`)).statusCode).toBe(400);
+      expect(captured).toBeUndefined();
+    },
+  );
+});

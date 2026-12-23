@@ -16,12 +16,15 @@ const LIGHT = {
   onSurfaceVariant: '#5a5d61',
   tonal: '#e2e9f2',
   onTonal: '#3f566d',
+  /** A live time, readable as text on the container where `theme.success` is not. */
+  live: '#1e6b34',
 };
 const DARK: typeof LIGHT = {
   container: '#4e5053',
   onSurfaceVariant: '#cfd2d6',
   tonal: '#53667b',
   onTonal: '#e3edf8',
+  live: '#7fd49a',
 };
 export const useCardColors = () => (useColorScheme() === 'dark' ? DARK : LIGHT);
 

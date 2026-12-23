@@ -8,7 +8,7 @@ import {
   parseEnturStopLinesResponse,
   TransitError,
 } from './entur.js';
-import { fetchTransitDepartures, fetchTransitTrips } from './client.js';
+import { fetchTransitTrips } from './client.js';
 import { DEFAULT_TRANSIT_PREFERENCES } from './preferences.js';
 import {
   isRideMode,
@@ -904,39 +904,5 @@ describe('fetchTransitTrips', () => {
     await expect(
       fetchTransitTrips({ from: asker, to: nationaltheatret }, { fetchImpl }),
     ).rejects.toMatchObject({ name: 'TransitError', status: 502 });
-  });
-});
-
-describe('fetchTransitDepartures', () => {
-  it('gets a next-hour board from the Atlas proxy', async () => {
-    let seen = '';
-    const result = await fetchTransitDepartures(
-      { ...asker, stopId: 'NSR:StopPlace:59872', limit: 12 },
-      {
-        baseUrl: 'https://atlas.test',
-        fetchImpl: (async (url: string) => {
-          seen = String(url);
-          return new Response(JSON.stringify({ stop: null, departures: [] }), { status: 200 });
-        }) as unknown as typeof fetch,
-      },
-    );
-    const url = new URL(seen);
-    expect(url.pathname).toBe('/api/transit/departures');
-    expect(Object.fromEntries(url.searchParams)).toMatchObject({
-      lat: String(asker.lat),
-      lon: String(asker.lng),
-      stopId: 'NSR:StopPlace:59872',
-      limit: '12',
-    });
-    expect(result).toEqual({ stop: null, departures: [] });
-  });
-
-  it('refuses an outside-Norway board without calling the backend', async () => {
-    const fetchImpl = (() => {
-      throw new Error('should not be called');
-    }) as unknown as typeof fetch;
-    await expect(fetchTransitDepartures({ lat: 52.52, lng: 13.4 }, { fetchImpl })).rejects.toThrow(
-      /within Norway/,
-    );
   });
 });

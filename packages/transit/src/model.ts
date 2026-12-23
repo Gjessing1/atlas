@@ -87,6 +87,8 @@ export interface TransitQuay {
   /** What the sign says: `"2"`, `"3"`, `"C"`. The only part worth rendering large. */
   publicCode?: string;
   name?: string;
+  /** Where the platform itself is. Only the nearby and route views ask for it. */
+  position?: LatLng;
 }
 
 /** The service being ridden. */
@@ -406,6 +408,16 @@ export interface TransitDeparture {
   line: TransitLine;
   quay: TransitQuay;
   situations: TransitSituation[];
+  /**
+   * What the route view needs to ask for this exact run. The service date is not
+   * the calendar date: a 00:20 departure belongs to the day before.
+   */
+  serviceJourneyId?: string;
+  serviceDate?: string;
+  /** Which call of the run this is; a loop can call at one platform twice. */
+  stopPosition?: number;
+  /** Entur's `directionType`, when it says one: `inbound`, `outbound`, `clockwise`… */
+  direction?: string;
 }
 
 /** The stop whose board was selected, either exactly by NSR id or nearest to a coordinate. */

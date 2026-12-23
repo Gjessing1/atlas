@@ -28,6 +28,7 @@ import {
   type PotentialExplainResponse,
   type PotentialSpot,
 } from '@atlas/potential';
+import type { NearbyTransit } from '@atlas/app-hooks';
 import type { PlaceRecord } from '@atlas/storage';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Glyph } from '../LucideIcon.js';
@@ -36,7 +37,7 @@ import { PlaceArticle, WikiBadge } from './PlaceArticle.js';
 import { StandBlock } from './StandBlock.js';
 import { useNearbyPhotos, useNearbyPlaces } from './useNearbyPlaces.js';
 import { usePlaceContent } from './usePlaceContent.js';
-import { StopDepartures } from '../transit/StopDepartures.js';
+import { NearbyDepartures } from '../transit/NearbyTransit.js';
 
 interface PlaceCardProps {
   target: PlaceTarget;
@@ -85,6 +86,8 @@ interface PlaceCardProps {
   onRemovePin: () => void;
   /** Re-aim the card at a described place picked from the nearby list. */
   onShowNearby: (place: NearbyPlaceArticle) => void;
+  /** Departures around this place; its sheets stand in front of the card. */
+  nearby: NearbyTransit;
   onClose: () => void;
 }
 
@@ -529,12 +532,12 @@ export function PlaceCard({
   onWeather,
   onRemovePin,
   onShowNearby,
+  nearby,
   onClose,
 }: PlaceCardProps) {
   const body = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [departuresOpen, setDeparturesOpen] = useState(false);
   const [hoursOpen, setHoursOpen] = useState(false);
   const stand = standReview
     ? spotStandRecord(standReview.spot, { targetLabel: potentialTarget })
@@ -553,7 +556,6 @@ export function PlaceCard({
   // the old one's coordinates.
   useEffect(() => {
     setShareOpen(false);
-    setDeparturesOpen(false);
     setHoursOpen(false);
     // A peak leads with its map facts, so they open with the card; a restaurant
     // leads with its hours and keeps them tucked away.
@@ -593,9 +595,9 @@ export function PlaceCard({
         <CardAction
           glyph="train-front"
           label="Departures"
-          expanded={departuresOpen}
+          expanded={nearby.open}
           onClick={() => {
-            setDeparturesOpen(!departuresOpen);
+            nearby.setOpen(!nearby.open);
             body.current?.scrollTo({ top: 0 });
           }}
         />
@@ -727,6 +729,9 @@ export function PlaceCard({
       className={`place-card${shifted ? ' place-card-shifted' : ''}`}
       role="dialog"
       aria-label={title}
+      // Kept in the page, not unmounted: Back finds it open and scrolled as it was.
+      data-hidden={nearby.view !== 'card' || undefined}
+      inert={nearby.view !== 'card'}
     >
       <div className="place-card-head">
         {saved && (
@@ -754,14 +759,7 @@ export function PlaceCard({
       </div>
       {actions}
       <div className="place-card-body" ref={body}>
-        {departuresOpen && (
-          <StopDepartures
-            location={{
-              ...target.position,
-              ...(target.transitStopId ? { stopId: target.transitStopId } : {}),
-            }}
-          />
-        )}
+        {nearby.open && <NearbyDepartures nearby={nearby} />}
         {shareOpen && (
           <ShareChooser
             // Built when the chooser opens rather than per render: the link

@@ -1,10 +1,14 @@
-import { TransitError, parseEnturDeparturesResponse, parseEnturResponse } from './entur.js';
+import { TransitError, parseEnturResponse } from './entur.js';
 import type { LatLng, SearchResult } from '@atlas/core';
 import { transitCoverage, transitCoversPoint } from './model.js';
 import type { TransitWidgetV2Commit } from './widget-v2.js';
 import type {
-  TransitDeparturesQuery,
-  TransitDeparturesResult,
+  TransitNearbyQuery,
+  TransitNearbyResult,
+  TransitServiceQuery,
+  TransitServiceRoute,
+} from './nearby.js';
+import type {
   TransitCommuteQuery,
   TransitCommuteResult,
   TransitCommuteSegmentResult,
@@ -107,41 +111,44 @@ export async function fetchTransitTrips(
     : parseEnturResponse(json);
 }
 
-/**
- * Fetch the next hour at an exact NSR stop or, for coordinate-only targets,
- * the nearest stop within walking distance. This is intentionally separate
- * from journey planning: no destination is required and no `RoutePath` exists.
- */
-export async function fetchTransitDepartures(
-  query: TransitDeparturesQuery,
-  opts: FetchTransitOptions = {},
-): Promise<TransitDeparturesResult> {
-  if (!transitCoversPoint(query)) {
-    throw new TransitError('departure boards are available within Norway only');
-  }
-  const params = new URLSearchParams({
-    lat: String(query.lat),
-    lon: String(query.lng),
-  });
-  if (query.stopId) params.set('stopId', query.stopId);
-  if (query.startTimeMs !== undefined) params.set('startTimeMs', String(query.startTimeMs));
-  if (query.limit !== undefined) params.set('limit', String(query.limit));
-
+async function getTransit<T>(path: string, opts: FetchTransitOptions, failed: string): Promise<T> {
   const doFetch = opts.fetchImpl ?? fetch;
-  const res = await doFetch(`${opts.baseUrl ?? ''}/api/transit/departures?${params}`, {
-    signal: opts.signal,
-  });
+  const res = await doFetch(`${opts.baseUrl ?? ''}${path}`, { signal: opts.signal });
   const json: unknown = await res.json().catch(() => null);
-  if (!res.ok) {
+  if (!res.ok || json === null) {
     const message =
       json !== null && typeof json === 'object' && 'error' in json
         ? String((json as { error: unknown }).error)
-        : `departure board failed (HTTP ${res.status})`;
+        : `${failed} (HTTP ${res.status})`;
     throw new TransitError(message, res.status);
   }
-  return json !== null && typeof json === 'object' && 'departures' in json
-    ? (json as TransitDeparturesResult)
-    : parseEnturDeparturesResponse(json);
+  return json as T;
+}
+
+/** The stops around a place and what leaves them, through the Atlas backend. */
+export async function fetchTransitNearby(
+  query: TransitNearbyQuery,
+  opts: FetchTransitOptions = {},
+): Promise<TransitNearbyResult> {
+  if (!transitCoversPoint(query)) {
+    throw new TransitError('departure boards are available within Norway only');
+  }
+  const params = new URLSearchParams({ lat: String(query.lat), lon: String(query.lng) });
+  if (query.stopId) params.set('stopId', query.stopId);
+  if (query.stops !== undefined) params.set('stops', String(query.stops));
+  return getTransit(`/api/transit/nearby?${params}`, opts, 'departure board failed');
+}
+
+/** One run from its boarding platform to the end of the line. */
+export async function fetchTransitService(
+  query: TransitServiceQuery,
+  opts: FetchTransitOptions = {},
+): Promise<TransitServiceRoute> {
+  const params = new URLSearchParams({ id: query.serviceJourneyId });
+  if (query.serviceDate) params.set('date', query.serviceDate);
+  if (query.quayId) params.set('quayId', query.quayId);
+  if (query.stopPosition !== undefined) params.set('position', String(query.stopPosition));
+  return getTransit(`/api/transit/service?${params}`, opts, 'route lookup failed');
 }
 
 /**

@@ -1,4 +1,8 @@
-import { libraryMatchFeatures, type NavController } from '@atlas/app-hooks';
+import {
+  libraryMatchFeatures,
+  type NavController,
+  type NearbyTransitRoute,
+} from '@atlas/app-hooks';
 import {
   bboxOutlinesFeatureCollection,
   exploreResultsFeatureCollection,
@@ -82,6 +86,7 @@ import { useSideInsets } from '../ui/insets';
 import { Map3dToggle } from './Map3dToggle';
 import { MapCompass } from './MapCompass';
 import { ScaleBar } from './ScaleBar';
+import { ServiceRouteLayers } from './ServiceRouteLayers';
 import type { TrackGeometry } from '../useTrackGeometry';
 import { logNavigationDiagnostic } from '../nav/diagnostics';
 
@@ -436,6 +441,9 @@ interface MapSceneProps {
   route: RoutePlanner;
   /** Public transport plan — draws the selected journey instead of a road line. */
   transit: TransitPlan;
+  /** The service opened from the place card's departures, or null. */
+  serviceRoute: NearbyTransitRoute | null;
+  onSelectServiceStop: (index: number) => void;
   /** Picked destination awaiting the travel-mode card (red pin). */
   destination: DestinationTarget | null;
   visiblePlaces: PlaceRecord[];
@@ -532,6 +540,8 @@ export function MapScene({
   nav,
   route,
   transit,
+  serviceRoute,
+  onSelectServiceStop,
   destination,
   visiblePlaces,
   pinLabels,
@@ -2519,6 +2529,9 @@ export function MapScene({
               />
             </GeoJSONSource>
           </>
+        ) : null}
+        {!inPip && serviceRoute ? (
+          <ServiceRouteLayers features={serviceRoute.features} onSelectStop={onSelectServiceStop} />
         ) : null}
         {/* The measure tool's ruler and range rings, in a cyan distinct from the
           route purple and the enforcement amber. Mounted last of the sources so

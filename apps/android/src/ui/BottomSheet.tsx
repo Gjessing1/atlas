@@ -31,6 +31,11 @@ type SnapHeights = Record<SheetSnap, number>;
 
 export interface BottomSheetProps {
   visible: boolean;
+  /**
+   * Out of sight under another sheet, but kept as it is: same height, contents and
+   * scroll when it comes back. Map sheets only; Back passes it by.
+   */
+  hidden?: boolean;
   onClose: () => void;
   children: ReactNode;
   /** Modal sheets dim and block the map; map sheets leave it interactive. */
@@ -89,6 +94,7 @@ function closestSnap(height: number, snaps: SnapHeights, order: readonly SheetSn
 export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(function BottomSheet(
   {
     visible,
+    hidden = false,
     onClose,
     children,
     mode = 'modal',
@@ -184,10 +190,10 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
     return true;
   }, []);
   useEffect(() => {
-    if (!visible || mode !== 'map') return;
+    if (!visible || hidden || mode !== 'map') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', goBack);
     return () => subscription.remove();
-  }, [goBack, mode, visible]);
+  }, [goBack, hidden, mode, visible]);
 
   // Geometry and callbacks are read through refs, so this one stays the same for good.
   const animateTo = useCallback(
@@ -341,7 +347,13 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
 
   if (mode === 'map') {
     return (
-      <View style={styles.mapLayer} pointerEvents="box-none">
+      <View
+        // Transparent rather than `display: 'none'`, which lays the contents out at
+        // no height and so forgets how far they were scrolled.
+        style={[styles.mapLayer, hidden && styles.hidden]}
+        pointerEvents={hidden ? 'none' : 'box-none'}
+        importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+      >
         {navFill}
         {surface}
       </View>
@@ -373,6 +385,7 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
 
 const styles = StyleSheet.create({
   mapLayer: { position: 'absolute', inset: 0 },
+  hidden: { opacity: 0 },
   backdrop: {
     flex: 1,
     backgroundColor: theme.backdrop,

@@ -46,7 +46,8 @@ import {
 } from './PlaceCardParts';
 import { PotentialExplainCard } from './PotentialExplainCard';
 import { StandBlock } from './StandBlock';
-import { StopDepartures } from './StopDepartures';
+import type { NearbyTransit } from '@atlas/app-hooks';
+import { NearbyDepartures } from './NearbyTransit';
 import { theme } from './theme';
 
 /**
@@ -172,6 +173,7 @@ export function DestinationCard({
   onShare,
   onWeather,
   onPickNearby,
+  transit,
   onCancel,
   bottomInset = 0,
   dockWidth,
@@ -219,6 +221,8 @@ export function DestinationCard({
   onWeather: () => void;
   /** Re-aim the card at a described place picked from the nearby list. */
   onPickNearby: (place: NearbyPlaceArticle) => void;
+  /** Departures around this place; its sheets stand in front of the card. */
+  transit: NearbyTransit;
   onCancel: () => void;
   bottomInset?: number;
   /**
@@ -277,7 +281,6 @@ export function DestinationCard({
   const [nearbyOpen, setNearbyOpen] = useState(false);
   // Whether the overlay answers are opened out of their clipped box.
   const [identifyOpen, setIdentifyOpen] = useState(false);
-  const [departuresOpen, setDeparturesOpen] = useState(false);
   const [hoursOpen, setHoursOpen] = useState(false);
   const factsLead = placeLeadsWithMapFacts(target.poiCategoryId);
   const [moreOpen, setMoreOpen] = useState(factsLead);
@@ -287,7 +290,6 @@ export function DestinationCard({
   useEffect(() => {
     setNearbyOpen(false);
     setPhotosOpen(false);
-    setDeparturesOpen(false);
     setIdentifyOpen(false);
     setHoursOpen(false);
     // A peak opens with its elevation and daylight already showing; a cafe
@@ -349,11 +351,11 @@ export function DestinationCard({
         <CardAction
           glyph="train-front"
           label="Departures"
-          expanded={departuresOpen}
+          expanded={transit.open}
           onPress={() => {
-            if (!departuresOpen) sheet.current?.snapTo('full');
+            if (!transit.open) sheet.current?.snapTo('full');
             body.current?.scrollTo({ y: 0, animated: false });
-            setDeparturesOpen(!departuresOpen);
+            transit.setOpen(!transit.open);
           }}
           testID="destination-departures"
         />
@@ -497,6 +499,7 @@ export function DestinationCard({
     <BottomSheet
       ref={sheet}
       visible
+      hidden={transit.view !== 'card'}
       mode="map"
       onClose={onCancel}
       initialSnap="peek"
@@ -540,15 +543,7 @@ export function DestinationCard({
         scrollEventThrottle={32}
         testID="destination-body"
       >
-        {departuresOpen ? (
-          <StopDepartures
-            location={{
-              ...at,
-              ...(target.transitStopId ? { stopId: target.transitStopId } : {}),
-            }}
-            onClose={() => setDeparturesOpen(false)}
-          />
-        ) : null}
+        {transit.open ? <NearbyDepartures nearby={transit} /> : null}
         {rankedSpotPager ? (
           <View style={styles.spotPager}>
             {[

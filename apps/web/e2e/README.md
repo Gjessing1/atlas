@@ -97,6 +97,9 @@ Locator traps (v0.222.0):
 - **Give `setInputFiles` a path, not a buffer, when the file is large.** A buffer travels as base64 and
   is decoded inside the page: 24 MB blocked it for 2.5 s before the app saw the file, which read as
   an import that freezes (`imports.spec.ts`, v0.301.0).
+- **A `goto` that changes only the hash does not reload**, so a `pin=` in it drops nothing on a page
+  that is already open (`a11y.spec.ts` opens the map before each screen). Right-click the map
+  instead, or put the pin in the first `goto`. Departures are mocked by `transitFixture.ts`.
 - **A collapsed track row's actions live in its ⋯ menu** (`More actions for <name>` → the
   `<name> actions` group), not as buttons on the row.
 

@@ -115,7 +115,10 @@ import {
 import { DEFAULT_VIEW, MapScene } from './src/map/MapScene';
 import { useBootCamera, type LinkPin } from './src/map/useBootCamera';
 import { useMapPress } from './src/map/useMapPress';
+import { useServiceRouteCamera } from './src/map/ServiceRouteLayers';
 import { useSelectionCamera } from './src/map/useSelectionCamera';
+import { useNearbyTransit } from './src/routing/useNearbyTransit';
+import { TransitSheets } from './src/ui/NearbyTransit';
 import { useHuntingFields } from './src/layers/useHuntingFields';
 import { useVectorOverlay } from './src/layers/useVectorOverlay';
 import { useIceObservations } from './src/layers/useIceObservations';
@@ -840,6 +843,16 @@ function AppInner() {
   // was covering both). `following` also turns the map course-up (issue: no map
   // orientation while travelling).
   const navActive = nav.phase !== 'idle';
+  // Departures around the place whose card is open, and the service route over the map.
+  const nearbyTransit = useNearbyTransit(planning || navActive ? null : dest.destination);
+  const serviceCamera = useServiceRouteCamera(cameraRef, viewRef, nearbyTransit.route, {
+    top: topInset,
+    bottom: bottomInset,
+    side,
+    dockWidth: selectionCamera.dockWidth,
+  });
+  // Its sheets stand in front of the card, so a tap past them must not swap the place under it.
+  const transitCoversCard = nearbyTransit.view !== 'card';
   const guiding = nav.phase === 'navigating' || nav.phase === 'rerouting';
   const following = nav.phase === 'exploring' || guiding;
   const win = useWindowDimensions();
@@ -1176,6 +1189,7 @@ function AppInner() {
         addMeasurePoint(point);
         return;
       }
+      if (transitCoversCard) return;
       if (offlineRegion) {
         selectOfflineRegionPoint(point);
         return;
@@ -1192,6 +1206,7 @@ function AppInner() {
       onRegularMapPress,
       selectOfflineRegionPoint,
       closeSurface,
+      transitCoversCard,
     ],
   );
   const onPickPoint = useCallback(
@@ -1203,6 +1218,7 @@ function AppInner() {
         addMeasurePoint(point);
         return;
       }
+      if (transitCoversCard) return;
       if (offlineRegion) {
         selectOfflineRegionPoint(point);
         return;
@@ -1218,6 +1234,7 @@ function AppInner() {
       onRegularPickPoint,
       selectOfflineRegionPoint,
       closeSurface,
+      transitCoversCard,
     ],
   );
 
@@ -1838,6 +1855,8 @@ function AppInner() {
         nav={nav}
         route={route}
         transit={transit}
+        serviceRoute={nearbyTransit.route}
+        onSelectServiceStop={nearbyTransit.selectStop}
         destination={destination}
         visiblePlaces={visiblePlaces}
         pinLabels={pinLabels.features}
@@ -1863,6 +1882,11 @@ function AppInner() {
         onUserGesture={onMapGesture}
         onDestinationMoved={dest.onMoved}
       />
+      {/* The map is a surface behind the window, and Android skips drawing the window wherever
+          it last saw nothing above that surface. React Native never asks it to look again when
+          a sheet grows, so the top of a tall sheet stayed a hole with the map in it. This view
+          counts as something above the map, everywhere and always; 1/255 black is not visible. */}
+      <View style={styles.mapVeil} pointerEvents="none" collapsable={false} />
       {/* In the mini window the map keeps running under a compact guidance
           strip, and that strip replaces every other piece of chrome: no sheet,
           banner or control is rendered at a size where it could only be
@@ -2359,6 +2383,7 @@ function AppInner() {
               }
               standPreview={Boolean(rankedSpotPager?.spot.stand)}
               onPickNearby={onPickNearbyPlace}
+              transit={nearbyTransit}
               onDirections={() => {
                 dest.clear();
                 directions.planTo({ lat: destination.lat, lng: destination.lng }, destination.name);
@@ -2421,6 +2446,16 @@ function AppInner() {
               bottomInset={bottomInset}
               dockWidth={selectionCamera.dockWidth}
               onCoverChange={selectionCamera.onCoverChange}
+            />
+          ) : null}
+          {destination && transitCoversCard ? (
+            <TransitSheets
+              nearby={nearbyTransit}
+              placeName={savedAtDestination?.name ?? destination.name}
+              bottomInset={bottomInset}
+              dockWidth={selectionCamera.dockWidth}
+              onShowStop={(call) => serviceCamera.showStop(call.at)}
+              onRouteCover={serviceCamera.onCover}
             />
           ) : null}
 
@@ -2622,6 +2657,7 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  mapVeil: { position: 'absolute', inset: 0, backgroundColor: 'rgba(0, 0, 0, 0.004)' },
   container: { flex: 1 },
   loading: {
     flex: 1,

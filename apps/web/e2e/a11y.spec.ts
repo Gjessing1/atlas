@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { REVIEW_LIBRARY } from '../../../scripts/review-library.mjs';
 import { addTags, mockRouting, mockSearch, openRoutePlannerAt, waitForMap } from './helpers.js';
+import { mockTransit, showDepartures } from './transitFixture.js';
 
 /**
  * The accessibility baseline: axe finds nothing, every control is big enough for
@@ -69,6 +70,24 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await page.mouse.click(195, 260, { button: 'right' });
     await page.getByRole('button', { name: 'Share', exact: true }).click();
   },
+  'a place card with departures': async (page) => {
+    await mockTransit(page);
+    await page.mouse.click(195, 260, { button: 'right' });
+    await showDepartures(page);
+  },
+  'all departures nearby': async (page) => {
+    await mockTransit(page);
+    await page.mouse.click(195, 260, { button: 'right' });
+    await showDepartures(page);
+    await page.getByRole('button', { name: 'View all departures' }).click();
+  },
+  'a service route': async (page) => {
+    await mockTransit(page);
+    await page.mouse.click(195, 260, { button: 'right' });
+    await showDepartures(page);
+    await page.getByRole('button', { name: /Øraker/ }).click();
+    await page.locator('.transit-calls').waitFor();
+  },
   'a place being edited': editNewPlace,
   'the tags of a place': async (page) => {
     await editNewPlace(page);
@@ -121,6 +140,9 @@ test.describe('on a phone', () => {
         // Rows are named by their title and described by the figures beside it, so
         // a list is quick to step through; this rule wants the figures in the name.
         .disableRules(['label-content-name-mismatch'])
+        // A line's badge wears the operator's own colours, as on the vehicle; the row's
+        // name says the line as well.
+        .exclude('.transit-badge')
         .analyze();
       const found = violations.flatMap(({ id, nodes }) =>
         nodes.map((node) => `${id}: ${node.target.join(' ')} — ${node.failureSummary}`),

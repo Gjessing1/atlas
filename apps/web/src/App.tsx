@@ -146,7 +146,10 @@ import { usePinLabelLayer } from './map/usePinLabelLayer.js';
 import { useSavedStandLayer } from './map/useSavedStandLayer.js';
 import { useSpotLayer } from './map/useSpotLayer.js';
 import { useRouteLayers } from './map/useRouteLayers.js';
+import { useServiceRouteLayers } from './map/useServiceRouteLayers.js';
 import { useTransitLayers } from './map/useTransitLayers.js';
+import { TransitSheets } from './transit/NearbyTransit.js';
+import { useNearbyTransit } from './transit/useNearbyTransit.js';
 import { useSelectionCamera } from './map/useSelectionCamera.js';
 import { useShareHash } from './map/useShareHash.js';
 import { useTrackLayers } from './map/useTrackLayers.js';
@@ -441,10 +444,13 @@ export function App() {
   const measure = useMeasure();
   const measuringRef = useRef(measure.open);
   measuringRef.current = measure.open;
-  // Route mode or the measure tool own map clicks; identify, the POI card and
+  // Departures around the place whose card is open, and the service route over the map.
+  const nearby = useNearbyTransit(target);
+  const showServiceStop = useServiceRouteLayers(map, nearby);
+  // Route mode, the measure tool and a transit view own map clicks; identify, the POI card and
   // the route-click handler read this ref to yield.
   const blockPassiveClicksRef = useRef(false);
-  blockPassiveClicksRef.current = route.active || measure.open;
+  blockPassiveClicksRef.current = route.active || measure.open || nearby.view !== 'card';
 
   useRouteLayers(map, route, transit.enabled, measuringRef);
   useTransitLayers(map, transit.guidanceTrip ?? (transit.enabled ? transit.trip : null));
@@ -759,6 +765,10 @@ export function App() {
   // ---- turn-by-turn navigation ----
 
   const nav = useWebNavigation();
+  const { setOpen: setDeparturesOpen } = nearby;
+  useEffect(() => {
+    if (nav.phase !== 'idle') setDeparturesOpen(false);
+  }, [nav.phase, setDeparturesOpen]);
   const tunnelDim = useTunnelDim(nav.state?.fix, nav.state?.tunnel != null);
   // Category candidates from the explore endpoint, shared by the mid-drive
   // "add a stop" panel (what is still ahead) and the planner's "stops along
@@ -1951,7 +1961,16 @@ export function App() {
           onWeather={() => weatherAt.setTarget(target.position)}
           onRemovePin={() => onPinChange(null)}
           onShowNearby={onShowNearbyPlace}
+          nearby={nearby}
           onClose={() => setTarget(null)}
+        />
+      )}
+      {target && nav.phase === 'idle' && nearby.view !== 'card' && (
+        <TransitSheets
+          nearby={nearby}
+          placeName={savedAtTarget?.name ?? placeTargetTitle(target)}
+          shifted={leftPanelOpen || spotsOpen || standBoardOpen}
+          onShowStop={(call) => showServiceStop(call.at)}
         />
       )}
       {layers.poiOn && !leftPanelOpen && !target && !route.active && nav.phase === 'idle' && (

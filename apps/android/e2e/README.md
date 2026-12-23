@@ -20,6 +20,10 @@ ATLAS_ANDROID_BACKEND=ally-x \
   infrastructure/packs/publish-update.sh
 ```
 
+**`run-regression.sh` takes the APK as `--apk <path>`; it ignores `ATLAS_ANDROID_REGRESSION_APK`**,
+which only the publish scripts read. Without `--apk` it builds locally, and its prebuild first wipes
+`apps/android/android/`, the worker-built APK included (2026-12-23). Keep a copy outside that folder.
+
 Budget ~7 min for a regression on the Ally-X worker (~13 min on this host's AVD since its 32 GB
 upgrade, measured 2026-10-30; ~20 min before), plus ~10 min when it has to build the APK itself. The native script requires a clean committed worktree and
 the same commit deployed at `/api/health`; it checks the APK's package and version before
@@ -402,8 +406,11 @@ before that destination. Also:
   expo-updates then keeps the embedded bundle as the newest, and relaunches stay on yours (v0.302.0).
   Export with `--clear` after a temporary edit, because Metro can reuse the previous entry file, and
   check that the bundle holds your change. `apksigner` needs `JAVA_HOME=/home/gjessing/android-sdk/jdk`.
-- **`-gpu swangle` drops the top strip of a sheet at full height** (handle and half the title) and
-  leaves a sliver under it, though UiAutomator reports the right bounds. v0.300.0 does the same.
+- **The top of a tall sheet missing, with the map in the hole, was the app** (every build before
+  v0.304.0; this note used to blame `-gpu swangle`). UiAutomator reports the right bounds. The map is
+  a surface behind the window, Android skips drawing the window where it last saw nothing above that
+  surface, and React Native never makes it look again. `mapVeil` in `App.tsx` covers the map for that
+  reason. If the hole returns, check that the veil is still mounted.
 - **Map-mode sheets can screenshot blank on a loaded host.** On 2026-12-23 (1-minute load above 10)
   Collections and the place card came out as an empty white box under `swiftshader_indirect`, while
   UiAutomator saw and tapped their contents. The same build drew them once the load was below 2.

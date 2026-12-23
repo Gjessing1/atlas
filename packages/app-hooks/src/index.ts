@@ -135,10 +135,12 @@ export {
 export { usePinLabels, type PinLabelsController } from './usePinLabels.js';
 export { useTransitBoard, type TransitBoard, type TransitTiming } from './useTransitBoard.js';
 export {
-  useTransitDepartures,
-  type TransitDepartures,
-  type TransitDeparturesFn,
-} from './useTransitDepartures.js';
+  useNearbyTransit,
+  type NearbyTransit,
+  type NearbyTransitRoute,
+  type NearbyTransitSeams,
+  type NearbyTransitView,
+} from './useNearbyTransit.js';
 export {
   mergeSearchResults,
   searchStatusText,

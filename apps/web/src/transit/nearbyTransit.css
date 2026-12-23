@@ -1,0 +1,420 @@
+/* Public transport around the place: rows in the card, then the full list and one
+   service's route in a sheet that stands where the card does. */
+.nearby-departures,
+.transit-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.transit-stop h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.transit-stop h3 small,
+.transit-status,
+.transit-state,
+.transit-walk {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.transit-stop h3 small {
+  flex: none;
+}
+
+.transit-stop ul,
+.transit-calls {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.transit-stop ul {
+  border-radius: 14px;
+  background: var(--card-container);
+  overflow: hidden;
+}
+
+.transit-row {
+  display: flex;
+  align-items: stretch;
+}
+
+.transit-row-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 5px 12px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.transit-row-main:hover,
+.transit-notice-button:hover,
+.transit-call:hover {
+  background: var(--surface-selected);
+}
+
+.transit-row-main:focus-visible,
+.transit-notice-button:focus-visible,
+.transit-call:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.transit-badge {
+  flex: none;
+  min-width: 36px;
+  max-width: 64px;
+  padding: 3px 6px;
+  overflow: hidden;
+  border-radius: 6px;
+  /* Only for a line with no colour of its own; the inline style wins otherwise. */
+  background: var(--text-muted);
+  color: var(--surface);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transit-row-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.transit-row-destination,
+.transit-row-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transit-row-destination {
+  font-size: 14px;
+}
+
+.transit-row-sub {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.transit-time {
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.transit-time.live,
+.transit-call-time.live {
+  color: var(--success);
+}
+
+/* The dot says "live" to an eye that does not see the green. */
+.transit-time.live::before,
+.transit-call-time.live::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+}
+
+.transit-time.cancelled,
+.transit-call.cancelled .transit-call-name {
+  color: var(--danger);
+}
+
+.transit-notice-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  margin-left: -8px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.transit-notice-button.active,
+.transit-route-notice.active svg {
+  color: var(--warning);
+}
+
+.transit-notice-text {
+  padding: 2px 12px 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.transit-notice-text p {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+}
+
+.transit-all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.transit-all:hover {
+  background: var(--card-container);
+}
+
+.transit-sheet {
+  position: absolute;
+  z-index: 5;
+  left: 12px;
+  bottom: 40px;
+  width: min(380px, calc(100vw - 24px));
+  height: min(76vh, 700px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--floating-border);
+  border-radius: var(--floating-radius);
+  background: var(--surface);
+  box-shadow: var(--floating-shadow);
+}
+
+/* Hidden, not removed: `display: none` would forget how far it was scrolled. */
+.place-card[data-hidden],
+.transit-sheet[data-hidden] {
+  visibility: hidden;
+}
+
+.transit-sheet-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 8px 6px;
+}
+
+.transit-sheet-head .icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.transit-sheet-head > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.transit-sheet-head strong {
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transit-sheet-head small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.transit-sheet-body {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 16px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.transit-sheet-body > * {
+  flex-shrink: 0;
+}
+
+.transit-runs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.transit-runs button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--card-outline);
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.transit-runs button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--card-container);
+}
+
+.transit-runs button:disabled {
+  text-decoration: line-through;
+  opacity: 0.6;
+  cursor: default;
+}
+
+.transit-route-notice {
+  border-radius: 12px;
+  background: var(--card-container);
+}
+
+.transit-route-notice summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.transit-route-notice svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.transit-route-notice summary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The stops hang on one rail in the line's colour, from the first dot to the last. */
+.transit-calls li {
+  position: relative;
+  padding-left: 24px;
+}
+
+.transit-calls li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 8px;
+  width: 4px;
+  background: var(--line);
+}
+
+.transit-calls li.first::before {
+  top: 50%;
+}
+
+.transit-calls li.last::before {
+  bottom: 50%;
+}
+
+.transit-calls li::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 5px);
+  left: 5px;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.transit-calls li.first::after {
+  background: var(--line);
+}
+
+.transit-call {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.transit-call[aria-pressed='true'] {
+  background: var(--card-container);
+  font-weight: 600;
+}
+
+.transit-call-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.transit-call-name small {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.transit-call-time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .transit-sheet,
+  .transit-sheet.place-card-shifted {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: 88vh;
+    border-radius: 28px 28px 0 0;
+    will-change: transform;
+  }
+
+  .transit-sheet-body {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}

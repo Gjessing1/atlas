@@ -37,8 +37,7 @@ async function readJson(request) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
-function encodeShape(points) {
-  const factor = 1_000_000;
+function encodeShape(points, factor = 1_000_000) {
   let previousLat = 0;
   let previousLng = 0;
   let result = '';
@@ -158,6 +157,81 @@ function searchResults(query, transit = false) {
     return [{ name: 'E2E Saved Place', label: 'Fixture, Norway', position: SAVED }];
   }
   return [];
+}
+
+/** Two directions of one line from one platform pair, around the saved place. */
+function nearbyTransit(more) {
+  const stop = (id, name, distanceM, lines) => ({
+    stop: { id: `NSR:StopPlace:${id}`, name, position: SAVED, distanceM },
+    departures: lines.flatMap((code) =>
+      [4, 6, 14, 26].map((minutes, index) => {
+        const direction = index % 2 === 0 ? 'inbound' : 'outbound';
+        const at = Date.now() + minutes * 60_000;
+        return {
+          id: `${code}-${minutes}`,
+          mode: 'bus',
+          aimedDepartureMs: at,
+          expectedDepartureMs: at,
+          realtime: minutes < 10,
+          cancelled: false,
+          destination: direction === 'inbound' ? 'Sentrum' : 'Fjellet',
+          direction,
+          line: { id: `E2E:Line:${code}`, publicCode: code, colour: '#e60000', textColour: '#fff' },
+          quay: { id: `NSR:Quay:${direction}`, publicCode: direction === 'inbound' ? 'A' : 'B' },
+          situations: [],
+          serviceJourneyId: `E2E:ServiceJourney:${code}-${minutes}`,
+          serviceDate: '2026-12-23',
+          stopPosition: 1,
+        };
+      }),
+    ),
+  });
+  return {
+    stops: [
+      stop('1', 'Nearest E2E', 180, ['21', '31']),
+      ...(more ? [stop('2', 'Farther E2E', 900, ['45'])] : []),
+    ],
+    more: !more,
+  };
+}
+
+function transitService() {
+  const at = [
+    SAVED,
+    { lat: SAVED.lat + 0.004, lng: SAVED.lng + 0.012 },
+    { lat: SAVED.lat + 0.011, lng: SAVED.lng + 0.018 },
+  ];
+  const first = Date.now() + 4 * 60_000;
+  return {
+    serviceJourneyId: 'E2E:ServiceJourney:21-4',
+    mode: 'bus',
+    line: { id: 'E2E:Line:21', publicCode: '21', colour: '#e60000', textColour: '#fff' },
+    destination: 'Sentrum',
+    calls: ['Nearest E2E', 'Middle E2E', 'Sentrum E2E'].map((name, index) => {
+      const ms = first + index * 180_000;
+      return {
+        position: index + 1,
+        name,
+        at: at[index],
+        quay: { id: `NSR:Quay:${index}`, publicCode: 'A' },
+        aimedArrivalMs: ms,
+        expectedArrivalMs: ms,
+        aimedDepartureMs: ms,
+        expectedDepartureMs: ms,
+        realtime: true,
+        cancelled: false,
+        alighting: true,
+        situations: [],
+      };
+    }),
+    // Entur's hops are precision 5, the routes above precision 6.
+    shapes: [0, 1].map((hop) =>
+      encodeShape(
+        [at[hop], { lat: at[hop].lat + 0.003, lng: at[hop + 1].lng - 0.002 }, at[hop + 1]],
+        1e5,
+      ),
+    ),
+  };
 }
 
 function transitResult() {
@@ -321,6 +395,10 @@ const server = createServer(async (request, response) => {
         result: { name: 'E2E map point', label: 'Fixture, Norway', position: SAVED },
       });
     }
+    if (url.pathname === '/api/transit/nearby') {
+      return json(response, nearbyTransit(Number(url.searchParams.get('stops') ?? 0) > 6));
+    }
+    if (url.pathname === '/api/transit/service') return json(response, transitService());
     if (url.pathname === '/api/transit/stops') {
       return json(response, {
         results: searchResults(url.searchParams.get('q') ?? '', true),

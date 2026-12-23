@@ -1,4 +1,4 @@
-import { decodePolyline, type LatLng } from '@atlas/core';
+import { decodePolyline, haversineM, type LatLng } from '@atlas/core';
 import { expandModeFilter, RIDE_MODES } from './model.js';
 import type {
   TransitLineRef,
@@ -20,7 +20,16 @@ import type {
   TransitSeverity,
   TransitSituation,
   TransitTrip,
+  TransitQuay,
 } from './model.js';
+import type {
+  TransitNearbyQuery,
+  TransitNearbyResult,
+  TransitNearbyStop,
+  TransitServiceCall,
+  TransitServiceQuery,
+  TransitServiceRoute,
+} from './nearby.js';
 
 /**
  * Entur Journey Planner v3 adapter — Norway's national journey planner
@@ -102,6 +111,49 @@ export const ENTUR_STOP_LINES_QUERY = `query StopLines($id:String!){
 export const ENTUR_NEAREST_DEPARTURES_QUERY = `query NearestDepartures($lat:Float!,$lng:Float!,$start:DateTime,$limit:Int!,$range:Int!,$lines:InputWhiteListed){
  nearest(latitude:$lat,longitude:$lng,maximumDistance:1500,maximumResults:30,filterByPlaceTypes:[stopPlace],filterByInUse:true,first:1){
   edges{node{distance place{... on StopPlace{${DEPARTURE_FIELDS}}}}}
+ }
+}`;
+
+const SITUATION_FIELDS =
+  'situations{ situationNumber severity reportType summary{value language} description{value language} advice{value language} infoLinks{uri} }';
+
+/**
+ * Departures for the nearby overview: a few per line and destination, so a stop
+ * with one busy line still shows its quiet ones, with the ids a route view
+ * needs. `include` rather than a second request, because a place picked from the
+ * stop search must lead with that very stop.
+ */
+const NEARBY_FIELDS = `id name latitude longitude
+ estimatedCalls(startTime:$start,timeRange:$range,numberOfDepartures:100,numberOfDeparturesPerLineAndDestinationDisplay:4,arrivalDeparture:departures,includeCancelledTrips:true){
+  date stopPositionInPattern aimedDepartureTime expectedDepartureTime realtime predictionInaccurate cancellation forBoarding
+  destinationDisplay{frontText}
+  quay{id publicCode name latitude longitude}
+  serviceJourney{id publicCode transportMode directionType line{id publicCode name presentation{colour textColour}}}
+  ${SITUATION_FIELDS}
+ }`;
+
+/** `maximumResults` counts places before `filterByInUse` drops the disused; see above. */
+export const ENTUR_NEARBY_QUERY = `query Nearby($lat:Float!,$lng:Float!,$stops:Int!,$start:DateTime,$range:Int!,$id:String!,$exact:Boolean!){
+ stopPlace(id:$id)@include(if:$exact){${NEARBY_FIELDS}}
+ nearest(latitude:$lat,longitude:$lng,maximumDistance:1500,maximumResults:100,filterByPlaceTypes:[stopPlace],filterByInUse:true,first:$stops){
+  edges{node{distance place{... on StopPlace{${NEARBY_FIELDS}}}}}
+ }
+}`;
+
+/**
+ * One run of one service, stop by stop. `stopToStopGeometries` rather than the
+ * journey's single line: it says which hop each stretch belongs to, so the part
+ * before the boarding stop is cut at the platform instead of guessed at.
+ */
+export const ENTUR_SERVICE_QUERY = `query Service($id:String!,$date:Date){
+ serviceJourney(id:$id){ id transportMode
+  line{id publicCode name presentation{colour textColour} operator{name}}
+  journeyPattern{ id stopToStopGeometries{ pointsOnLink{length points} fromQuay{id} toQuay{id} } }
+  estimatedCalls(date:$date){ stopPositionInPattern aimedArrivalTime expectedArrivalTime aimedDepartureTime expectedDepartureTime
+   realtime predictionInaccurate cancellation forBoarding forAlighting destinationDisplay{frontText}
+   quay{id publicCode name latitude longitude}
+   ${SITUATION_FIELDS}
+  }
  }
 }`;
 
@@ -275,6 +327,45 @@ export function buildEnturDeparturesRequest(query: TransitDeparturesQuery): {
         query: ENTUR_NEAREST_DEPARTURES_QUERY,
         variables: { ...common, lat: query.lat, lng: query.lng },
       };
+}
+
+/** How many stops the overview asks for at first, and at most. */
+export const NEARBY_STOPS = 6;
+export const MAX_NEARBY_STOPS = 24;
+/** Three hours, so a village with one bus an hour still has something to show. */
+const NEARBY_RANGE_S = 3 * 3600;
+
+export function buildEnturNearbyRequest(query: TransitNearbyQuery): {
+  query: string;
+  variables: Record<string, unknown>;
+} {
+  const stops = Math.min(Math.max(Math.trunc(query.stops ?? NEARBY_STOPS), 1), MAX_NEARBY_STOPS);
+  return {
+    query: ENTUR_NEARBY_QUERY,
+    // `start` is left out, not null: see buildEnturDeparturesRequest.
+    variables: {
+      lat: query.lat,
+      lng: query.lng,
+      // One more than wanted answers "are there more?" without a second call.
+      stops: stops + 1,
+      range: NEARBY_RANGE_S,
+      id: query.stopId ?? '',
+      exact: query.stopId !== undefined,
+    },
+  };
+}
+
+export function buildEnturServiceRequest(query: TransitServiceQuery): {
+  query: string;
+  variables: Record<string, unknown>;
+} {
+  return {
+    query: ENTUR_SERVICE_QUERY,
+    variables: {
+      id: query.serviceJourneyId,
+      ...(query.serviceDate ? { date: query.serviceDate } : {}),
+    },
+  };
 }
 
 /**
@@ -632,6 +723,225 @@ function isNoStopNearbyError(error: { message?: unknown; path?: unknown }): bool
   );
 }
 
+/** Boardable calls in the order the vehicles are now expected to leave. */
+function toDepartures(wire: unknown): TransitDeparture[] {
+  const calls = Array.isArray(wire) ? wire : [];
+  const departures = calls.flatMap((item): TransitDeparture[] => {
+    if (!item || typeof item !== 'object') return [];
+    const call = item as Record<string, unknown>;
+    if (call.forBoarding === false) return [];
+    const aimedDepartureMs = toMs(call.aimedDepartureTime);
+    const service = (call.serviceJourney ?? {}) as Record<string, unknown>;
+    const line = toLine(
+      service.line,
+      (service.line as { operator?: unknown } | null)?.operator,
+    ) ?? {
+      publicCode:
+        typeof service.publicCode === 'string' && service.publicCode.trim()
+          ? service.publicCode
+          : '—',
+    };
+    const destination = (call.destinationDisplay as { frontText?: unknown } | null)?.frontText;
+    const quay = toQuayWithPosition(call.quay);
+    const serviceId = typeof service.id === 'string' ? service.id : undefined;
+    return [
+      {
+        id: `${serviceId ?? line.publicCode}:${quay.id ?? ''}:${aimedDepartureMs}`,
+        mode: toMode(service.transportMode),
+        aimedDepartureMs,
+        expectedDepartureMs: toMs(call.expectedDepartureTime, aimedDepartureMs),
+        realtime: call.realtime === true,
+        predictionInaccurate: call.predictionInaccurate === true,
+        cancelled: call.cancellation === true,
+        destination:
+          typeof destination === 'string' && destination.trim()
+            ? destination
+            : 'Destination unknown',
+        line,
+        quay,
+        situations: toSituations(call.situations),
+        // Each only when the wire said so: the older boards do not ask for them.
+        ...(serviceId ? { serviceJourneyId: serviceId } : {}),
+        ...(typeof call.date === 'string' ? { serviceDate: call.date } : {}),
+        ...(typeof call.stopPositionInPattern === 'number'
+          ? { stopPosition: call.stopPositionInPattern }
+          : {}),
+        ...(typeof service.directionType === 'string' && service.directionType !== 'unknown'
+          ? { direction: service.directionType }
+          : {}),
+      },
+    ];
+  });
+  return departures.sort((a, b) => a.expectedDepartureMs - b.expectedDepartureMs);
+}
+
+function toPosition(wire: unknown): LatLng | undefined {
+  const at = wire as { latitude?: unknown; longitude?: unknown } | null | undefined;
+  return typeof at?.latitude === 'number' && typeof at.longitude === 'number'
+    ? { lat: at.latitude, lng: at.longitude }
+    : undefined;
+}
+
+function toQuayWithPosition(wire: unknown): TransitQuay {
+  const position = toPosition(wire);
+  return { ...toQuay(wire), ...(position ? { position } : {}) };
+}
+
+/** Every stop near a place, closest first, each with its upcoming departures. */
+export function parseEnturNearbyResponse(
+  body: unknown,
+  query: TransitNearbyQuery,
+): TransitNearbyResult {
+  const root = body as {
+    errors?: { message?: unknown; path?: unknown }[];
+    data?: { stopPlace?: unknown; nearest?: { edges?: unknown } | null } | null;
+  } | null;
+  if (Array.isArray(root?.errors) && root.errors.length > 0) {
+    if (!root.errors.every(isNoStopNearbyError)) {
+      const first = root.errors[0]?.message;
+      throw new TransitError(typeof first === 'string' ? first : 'departure board error');
+    }
+  }
+  const toStop = (wire: unknown, distanceM?: number): TransitNearbyStop[] => {
+    if (!wire || typeof wire !== 'object') return [];
+    const place = wire as Record<string, unknown>;
+    const position = toPosition(place);
+    if (typeof place.id !== 'string' || typeof place.name !== 'string' || !position) return [];
+    return [
+      {
+        stop: {
+          id: place.id,
+          name: place.name,
+          position,
+          ...(distanceM === undefined ? {} : { distanceM }),
+        },
+        departures: toDepartures(place.estimatedCalls),
+      },
+    ];
+  };
+  const edges = Array.isArray(root?.data?.nearest?.edges) ? root.data.nearest.edges : [];
+  const wanted = Math.min(query.stops ?? NEARBY_STOPS, MAX_NEARBY_STOPS);
+  const near = edges.slice(0, wanted).flatMap((edge) => {
+    const node = (edge as { node?: { distance?: unknown; place?: unknown } } | null)?.node;
+    return toStop(node?.place, typeof node?.distance === 'number' ? node.distance : undefined);
+  });
+  const exact = toStop(root?.data?.stopPlace);
+  return {
+    stops: [...exact, ...near.filter(({ stop }) => stop.id !== exact[0]?.stop.id)],
+    more: edges.length > wanted && wanted < MAX_NEARBY_STOPS,
+  };
+}
+
+/** A hop this long with no point between its ends was never surveyed. */
+const UNSURVEYED_HOP_M = 1500;
+
+/**
+ * One run from the boarding stop onward.
+ *
+ * Entur fills a hop it has no shape for with the straight line between its two
+ * stops, and nothing on the wire marks it. Measured over 21 operators on
+ * 2026-12-23, Flytoget, FlixBus and Unibuss's FB25 send two points for *every*
+ * hop, while the rest send real shapes with at most a few short straight ones. So
+ * a run with no bent hop at all has no known route, and in any other a bare
+ * two-point hop is believed only while it is short.
+ */
+export function parseEnturServiceResponse(
+  body: unknown,
+  query: TransitServiceQuery,
+): TransitServiceRoute {
+  const root = body as {
+    errors?: { message?: unknown }[];
+    data?: { serviceJourney?: Record<string, unknown> | null } | null;
+  } | null;
+  if (Array.isArray(root?.errors) && root.errors.length > 0) {
+    const first = root.errors[0]?.message;
+    throw new TransitError(typeof first === 'string' ? first : 'service lookup error');
+  }
+  const service = root?.data?.serviceJourney;
+  const wireCalls = Array.isArray(service?.estimatedCalls)
+    ? (service.estimatedCalls as Record<string, unknown>[])
+    : [];
+  if (!service || wireCalls.length === 0) {
+    throw new TransitError('this departure is no longer in the timetable', 404);
+  }
+  const quayIdOf = (call: Record<string, unknown> | undefined) =>
+    (call?.quay as { id?: unknown } | null | undefined)?.id;
+  let start = wireCalls.findIndex(
+    (call) => query.stopPosition !== undefined && call.stopPositionInPattern === query.stopPosition,
+  );
+  // The position is only trusted while it still names that platform or none was given.
+  if (start < 0) start = wireCalls.findIndex((call) => quayIdOf(call) === query.quayId);
+  if (start < 0) start = 0;
+
+  const calls = wireCalls.slice(start).flatMap((call): TransitServiceCall[] => {
+    const quay = toQuayWithPosition(call.quay);
+    if (!quay.position) return [];
+    const aimedDepartureMs = toMs(call.aimedDepartureTime, toMs(call.aimedArrivalTime));
+    const aimedArrivalMs = toMs(call.aimedArrivalTime, aimedDepartureMs);
+    return [
+      {
+        position: toNumber(call.stopPositionInPattern),
+        name: quay.name ?? 'Stop',
+        at: quay.position,
+        quay,
+        aimedArrivalMs,
+        expectedArrivalMs: toMs(call.expectedArrivalTime, aimedArrivalMs),
+        aimedDepartureMs,
+        expectedDepartureMs: toMs(call.expectedDepartureTime, aimedDepartureMs),
+        realtime: call.realtime === true && call.predictionInaccurate !== true,
+        cancelled: call.cancellation === true,
+        alighting: call.forAlighting !== false,
+        situations: toSituations(call.situations),
+      },
+    ];
+  });
+
+  const pattern = service.journeyPattern as Record<string, unknown> | null | undefined;
+  const links = Array.isArray(pattern?.stopToStopGeometries)
+    ? (pattern.stopToStopGeometries as Record<string, unknown>[])
+    : [];
+  const lengthOf = (link: Record<string, unknown> | undefined) =>
+    toNumber((link?.pointsOnLink as { length?: unknown } | null | undefined)?.length);
+  const surveyed = links.some((link) => lengthOf(link) > 2);
+  const aligned = links.length === wireCalls.length - 1;
+  const shapes = wireCalls.slice(start, -1).map((call, offset): string | null => {
+    const next = wireCalls[start + offset + 1];
+    // A platform change leaves the pattern's quay ids behind but not its order.
+    const link = aligned
+      ? links[start + offset]
+      : links.find(
+          (candidate) =>
+            (candidate.fromQuay as { id?: unknown } | null)?.id === quayIdOf(call) &&
+            (candidate.toQuay as { id?: unknown } | null)?.id === quayIdOf(next),
+        );
+    const points = (link?.pointsOnLink as { points?: unknown } | null | undefined)?.points;
+    if (!surveyed || typeof points !== 'string' || !points) return null;
+    if (lengthOf(link) <= 2) {
+      const from = toPosition(call.quay);
+      const to = toPosition(next?.quay);
+      if (!from || !to || haversineM(from, to) > UNSURVEYED_HOP_M) return null;
+    }
+    return points;
+  });
+
+  const destination = (wireCalls[start]?.destinationDisplay as { frontText?: unknown } | null)
+    ?.frontText;
+  return {
+    serviceJourneyId: query.serviceJourneyId,
+    ...(typeof pattern?.id === 'string' ? { journeyPatternId: pattern.id } : {}),
+    mode: toMode(service.transportMode),
+    line: toLine(service.line, (service.line as { operator?: unknown } | null)?.operator) ?? {
+      publicCode: '—',
+    },
+    destination:
+      typeof destination === 'string' && destination.trim()
+        ? destination
+        : (calls.at(-1)?.name ?? 'Destination unknown'),
+    calls,
+    shapes,
+  };
+}
+
 /**
  * Map either exact-stop or nearest-stop Entur GraphQL output onto one board.
  * Drop-off-only calls are excluded: a departure a traveller cannot board is
@@ -673,45 +983,7 @@ export function parseEnturDeparturesResponse(body: unknown): TransitDeparturesRe
   const wire = stopWire as Record<string, unknown>;
   const id = typeof wire.id === 'string' ? wire.id : '';
   const name = typeof wire.name === 'string' ? wire.name : '';
-  const calls = Array.isArray(wire.estimatedCalls) ? wire.estimatedCalls : [];
-  const departures = calls.flatMap((item): TransitDeparture[] => {
-    if (!item || typeof item !== 'object') return [];
-    const call = item as Record<string, unknown>;
-    if (call.forBoarding === false) return [];
-    const aimedDepartureMs = toMs(call.aimedDepartureTime);
-    const service = (call.serviceJourney ?? {}) as Record<string, unknown>;
-    const line = toLine(
-      service.line,
-      (service.line as { operator?: unknown } | null)?.operator,
-    ) ?? {
-      publicCode:
-        typeof service.publicCode === 'string' && service.publicCode.trim()
-          ? service.publicCode
-          : '—',
-    };
-    const destination = (call.destinationDisplay as { frontText?: unknown } | null)?.frontText;
-    const quay = toQuay(call.quay);
-    const serviceId = typeof service.id === 'string' ? service.id : line.publicCode;
-    return [
-      {
-        id: `${serviceId}:${quay.id ?? ''}:${aimedDepartureMs}`,
-        mode: toMode(service.transportMode),
-        aimedDepartureMs,
-        expectedDepartureMs: toMs(call.expectedDepartureTime, aimedDepartureMs),
-        realtime: call.realtime === true,
-        predictionInaccurate: call.predictionInaccurate === true,
-        cancelled: call.cancellation === true,
-        destination:
-          typeof destination === 'string' && destination.trim()
-            ? destination
-            : 'Destination unknown',
-        line,
-        quay,
-        situations: toSituations(call.situations),
-      },
-    ];
-  });
-  departures.sort((a, b) => a.expectedDepartureMs - b.expectedDepartureMs);
+  const departures = toDepartures(wire.estimatedCalls);
   return {
     stop: {
       id,

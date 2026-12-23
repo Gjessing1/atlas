@@ -1272,6 +1272,38 @@ async function planTransitJourney(placeId) {
   await waitForId('transit-guidance', false);
 }
 
+/** Place card → a service's route → the full list → back to the same card. */
+async function followNearbyDeparture(placeId) {
+  await openCollectionsAtRoot();
+  await tap(`quick-place-${placeId}`);
+  await tap('destination-departures');
+  await waitForId('nearby-service-21-Sentrum');
+  await tap('nearby-service-21-Sentrum');
+  await waitForId('transit-call-2');
+  await waitForSettled('transit-route-sheet');
+  keepScreenshot('transit-route.png');
+  await tap('transit-run-1');
+  await tap('transit-call-1');
+  pressBack();
+  await waitForId('transit-route-sheet', false);
+  await waitForId('nearby-service-21-Sentrum');
+  await tapAfterScroll('nearby-view-all', 'destination-body');
+  await waitForId('transit-service-21-Fjellet');
+  await waitForSettled('transit-all-sheet');
+  keepScreenshot('transit-all.png');
+  await tapAfterScroll('transit-more-stops', 'transit-all-scroll');
+  await tapAfterScroll('transit-service-45-Sentrum', 'transit-all-scroll');
+  await waitForId('transit-call-2');
+  await tap('transit-route-back');
+  // Still scrolled to the stop that was loaded last.
+  await waitForId('transit-service-45-Sentrum');
+  pressBack();
+  await waitForId('transit-all-sheet', false);
+  await waitForId('nearby-departures');
+  await tap('destination-cancel');
+  await waitForId('destination-sheet', false);
+}
+
 /**
  * A failed settings write shows `write-error-banner` for 8 s. Watch for it a
  * little past the moment a write could still be landing.
@@ -1667,6 +1699,8 @@ async function main() {
   await planRoadRoute(ids.folderId, ids.placeId);
   console.log('Android regression: transit planning and guidance hand-off');
   await planTransitJourney(ids.placeId);
+  console.log('Android regression: nearby departures and a followed service');
+  await followNearbyDeparture(ids.placeId);
   console.log('Android regression: update relaunch, then settings written straight after it');
   await restartThroughUpdateRelaunch();
   console.log('Android regression: persisted settings and saved-data restart');

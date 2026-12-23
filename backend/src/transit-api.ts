@@ -1,5 +1,7 @@
 import {
   buildEnturDeparturesRequest,
+  buildEnturNearbyRequest,
+  buildEnturServiceRequest,
   buildEnturRequest,
   buildEnturVehiclesRequest,
   commuteEmptyReason,
@@ -25,6 +27,8 @@ import {
   isTransitStopId,
   commuteWidgetBoard,
   parseEnturDeparturesResponse,
+  parseEnturNearbyResponse,
+  parseEnturServiceResponse,
   parseEnturResponse,
   parseEnturGeocoderResponse,
   parseEnturStopLinesResponse,
@@ -35,6 +39,7 @@ import {
   widgetSourceLabel,
   widgetStatusLine,
   ENTUR_STOP_LINES_QUERY,
+  TransitError,
   MINUTES_PER_DAY,
   RIDE_MODES,
   parseTransitPreferences,
@@ -63,7 +68,7 @@ import type {
   TransitWidgetV2Selector,
 } from '@atlas/transit';
 import type { LayerMeta, UpstreamQuota } from '@atlas/core';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { StatusRegistry } from './status.js';
 import {
   gatedFetch,
@@ -662,6 +667,112 @@ export function registerTransitApi(app: FastifyInstance, opts: TransitApiOptions
     }
   });
 
+  /** One planner question whose upstream trouble is reported the same way each time. */
+  const askPlanner = async <T>(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    body: object,
+    parse: (json: unknown) => T,
+    failed: string,
+  ): Promise<T | FastifyReply> => {
+    try {
+      const response = await planner(enturUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'ET-Client-Name': clientName,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        request.log.error({ status: response.status }, failed);
+        status?.record(TRANSIT_PROBE, false, plannerFailure(`HTTP ${response.status}`));
+        return reply.code(502).send({ error: failed });
+      }
+      const result = parse(await response.json());
+      status?.record(TRANSIT_PROBE, true);
+      // Live estimates: absorb a rapid reopen, never outlive a missed bus.
+      reply.header('cache-control', 'private, max-age=15');
+      return result;
+    } catch (err) {
+      if (err instanceof UpstreamBusyError) {
+        return sendBusy(reply, err, 'public transport is backing off');
+      }
+      // Entur answered; it just no longer runs this departure.
+      if (err instanceof TransitError && err.status === 404) {
+        return reply.code(404).send({ error: err.message });
+      }
+      request.log.error({ err }, failed);
+      reportPlanner(false, err);
+      return reply.code(502).send({ error: failed });
+    }
+  };
+
+  // The stops around a place, each with a few departures per line and direction.
+  app.get('/api/transit/nearby', async (request, reply) => {
+    const raw = request.query as Record<string, unknown>;
+    const lat = typeof raw.lat === 'string' ? Number(raw.lat) : NaN;
+    const lng = typeof raw.lon === 'string' ? Number(raw.lon) : NaN;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return reply.code(400).send({ error: 'lat and lon must be valid coordinates' });
+    }
+    if (!transitCoversPoint({ lat, lng })) {
+      return reply.code(400).send({ error: 'departure boards are available within Norway only' });
+    }
+    if (raw.stopId !== undefined && !isTransitStopId(raw.stopId)) {
+      return reply.code(400).send({ error: 'stopId must be an NSR StopPlace id' });
+    }
+    if (raw.stops !== undefined && !/^\d{1,2}$/.test(String(raw.stops))) {
+      return reply.code(400).send({ error: 'stops must be a small whole number' });
+    }
+    const query = {
+      lat,
+      lng,
+      ...(typeof raw.stopId === 'string' ? { stopId: raw.stopId } : {}),
+      ...(raw.stops === undefined ? {} : { stops: Number(raw.stops) }),
+    };
+    return askPlanner(
+      request,
+      reply,
+      buildEnturNearbyRequest(query),
+      (json) => parseEnturNearbyResponse(json, query),
+      'departure board unavailable',
+    );
+  });
+
+  // One run from the platform it is boarded at: its stops, times and route line.
+  app.get('/api/transit/service', async (request, reply) => {
+    const raw = request.query as Record<string, unknown>;
+    if (typeof raw.id !== 'string' || !/^[A-Z]{3}:ServiceJourney:[^\s"\\]{1,120}$/.test(raw.id)) {
+      return reply.code(400).send({ error: 'id must be a ServiceJourney id' });
+    }
+    if (raw.date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(raw.date))) {
+      return reply.code(400).send({ error: 'date must be YYYY-MM-DD' });
+    }
+    if (raw.quayId !== undefined && !/^NSR:Quay:\d+$/.test(String(raw.quayId))) {
+      return reply.code(400).send({ error: 'quayId must be an NSR Quay id' });
+    }
+    if (raw.position !== undefined && !/^\d{1,3}$/.test(String(raw.position))) {
+      return reply.code(400).send({ error: 'position must be a whole number' });
+    }
+    const query = {
+      serviceJourneyId: raw.id,
+      ...(raw.date === undefined ? {} : { serviceDate: String(raw.date) }),
+      ...(raw.quayId === undefined ? {} : { quayId: String(raw.quayId) }),
+      ...(raw.position === undefined ? {} : { stopPosition: Number(raw.position) }),
+    };
+    return askPlanner(
+      request,
+      reply,
+      buildEnturServiceRequest(query),
+      (json) => parseEnturServiceResponse(json, query),
+      'route unavailable',
+    );
+  });
+
+  // The single nearest stop. App bundles from before v0.304.0 still ask for it.
   app.get('/api/transit/departures', async (request, reply) => {
     const raw = request.query as {
       lat?: unknown;
