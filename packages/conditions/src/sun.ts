@@ -123,7 +123,20 @@ function hourAngle(h: number, phi: number, dec: number): number {
   return Math.acos((Math.sin(h) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec)));
 }
 
-/** Sunrise, sunset, solar noon (and noon altitude) for the calendar day containing `date`. */
+/**
+ * Noon, on the device's clock, of the calendar day `date` falls in: the instant to ask
+ * {@link sunDay} about when the question is a calendar day rather than a moment.
+ */
+export function calendarNoon(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+}
+
+/**
+ * Sunrise, sunset, solar noon (and noon altitude) for the solar day `date` falls in: the one whose
+ * noon at this place is nearest. That is not always the calendar day. In Norway the solar day
+ * turns over up to an hour and a half after midnight, so local midnight belongs to the day
+ * *before*. For a calendar day, pass {@link calendarNoon}.
+ */
 export function sunDay(date: Date, lat: number, lon: number): SunDay {
   const lw = RAD * -lon;
   const phi = RAD * lat;

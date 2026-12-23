@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   assessFishingBite,
   assessHuntStand,
   bestWindows,
   buildPlanner,
+  calendarNoon,
   compass16,
   forecastTable,
   pressureTrend,
@@ -125,6 +126,14 @@ describe('sun', () => {
     // Far enough north the sun never clears -6°: there is no twilight to name.
     const svalbard = sunDay(new Date('2026-12-21T12:00:00Z'), 78.22, 15.65);
     expect(sunDayFacts(svalbard)?.note).toBe('No daylight or twilight');
+  });
+
+  it('takes a calendar day by its noon, so just after midnight is already today', () => {
+    vi.stubEnv('TZ', 'Europe/Oslo');
+    const justAfterMidnight = new Date('2026-06-21T00:30:00+02:00');
+    const today = sunDay(calendarNoon(justAfterMidnight), OSLO.lat, OSLO.lon);
+    expect(today.sunrise!.toISOString().slice(0, 10)).toBe('2026-06-21');
+    vi.unstubAllEnvs();
   });
 
   it('labels compass points', () => {
@@ -304,6 +313,21 @@ describe('buildPlanner', () => {
     expect(events.map((event) => event.kind)).toEqual(['sunrise', 'sunset']);
     expect(events.every((event) => event.at >= 0 && event.at <= 1)).toBe(true);
     expect(events[0]!.index).toBeLessThan(events[1]!.index);
+  });
+
+  it('lists every sunset and sunrise of the next days once, on any clock', () => {
+    const from = Date.parse('2026-07-19T14:00:00Z');
+    const rows = Array.from({ length: 49 }, (_, i) => ({
+      ...buildPlanner(forecast, { now: new Date(from - 14 * 3600_000) })[0]!,
+      timeMs: from + i * 3600_000,
+    }));
+    for (const zone of ['UTC', 'Europe/Oslo', 'America/Los_Angeles']) {
+      vi.stubEnv('TZ', zone);
+      const events = sunTimelineEvents(rows, OSLO.lat, OSLO.lon);
+      expect(events.map((event) => event.kind)).toEqual(['sunset', 'sunrise', 'sunset', 'sunrise']);
+      expect(new Set(events.map((event) => event.timeMs)).size).toBe(4);
+    }
+    vi.unstubAllEnvs();
   });
 });
 

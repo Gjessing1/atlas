@@ -139,14 +139,15 @@ export function sunTimelineEvents(
   const end = hours.at(-1)!.timeMs;
   const span = end - start;
   if (span <= 0) return [];
-  const days = new Set<string>();
+  // One pass per solar day at the place, so the result does not depend on the device's clock and
+  // no sunset is listed twice (calendar days do both: local midnight is in the solar day before).
+  const days = new Set<number>();
   const events: SunTimelineEvent[] = [];
   for (const hour of hours) {
-    const date = new Date(hour.timeMs);
-    const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-    if (days.has(key)) continue;
-    days.add(key);
-    const sun = sunDay(date, lat, lon);
+    const sun = sunDay(new Date(hour.timeMs), lat, lon);
+    const solarNoon = sun.solarNoon.getTime();
+    if (days.has(solarNoon)) continue;
+    days.add(solarNoon);
     for (const [kind, event] of [
       ['sunrise', sun.sunrise],
       ['sunset', sun.sunset],

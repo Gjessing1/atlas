@@ -15,7 +15,7 @@
  * at sea off Denmark) is deliberately not the same state as "the lookup broke".
  */
 
-import { sunDay, sunDayFacts, type SunDayFacts } from '@atlas/conditions';
+import { calendarNoon, sunDay, sunDayFacts, type SunDayFacts } from '@atlas/conditions';
 import type { ElevationResponse, LatLng } from '@atlas/core';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -93,7 +93,9 @@ export function usePlaceFacts(origin: string, at: LatLng | null): PlaceFacts {
   const lng = at?.lng;
   const light = useMemo(
     () =>
-      lat === undefined || lng === undefined ? null : sunDayFacts(sunDay(new Date(), lat, lng)),
+      lat === undefined || lng === undefined
+        ? null
+        : sunDayFacts(sunDay(calendarNoon(new Date()), lat, lng)),
     [lat, lng],
   );
   return { elevation, light };

@@ -29,7 +29,7 @@ import { fmtClock, standScentExposure, type PlaceStand, type StandScentReading }
 import { assessConditions, type ActivityRating, type HuntConditionsProfile } from './conditions.js';
 import { windArrow } from './display.js';
 import { buildPlanner, type PlannerHour } from './planner.js';
-import { sunDay } from './sun.js';
+import { calendarNoon, sunDay } from './sun.js';
 import type { WeatherForecast } from './weather.js';
 
 /** The two sits a roe hunter actually chooses between. */
@@ -76,7 +76,8 @@ export function standSitWindow(
   lon: number,
   sit: StandSit,
 ): StandSitWindow {
-  const day = sunDay(date, lat, lon);
+  // Never `date` itself: a caller holding local midnight would get the evening before.
+  const day = sunDay(calendarNoon(date), lat, lon);
   if (day.sunrise && day.sunset) {
     if (sit === 'morning') {
       const start = day.dawn ?? new Date(day.sunrise.getTime() - TWILIGHT_FALLBACK_MS);

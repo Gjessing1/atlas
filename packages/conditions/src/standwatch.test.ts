@@ -1,5 +1,5 @@
 import type { PlaceStand } from '@atlas/core';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { assessConditions } from './conditions.js';
 import {
   compareStandCells,
@@ -109,6 +109,27 @@ describe('standSitWindow', () => {
     expect(morning.polar).toBe('night');
     expect(morning.endMs).toBe(evening.startMs);
   });
+});
+
+// The board asks for each day by its local midnight. In Norway that instant is still the solar day
+// before, and the board once showed last night's sit, wind and scent under today's heading.
+describe('standWatchDays on a Norwegian clock', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(['2026-07-19T14:00:00Z', '2026-12-19T09:00:00Z'])(
+    'puts each sit on the day its cell names (%s)',
+    (now) => {
+      vi.stubEnv('TZ', 'Europe/Oslo');
+      expect(new Date(now).getTimezoneOffset()).toBeLessThan(0);
+      for (const sit of ['morning', 'evening'] as const) {
+        for (const cell of standWatchDays(stand(), null, sit, { now: new Date(now) })) {
+          const midnight = new Date(cell.window.startMs);
+          midnight.setHours(0, 0, 0, 0);
+          expect(midnight.getTime()).toBe(cell.dayMs);
+        }
+      }
+    },
+  );
 });
 
 describe('standWatchDays', () => {

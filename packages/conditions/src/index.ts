@@ -72,7 +72,15 @@ export {
   type WeatherWarningProperties,
   type WindVector,
 } from './weather-maps.js';
-export { compass16, subsolarPoint, sunDay, sunPosition, type SunDay, type SunPos } from './sun.js';
+export {
+  calendarNoon,
+  compass16,
+  subsolarPoint,
+  sunDay,
+  sunPosition,
+  type SunDay,
+  type SunPos,
+} from './sun.js';
 export {
   DAYLIGHT_BANDS,
   DAYLIGHT_SPAN_MS,
