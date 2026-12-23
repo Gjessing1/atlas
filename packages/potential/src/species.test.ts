@@ -93,6 +93,8 @@ describe('fish species', () => {
     expect(seasonAt(new Date('2026-01-05T10:00:00Z'))).toBe('winter');
     expect(seasonAt(new Date('2026-10-05T10:00:00Z'))).toBe('autumn');
     expect(seasonAt(new Date('2026-04-05T10:00:00Z'))).toBe('spring');
+    // 1 September, 00:30 in Norway: still August on a server that keeps UTC.
+    expect(seasonAt(new Date('2026-08-31T22:30:00Z'))).toBe('autumn');
   });
 
   it('lets an observation overrule the altitude rule in both directions', () => {

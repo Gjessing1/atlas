@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { gzip, gunzip } from 'node:zlib';
+import { norwegianDay } from '@atlas/conditions';
 import { parseKmlPlacemarks } from '@atlas/gpx';
 import type { FastifyReply } from 'fastify';
 import type {
@@ -475,7 +476,7 @@ export function registerFeaturesRoute(ctx: OverlayContext): void {
         fc = (
           await fetchPointFeed(up, fetchImpl, {
             store: fileContentDates(datesPath(layer.meta.id)),
-            today: new Date().toISOString().slice(0, 10),
+            today: norwegianDay(Date.now()),
           })
         ).collection;
       } else if (up) {

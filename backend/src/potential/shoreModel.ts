@@ -24,6 +24,7 @@ import {
   type SeaSignalKey,
   type SeaSpecies,
 } from '@atlas/potential';
+import { norwayInstant, norwayTime } from '@atlas/transit';
 import { burnPaths, projectToRaster } from './cells.js';
 import {
   CLOSURES_TTL_MS,
@@ -105,13 +106,17 @@ const RIVER_MOUTH: PotentialScopeReason = {
   text: 'Within 100 m of the mouth of a salmon, sea trout or char river. All fishing here is closed except from land during the river’s own season, so it is not scored. Check the river’s rules.',
 };
 
-/** Is the January to April spawning closure in force, and when does that next change? */
-function spawningSeason(now: Date): { closed: boolean; changes: number } {
-  const year = now.getUTCFullYear();
-  const reopens = Date.UTC(year, 4, 1);
+/**
+ * Is the January to April spawning closure in force, and when does that next change? The dates are
+ * Norwegian ones, and the server keeps UTC: read there, the closure would start an hour late on
+ * New Year's night and end two hours late on 1 May.
+ */
+export function spawningSeason(now: Date): { closed: boolean; changes: number } {
+  const { year } = norwayTime(now.getTime());
+  const reopens = norwayInstant(year, 4, 1, 0);
   return now.getTime() < reopens
     ? { closed: true, changes: reopens }
-    : { closed: false, changes: Date.UTC(year + 1, 0, 1) };
+    : { closed: false, changes: norwayInstant(year + 1, 0, 1, 0) };
 }
 
 /** Pixels inside a closure, with the slack towards land. */

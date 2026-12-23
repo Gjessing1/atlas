@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 import { registerShoreConditions } from './shore.js';
+import { spawningSeason } from './shoreModel.js';
 
 const forecast = `<tide><locationdata>
   <location name="Viker" code="VIK" delay="10" factor="1.01"/>
@@ -65,5 +66,21 @@ describe('shore conditions', () => {
     } finally {
       await app.close();
     }
+  });
+});
+
+describe('spawning closure', () => {
+  it('starts and ends at midnight in Norway, not in UTC', () => {
+    const closed = (iso: string) => spawningSeason(new Date(iso)).closed;
+    expect(closed('2026-12-31T23:59:00+01:00')).toBe(false);
+    expect(closed('2027-01-01T00:01:00+01:00')).toBe(true);
+    expect(closed('2027-04-30T23:59:00+02:00')).toBe(true);
+    expect(closed('2027-05-01T00:01:00+02:00')).toBe(false);
+  });
+
+  it('names the next change as that midnight', () => {
+    const next = (iso: string) => spawningSeason(new Date(iso)).changes;
+    expect(next('2027-02-01T12:00:00Z')).toBe(Date.parse('2027-05-01T00:00:00+02:00'));
+    expect(next('2027-06-01T12:00:00Z')).toBe(Date.parse('2028-01-01T00:00:00+01:00'));
   });
 });

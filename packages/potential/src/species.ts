@@ -15,7 +15,7 @@
  *   links `lakseregURL` per stretch instead and stays honest about reading
  *   channel character rather than today's legality.
  */
-import type { HuntConditionsProfile } from '@atlas/conditions';
+import { norwegianDay, type HuntConditionsProfile } from '@atlas/conditions';
 import type { Band } from './signals.js';
 import { shiftBand } from './signals.js';
 
@@ -220,9 +220,13 @@ export const QUARRY_GROUPS = ['Deer', 'Forest grouse', 'Ptarmigan', 'Small game'
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
-/** Meteorological season for a date — the granularity the depth shift deserves. */
+/**
+ * Meteorological season for a date — the granularity the depth shift deserves. Read off the
+ * Norwegian calendar: the server that runs the lake model keeps UTC, where a new season starts an
+ * hour or two late.
+ */
 export function seasonAt(date: Date): Season {
-  const month = date.getMonth();
+  const month = Number(norwegianDay(date.getTime()).slice(5, 7)) - 1;
   if (month <= 1 || month === 11) return 'winter';
   if (month <= 4) return 'spring';
   if (month <= 7) return 'summer';
