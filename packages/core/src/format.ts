@@ -31,22 +31,6 @@ export function fmtDayClock(epochMs: number): string {
 }
 
 /**
- * A time that may or may not be today: the clock alone when it is, weekday plus
- * clock when it is not. For anything the user *steps* through — a chosen
- * departure, a picked arrival — where "00:30" stepped past midnight would
- * otherwise read as half past midnight this morning, twenty-three hours ago.
- */
-export function fmtWhenClock(epochMs: number, nowMs = Date.now()): string {
-  const d = new Date(epochMs);
-  const now = new Date(nowMs);
-  const sameDay =
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate();
-  return sameDay ? fmtClock(epochMs) : fmtDayClock(epochMs);
-}
-
-/**
  * A calendar-day heading: "Today" / "Tomorrow" for the two nearest days,
  * otherwise short weekday plus day-of-month ("Sat 26"). For forecast/agenda
  * sections that span several days. Like {@link fmtDayClock}, the weekday word
@@ -73,6 +57,13 @@ export function fmtShortDate(epochMs: number, nowMs = Date.now()): string {
   const month = d.toLocaleDateString([], { month: 'short' });
   const year = d.getFullYear() === new Date(nowMs).getFullYear() ? '' : ` ${d.getFullYear()}`;
   return `${d.getDate()} ${month}${year}`;
+}
+
+/** The device's calendar day as `2026-07-20`, for file names. */
+export function fmtIsoDay(epochMs: number): string {
+  const d = new Date(epochMs);
+  const pad = (n: number) => `${n}`.padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 /** Coordinates as a fixed 5-decimal (~1 m) "lat, lng" string. */

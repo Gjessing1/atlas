@@ -3,12 +3,15 @@ import {
   nextCommuteInstant,
   norwayClock,
   norwayDateLabel,
+  norwayDateTimeInput,
   norwayDayNote,
   norwayDayOffset,
   norwayInstant,
   norwayOffsetMinutes,
   norwayTime,
   norwayWeekdayLabel,
+  norwayWhenClock,
+  parseNorwayDateTimeInput,
   runsOnWeekday,
 } from './clock.js';
 
@@ -39,6 +42,34 @@ describe('norwayClock', () => {
     // would print 05:33 for a train that leaves at 07:33.
     expect(norwayClock(Date.parse('2026-07-21T07:33:00+02:00'))).toBe('07:33');
     expect(norwayClock(Date.parse('2026-01-21T07:33:00+01:00'))).toBe('07:33');
+  });
+});
+
+describe('norwayWhenClock', () => {
+  const now = Date.parse('2026-07-20T23:30:00+02:00');
+
+  it('says only the clock when the time is today', () => {
+    expect(norwayWhenClock(Date.parse('2026-07-20T07:30:00+02:00'), now)).toBe('07:30');
+  });
+
+  it('names the day once it is another one, however close', () => {
+    expect(norwayWhenClock(Date.parse('2026-07-21T00:30:00+02:00'), now)).toBe('Tue 00:30');
+    expect(norwayWhenClock(Date.parse('2026-07-19T22:00:00+02:00'), now)).toBe('Sun 22:00');
+  });
+});
+
+describe('norwayDateTimeInput', () => {
+  it('shows and reads a travel time as Norway does, across midnight and both offsets', () => {
+    const winter = Date.parse('2026-01-01T00:05:00+01:00');
+    const summer = Date.parse('2026-07-30T07:10:00+02:00');
+    expect(norwayDateTimeInput(winter)).toBe('2026-01-01T00:05');
+    expect(norwayDateTimeInput(summer)).toBe('2026-07-30T07:10');
+    expect(parseNorwayDateTimeInput('2026-01-01T00:05')).toBe(winter);
+    expect(parseNorwayDateTimeInput('2026-07-30T07:10')).toBe(summer);
+  });
+
+  it('reads a cleared field as no time', () => {
+    expect(parseNorwayDateTimeInput('')).toBeNull();
   });
 });
 

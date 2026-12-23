@@ -1,15 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   fmtClock,
   fmtCoords,
   fmtCompactDuration,
-  fmtDayClock,
+  fmtIsoDay,
   fmtDayLabel,
   fmtDistanceM,
   fmtDuration,
   fmtEta,
   fmtKm,
-  fmtWhenClock,
   garminActivityLabel,
   garminSportFolder,
   trackListLine,
@@ -68,25 +67,12 @@ describe('Garmin activity labels', () => {
   });
 });
 
-describe('fmtWhenClock', () => {
-  const on = (day: number, h: number, m: number) => new Date(2026, 6, day, h, m).getTime();
-  const now = on(20, 12, 0);
+describe('fmtIsoDay', () => {
+  afterEach(() => vi.unstubAllEnvs());
 
-  it('says only the clock when the time is today', () => {
-    expect(fmtWhenClock(on(20, 7, 30), now)).toBe('07:30');
-    expect(fmtWhenClock(on(20, 23, 59), now)).toBe('23:59');
-  });
-
-  it('names the day once the time is not today', () => {
-    // A departure stepped past midnight reading "00:30" would look like half
-    // past midnight this morning — twenty-three hours in the wrong direction.
-    expect(fmtWhenClock(on(21, 0, 30), now)).toBe(fmtDayClock(on(21, 0, 30)));
-    expect(fmtWhenClock(on(19, 22, 0), now)).toBe(fmtDayClock(on(19, 22, 0)));
-  });
-
-  it('compares calendar days, not elapsed hours', () => {
-    // 23:30 and 00:30 are an hour apart and still different days.
-    expect(fmtWhenClock(on(21, 0, 30), on(20, 23, 30))).toBe(fmtDayClock(on(21, 0, 30)));
+  it('is the day on the device, not the day in UTC', () => {
+    vi.stubEnv('TZ', 'Europe/Oslo');
+    expect(fmtIsoDay(Date.parse('2026-07-19T22:30:00Z'))).toBe('2026-07-20');
   });
 });
 

@@ -75,7 +75,8 @@ describe('Entur live vehicles', () => {
         Running: '3 min late',
         Occupancy: 'Few seats available',
         Operator: 'Ruter',
-        'Position updated': '19:18',
+        // Norwegian time wherever it is read, like the departures it belongs with.
+        'Position updated': '21:18',
       },
     });
   });

@@ -15,6 +15,7 @@ import { TransferMonitor } from './transferMonitor.js';
 import { plannedRouteMetadata, type SavedRouteMetadata } from './libraryViews.js';
 import {
   abortError,
+  fmtIsoDay,
   inaturSegments,
   inaturTrackName,
   isAbortError,
@@ -1127,7 +1128,7 @@ export function useUserData<TFile extends { name: string }>(
     const control = { signal, onProgress: (fraction: number) => monitor.update({ fraction }) };
     try {
       const dump = await s.exportAll();
-      const name = `atlas-export-${new Date().toISOString().slice(0, 10)}`;
+      const name = `atlas-export-${fmtIsoDay(Date.now())}`;
       if (platform.saveZipFile) {
         const zip = await transfer.run({ kind: 'backup-zip', dump }, control);
         await platform.saveZipFile(`${name}.zip`, zip);

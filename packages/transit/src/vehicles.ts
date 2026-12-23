@@ -1,4 +1,6 @@
-import { fmtClock, type OverlayIdentifyGroup } from '@atlas/core';
+import type { OverlayIdentifyGroup } from '@atlas/core';
+
+import { norwayClock } from './clock.js';
 
 /** Geographic window sent to Entur's live-vehicle service. */
 export interface TransitVehicleBounds {
@@ -196,7 +198,7 @@ export function transitVehicleIdentify(
   const operator = text(properties['operator']);
   if (operator) rows['Operator'] = operator;
   const updatedAt = Date.parse(text(properties['updatedAt']));
-  if (Number.isFinite(updatedAt)) rows['Position updated'] = fmtClock(updatedAt);
+  if (Number.isFinite(updatedAt)) rows['Position updated'] = norwayClock(updatedAt);
   const title = `${mode === 'transit' ? 'Transit' : mode[0]!.toUpperCase() + mode.slice(1)}${line ? ` ${line}` : ''}`;
   return { title, properties: rows };
 }

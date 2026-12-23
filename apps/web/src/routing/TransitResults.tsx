@@ -5,6 +5,8 @@ import {
   isRideMode,
   legStopsLabel,
   legTimeParts,
+  norwayDateTimeInput,
+  parseNorwayDateTimeInput,
   quayLabel,
   RIDE_MODES,
   severityMark,
@@ -308,13 +310,6 @@ function TripCard({
   );
 }
 
-/** `<input type="datetime-local">` wants local wall-clock, not an ISO instant. */
-function toLocalInput(ms: number): string {
-  const d = new Date(ms);
-  const pad = (n: number) => `${n}`.padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 /**
  * The public transport result board: when to leave, which options exist, and
  * what each journey is made of. Everything here is timetable-bound and
@@ -358,11 +353,9 @@ export function TransitResults({
         ) : (
           <input
             type="datetime-local"
-            value={toLocalInput(transit.timeMs ?? Date.now())}
-            onChange={(e) => {
-              const ms = new Date(e.target.value).getTime();
-              transit.setTimeMs(Number.isFinite(ms) ? ms : null);
-            }}
+            // Norwegian time, like the departures the board answers with.
+            value={norwayDateTimeInput(transit.timeMs ?? Date.now())}
+            onChange={(e) => transit.setTimeMs(parseNorwayDateTimeInput(e.target.value))}
             aria-label={board.timing === 'arrive' ? 'Arrival time' : 'Departure time'}
           />
         )}

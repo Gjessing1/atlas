@@ -180,6 +180,39 @@ export function norwayDayNote(nowMs: number, whenMs: number, short = false): str
   return norwayDateLabel(whenMs, short);
 }
 
+/**
+ * A chosen travel time: the clock alone today, weekday plus clock otherwise ("Sat 00:30"). The
+ * user steps through these times, and a departure stepped past midnight would read as half past
+ * midnight this morning, twenty-three hours ago.
+ */
+export function norwayWhenClock(whenMs: number, nowMs = Date.now()): string {
+  const clock = norwayClock(whenMs);
+  return norwayDayOffset(nowMs, whenMs) === 0
+    ? clock
+    : `${norwayWeekdayLabel(whenMs, true)} ${clock}`;
+}
+
+/** An instant as `<input type="datetime-local">` takes it: `"2026-07-30T07:10"`, in Norway. */
+export function norwayDateTimeInput(epochMs: number): string {
+  const { year, month, day } = norwayTime(epochMs);
+  const pad = (n: number) => `${n}`.padStart(2, '0');
+  return `${year}-${pad(month + 1)}-${pad(day)}T${norwayClock(epochMs)}`;
+}
+
+/** The instant a {@link norwayDateTimeInput} value names; null for a cleared or malformed one. */
+export function parseNorwayDateTimeInput(value: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
+  if (!match) return null;
+  const [year, month, day, hour, minute] = match.slice(1).map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  return norwayInstant(year, month - 1, day, hour * 60 + minute);
+}
+
 /** Whether a weekday is one the commute runs. An empty list means every day. */
 export function runsOnWeekday(days: readonly TransitWeekday[], weekday: TransitWeekday): boolean {
   return days.length === 0 || days.includes(weekday);

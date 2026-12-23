@@ -1,11 +1,11 @@
 import { useTransitBoard } from '@atlas/app-hooks';
-import { fmtWhenClock } from '@atlas/core';
 import {
   bookingHowLabel,
   bookingSummaryLabel,
   isRideMode,
   legStopsLabel,
   legTimeParts,
+  norwayWhenClock,
   quayLabel,
   RIDE_MODES,
   severityMark,
@@ -117,6 +117,9 @@ function BookingNotice({ booking }: { booking: TransitBooking }) {
   );
 }
 
+/** Departures are Norwegian times (see `norwayClock`), so the time asked for is one too. */
+const PICKER_ZONE = 'Europe/Oslo';
+
 /**
  * Ask for a departure/arrival moment with the platform's own pickers: date
  * first, then clock, which is Android's standing two-step for a datetime.
@@ -131,17 +134,17 @@ function pickDateTime(currentMs: number, onPicked: (ms: number) => void): void {
   DateTimePickerAndroid.open({
     value: new Date(currentMs),
     mode: 'date',
+    timeZoneName: PICKER_ZONE,
     onChange: (dateEvent, date) => {
       if (dateEvent.type !== 'set' || !date) return;
       DateTimePickerAndroid.open({
         value: date,
         mode: 'time',
         is24Hour: true,
+        timeZoneName: PICKER_ZONE,
         onChange: (timeEvent, time) => {
           if (timeEvent.type !== 'set' || !time) return;
-          const picked = new Date(date);
-          picked.setHours(time.getHours(), time.getMinutes(), 0, 0);
-          onPicked(picked.getTime());
+          onPicked(time.getTime());
         },
       });
     },
@@ -434,7 +437,7 @@ export function TransitResults({
           testID="transit-time-pick"
         >
           {/* Day + clock, so a time picked past midnight doesn't read as today. */}
-          <Text style={styles.timeValue}>{fmtWhenClock(transit.timeMs ?? Date.now())}</Text>
+          <Text style={styles.timeValue}>{norwayWhenClock(transit.timeMs ?? Date.now())}</Text>
           <Text style={styles.timeHint}>Change</Text>
         </Pressable>
       )}
