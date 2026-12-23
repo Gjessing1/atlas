@@ -648,6 +648,16 @@ describe('departure boards', () => {
     });
   });
 
+  it('leaves the nearest search room to skip disused platforms', () => {
+    // Entur counts `maximumResults` before it drops places with no lines, so a
+    // cap of 1 answered "no stop" 200 m from Solli, whose closest quay is unused.
+    const { query } = buildEnturDeparturesRequest({ lat: 59.915, lng: 10.715 });
+    const cap = Number(/maximumResults:(\d+)/.exec(query)?.[1]);
+    expect(cap).toBeGreaterThanOrEqual(20);
+    expect(query).toContain('filterByInUse:true');
+    expect(query).toContain('first:1)');
+  });
+
   it('keeps nearest-stop distance and treats no nearby stop as an empty answer', () => {
     const nearest = parseEnturDeparturesResponse({
       data: {

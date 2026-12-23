@@ -92,9 +92,15 @@ export const ENTUR_STOP_LINES_QUERY = `query StopLines($id:String!){
  * `nearest` selects a StopPlace rather than one quay so the answer includes
  * every platform/stand at an interchange, not whichever side of the road was
  * a few metres closer.
+ *
+ * `maximumResults` must stay well above the one stop wanted: Entur stops its
+ * search at that many candidates *before* applying `filterByInUse`, so with a
+ * cap of 1 a disused platform that happens to be closest uses up the only slot
+ * and a point 200 m from Solli is told it has no stop. `first:1` does the
+ * trimming, after the filter.
  */
 export const ENTUR_NEAREST_DEPARTURES_QUERY = `query NearestDepartures($lat:Float!,$lng:Float!,$start:DateTime,$limit:Int!,$range:Int!,$lines:InputWhiteListed){
- nearest(latitude:$lat,longitude:$lng,maximumDistance:1500,maximumResults:1,filterByPlaceTypes:[stopPlace],filterByInUse:true,first:1){
+ nearest(latitude:$lat,longitude:$lng,maximumDistance:1500,maximumResults:30,filterByPlaceTypes:[stopPlace],filterByInUse:true,first:1){
   edges{node{distance place{... on StopPlace{${DEPARTURE_FIELDS}}}}}
  }
 }`;
