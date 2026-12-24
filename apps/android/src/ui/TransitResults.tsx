@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { useTransitBoard } from '@atlas/app-hooks';
 import {
   bookingHowLabel,
@@ -83,10 +84,10 @@ function SituationNotice({ situation }: { situation: TransitSituation }) {
         {open && detail ? <Text style={styles.noticeDetail}>{detail}</Text> : null}
         {open && situation.url ? (
           <Text style={styles.link} onPress={() => void Linking.openURL(situation.url!)}>
-            Operator's notice ↗
+            {tr("Operator's notice ↗")}
           </Text>
         ) : null}
-        {!open && detail ? <Text style={styles.noticeMore}>Tap for details</Text> : null}
+        {!open && detail ? <Text style={styles.noticeMore}>{tr('Tap for details')}</Text> : null}
       </View>
     </Pressable>
   );
@@ -109,7 +110,7 @@ function BookingNotice({ booking }: { booking: TransitBooking }) {
         {booking.note ? <Text style={styles.noticeDetail}>{booking.note}</Text> : null}
         {booking.url ? (
           <Text style={styles.link} onPress={() => void Linking.openURL(booking.url!)}>
-            Booking page ↗
+            {tr('Booking page ↗')}
           </Text>
         ) : null}
       </View>
@@ -324,8 +325,12 @@ function TripCard({
               ]}
             >
               {summary.departure.delay
-                ? `Departs ${summary.departure.expected}, planned ${summary.departure.aimed} · ${summary.departure.confidenceLabel}`
-                : `${summary.departure.confidenceLabel} departure`}
+                ? tr('Departs {expected}, planned {aimed} · {confidenceLabel}', {
+                    expected: summary.departure.expected,
+                    aimed: summary.departure.aimed,
+                    confidenceLabel: summary.departure.confidenceLabel,
+                  })
+                : tr('Departure: {confidence}', { confidence: summary.departure.confidenceLabel })}
             </Text>
           ) : null}
           {summary.severity ? (
@@ -337,7 +342,7 @@ function TripCard({
             </Text>
           ) : null}
           {summary.needsBooking ? (
-            <Text style={[styles.tripFlag, styles.noticeWarnText]}>☎ Book ahead</Text>
+            <Text style={[styles.tripFlag, styles.noticeWarnText]}>{tr('☎ Book ahead')}</Text>
           ) : null}
         </View>
         <View style={styles.tripLines}>
@@ -365,10 +370,10 @@ function TripCard({
         <View style={styles.legs}>
           <View style={styles.tripActions}>
             <Button kind="tonal" onPress={onShowMap} testID={`transit-show-map-${index}`}>
-              Show on map
+              {tr('Show on map')}
             </Button>
             <Button onPress={onStartGuidance} testID={`transit-start-${index}`}>
-              Start journey
+              {tr('Start journey')}
             </Button>
           </View>
           {trip.legs.map((leg, i) => (
@@ -414,7 +419,11 @@ export function TransitResults({
             onPress={() => board.chooseTiming(choice)}
             testID={`transit-when-${choice}`}
           >
-            {choice === 'now' ? 'Leave now' : choice === 'depart' ? 'Depart at' : 'Arrive by'}
+            {choice === 'now'
+              ? tr('Leave now')
+              : choice === 'depart'
+                ? tr('Depart at')
+                : tr('Arrive by')}
           </Chip>
         ))}
         <Chip
@@ -422,13 +431,14 @@ export function TransitResults({
           onPress={() => setShowFilters((v) => !v)}
           testID="transit-modes-toggle"
         >
-          Modes{board.filtered ? ` (${transit.modes.length})` : ''}
+          {tr('Modes')}
+          {board.filtered ? ` (${transit.modes.length})` : ''}
         </Chip>
       </View>
 
       {board.timing === 'now' ? (
         <Pressable onPress={transit.refresh} testID="transit-refresh">
-          <Text style={styles.link}>↻ Refresh departures</Text>
+          <Text style={styles.link}>{tr('↻ Refresh departures')}</Text>
         </Pressable>
       ) : (
         <Pressable
@@ -438,7 +448,7 @@ export function TransitResults({
         >
           {/* Day + clock, so a time picked past midnight doesn't read as today. */}
           <Text style={styles.timeValue}>{norwayWhenClock(transit.timeMs ?? Date.now())}</Text>
-          <Text style={styles.timeHint}>Change</Text>
+          <Text style={styles.timeHint}>{tr('Change')}</Text>
         </Pressable>
       )}
 
@@ -464,10 +474,10 @@ export function TransitResults({
               {TRANSIT_MODE_LABEL[mode]}
             </Chip>
           ))}
-          <Text style={styles.muted}>Walking to and between stops is always included.</Text>
+          <Text style={styles.muted}>{tr('Walking to and between stops is always included.')}</Text>
           {board.filtered ? (
             <Pressable onPress={transit.clearModes} testID="transit-all-modes">
-              <Text style={styles.link}>Use all modes</Text>
+              <Text style={styles.link}>{tr('Use all modes')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -477,16 +487,16 @@ export function TransitResults({
           mode discoverable), so the board has to say what it is still missing
           rather than sitting blank. */}
       {!transit.covered ? (
-        <Text style={styles.muted}>Add a start and a destination to see journeys.</Text>
+        <Text style={styles.muted}>{tr('Add a start and a destination to see journeys.')}</Text>
       ) : null}
-      {transit.loading ? <Text style={styles.muted}>Looking up departures…</Text> : null}
+      {transit.loading ? <Text style={styles.muted}>{tr('Looking up departures…')}</Text> : null}
       {transit.error ? <Text style={styles.error}>{transit.error}</Text> : null}
       {board.emptyMessage ? (
         <View>
           <Text style={styles.muted}>{board.emptyMessage}</Text>
           {board.emptyFromFilter ? (
             <Pressable onPress={transit.clearModes} testID="transit-all-modes-empty">
-              <Text style={styles.link}>Use all modes</Text>
+              <Text style={styles.link}>{tr('Use all modes')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -498,7 +508,7 @@ export function TransitResults({
               first departure of the service day there genuinely is no earlier. */}
           {board.showEarlier ? (
             <Pressable onPress={board.showEarlier} testID="transit-earlier">
-              <Text style={styles.link}>↑ Earlier</Text>
+              <Text style={styles.link}>{tr('↑ Earlier')}</Text>
             </Pressable>
           ) : null}
           {trips.map((trip, i) => (
@@ -514,7 +524,7 @@ export function TransitResults({
           ))}
           {board.showLater ? (
             <Pressable onPress={board.showLater} testID="transit-later">
-              <Text style={styles.link}>↓ Later</Text>
+              <Text style={styles.link}>{tr('↓ Later')}</Text>
             </Pressable>
           ) : null}
         </>

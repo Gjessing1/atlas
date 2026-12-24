@@ -1,3 +1,4 @@
+import { tr } from './i18n/index.js';
 import type { OverlayIdentifyGroup } from './layers.js';
 
 /**
@@ -37,17 +38,17 @@ export interface HeightRestrictionProperties {
 }
 
 const KIND: Record<string, string> = {
-  'Undergang/Bru': 'Bridge or underpass',
-  Tunnel: 'Tunnel',
-  'Skiltportal/wire': 'Sign gantry or wire',
-  'Bru-stag': 'Bridge truss',
-  Skredoverbygg: 'Avalanche shed',
-  Kjøreledning: 'Overhead line',
-  Bygning: 'Building',
-  Kabel: 'Cable',
-  Brukabler: 'Bridge cables',
-  'Annet hinder': 'Other obstacle',
-  Ferjesamband: 'Ferry link',
+  'Undergang/Bru': tr('Bridge or underpass'),
+  Tunnel: tr('Tunnel'),
+  'Skiltportal/wire': tr('Sign gantry or wire'),
+  'Bru-stag': tr('Bridge truss'),
+  Skredoverbygg: tr('Avalanche shed'),
+  Kjøreledning: tr('Overhead line'),
+  Bygning: tr('Building'),
+  Kabel: tr('Cable'),
+  Brukabler: tr('Bridge cables'),
+  'Annet hinder': tr('Other obstacle'),
+  Ferjesamband: tr('Ferry link'),
 };
 
 const height = (v: unknown): number | undefined => {
@@ -107,19 +108,19 @@ export function heightRestrictionIdentify(
   const signed = properties['signed'] === true || properties['signed'] === 'true';
   const measured = height(properties['measuredM']);
   const rows: [string, string | undefined][] = [
-    [signed ? 'Signed clearance' : 'Measured clearance', `${formatClearance(heightM)} m`],
+    [signed ? tr('Signed clearance') : tr('Measured clearance'), `${formatClearance(heightM)} m`],
     ['Measured', measured !== undefined ? `${formatClearance(measured)} m` : undefined],
     ['Obstacle', text(properties['kind'])],
     ['Road', text(properties['road'])],
     [
-      'Note',
+      tr('Note'),
       signed
         ? undefined
-        : 'No signed height is recorded; this is the measured clearance, not a posted limit.',
+        : tr('No signed height is recorded; this is the measured clearance, not a posted limit.'),
     ],
   ];
   return {
-    title: text(properties['name']) ?? 'Height restriction',
+    title: text(properties['name']) ?? tr('Height restriction'),
     properties: Object.fromEntries(rows.filter((r): r is [string, string] => r[1] !== undefined)),
   };
 }

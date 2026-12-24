@@ -6,6 +6,7 @@ import {
   fmtKm,
   routeDeltaLabel,
   type NavWidgetId,
+  tr,
 } from '@atlas/core';
 import {
   backToTrack,
@@ -34,7 +35,7 @@ function widgetValue(widget: NavWidgetId, nav: NavController): { value: string; 
     case 'altitude':
       return {
         value: nav.altitudeM === null ? '—' : String(Math.round(nav.altitudeM)),
-        unit: 'altitude m',
+        unit: tr('altitude m'),
       };
     case 'ascent': {
       // Climb still ahead — the number that matters on a hike. An honest dash
@@ -42,12 +43,12 @@ function widgetValue(widget: NavWidgetId, nav: NavController): { value: string; 
       const ascent = nav.activePath
         ? remainingAscentM(nav.activePath.points, nav.state?.traveledM ?? 0)
         : null;
-      return { value: ascent === null ? '—' : String(ascent), unit: 'climb m' };
+      return { value: ascent === null ? '—' : String(ascent), unit: tr('climb m') };
     }
     case 'next-turn':
       return {
         value: nav.state?.upcoming ? fmtDistanceM(nav.state.upcoming.distanceToM) : '—',
-        unit: 'next turn',
+        unit: tr('next turn'),
       };
     case 'remaining':
       return {
@@ -59,11 +60,14 @@ function widgetValue(widget: NavWidgetId, nav: NavController): { value: string; 
 
 function LaneRow({ lanes }: { lanes: RouteLane[] }) {
   return (
-    <div className="nav-lanes" aria-label="Lane guidance">
+    <div className="nav-lanes" aria-label={tr('Lane guidance')}>
       {lanes.map((lane, index) => (
         <span
           className={`nav-lane nav-lane-${lane.state}`}
-          aria-label={`Lane ${index + 1}: ${laneLabel(lane)}`}
+          aria-label={tr('Lane {index}: {laneLabel}', {
+            index: index + 1,
+            laneLabel: laneLabel(lane),
+          })}
           key={index}
         >
           <svg viewBox="0 0 24 32" aria-hidden="true">
@@ -111,9 +115,13 @@ function RemainingElevationChart({
   return (
     <div
       className="nav-elevation-ahead"
-      aria-label={`Elevation ahead for ${fmtDistanceM(distanceM)}, from ${Math.round(profile[0]!.elevationM)} to ${Math.round(profile.at(-1)!.elevationM)} metres`}
+      aria-label={tr('Elevation ahead for {distanceM}, from {elevationM} to {elevationM2} metres', {
+        distanceM: fmtDistanceM(distanceM),
+        elevationM: Math.round(profile[0]!.elevationM),
+        elevationM2: Math.round(profile.at(-1)!.elevationM),
+      })}
     >
-      <span>Elevation ahead</span>
+      <span>{tr('Elevation ahead')}</span>
       <span>{fmtDistanceM(distanceM)}</span>
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-hidden="true">
         <path d={`${line}L${width},${height}L0,${height}Z`} className="nav-elevation-area" />
@@ -229,7 +237,7 @@ export function NavBanner({
     nav.rerouteOffered && state && nav.activePath
       ? backToTrack(nav.activePath.points, state.raw)
       : null;
-  const trackWord = nav.profile === 'hike' ? 'Trail' : 'Route';
+  const trackWord = nav.profile === 'hike' ? tr('Trail') : tr('Route');
   // The manual way out, offered only near the destination — where the automatic
   // rules can fail (a fix that never gets accurate enough in a car park) and
   // where "I've arrived" is the one thing the traveller knows better than we do.
@@ -248,44 +256,53 @@ export function NavBanner({
         <div className="nav-card">
           {exploring ? (
             <div className="nav-state-block">
-              <span className="nav-state-eyebrow">Explorer mode</span>
+              <span className="nav-state-eyebrow">{tr('Explorer mode')}</span>
               <span className="nav-maneuver">
                 {nav.position
-                  ? `${profileLabel ?? 'Travel'} · Following your position`
-                  : 'Finding your position…'}
+                  ? tr('{profile} · Following your position', {
+                      profile: profileLabel ?? tr('Travel'),
+                    })
+                  : tr('Finding your position…')}
               </span>
-              <span className="nav-arrival-summary">No destination or turn-by-turn guidance</span>
+              <span className="nav-arrival-summary">
+                {tr('No destination or turn-by-turn guidance')}
+              </span>
             </div>
           ) : nav.phase === 'starting' ? (
             <div className="nav-state-block">
-              <span className="nav-state-eyebrow">Navigation</span>
-              <span className="nav-maneuver">Finding the best route…</span>
+              <span className="nav-state-eyebrow">{tr('Navigation')}</span>
+              <span className="nav-maneuver">{tr('Finding the best route…')}</span>
             </div>
           ) : nav.phase === 'error' ? (
             <div className="nav-state-block">
               <span className="nav-state-eyebrow">
-                {nav.activity === 'explorer' ? 'Explorer unavailable' : 'Navigation unavailable'}
+                {nav.activity === 'explorer'
+                  ? tr('Explorer unavailable')
+                  : tr('Navigation unavailable')}
               </span>
-              <span className="nav-error">{nav.error ?? 'Navigation error'}</span>
+              <span className="nav-error">{nav.error ?? tr('Navigation error')}</span>
             </div>
           ) : nav.phase === 'paused' ? (
             <div className="nav-state-block">
-              <span className="nav-state-eyebrow">Navigation paused</span>
-              <span className="nav-maneuver">Your trip is waiting</span>
+              <span className="nav-state-eyebrow">{tr('Navigation paused')}</span>
+              <span className="nav-maneuver">{tr('Your trip is waiting')}</span>
               <span className="nav-arrival-summary">
-                {state ? `${fmtKm(state.distanceRemainingM)} remaining · ` : ''}
-                Position, progress and voice guidance are stopped
+                {state ? tr('{km} remaining · ', { km: fmtKm(state.distanceRemainingM) }) : ''}
+                {tr('Position, progress and voice guidance are stopped')}
               </span>
               {nav.error ? <span className="nav-error">{nav.error}</span> : null}
             </div>
           ) : nav.phase === 'arrived' ? (
             <div className="nav-state-block">
-              <span className="nav-state-eyebrow">Trip complete</span>
-              <span className="nav-maneuver">You have arrived</span>
+              <span className="nav-state-eyebrow">{tr('Trip complete')}</span>
+              <span className="nav-maneuver">{tr('You have arrived')}</span>
               {nav.tripSummary ? (
                 <span className="nav-arrival-summary">
-                  Estimated {fmtDuration(nav.tripSummary.originalEstimateMs)} · Actual{' '}
-                  {fmtDuration(nav.tripSummary.durationMs)} · {fmtKm(nav.tripSummary.distanceM)}
+                  {tr('Estimated {duration} · Actual {duration2} · {km}', {
+                    duration: fmtDuration(nav.tripSummary.originalEstimateMs),
+                    duration2: fmtDuration(nav.tripSummary.durationMs),
+                    km: fmtKm(nav.tripSummary.distanceM),
+                  })}
                 </span>
               ) : null}
             </div>
@@ -298,8 +315,8 @@ export function NavBanner({
                 <div className="nav-maneuver-text">
                   <span className="nav-distance-to">
                     {sustain
-                      ? `Continue for ${fmtKm(sustain.distanceRemainingM)}`
-                      : `In ${fmtKm(maneuver.distanceToM)}`}
+                      ? tr('Continue for {km}', { km: fmtKm(sustain.distanceRemainingM) })
+                      : tr('In {km}', { km: fmtKm(maneuver.distanceToM) })}
                   </span>
                   <span className="nav-maneuver">
                     {sustain ? sustain.road : maneuverActionText(maneuver.instruction)}
@@ -319,34 +336,42 @@ export function NavBanner({
                 <div className="nav-then-row">
                   <TurnIcon instruction={thenManeuver.instruction} size={20} />
                   <span className="nav-then-text">
-                    Then {maneuverActionText(thenManeuver.instruction)}
+                    {tr('Then {maneuverActionText}', {
+                      maneuverActionText: maneuverActionText(thenManeuver.instruction),
+                    })}
                   </span>
                 </div>
               ) : null}
             </>
           ) : (
             <div className="nav-state-block">
-              <span className="nav-state-eyebrow">On route</span>
-              <span className="nav-maneuver">Continue straight ahead</span>
+              <span className="nav-state-eyebrow">{tr('On route')}</span>
+              <span className="nav-maneuver">{tr('Continue straight ahead')}</span>
             </div>
           )}
 
-          {nav.phase === 'rerouting' ? <span className="nav-reroute">Rerouting…</span> : null}
+          {nav.phase === 'rerouting' ? (
+            <span className="nav-reroute">{tr('Rerouting…')}</span>
+          ) : null}
           {guiding && nav.headingCalibrationNeeded ? (
             <span className="nav-reroute">
-              Compass needs calibration — move your phone in a figure 8
+              {tr('Compass needs calibration — move your phone in a figure 8')}
             </span>
           ) : null}
           {nav.rerouteOffered ? (
             <div className="nav-offroute-row">
               <span className="nav-offroute-text">
-                Off route
+                {tr('Off route')}
                 {trackBack
-                  ? ` — ${trackWord.toLowerCase()} is ${fmtDistanceM(trackBack.distanceM)} ${trackBack.cardinal}`
+                  ? tr(' — {trackWord} is {distanceM} {cardinal}', {
+                      trackWord: trackWord.toLowerCase(),
+                      distanceM: fmtDistanceM(trackBack.distanceM),
+                      cardinal: trackBack.cardinal,
+                    })
                   : ''}
               </span>
               <button type="button" className="nav-offroute-reroute" onClick={nav.rerouteNow}>
-                Reroute
+                {tr('Reroute')}
               </button>
             </div>
           ) : null}
@@ -355,44 +380,54 @@ export function NavBanner({
               {nav.rerouteOffered
                 ? // The offline-hike case: no new line is coming, and the offer
                   // row above still points the way back to the track.
-                  'Can’t reroute — no connection'
-                : 'Can’t reroute — continue on the line'}
+                  tr('Can’t reroute — no connection')
+                : tr('Can’t reroute — continue on the line')}
             </span>
           ) : null}
           {nav.fasterRoute && nav.phase === 'navigating' ? (
             <div className="nav-faster-row">
               <span className="nav-faster-text">
                 {nav.fasterRoute.reason === 'closure'
-                  ? 'Road closure ahead — another route is available'
+                  ? tr('Road closure ahead — another route is available')
                   : nav.fasterRoute.reason === 'time'
-                    ? `Faster route — saves ${fmtDuration(nav.fasterRoute.savesMs)}`
-                    : `Shorter route — saves ${fmtDistanceM(nav.fasterRoute.savesM)}`}
+                    ? tr('Faster route — saves {duration}', {
+                        duration: fmtDuration(nav.fasterRoute.savesMs),
+                      })
+                    : tr('Shorter route — saves {distanceM}', {
+                        distanceM: fmtDistanceM(nav.fasterRoute.savesM),
+                      })}
               </span>
               <button type="button" className="nav-faster-switch" onClick={nav.acceptFasterRoute}>
-                Switch
+                {tr('Switch')}
               </button>
               <button
                 type="button"
                 className="nav-faster-dismiss"
                 onClick={nav.dismissFasterRoute}
-                aria-label="Keep the current route"
-                title="Keep the current route"
+                aria-label={tr('Keep the current route')}
+                title={tr('Keep the current route')}
               >
                 ✕
               </button>
             </div>
           ) : null}
           {!nav.fasterRoute && guiding && nav.routeAlternatives.length > 0 ? (
-            <div className="nav-alternatives-row" aria-label="Other driving routes">
+            <div className="nav-alternatives-row" aria-label={tr('Other driving routes')}>
               {nav.routeAlternatives.map((alternative, index) => (
                 <button
                   type="button"
                   key={index}
                   className="nav-alternative-button"
                   onClick={() => nav.selectRouteAlternative(index)}
-                  aria-label={`Switch to grey route ${index + 1}, ${routeDeltaLabel(alternative.deltaMs)} compared with current route`}
+                  aria-label={tr(
+                    'Switch to grey route {index}, {routeDeltaLabel} compared with current route',
+                    { index: index + 1, routeDeltaLabel: routeDeltaLabel(alternative.deltaMs) },
+                  )}
                 >
-                  Grey {index + 1} · {routeDeltaLabel(alternative.deltaMs)}
+                  {tr('Grey {index} · {routeDeltaLabel}', {
+                    index: index + 1,
+                    routeDeltaLabel: routeDeltaLabel(alternative.deltaMs),
+                  })}
                 </button>
               ))}
             </div>
@@ -407,7 +442,10 @@ export function NavBanner({
                   <strong>{fmtDuration(state.timeRemainingMs)}</strong>
                 </span>
                 <span className="nav-summary">
-                  {fmtClock(state.etaEpochMs)} arrival · {fmtKm(state.distanceRemainingM)}
+                  {tr('{clock} arrival · {km}', {
+                    clock: fmtClock(state.etaEpochMs),
+                    km: fmtKm(state.distanceRemainingM),
+                  })}
                 </span>
               </div>
               <div className="nav-progress-track" aria-hidden="true">
@@ -420,8 +458,10 @@ export function NavBanner({
               </div>
               {nav.roadWeatherWarning ? (
                 <div className="nav-road-weather" role="status">
-                  ⚠ {formatRoadWeatherWarning(nav.roadWeatherWarning)} ·{' '}
-                  {fmtDistanceM(nav.roadWeatherWarning.distanceAheadM)} ahead
+                  {tr('⚠ {roadWeatherWarning} · {distanceM} ahead', {
+                    roadWeatherWarning: formatRoadWeatherWarning(nav.roadWeatherWarning),
+                    distanceM: fmtDistanceM(nav.roadWeatherWarning.distanceAheadM),
+                  })}
                 </div>
               ) : null}
               {nav.profile === 'hike' && nav.activePath ? (
@@ -435,15 +475,20 @@ export function NavBanner({
         </div>
         <div className={`nav-actions${canDeclareArrival ? ' nav-actions-arrival' : ''}`}>
           {moving ? (
-            <div className="nav-widgets" role="group" tabIndex={0} aria-label="Navigation widgets">
+            <div
+              className="nav-widgets"
+              role="group"
+              tabIndex={0}
+              aria-label={tr('Navigation widgets')}
+            >
               {showSpeed ? (
                 <span className="nav-speed-cluster">
                   <span className="nav-speed-reading">
                     <strong>{speedKph(nav.speedMps) ?? 0}</strong>
-                    <small>km/h</small>
+                    <small>{tr('km/h')}</small>
                   </span>
                   {speedLimit != null ? (
-                    <span className="nav-speed-limit" title="Speed limit">
+                    <span className="nav-speed-limit" title={tr('Speed limit')}>
                       {speedLimit}
                     </span>
                   ) : null}
@@ -470,8 +515,8 @@ export function NavBanner({
                 type="button"
                 className="nav-action-button"
                 onClick={onResumeFollow}
-                aria-label="Recenter"
-                title="Recenter"
+                aria-label={tr('Recenter')}
+                title={tr('Recenter')}
               >
                 <NavActionIcon kind="recenter" />
               </button>
@@ -481,9 +526,9 @@ export function NavBanner({
                 type="button"
                 className="nav-action-button"
                 onClick={onToggleAddStop}
-                aria-label="Add a stop"
+                aria-label={tr('Add a stop')}
                 aria-pressed={addStopOpen}
-                title="Add a stop (gas, charging, food)"
+                title={tr('Add a stop (gas, charging, food)')}
               >
                 <svg className="nav-action-icon" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M12 5v14M5 12h14" />
@@ -495,9 +540,11 @@ export function NavBanner({
                 type="button"
                 className="nav-action-button"
                 onClick={onToggleOverview}
-                aria-label={overview ? 'Back to follow view' : 'Show route overview'}
+                aria-label={overview ? tr('Back to follow view') : tr('Show route overview')}
                 aria-pressed={overview}
-                title={overview ? 'Back to the follow view' : 'Show the whole remaining route'}
+                title={
+                  overview ? tr('Back to the follow view') : tr('Show the whole remaining route')
+                }
               >
                 <NavActionIcon kind={overview ? 'follow' : 'overview'} />
               </button>
@@ -507,8 +554,12 @@ export function NavBanner({
                 type="button"
                 className="nav-action-button nav-orientation-button"
                 onClick={onToggleFollowMode}
-                aria-label={followMode === 'course' ? 'Switch to north-up' : 'Switch to course-up'}
-                title={followMode === 'course' ? 'Switch to north-up' : 'Switch to course-up'}
+                aria-label={
+                  followMode === 'course' ? tr('Switch to north-up') : tr('Switch to course-up')
+                }
+                title={
+                  followMode === 'course' ? tr('Switch to north-up') : tr('Switch to course-up')
+                }
               >
                 {followMode === 'course' ? 'N' : <NavActionIcon kind="follow" />}
               </button>
@@ -518,20 +569,20 @@ export function NavBanner({
                 type="button"
                 className="nav-action-button"
                 onClick={nav.toggleMute}
-                aria-label={nav.muted ? 'Unmute guidance' : 'Mute guidance'}
+                aria-label={nav.muted ? tr('Unmute guidance') : tr('Mute guidance')}
                 aria-pressed={nav.muted}
-                title={nav.muted ? 'Unmute guidance' : 'Mute guidance'}
+                title={nav.muted ? tr('Unmute guidance') : tr('Mute guidance')}
               >
                 <NavActionIcon kind={nav.muted ? 'mute' : 'sound'} />
               </button>
             ) : null}
             {guiding ? (
               <button type="button" className="nav-pause" onClick={nav.pause}>
-                Pause
+                {tr('Pause')}
               </button>
             ) : nav.phase === 'paused' ? (
               <button type="button" className="nav-arrived" onClick={nav.continueTrip}>
-                Resume
+                {tr('Resume')}
               </button>
             ) : null}
             {canContinuePastStop ? (
@@ -539,9 +590,9 @@ export function NavBanner({
                 type="button"
                 className="nav-arrived"
                 onClick={nav.continuePastIntermediateStop}
-                title="Mark the current intermediate stop visited and continue"
+                title={tr('Mark the current intermediate stop visited and continue')}
               >
-                Stop visited
+                {tr('Stop visited')}
               </button>
             ) : null}
             {canDeclareArrival ? (
@@ -549,13 +600,13 @@ export function NavBanner({
                 type="button"
                 className="nav-arrived"
                 onClick={nav.arriveNow}
-                title="Finish the trip here"
+                title={tr('Finish the trip here')}
               >
-                I&apos;ve arrived
+                {tr("I've arrived")}
               </button>
             ) : null}
             <button type="button" className="nav-stop" onClick={nav.stop}>
-              {nav.phase === 'arrived' ? 'Done' : 'End'}
+              {nav.phase === 'arrived' ? tr('Done') : tr('End')}
             </button>
           </div>
         </div>
@@ -565,16 +616,20 @@ export function NavBanner({
         <div
           className={`nav-camera-chip${sectionOver ? ' nav-camera-over' : ''}`}
           role="status"
-          aria-label="Average speed check"
+          aria-label={tr('Average speed check')}
         >
           {sectionControl.avgKph !== null
-            ? `Avg ${sectionControl.avgKph}${sectionControl.limitKph !== null ? ` / ${sectionControl.limitKph}` : ''} km/h · `
-            : 'Average speed check · '}
-          {fmtKm(sectionControl.remainingM)} left
+            ? tr('Avg {speed} km/h · ', {
+                speed: [sectionControl.avgKph, sectionControl.limitKph]
+                  .filter((v) => v !== null)
+                  .join(' / '),
+              })
+            : tr('Average speed check · ')}
+          {tr('{km} left', { km: fmtKm(sectionControl.remainingM) })}
         </div>
       ) : speedCamera ? (
-        <div className="nav-camera-chip" role="status" aria-label="Speed camera ahead">
-          Speed camera · {fmtDistanceM(speedCamera.distanceM)}
+        <div className="nav-camera-chip" role="status" aria-label={tr('Speed camera ahead')}>
+          {tr('Speed camera · {distanceM}', { distanceM: fmtDistanceM(speedCamera.distanceM) })}
         </div>
       ) : null}
     </>

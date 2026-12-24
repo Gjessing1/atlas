@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { BoatRoute } from '@atlas/navigation';
 import { StyleSheet, View } from 'react-native';
 
@@ -27,15 +28,15 @@ export function BoatResumeCard({
       testID="boat-resume-card"
     >
       <BoatText bold size={18} lines={2}>
-        {`Go on to ${boatRouteTitle(route)}?`}
+        {tr('Go on to {boatRouteTitle}?', { boatRouteTitle: boatRouteTitle(route) })}
       </BoatText>
-      <BoatText quiet>Your boat trip was interrupted.</BoatText>
+      <BoatText quiet>{tr('Your boat trip was interrupted.')}</BoatText>
       <View style={styles.row}>
         <BoatButton grow onPress={onDismiss} testID="boat-resume-card-dismiss">
-          No
+          {tr('No')}
         </BoatButton>
         <BoatButton grow kind="accent" onPress={onResume} testID="boat-resume-card-go">
-          Go on
+          {tr('Go on')}
         </BoatButton>
       </View>
     </View>

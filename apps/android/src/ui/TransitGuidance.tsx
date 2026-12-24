@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { transitGuidanceAt, type TransitTrip } from '@atlas/transit';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -29,15 +30,18 @@ export function TransitGuidance({
   return (
     <View
       style={[styles.card, snapshot.alightSoon && styles.alight, { top, left, right }]}
-      accessibilityLabel="Transit guidance"
+      accessibilityLabel={tr('Transit guidance')}
       testID="transit-guidance"
     >
       <View style={styles.head}>
         <Text style={styles.leg}>
-          Leg {snapshot.legIndex + 1} of {trip.legs.length}
+          {tr('Leg {legIndex} of {count}', {
+            legIndex: snapshot.legIndex + 1,
+            count: trip.legs.length,
+          })}
         </Text>
         <Pressable onPress={onStop} style={styles.end} testID="transit-guidance-end">
-          <Text style={styles.endText}>End</Text>
+          <Text style={styles.endText}>{tr('End')}</Text>
         </Pressable>
       </View>
       <Text
@@ -49,7 +53,7 @@ export function TransitGuidance({
       {snapshot.countdown ? <Text style={styles.countdown}>{snapshot.countdown}</Text> : null}
       <Text style={styles.detail}>{snapshot.detail}</Text>
       <Text style={styles.offline}>
-        Timetable snapshot — continues offline; live changes need a new lookup.
+        {tr('Timetable snapshot — continues offline; live changes need a new lookup.')}
       </Text>
     </View>
   );

@@ -1,5 +1,5 @@
 import { NAV_STOP_CATEGORIES, type NavAddStop } from '@atlas/app-hooks';
-import { fmtDistanceM, fmtKm } from '@atlas/core';
+import { fmtDistanceM, fmtKm, tr } from '@atlas/core';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../ui/Pressable';
 
@@ -23,10 +23,10 @@ export function AddStopSheet({ ctl, bottomInset }: { ctl: NavAddStop; bottomInse
     >
       <View style={styles.header}>
         <View>
-          <Text style={styles.heading}>Add a stop</Text>
-          <Text style={styles.muted}>Ahead on the route, nearest first</Text>
+          <Text style={styles.heading}>{tr('Add a stop')}</Text>
+          <Text style={styles.muted}>{tr('Ahead on the route, nearest first')}</Text>
         </View>
-        <Pressable onPress={() => ctl.setOpen(false)} accessibilityLabel="Close" hitSlop={16}>
+        <Pressable onPress={() => ctl.setOpen(false)} accessibilityLabel={tr('Close')} hitSlop={16}>
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>
@@ -45,11 +45,13 @@ export function AddStopSheet({ ctl, bottomInset }: { ctl: NavAddStop; bottomInse
         ))}
       </View>
       {ctl.status === 'loading' ? (
-        <Text style={styles.empty}>Searching along the route…</Text>
+        <Text style={styles.empty}>{tr('Searching along the route…')}</Text>
       ) : ctl.status === 'error' ? (
-        <Text style={styles.empty}>Search unavailable — tap a place on the map instead.</Text>
+        <Text style={styles.empty}>
+          {tr('Search unavailable — tap a place on the map instead.')}
+        </Text>
       ) : ctl.hits.length === 0 ? (
-        <Text style={styles.empty}>Nothing in this category ahead on the route.</Text>
+        <Text style={styles.empty}>{tr('Nothing in this category ahead on the route.')}</Text>
       ) : (
         <ScrollView style={styles.results}>
           {ctl.hits.map((hit, index) => (
@@ -70,9 +72,11 @@ export function AddStopSheet({ ctl, bottomInset }: { ctl: NavAddStop; bottomInse
                 ) : null}
               </View>
               <Text style={styles.distance}>
-                in {fmtKm(hit.aheadM)}
+                {tr('in {km}', { km: fmtKm(hit.aheadM) })}
                 {/* A place well off the line is honest about the detour. */}
-                {hit.offRouteM > 250 ? ` · ${fmtDistanceM(hit.offRouteM)} off` : ''}
+                {hit.offRouteM > 250
+                  ? tr(' · {distanceM} off', { distanceM: fmtDistanceM(hit.offRouteM) })
+                  : ''}
               </Text>
             </Pressable>
           ))}
@@ -112,15 +116,15 @@ export function NavStopTapCard({
         onPress={onAdd}
         testID="nav-add-stop-here"
         accessibilityRole="button"
-        accessibilityLabel={`Add ${name} as a stop`}
+        accessibilityLabel={tr('Add {name} as a stop', { name })}
       >
-        <Text style={styles.tapAddText}>Add stop</Text>
+        <Text style={styles.tapAddText}>{tr('Add stop')}</Text>
       </Pressable>
       <Pressable
         onPress={onClose}
         hitSlop={10}
         accessibilityRole="button"
-        accessibilityLabel="Close"
+        accessibilityLabel={tr('Close')}
       >
         <Text style={styles.close}>✕</Text>
       </Pressable>

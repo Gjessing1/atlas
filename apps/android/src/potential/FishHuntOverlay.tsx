@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { PotentialPill, potentialPillVisible } from '../layers/PotentialPill';
 import type { ScreenInsets } from '../ui/insets';
 import { MapPill } from '../ui/controls';
@@ -59,7 +60,7 @@ export function FishHuntControls({
           onPress={openShore}
           testID="shore-button"
         >
-          Shore fishing
+          {tr('Shore fishing')}
         </MapPill>
       ) : null}
     </>

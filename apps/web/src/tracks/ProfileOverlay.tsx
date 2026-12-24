@@ -1,4 +1,4 @@
-import { garminActivityLabel } from '@atlas/core';
+import { garminActivityLabel, tr } from '@atlas/core';
 import { libraryTrackProfile } from '@atlas/app-hooks';
 import { routePathToTrackData } from '@atlas/routing';
 import { lazy, useEffect, useMemo, useState } from 'react';
@@ -19,7 +19,7 @@ export function ProfileOverlay({ route, tracks }: { route: RoutePlanner; tracks:
   }, [route.active]);
   const path = route.active ? route.paths?.[route.selectedPath] : undefined;
   const pathData = useMemo(
-    () => (path ? routePathToTrackData(path, 'Planned route') : null),
+    () => (path ? routePathToTrackData(path, tr('Planned route')) : null),
     [path],
   );
 
@@ -28,7 +28,7 @@ export function ProfileOverlay({ route, tracks }: { route: RoutePlanner; tracks:
   if (path && pathData && !routeHidden && path.points.some((p) => p.ele !== undefined)) {
     return (
       <ElevationProfile
-        title="Planned route"
+        title={tr('Planned route')}
         stats={{
           distanceM: path.distanceM,
           ascentM: path.ascentM,

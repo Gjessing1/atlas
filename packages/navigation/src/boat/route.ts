@@ -10,6 +10,7 @@ import {
   rhumbPathLengthM,
   simplifyLine,
   type LatLng,
+  tr,
 } from '@atlas/core';
 
 import { BOAT_STALE_MS, type BoatFix } from './fix.js';
@@ -62,12 +63,17 @@ export function boatRoute(
   const points: BoatRoutePoint[] = [];
   stops.forEach((stop, i) => {
     const { lat, lng } = stop.pos;
-    points.push({ lat, lng, label: stop.name?.trim() || `Point ${i + 1}`, placed: true });
+    points.push({
+      lat,
+      lng,
+      label: stop.name?.trim() || tr('Point {i}', { i: i + 1 }),
+      placed: true,
+    });
     const next = stops[i + 1];
     if (!next || !stop.trackAfter?.length) return;
     const line = simplifyLine([stop.pos, ...stop.trackAfter, next.pos], BEND_TOLERANCE_M);
     for (const bend of line.slice(1, -1))
-      points.push({ lat: bend.lat, lng: bend.lng, label: 'Bend', placed: false });
+      points.push({ lat: bend.lat, lng: bend.lng, label: tr('Bend'), placed: false });
   });
   return points.length === 0 ? null : { name, points };
 }
@@ -85,7 +91,10 @@ export function parseBoatRoute(value: unknown): BoatRoute | null {
     points.push({
       lat: p['lat'] as number,
       lng: p['lng'] as number,
-      label: typeof p['label'] === 'string' ? p['label'] : `Point ${points.length + 1}`,
+      label:
+        typeof p['label'] === 'string'
+          ? p['label']
+          : tr('Point {count}', { count: points.length + 1 }),
       placed: p['placed'] !== false,
     });
   }
@@ -263,14 +272,16 @@ export function boatGuidance(
 /** Which side of the line the boat is on, and how far: "85 m right", "On line" (B13). */
 export function offLineText(offLineM: number | null): string {
   if (offLineM === null) return '–';
-  if (Math.abs(offLineM) < ON_LINE_M) return 'On line';
-  return `${fmtNm(Math.abs(offLineM))} ${offLineM > 0 ? 'right' : 'left'}`;
+  if (Math.abs(offLineM) < ON_LINE_M) return tr('On line');
+  return `${fmtNm(Math.abs(offLineM))} ${offLineM > 0 ? tr('right') : tr('left')}`;
 }
 
 /** What an arrival time assumes, said beside it (B6). */
 export function arrivalBasisText(guidance: Pick<BoatGuidance, 'basis' | 'basisMps'>): string {
   const speed = fmtSetKnots(mpsToKnots(guidance.basisMps));
-  return guidance.basis === 'measured' ? `at your speed, ${speed}` : `at cruising speed, ${speed}`;
+  return guidance.basis === 'measured'
+    ? tr('at your speed, {speed}', { speed })
+    : tr('at cruising speed, {speed}', { speed });
 }
 
 /** Whether a fix is fresh and sharp enough to say where on the route the boat is. */
@@ -298,7 +309,7 @@ export function boatLegs(
   cruiseKn: number,
 ): { legs: BoatLeg[]; distanceM: number; timeMs: number } {
   const speed = knotsToMps(cruiseKn);
-  const label = (i: number) => stops[i]!.name?.trim() || `Point ${i + 1}`;
+  const label = (i: number) => stops[i]!.name?.trim() || tr('Point {i}', { i: i + 1 });
   const legs = stops.slice(0, -1).map((stop, i): BoatLeg => {
     const to = stops[i + 1]!.pos;
     const saved = Boolean(stop.trackAfter?.length);
@@ -312,7 +323,7 @@ export function boatLegs(
       bearingDeg,
       distanceM,
       timeMs: (distanceM / speed) * 1000,
-      bearing: saved ? 'Saved line' : fmtBearing(bearingDeg),
+      bearing: saved ? tr('Saved line') : fmtBearing(bearingDeg),
       distance: fmtNm(distanceM),
     };
   });

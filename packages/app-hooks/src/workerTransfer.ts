@@ -1,4 +1,4 @@
-import { abortError, type StepControl } from '@atlas/core';
+import { abortError, type StepControl, tr } from '@atlas/core';
 import type { LibraryTransfer, TransferJob, TransferResult } from './libraryTransfer.js';
 
 export interface TransferRequest {
@@ -87,7 +87,7 @@ class Lane {
     // Out of memory, or the script did not load: every job it held has failed.
     worker.onerror = (event: { message?: string; preventDefault?: () => void }) => {
       event.preventDefault?.();
-      this.stop(new Error(event.message || 'the file could not be processed'));
+      this.stop(new Error(event.message || tr('the file could not be processed')));
     };
     return worker;
   }

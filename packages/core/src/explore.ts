@@ -1,3 +1,4 @@
+import { tr } from './i18n/index.js';
 import { haversineM, type LatLng } from './geo.js';
 import type { SearchResult } from './search.js';
 import { baseProfileId } from './profiles.js';
@@ -37,75 +38,79 @@ export interface ExploreCategory {
 export const EXPLORE_CATEGORIES: readonly ExploreCategory[] = [
   {
     id: 'food',
-    label: 'Food',
+    label: tr('Food'),
     osmTags: ['amenity/restaurant', 'amenity/fast_food', 'amenity/food_court'],
   },
-  { id: 'coffee', label: 'Coffee', osmTags: ['amenity/cafe'] },
+  { id: 'coffee', label: tr('Coffee'), osmTags: ['amenity/cafe'] },
   {
     id: 'sights',
-    label: 'Sights',
+    label: tr('Sights'),
     osmTags: ['tourism/attraction', 'tourism/museum', 'historic/monument', 'tourism/viewpoint'],
   },
   {
     id: 'nature',
-    label: 'Nature',
+    label: tr('Nature'),
     osmTags: ['natural/peak', 'natural/beach', 'leisure/nature_reserve', 'tourism/picnic_site'],
   },
   {
     id: 'shops',
-    label: 'Shops',
+    label: tr('Shops'),
     osmTags: ['shop/supermarket', 'shop/convenience', 'shop/mall'],
   },
   {
     id: 'essentials',
-    label: 'Essentials',
+    label: tr('Essentials'),
     osmTags: ['amenity/fuel', 'amenity/pharmacy', 'amenity/hospital', 'amenity/toilets'],
   },
-  { id: 'pharmacy', label: 'Pharmacies', osmTags: ['amenity/pharmacy', 'healthcare/pharmacy'] },
-  { id: 'bank-atm', label: 'Bank / ATM', osmTags: ['amenity/bank', 'amenity/atm'] },
-  { id: 'toilets', label: 'Toilets', osmTags: ['amenity/toilets'] },
-  { id: 'campsite', label: 'Campsites', osmTags: ['tourism/camp_site', 'tourism/caravan_site'] },
-  { id: 'hardware', label: 'Hardware', osmTags: ['shop/hardware', 'shop/doityourself'] },
+  { id: 'pharmacy', label: tr('Pharmacies'), osmTags: ['amenity/pharmacy', 'healthcare/pharmacy'] },
+  { id: 'bank-atm', label: tr('Bank / ATM'), osmTags: ['amenity/bank', 'amenity/atm'] },
+  { id: 'toilets', label: tr('Toilets'), osmTags: ['amenity/toilets'] },
+  {
+    id: 'campsite',
+    label: tr('Campsites'),
+    osmTags: ['tourism/camp_site', 'tourism/caravan_site'],
+  },
+  { id: 'hardware', label: tr('Hardware'), osmTags: ['shop/hardware', 'shop/doityourself'] },
   {
     id: 'post-parcel',
-    label: 'Post / parcels',
+    label: tr('Post / parcels'),
     osmTags: ['amenity/post_office', 'amenity/parcel_locker', 'post_office/post_partner'],
   },
-  { id: 'playground', label: 'Playgrounds', osmTags: ['leisure/playground'] },
+  { id: 'playground', label: tr('Playgrounds'), osmTags: ['leisure/playground'] },
   // Dedicated driving-stop categories: the mid-navigation "add a stop" flow
   // asks for exactly these, and a driver hunting fuel must not wade through
   // pharmacies to find it.
-  { id: 'fuel', label: 'Gas', osmTags: ['amenity/fuel'] },
-  { id: 'charging', label: 'Charging', osmTags: ['amenity/charging_station'] },
-  { id: 'supermarket', label: 'Groceries', osmTags: ['shop/supermarket', 'shop/convenience'] },
+  { id: 'fuel', label: tr('Gas'), osmTags: ['amenity/fuel'] },
+  { id: 'charging', label: tr('Charging'), osmTags: ['amenity/charging_station'] },
+  { id: 'supermarket', label: tr('Groceries'), osmTags: ['shop/supermarket', 'shop/convenience'] },
   {
     id: 'rest-area',
-    label: 'Rest areas',
+    label: tr('Rest areas'),
     osmTags: ['highway/rest_area', 'highway/services', 'tourism/picnic_site'],
   },
   {
     id: 'parking',
-    label: 'Parking & trailheads',
+    label: tr('Parking & trailheads'),
     osmTags: ['amenity/parking', 'information/trailhead'],
   },
   {
     id: 'cabins',
-    label: 'Cabins & shelters',
+    label: tr('Cabins & shelters'),
     osmTags: ['tourism/wilderness_hut', 'tourism/alpine_hut', 'tourism/chalet', 'amenity/shelter'],
   },
   {
     id: 'boat-access',
-    label: 'Boat access',
+    label: tr('Boat access'),
     osmTags: ['leisure/slipway', 'waterway/boatyard'],
   },
   {
     id: 'viewpoints',
-    label: 'Viewpoints',
+    label: tr('Viewpoints'),
     osmTags: ['tourism/viewpoint', 'natural/peak'],
   },
   {
     id: 'gates',
-    label: 'Road gates',
+    label: tr('Road gates'),
     osmTags: ['barrier/gate', 'barrier/lift_gate', 'barrier/swing_gate'],
   },
 ];

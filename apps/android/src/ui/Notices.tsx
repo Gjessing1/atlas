@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { UserData } from '../useUserData';
@@ -17,7 +18,9 @@ export function Notices({ data, insets }: { data: UserData; insets: ScreenInsets
     <>
       {data.status === 'error' ? (
         <View style={[styles.banner, place]}>
-          <Text style={styles.bannerText}>Storage unavailable: {data.error}</Text>
+          <Text style={styles.bannerText}>
+            {tr('Storage unavailable: {error}', { error: data.error })}
+          </Text>
         </View>
       ) : null}
       {writeError ? (
@@ -26,7 +29,9 @@ export function Notices({ data, insets }: { data: UserData; insets: ScreenInsets
           onPress={clearWriteError}
           testID="write-error-banner"
         >
-          <Text style={styles.bannerText}>{writeError} — the change was not saved.</Text>
+          <Text style={styles.bannerText}>
+            {tr('{writeError} — the change was not saved.', { writeError })}
+          </Text>
         </Pressable>
       ) : null}
       {/* Undo a delete. Not danger-coloured: nothing is wrong, and the
@@ -46,12 +51,12 @@ export function Notices({ data, insets }: { data: UserData; insets: ScreenInsets
             {undoable.message}
           </Text>
           <Pressable onPress={() => void undoable.undo()} hitSlop={8} testID="undo-action">
-            <Text style={styles.undoAction}>Undo</Text>
+            <Text style={styles.undoAction}>{tr('Undo')}</Text>
           </Pressable>
           <Pressable
             onPress={clearUndoable}
             hitSlop={8}
-            accessibilityLabel="Dismiss"
+            accessibilityLabel={tr('Dismiss')}
             testID="undo-dismiss"
           >
             <Text style={styles.undoDismiss}>✕</Text>

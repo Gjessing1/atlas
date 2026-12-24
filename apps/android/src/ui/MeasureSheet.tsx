@@ -1,5 +1,5 @@
 import type { MeasureController } from '@atlas/app-hooks';
-import { fmtRadius, MEASURE_RADII_M } from '@atlas/core';
+import { fmtRadius, MEASURE_RADII_M, tr } from '@atlas/core';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 
@@ -48,10 +48,10 @@ export function MeasureSheet({
       testID="measure-sheet"
     >
       <View style={styles.header}>
-        <Text style={styles.heading}>Measure</Text>
+        <Text style={styles.heading}>{tr('Measure')}</Text>
         <Pressable
           onPress={() => measure.setOpen(false)}
-          accessibilityLabel="Close"
+          accessibilityLabel={tr('Close')}
           hitSlop={16}
           testID="measure-close"
         >
@@ -72,7 +72,7 @@ export function MeasureSheet({
               testID={`measure-mode-${option}`}
             >
               <Text style={[styles.modeText, on && styles.modeTextOn]}>
-                {option === 'distance' ? 'Distance' : 'Radius'}
+                {option === 'distance' ? tr('Distance') : tr('Radius')}
               </Text>
             </Pressable>
           );
@@ -80,7 +80,7 @@ export function MeasureSheet({
       </View>
 
       {mode === 'radius' ? (
-        <View style={styles.chips} accessibilityLabel="Ring radii">
+        <View style={styles.chips} accessibilityLabel={tr('Ring radii')}>
           {MEASURE_RADII_M.map((r) => {
             const on = radii.includes(r);
             return (
@@ -117,7 +117,7 @@ export function MeasureSheet({
           onPress={measure.undo}
           testID="measure-undo"
         >
-          Undo
+          {tr('Undo')}
         </Button>
         <Button
           kind="tonal"
@@ -126,7 +126,7 @@ export function MeasureSheet({
           onPress={measure.clear}
           testID="measure-clear"
         >
-          Clear
+          {tr('Clear')}
         </Button>
       </View>
     </BottomSheet>

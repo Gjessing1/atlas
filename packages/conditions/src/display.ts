@@ -3,7 +3,7 @@
  * data mapping, no platform APIs.
  */
 
-import { fmtClock } from '@atlas/core';
+import { fmtClock, tr } from '@atlas/core';
 
 import type { SunDay } from './sun.js';
 
@@ -79,21 +79,28 @@ export interface SunDayFacts {
  * where the sun stays below -6° all day and there is no twilight to name.
  */
 export function sunDayFacts(sun: SunDay): SunDayFacts | null {
-  if (sun.polar === 'day') return { value: 'Midnight sun', note: 'The sun stays up all day' };
+  if (sun.polar === 'day')
+    return { value: tr('Midnight sun'), note: tr('The sun stays up all day') };
   if (sun.polar === 'night') {
     return {
-      value: 'Polar night',
+      value: tr('Polar night'),
       note:
         sun.dawn && sun.dusk
-          ? `Twilight ${fmtClock(sun.dawn.valueOf())}–${fmtClock(sun.dusk.valueOf())}`
-          : 'No daylight or twilight',
+          ? tr('Twilight {clock}–{clock2}', {
+              clock: fmtClock(sun.dawn.valueOf()),
+              clock2: fmtClock(sun.dusk.valueOf()),
+            })
+          : tr('No daylight or twilight'),
     };
   }
   if (!sun.sunrise || !sun.sunset) return null;
   // Rounded before it is split, or 5 h 59.7 min would read "5 h 60 min".
   const minutes = Math.round(sun.daylightMs / 60_000);
   return {
-    value: `${Math.floor(minutes / 60)} h ${minutes % 60} min`,
+    value: tr('{minutes} h {minutes2} min', {
+      minutes: Math.floor(minutes / 60),
+      minutes2: minutes % 60,
+    }),
     sunrise: fmtClock(sun.sunrise.valueOf()),
     sunset: fmtClock(sun.sunset.valueOf()),
   };

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, useColorScheme, View, type ColorValue } from 'react-native';
 
@@ -68,7 +69,7 @@ export function Reading({
     <View
       style={styles.reading}
       accessible
-      accessibilityLabel={`${label}: ${spokenReading(value)}${detail ? `, ${spokenReading(detail)}` : ''}${dim ? ', old' : ''}`}
+      accessibilityLabel={`${label}: ${spokenReading(value)}${detail ? `, ${spokenReading(detail)}` : ''}${dim ? tr(', old') : ''}`}
       testID={testID}
     >
       <Text
@@ -213,12 +214,12 @@ export function MobButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
-      accessibilityLabel="Man overboard. Marks the position at once."
+      accessibilityLabel={tr('Man overboard. Marks the position at once.')}
       testID="boat-mob"
       style={({ pressed }) => [styles.mob, pressed && styles.pressed]}
     >
       <Text style={styles.mobText} maxFontSizeMultiplier={BIG_TEXT_SCALE}>
-        MOB
+        {tr('MOB')}
       </Text>
     </Pressable>
   );

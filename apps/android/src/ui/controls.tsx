@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -112,7 +113,7 @@ export function RemovableChip({
     <Pressable
       style={styles.chip}
       onPress={onRemove}
-      accessibilityLabel={`Remove ${label}`}
+      accessibilityLabel={tr('Remove {label}', { label })}
       testID={testID}
     >
       <Text style={styles.chipText}>{label}</Text>

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { BoatNotice } from '@atlas/navigation';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -49,7 +50,7 @@ export function BoatNotices({ notices }: { notices: readonly BoatNotice[] }) {
           ) : null}
         </View>
         <BoatIconButton
-          label={`Put away: ${notice.title}`}
+          label={tr('Put away: {title}', { title: notice.title })}
           onPress={() => setSeen((now) => new Set(now).add(keyOf(notice)))}
           testID={`boat-notice-close-${notice.id}`}
         >

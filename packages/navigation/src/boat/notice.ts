@@ -3,6 +3,8 @@
  * power line too low. The newest-to-act-on first; both clients draw the list as
  * it comes and never word one themselves.
  */
+
+import { tr } from '@atlas/core';
 export interface BoatNotice {
   /** Stable while the condition lasts, so it is announced once and can be dismissed. */
   id: string;
@@ -42,6 +44,6 @@ export interface BoatSpeedLimit {
  * shown. Null when a number says it all.
  */
 export function speedLimitLine({ knots, text, note }: BoatSpeedLimit): string | null {
-  if (knots !== null) return note ? `Speed limit: ${note}` : null;
-  return [`Speed limit: ${text.toLowerCase()}`, note].filter(Boolean).join('. ');
+  if (knots !== null) return note ? tr('Speed limit: {note}', { note }) : null;
+  return [tr('Speed limit: {text}', { text: text.toLowerCase() }), note].filter(Boolean).join('. ');
 }

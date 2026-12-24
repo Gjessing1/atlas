@@ -1,10 +1,12 @@
 import { POI_LIST_REFRESH, type PoiListState } from '@atlas/app-hooks';
 import {
+  trn,
   fmtDistanceM,
   parseOpeningHours,
   poiCategory,
   type PoiCategoryId,
   type PoiResult,
+  tr,
 } from '@atlas/core';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -52,14 +54,15 @@ export function PoiListSheet({
   useEffect(() => {
     scroll.current?.scrollTo({ y: offsetRef.current, animated: false });
   }, [list.results]);
-  const noun = categories.length === 1 ? poiCategory(categories[0]!).label.toLowerCase() : 'places';
+  const noun =
+    categories.length === 1 ? poiCategory(categories[0]!).label.toLowerCase() : tr('places');
   const status = tooWide
-    ? 'Zoom in to search a smaller area'
+    ? tr('Zoom in to search a smaller area')
     : loading && list.results.length === 0
-      ? 'Finding places…'
+      ? tr('Finding places…')
       : error && list.results.length === 0
-        ? 'Places are unavailable'
-        : `${list.results.length} ${list.results.length === 1 ? 'place' : 'places'} in this area`;
+        ? tr('Places are unavailable')
+        : trn(list.results.length, '{n} place in this area', '{n} places in this area');
 
   return (
     <BottomSheet
@@ -99,7 +102,7 @@ export function PoiListSheet({
         <>
           <View style={styles.head}>
             <View>
-              <Text style={styles.title}>Places in view</Text>
+              <Text style={styles.title}>{tr('Places in view')}</Text>
               <Text style={styles.status}>{status}</Text>
             </View>
             {list.stale ? (
@@ -108,12 +111,14 @@ export function PoiListSheet({
               </Pressable>
             ) : error ? (
               <Pressable onPress={list.refresh}>
-                <Text style={styles.refresh}>Try again</Text>
+                <Text style={styles.refresh}>{tr('Try again')}</Text>
               </Pressable>
             ) : null}
           </View>
           {!loading && !error && !tooWide && list.results.length === 0 ? (
-            <Text style={styles.empty}>No {noun} in this area. Zoom out for a larger search.</Text>
+            <Text style={styles.empty}>
+              {tr('No {noun} in this area. Zoom out for a larger search.', { noun })}
+            </Text>
           ) : null}
           <ScrollView
             ref={scroll}

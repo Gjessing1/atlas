@@ -1,4 +1,4 @@
-import type { LatLng } from '@atlas/core';
+import { compassLetters, type LatLng } from '@atlas/core';
 
 import { bearingDeg, cumulativeDistances, snapToPolyline } from './geometry.js';
 
@@ -19,7 +19,7 @@ const CARDINALS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 /** Nearest eight-wind compass point for a bearing. */
 export function cardinalFromDeg(deg: number): string {
   const norm = ((deg % 360) + 360) % 360;
-  return CARDINALS[Math.round(norm / 45) % 8]!;
+  return compassLetters(CARDINALS[Math.round(norm / 45) % 8]!);
 }
 
 /**

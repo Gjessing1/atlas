@@ -1,4 +1,5 @@
 import {
+  trData,
   groupLayerCatalog,
   MODELLED_LAYER_LABEL,
   mapProfile,
@@ -8,6 +9,7 @@ import {
   SHALLOW_WATER_ID,
   type LayerMeta,
   type LayerOption,
+  tr,
 } from '@atlas/core';
 import { useState } from 'react';
 import { ChartSwitchRows } from './ChartSwitches.js';
@@ -75,7 +77,7 @@ function DerivedLegend({ meta }: { meta: LayerMeta }) {
   const legend = meta.derived?.legend ?? [];
   if (legend.length === 0) return null;
   return (
-    <div className="layer-legend" aria-label={`${meta.title} legend`}>
+    <div className="layer-legend" aria-label={tr('{title} legend', { title: meta.title })}>
       {legend.map((band) => (
         <span key={band.key} className="layer-legend-band">
           <span className="layer-legend-swatch" style={{ background: band.color }} />
@@ -140,15 +142,15 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
             max={100}
             value={Math.round(opacity * 100)}
             onChange={(e) => layers.setOpacity(meta.id, Number(e.target.value) / 100)}
-            aria-label={`${meta.title} opacity`}
-            title="Opacity"
+            aria-label={tr('{title} opacity', { title: meta.title })}
+            title={tr('Opacity')}
           />
         )}
         <div className="layer-desc">
           {meta.description}{' '}
           {meta.metadataUrl && (
             <a href={meta.metadataUrl} target="_blank" rel="noreferrer">
-              source
+              {tr('source')}
             </a>
           )}
         </div>
@@ -162,7 +164,9 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
         )}
         {on && <DerivedLegend meta={meta} />}
         {on && meta.minzoom !== undefined && mapZoom < meta.minzoom && (
-          <div className="layer-hint">Zoom in to z{meta.minzoom}+ to see this layer.</div>
+          <div className="layer-hint">
+            {tr('Zoom in to z{minzoom}+ to see this layer.', { minzoom: meta.minzoom })}
+          </div>
         )}
         {/* The chart's note is Atlas's own words, so it goes with that switch. */}
         {on &&
@@ -175,13 +179,13 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
   };
 
   return (
-    <section className="layers-section" aria-label="Map layers">
+    <section className="layers-section" aria-label={tr('Map layers')}>
       <div className="layers-title-row">
-        <div className="layers-title">Map layers</div>
+        <div className="layers-title">{tr('Map layers')}</div>
         <button
           type="button"
           className="layer-search-toggle"
-          aria-label="Search layers"
+          aria-label={tr('Search layers')}
           aria-expanded={searchOpen}
           onClick={() => {
             setSearchOpen((value) => !value);
@@ -197,15 +201,15 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
           type="search"
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
-          placeholder="Search layers"
-          aria-label="Search available layers"
+          placeholder={tr('Search layers')}
+          aria-label={tr('Search available layers')}
           autoFocus
         />
       )}
       {note && <p className="layers-profile-note">{note}</p>}
       <div className="layer-row">
         <label className="layer-toggle">
-          <span className="layer-name">Points of interest</span>
+          <span className="layer-name">{tr('Points of interest')}</span>
           <input
             type="checkbox"
             checked={layers.poiOn}
@@ -214,8 +218,9 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
           <span className="layer-toggle-control" aria-hidden="true" />
         </label>
         <div className="layer-desc">
-          Show OSM places, then filter them from the map with pills for groceries, shops, museums,
-          food, services and outdoor destinations — this profile only.
+          {tr(
+            'Show OSM places, then filter them from the map with pills for groceries, shops, museums, food, services and outdoor destinations — this profile only.',
+          )}
         </div>
       </div>
       {/* The map the overlays are drawn on, above the overlays themselves.
@@ -224,7 +229,7 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
           coloured land fills those holes and reads as part of the old map. */}
       <div className="layer-row">
         <label className="layer-toggle">
-          <span className="layer-name">Base map</span>
+          <span className="layer-name">{tr('Base map')}</span>
           <input
             type="checkbox"
             checked={layers.basemapOn}
@@ -233,19 +238,20 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
           <span className="layer-toggle-control" aria-hidden="true" />
         </label>
         <div className="layer-desc">
-          Roads, land and place names under the overlays. Turn it off to read a historic map or any
-          overlay with gaps on its own — this profile only.
+          {tr(
+            'Roads, land and place names under the overlays. Turn it off to read a historic map or any overlay with gaps on its own — this profile only.',
+          )}
         </div>
       </div>
       {visibleActiveLayers.length > 0 && (
         <div className="layers-active">
-          <div className="layers-group">Active</div>
+          <div className="layers-group">{tr('Active')}</div>
           {visibleActiveLayers.map((meta) => layerRow(meta, `active-${meta.id}`))}
         </div>
       )}
       {availableGroups.map((group) => (
         <div key={group.name}>
-          <div className="layers-group">{group.name}</div>
+          <div className="layers-group">{trData(group.name)}</div>
           {group.layers.map((meta) => layerRow(meta, meta.id))}
         </div>
       ))}

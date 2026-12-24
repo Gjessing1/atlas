@@ -1,4 +1,4 @@
-import { circleFeature, fmtAge, fmtClock, type LatLng } from '@atlas/core';
+import { circleFeature, fmtAge, fmtClock, type LatLng, tr } from '@atlas/core';
 
 /** Bounds of the watch radius (docs/BOAT.md B15). */
 export const ANCHOR_RADIUS_M = { min: 20, max: 300, default: 50 } as const;
@@ -76,45 +76,53 @@ export function anchorWords(status: AnchorStatus, nowMs: number): AnchorWords {
   const notes: string[] = [];
   if (status.endedBySystem) {
     return {
-      title: 'Anchor watch stopped',
-      detail: 'The phone restarted or closed it, and nothing is being watched. Set it again.',
+      title: tr('Anchor watch stopped'),
+      detail: tr('The phone restarted or closed it, and nothing is being watched. Set it again.'),
       level: 'alarm',
       notes,
     };
   }
   if (status.silencedUntilMs !== null && status.silencedUntilMs > nowMs) {
-    notes.push(`Silenced until ${fmtClock(status.silencedUntilMs)}.`);
+    notes.push(tr('Silenced until {clock}.', { clock: fmtClock(status.silencedUntilMs) }));
   }
-  if (status.batteryLow) notes.push('Battery low. A dead phone sounds no alarm: charge it.');
+  if (status.batteryLow) notes.push(tr('Battery low. A dead phone sounds no alarm: charge it.'));
   switch (status.alarm) {
     case 'dragging':
       return {
-        title: 'Dragging anchor',
-        detail: `${metres ?? '–'} m from the anchor, limit ${radiusM} m.`,
+        title: tr('Dragging anchor'),
+        detail: tr('{metres} m from the anchor, limit {radiusM} m.', {
+          metres: metres ?? '–',
+          radiusM,
+        }),
         level: 'alarm',
         notes,
       };
     case 'lost':
       return {
-        title: 'Position lost',
-        detail: `No position for ${fmtAge(nowMs - (lastFix?.atMs ?? status.startedAtMs))}. The watch cannot tell whether the anchor holds.`,
+        title: tr('Position lost'),
+        detail: tr('No position for {age}. The watch cannot tell whether the anchor holds.', {
+          age: fmtAge(nowMs - (lastFix?.atMs ?? status.startedAtMs)),
+        }),
         level: 'alarm',
         notes,
       };
     case 'coarse':
       return {
-        title: 'Position too coarse',
-        detail: `${accuracyWords(lastFix?.accuracyM ?? null)} for a ${radiusM} m circle. Move the phone to open sky.`,
+        title: tr('Position too coarse'),
+        detail: tr('{accuracyWords} for a {radiusM} m circle. Move the phone to open sky.', {
+          accuracyWords: accuracyWords(lastFix?.accuracyM ?? null),
+          radiusM,
+        }),
         level: 'alarm',
         notes,
       };
     case 'none':
       return {
-        title: 'Anchor watch on',
+        title: tr('Anchor watch on'),
         detail:
           metres === null
-            ? 'Waiting for a position.'
-            : `${metres} m from the anchor, limit ${radiusM} m.`,
+            ? tr('Waiting for a position.')
+            : tr('{metres} m from the anchor, limit {radiusM} m.', { metres, radiusM }),
         level: metres === null || status.batteryLow ? 'warning' : 'ok',
         notes,
       };
@@ -123,5 +131,5 @@ export function anchorWords(status: AnchorStatus, nowMs: number): AnchorWords {
 
 const accuracyWords = (accuracyM: number | null): string =>
   accuracyM === null
-    ? 'Not accurate enough'
-    : `Only accurate to ±${Math.round(accuracyM)} m, too little`;
+    ? tr('Not accurate enough')
+    : tr('Only accurate to ±{accuracyM} m, too little', { accuracyM: Math.round(accuracyM) });

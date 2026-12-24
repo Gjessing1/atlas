@@ -35,7 +35,7 @@
  * closes.
  */
 
-import { fmtDuration, fmtKm } from '@atlas/core';
+import { trn, fmtDuration, fmtKm, tr } from '@atlas/core';
 
 import { norwayClock } from './clock.js';
 import {
@@ -54,19 +54,19 @@ import {
 
 /** Mode names as a traveller would tick them in a filter. */
 export const TRANSIT_MODE_LABEL: Record<TransitMode, string> = {
-  foot: 'Walk',
-  bicycle: 'Bicycle',
-  bike_rental: 'City bike',
-  bus: 'Bus',
-  coach: 'Coach',
-  tram: 'Tram',
-  metro: 'Metro',
-  rail: 'Train',
-  water: 'Ferry',
-  air: 'Flight',
-  funicular: 'Funicular',
-  cableway: 'Cable car',
-  unknown: 'Other',
+  foot: tr('Walk'),
+  bicycle: tr('Bicycle'),
+  bike_rental: tr('City bike'),
+  bus: tr('Bus'),
+  coach: tr('Coach'),
+  tram: tr('Tram'),
+  metro: tr('Metro'),
+  rail: tr('Train'),
+  water: tr('Ferry'),
+  air: tr('Flight'),
+  funicular: tr('Funicular'),
+  cableway: tr('Cable car'),
+  unknown: tr('Other'),
 };
 
 /**
@@ -155,12 +155,12 @@ export function clockDelayLabel(minutes: number): string {
  * estimate into a timetable.
  */
 export function expectedTimeLabel(expected: string): string {
-  return `${expected} est.`;
+  return tr('{time} est.', { time: expected });
 }
 
 /** `"plat. 3"`, or null where there is no platform to name. */
 export function platformLabel(code: string | null | undefined): string | null {
-  return code ? `plat. ${code}` : null;
+  return code ? tr('plat. {code}', { code }) : null;
 }
 
 /** How a time reads against its timetable: as printed, or corrected late/early. */
@@ -180,7 +180,8 @@ export interface LegTimeParts {
   tone: TransitTimeTone;
   confidence: TransitTimeConfidence;
   /** Short enough for a collapsed journey card and explicit enough not to imply live tracking. */
-  confidenceLabel: 'Timetable' | 'Live' | 'Live estimate uncertain';
+  /** "Timetable", "Live" or "Live estimate uncertain". */
+  confidenceLabel: string;
 }
 
 /**
@@ -206,10 +207,10 @@ export function legTimeParts(time: {
         : 'timetable';
   const confidenceLabel =
     confidence === 'uncertain'
-      ? 'Live estimate uncertain'
+      ? tr('Live estimate uncertain')
       : confidence === 'realtime'
-        ? 'Live'
-        : 'Timetable';
+        ? tr('Live')
+        : tr('Timetable');
   // The threshold is measured on the real difference — under a minute is
   // timetable noise whichever way it rounds — but the *number shown* is the one
   // the two printed times differ by, or the row contradicts itself.
@@ -243,38 +244,38 @@ export function severityMark(severity: TransitSeverity): string {
  * to read once you have decided.
  */
 export function severityFlagLabel(severity: TransitSeverity): string {
-  return severity === 'severe' ? 'Disruption' : 'Notice';
+  return severity === 'severe' ? tr('Disruption') : tr('Notice');
 }
 
 /** How to book a flexible service, in the order a traveller would try them. */
 export function bookingHowLabel(booking: TransitBooking): string {
-  if (booking.phone) return `Book by phone: ${booking.phone}`;
-  if (booking.methods.includes('online') && booking.url) return 'Book online before travelling';
-  if (booking.methods.includes('callDriver')) return 'Call the driver to book';
-  if (booking.methods.includes('callOffice')) return 'Call the operator to book';
-  if (booking.methods.includes('text')) return 'Book by text message';
-  return 'This service must be booked in advance';
+  if (booking.phone) return tr('Book by phone: {phone}', { phone: booking.phone });
+  if (booking.methods.includes('online') && booking.url) return tr('Book online before travelling');
+  if (booking.methods.includes('callDriver')) return tr('Call the driver to book');
+  if (booking.methods.includes('callOffice')) return tr('Call the operator to book');
+  if (booking.methods.includes('text')) return tr('Book by text message');
+  return tr('This service must be booked in advance');
 }
 
 /** By when, phrased the way the operator means it rather than as a raw offset. */
 export function bookingDeadlineLabel(booking: TransitBooking): string | null {
   if (!booking.latestTime) return null;
   const days = booking.latestDayOffset ?? 0;
-  if (days <= 0) return `by ${booking.latestTime} the same day`;
-  if (days === 1) return `by ${booking.latestTime} the day before`;
-  return `by ${booking.latestTime}, ${days} days ahead`;
+  if (days <= 0) return tr('by {latestTime} the same day', { latestTime: booking.latestTime });
+  if (days === 1) return tr('by {latestTime} the day before', { latestTime: booking.latestTime });
+  return tr('by {latestTime}, {days} days ahead', { latestTime: booking.latestTime, days });
 }
 
 /** The booking headline: the requirement, with its deadline when there is one. */
 export function bookingSummaryLabel(booking: TransitBooking): string {
   const when = bookingDeadlineLabel(booking);
-  return `Must be booked ahead${when ? ` — ${when}` : ''}`;
+  return tr('Must be booked ahead{value}', { value: when ? ` — ${when}` : '' });
 }
 
 /** How many stops the leg passes through, and how long that takes: "3 stops · 12 min". */
 export function legStopsLabel(leg: TransitLeg): string {
   const stops = leg.intermediateStops.length;
-  return `${stops} ${stops === 1 ? 'stop' : 'stops'} · ${fmtDuration(leg.durationMs)}`;
+  return `${trn(stops, '{n} stop', '{n} stops')} · ${fmtDuration(leg.durationMs)}`;
 }
 
 /**
@@ -283,8 +284,12 @@ export function legStopsLabel(leg: TransitLeg): string {
  * walking to.
  */
 export function walkLegLabel(leg: TransitLeg): string {
-  const to = leg.to.name ? ` to ${leg.to.name}` : '';
-  return `Walk ${fmtDuration(leg.durationMs)} · ${fmtKm(leg.distanceM)}${to}`;
+  const to = leg.to.name ? tr(' to {date}', { date: leg.to.name }) : '';
+  return tr('Walk {duration} · {km}{to}', {
+    duration: fmtDuration(leg.durationMs),
+    km: fmtKm(leg.distanceM),
+    to,
+  });
 }
 
 /**
@@ -295,8 +300,10 @@ export function walkLegLabel(leg: TransitLeg): string {
  * visibly in front of the traveller, which the absence of an error never does.
  */
 export function liveTimetableLabel(checkedMs: number | null): string {
-  if (checkedMs === null) return 'Live timetable — needs a connection.';
-  return `Live timetable, checked ${norwayClock(checkedMs)} — needs a connection to update.`;
+  if (checkedMs === null) return tr('Live timetable — needs a connection.');
+  return tr('Live timetable, checked {norwayClock} — needs a connection to update.', {
+    norwayClock: norwayClock(checkedMs),
+  });
 }
 
 /**
@@ -314,8 +321,8 @@ export function co2Label(grams: number | undefined): string | null {
 
 /** "direct" / "1 change" / "3 changes" — a change is what makes a journey fail. */
 export function transfersLabel(transfers: number): string {
-  if (transfers === 0) return 'direct';
-  return `${transfers} ${transfers === 1 ? 'change' : 'changes'}`;
+  if (transfers === 0) return tr('direct');
+  return trn(transfers, '{n} change', '{n} changes');
 }
 
 /** Everything a collapsed journey card states, derived once. */

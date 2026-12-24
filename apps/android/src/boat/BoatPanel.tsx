@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { BoatController } from '@atlas/app-hooks';
 import { speedLimitLine } from '@atlas/navigation';
 import { StyleSheet, Text, View } from 'react-native';
@@ -34,7 +35,7 @@ export function BoatHead({ boat, compact = false }: { boat: BoatController; comp
             </Strip>
           </View>
           <BoatButton onPress={boat.retry} testID="boat-retry">
-            Try again
+            {tr('Try again')}
           </BoatButton>
         </View>
       ) : status.message ? (
@@ -45,7 +46,7 @@ export function BoatHead({ boat, compact = false }: { boat: BoatController; comp
       <View style={READINGS}>
         <View style={styles.speed}>
           <Reading
-            label="Speed"
+            label={tr('Speed')}
             value={panel.speed}
             size={compact ? 44 : 68}
             dim={dim}
@@ -53,7 +54,7 @@ export function BoatHead({ boat, compact = false }: { boat: BoatController; comp
           />
         </View>
         <Reading
-          label="Course"
+          label={tr('Course')}
           value={panel.course}
           size={compact ? 34 : 48}
           dim={dim}
@@ -78,7 +79,10 @@ function LimitSign({ limit }: { limit: NonNullable<BoatController['speedLimit']>
     <View
       style={[styles.limit, limit.exceeded && styles.limitOver]}
       accessible
-      accessibilityLabel={`Speed limit ${limit.knots} knots${limit.exceeded ? ', you are over it' : ''}`}
+      accessibilityLabel={
+        tr('Speed limit {knots} knots', { knots: limit.knots }) +
+        (limit.exceeded ? tr(', you are over it') : '')
+      }
       testID="boat-speed-limit"
     >
       <Text
@@ -89,7 +93,7 @@ function LimitSign({ limit }: { limit: NonNullable<BoatController['speedLimit']>
       >
         {limit.text.replace(/ kn$/, '')}
       </Text>
-      <Text style={[styles.limitUnit, limit.exceeded && styles.limitTextOver]}>kn</Text>
+      <Text style={[styles.limitUnit, limit.exceeded && styles.limitTextOver]}>{tr('kn')}</Text>
     </View>
   );
 }
@@ -104,10 +108,10 @@ export function BoatBody({ boat, onTrip }: { boat: BoatController; onTrip: () =>
     <Pressable
       onPress={onTrip}
       style={({ pressed }) => [styles.trip, pressed && styles.pressed]}
-      accessibilityLabel={`Trip: ${panel.trip}. Set to zero.`}
+      accessibilityLabel={tr('Trip: {trip}. Set to zero.', { trip: panel.trip })}
       testID="boat-trip"
     >
-      <Reading label="Trip" value={panel.trip} size={26} />
+      <Reading label={tr('Trip')} value={panel.trip} size={26} />
     </Pressable>
   );
   if (!route) {
@@ -116,14 +120,14 @@ export function BoatBody({ boat, onTrip }: { boat: BoatController; onTrip: () =>
         {resumable ? (
           <View style={[styles.resume, { borderColor: colors.line }]} testID="boat-resume-row">
             <BoatText bold lines={2}>
-              {`Go on to ${boatRouteTitle(resumable)}?`}
+              {tr('Go on to {boatRouteTitle}?', { boatRouteTitle: boatRouteTitle(resumable) })}
             </BoatText>
             <View style={styles.row}>
               <BoatButton grow onPress={boat.dismissResume} testID="boat-resume-dismiss">
-                No
+                {tr('No')}
               </BoatButton>
               <BoatButton grow kind="accent" onPress={boat.resume} testID="boat-resume">
-                Go on
+                {tr('Go on')}
               </BoatButton>
             </View>
           </View>
@@ -136,7 +140,7 @@ export function BoatBody({ boat, onTrip }: { boat: BoatController; onTrip: () =>
     <>
       <View style={styles.row}>
         <BoatIconButton
-          label="Previous point"
+          label={tr('Previous point')}
           onPress={boat.previousPoint}
           disabled={!boat.canPrevious}
           testID="boat-previous"
@@ -144,13 +148,15 @@ export function BoatBody({ boat, onTrip }: { boat: BoatController; onTrip: () =>
           <Glyph name="chevron-left" size={30} color={colors.ink} />
         </BoatIconButton>
         <View style={styles.next} testID="boat-next-point">
-          <BoatText quiet size={14} lines={1}>{`Next point · ${route.position}`}</BoatText>
+          <BoatText quiet size={14} lines={1}>
+            {tr('Next point · {position}', { position: route.position })}
+          </BoatText>
           <BoatText bold size={20} lines={1}>
             {route.next}
           </BoatText>
         </View>
         <BoatIconButton
-          label="Next point"
+          label={tr('Next point')}
           onPress={boat.nextPoint}
           disabled={!boat.canNext}
           testID="boat-next"
@@ -160,31 +166,37 @@ export function BoatBody({ boat, onTrip }: { boat: BoatController; onTrip: () =>
       </View>
       <View style={READINGS}>
         <Reading
-          label="Bearing"
+          label={tr('Bearing')}
           value={route.bearing}
           size={32}
           dim={dim}
           testID="boat-next-bearing"
         />
         <Reading
-          label="Distance"
+          label={tr('Distance')}
           value={route.distance}
           size={32}
           dim={dim}
           testID="boat-next-distance"
         />
-        <Reading label="Time" value={route.time} size={26} dim={dim} testID="boat-next-time" />
+        <Reading
+          label={tr('Time')}
+          value={route.time}
+          size={26}
+          dim={dim}
+          testID="boat-next-time"
+        />
       </View>
       <View style={READINGS}>
         <Reading
-          label="Off line"
+          label={tr('Off line')}
           value={route.offLine}
           size={24}
           dim={dim}
           testID="boat-off-line"
         />
         <Reading
-          label="Arrival"
+          label={tr('Arrival')}
           value={route.arrival}
           size={24}
           dim={dim}

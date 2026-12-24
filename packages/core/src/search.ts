@@ -1,5 +1,6 @@
 /** Search results: the app-level shape, coordinate queries, Photon mapping. */
 
+import { tr } from './i18n/index.js';
 import { round } from './round.js';
 import type { LatLng } from './geo.js';
 
@@ -82,7 +83,7 @@ export function parseCoordinateQuery(text: string): LatLng | null {
 export function coordinateSearchResult(p: LatLng): SearchResult {
   return {
     name: `${round(p.lat, 5)}, ${round(p.lng, 5)}`,
-    label: 'Coordinates',
+    label: tr('Coordinates'),
     position: { lat: p.lat, lng: p.lng },
   };
 }
@@ -314,7 +315,7 @@ export interface SearchablePlace {
 }
 
 /** Label a saved place carries in a result list, so its origin is obvious. */
-export const SAVED_PLACE_LABEL = 'Saved place';
+export const SAVED_PLACE_LABEL = tr('Saved place');
 
 /**
  * The user's own saved places as search results, for the main search box.
@@ -406,12 +407,12 @@ export function savedCollectionResults(
   );
   const trackHits = [...namedTracks, ...otherTracks].slice(0, limit).map((track) => ({
     name: track.name,
-    label: 'Saved track',
+    label: tr('Saved track'),
     collectionTarget: { kind: 'track' as const, id: track.id },
   }));
   const folderHits = matchPlacesByName([...folders], q, limit).map((folder) => ({
     name: folder.name,
-    label: 'Saved folder',
+    label: tr('Saved folder'),
     collectionTarget: { kind: 'folder' as const, id: folder.id },
   }));
   return [...trackHits, ...folderHits];

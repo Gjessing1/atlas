@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { PlaceContent } from '@atlas/core';
 
 /** The Wikipedia "W", on article heads and on every nearby-article row. */
@@ -23,7 +24,7 @@ export function PlaceArticle({ article }: { article: PlaceContent }) {
           {article.source === 'wikipedia' ? 'Wikipedia' : 'Wikivoyage'}
         </strong>
         <a href={article.url} target="_blank" rel="noreferrer">
-          Read article
+          {tr('Read article')}
         </a>
       </div>
       <p>{article.extract}</p>

@@ -31,6 +31,7 @@ import {
   type MainSearchResult,
   type MapViewState,
   type SearchResult,
+  tr,
 } from '@atlas/core';
 import { isRoutingProfile } from '@atlas/routing';
 import type { PlaceRecord } from '@atlas/storage';
@@ -487,10 +488,10 @@ export function App() {
       )}
       {boatView.asked && (
         <BoatDialog
-          title={`Steer for ${place.target?.name ?? 'this point'} instead?`}
-          body="The route you are steering ends."
-          actions={[{ label: 'Steer here', onPick: () => boat.start(boatView.asked) }]}
-          keepLabel="Keep my route"
+          title={tr('Steer for {name} instead?', { name: place.target?.name ?? tr('this point') })}
+          body={tr('The route you are steering ends.')}
+          actions={[{ label: tr('Steer here'), onPick: () => boat.start(boatView.asked) }]}
+          keepLabel={tr('Keep my route')}
           onClose={() => boatView.setAsked(null)}
         />
       )}

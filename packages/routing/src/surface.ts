@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { RouteEnrichment } from './model.js';
 
 export interface RouteSurfaceShare {
@@ -8,10 +9,10 @@ export interface RouteSurfaceShare {
 
 /** Short, stable labels for Valhalla's OSM-derived surface enum. */
 export function routeSurfaceLabel(surface: string | undefined): string {
-  if (!surface) return 'Unknown';
-  if (surface.startsWith('paved')) return 'Paved';
-  if (surface === 'compacted') return 'Compacted';
-  if (surface === 'gravel' || surface === 'fine_gravel') return 'Gravel';
+  if (!surface) return tr('Unknown');
+  if (surface.startsWith('paved')) return tr('Paved');
+  if (surface === 'compacted') return tr('Compacted');
+  if (surface === 'gravel' || surface === 'fine_gravel') return tr('Gravel');
   if (
     surface === 'dirt' ||
     surface === 'earth' ||
@@ -19,7 +20,7 @@ export function routeSurfaceLabel(surface: string | undefined): string {
     surface === 'mud' ||
     surface === 'sand'
   ) {
-    return 'Natural';
+    return tr('Natural');
   }
   return surface.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
@@ -49,7 +50,7 @@ export function routeSurfaceBreakdown(
     coveredM += distanceM;
   }
   if (coveredM < totalM - 1) {
-    distances.set('Unknown', (distances.get('Unknown') ?? 0) + totalM - coveredM);
+    distances.set(tr('Unknown'), (distances.get(tr('Unknown')) ?? 0) + totalM - coveredM);
   }
   return [...distances.entries()]
     .map(([label, distanceM]) => ({

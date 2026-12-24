@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { BoatDepth, DepthWatch } from '@atlas/app-hooks';
 import { boatRoute, noticesInOrder } from '@atlas/navigation';
 import type { ReactNode } from 'react';
@@ -72,7 +73,7 @@ export function BoatScreen({
                 onPress={camera.recentre}
                 testID="boat-recentre"
               >
-                Re-centre
+                {tr('Re-centre')}
               </BoatButton>
             </Floating>
           ) : (
@@ -86,12 +87,12 @@ export function BoatScreen({
                 }
                 label={
                   boat.orientation === 'course-up'
-                    ? 'Map turns with the course. Switch to north up.'
-                    : 'Map has north up. Switch to course up.'
+                    ? tr('Map turns with the course. Switch to north up.')
+                    : tr('Map has north up. Switch to course up.')
                 }
                 testID="boat-orientation"
               >
-                {boat.orientation === 'course-up' ? 'Course up' : 'North up'}
+                {boat.orientation === 'course-up' ? tr('Course up') : tr('North up')}
               </BoatButton>
             </Floating>
           ) : null}
@@ -192,7 +193,9 @@ function DepthLine({ watch, onOpen }: { watch: DepthWatch; onOpen: () => void })
         pressed && styles.pressed,
       ]}
       accessibilityRole="button"
-      accessibilityLabel={`Depth warnings. ${watch.line}${watch.caveat ? `. ${watch.caveat}` : ''}. Change.`}
+      accessibilityLabel={tr('Depth warnings. {line}. Change.', {
+        line: [watch.line, watch.caveat].filter(Boolean).join('. '),
+      })}
       testID="boat-depth-line"
     >
       <View style={styles.fill}>
@@ -206,7 +209,7 @@ function DepthLine({ watch, onOpen }: { watch: DepthWatch; onOpen: () => void })
         ) : null}
       </View>
       <BoatText bold size={15} color={colors.accent}>
-        Change
+        {tr('Change')}
       </BoatText>
     </Pressable>
   );
@@ -249,17 +252,17 @@ function Panel({
             <MobHead mob={mob} />
             {ask === 'mob' ? (
               <Ask
-                title="End man overboard?"
-                detail="The marked position is deleted."
+                title={tr('End man overboard?')}
+                detail={tr('The marked position is deleted.')}
                 actions={[
                   {
-                    label: 'Keep going back',
+                    label: tr('Keep going back'),
                     kind: 'accent',
                     onPress: close,
                     testID: 'boat-mob-end-no',
                   },
                   {
-                    label: 'End it',
+                    label: tr('End it'),
                     kind: 'danger',
                     onPress: boat.clearMob,
                     testID: 'boat-mob-end-yes',
@@ -274,7 +277,7 @@ function Panel({
             <>
               <MobCalls />
               <BoatButton onPress={() => setAsk('mob')} testID="boat-mob-end">
-                End
+                {tr('End')}
               </BoatButton>
             </>
           )
@@ -283,7 +286,7 @@ function Panel({
         <MobBody boat={boat} mob={mob} />
         {alarm && !anchor.silenced ? (
           <BoatButton onPress={anchor.silence} testID="anchor-silence">
-            Silence the anchor alarm
+            {tr('Silence the anchor alarm')}
           </BoatButton>
         ) : null}
       </BoatDock>
@@ -334,18 +337,23 @@ function Panel({
             <View style={styles.fill} />
           ) : (
             <>
-              <BoatButton grow onPress={() => setAsk('end')} label="End the trip" testID="boat-end">
-                End
+              <BoatButton
+                grow
+                onPress={() => setAsk('end')}
+                label={tr('End the trip')}
+                testID="boat-end"
+              >
+                {tr('End')}
               </BoatButton>
               {anchor.available ? (
                 <BoatButton
                   grow
                   onPress={anchor.show}
-                  label={anchor.status ? 'Anchor watch, on' : 'Anchor watch'}
+                  label={anchor.status ? tr('Anchor watch, on') : tr('Anchor watch')}
                   icon={<LucideIcon id="anchor" size={22} color={colors.ink} />}
                   testID="boat-anchor"
                 >
-                  Anchor
+                  {tr('Anchor')}
                 </BoatButton>
               ) : null}
             </>
@@ -356,13 +364,13 @@ function Panel({
     >
       {ask === 'end' ? (
         <Ask
-          title={steering ? 'End the route?' : 'End the trip?'}
+          title={steering ? tr('End the route?') : tr('End the trip?')}
           actions={[
-            { label: 'Keep going', kind: 'accent', onPress: close, testID: 'boat-end-no' },
+            { label: tr('Keep going'), kind: 'accent', onPress: close, testID: 'boat-end-no' },
             ...(steering
               ? [
                   {
-                    label: 'End the route only',
+                    label: tr('End the route only'),
                     onPress: () => {
                       boat.endRoute();
                       close();
@@ -371,17 +379,19 @@ function Panel({
                   },
                 ]
               : []),
-            { label: 'End the trip', onPress: boat.stop, testID: 'boat-end-yes' },
+            { label: tr('End the trip'), onPress: boat.stop, testID: 'boat-end-yes' },
           ]}
         />
       ) : ask === 'steer' && target ? (
         <Ask
-          title={`Steer for ${target.unnamed ? 'this point' : target.name} instead?`}
-          detail="The route you are steering ends."
+          title={tr('Steer for {name} instead?', {
+            name: target.unnamed ? tr('this point') : target.name,
+          })}
+          detail={tr('The route you are steering ends.')}
           actions={[
-            { label: 'Keep my route', kind: 'accent', onPress: close, testID: 'boat-steer-no' },
+            { label: tr('Keep my route'), kind: 'accent', onPress: close, testID: 'boat-steer-no' },
             {
-              label: 'Steer here',
+              label: tr('Steer here'),
               onPress: () => {
                 close();
                 steerTo(boat, target, onCloseTarget);
@@ -395,21 +405,21 @@ function Panel({
           {/* Beside the heading: under the settings it is off the bottom of the panel. */}
           <View style={styles.settingsHead}>
             <BoatText bold size={20}>
-              Shallow water
+              {tr('Shallow water')}
             </BoatText>
             <BoatButton kind="accent" onPress={close} testID="boat-depth-done">
-              Done
+              {tr('Done')}
             </BoatButton>
           </View>
           <DepthWatchSettings depth={depth} />
         </>
       ) : ask === 'trip' ? (
         <Ask
-          title="Set the trip to zero?"
+          title={tr('Set the trip to zero?')}
           actions={[
-            { label: 'Keep it', kind: 'accent', onPress: close, testID: 'boat-trip-no' },
+            { label: tr('Keep it'), kind: 'accent', onPress: close, testID: 'boat-trip-no' },
             {
-              label: 'Set to zero',
+              label: tr('Set to zero'),
               onPress: () => {
                 boat.resetTrip();
                 close();

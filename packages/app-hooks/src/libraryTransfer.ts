@@ -1,4 +1,4 @@
-import { runSteps, stageSteps, type StepControl, type Steps } from '@atlas/core';
+import { runSteps, stageSteps, type StepControl, type Steps, tr } from '@atlas/core';
 import {
   ARCHIVE_LIMITS,
   buildGpxSteps,
@@ -121,7 +121,7 @@ function* readFileSteps(
   // A .json/.zip pick is a full backup, never a track file.
   if (/\.(json|zip)$/i.test(name)) {
     const dump = yield* readBackupSteps(content, limits);
-    if (!dump) throw new Error('not an Atlas backup file');
+    if (!dump) throw new Error(tr('not an Atlas backup file'));
     return { kind: 'backup', dump };
   }
 
@@ -148,7 +148,7 @@ function* readFileSteps(
     category: w.type,
     notes: w.notes,
   }));
-  if (!track && places.length === 0) throw new Error('no tracks or waypoints found');
+  if (!track && places.length === 0) throw new Error(tr('no tracks or waypoints found'));
   return { kind: 'records', track, places };
 }
 
@@ -216,7 +216,11 @@ function* backupZipSteps(dump: ExportedData): Steps<Uint8Array> {
   entries.push({ name: 'atlas-export.kmz', data: kmz, stored: true });
   if (dump.places.length > 0) {
     const gpx = yield* stageSteps(
-      buildGpxSteps({ name: 'Atlas places', segments: [], waypoints: dump.places.map(waypoint) }),
+      buildGpxSteps({
+        name: tr('Atlas places'),
+        segments: [],
+        waypoints: dump.places.map(waypoint),
+      }),
       0.6,
       0.62,
     );

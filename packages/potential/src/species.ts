@@ -15,6 +15,7 @@
  *   links `lakseregURL` per stretch instead and stays honest about reading
  *   channel character rather than today's legality.
  */
+import { tr } from '@atlas/core';
 import { norwegianDay, type HuntConditionsProfile } from '@atlas/conditions';
 import type { Band } from './signals.js';
 import { shiftBand } from './signals.js';
@@ -29,40 +30,52 @@ export interface SignalMeta {
 
 /** Lake signals. `regulated` is a *low value* where drawdown hurts, never a negative weight. */
 export const LAKE_SIGNALS = [
-  { key: 'structure', label: 'Bottom structure', about: 'Drop-off or shelf from the depth survey' },
+  {
+    key: 'structure',
+    label: tr('Bottom structure'),
+    about: tr('Drop-off or shelf from the depth survey'),
+  },
   {
     key: 'nearshore-slope',
-    label: 'Nearshore drop-off',
-    about: 'Inferred from shoreline terrain steepness where no survey exists',
+    label: tr('Nearshore drop-off'),
+    about: tr('Inferred from shoreline terrain steepness where no survey exists'),
   },
-  { key: 'depth-band', label: 'Holding depth', about: "Inside the target's depth band" },
+  { key: 'depth-band', label: tr('Holding depth'), about: tr("Inside the target's depth band") },
   {
     key: 'inlet',
-    label: 'Inflow mouth',
-    about: 'Cold, oxygenated, food-bearing water entering the lake',
+    label: tr('Inflow mouth'),
+    about: tr('Cold, oxygenated, food-bearing water entering the lake'),
   },
-  { key: 'outlet', label: 'Outflow mouth', about: 'Current and gathered food at the outlet' },
-  { key: 'cove', label: 'Cove', about: 'Bays, narrows and other concave shoreline' },
-  { key: 'headland', label: 'Point', about: 'Headlands, island shores and convex shoreline' },
+  {
+    key: 'outlet',
+    label: tr('Outflow mouth'),
+    about: tr('Current and gathered food at the outlet'),
+  },
+  { key: 'cove', label: tr('Cove'), about: tr('Bays, narrows and other concave shoreline') },
+  {
+    key: 'headland',
+    label: tr('Point'),
+    about: tr('Headlands, island shores and convex shoreline'),
+  },
   {
     key: 'shore-cover',
-    label: 'Shore cover',
-    about: 'Myr edge, forest edge and farmland runoff along the bank',
+    label: tr('Shore cover'),
+    about: tr('Myr edge, forest edge and farmland runoff along the bank'),
   },
   {
     key: 'productivity',
-    label: 'Productivity',
-    about: 'Altitude, area, catchment and residence time from the lake register',
+    label: tr('Productivity'),
+    about: tr('Altitude, area, catchment and residence time from the lake register'),
   },
   {
     key: 'regulated',
-    label: 'Regulation',
-    about: 'Drawdown zone of a regulated lake — dead water, scored low',
+    label: tr('Regulation'),
+    about: tr('Drawdown zone of a regulated lake — dead water, scored low'),
   },
   {
     key: 'wind-fetch',
-    label: 'Windward shore',
-    about: "Today's wind piling food onto this bank",
+    label: tr('Windward shore'),
+    about: tr("Today's wind piling food onto this bank"),
   },
 ] as const satisfies readonly SignalMeta[];
 
@@ -70,48 +83,64 @@ export type LakeSignalKey = (typeof LAKE_SIGNALS)[number]['key'];
 
 /** River signals — built once and shared by the innlandsfisk and anadromous targets. */
 export const RIVER_SIGNALS = [
-  { key: 'pool', label: 'Pool', about: 'Slow, deep holding water' },
-  { key: 'riffle', label: 'Riffle', about: 'Broken, oxygenated water over a moderate grade' },
-  { key: 'seam', label: 'Seam', about: 'Boundary between fast and slow current' },
-  { key: 'confluence', label: 'Confluence', about: 'Where a tributary joins' },
-  { key: 'bend', label: 'Outer bend', about: 'Scoured deeper water on the outside of a bend' },
+  { key: 'pool', label: tr('Pool'), about: tr('Slow, deep holding water') },
+  {
+    key: 'riffle',
+    label: tr('Riffle'),
+    about: tr('Broken, oxygenated water over a moderate grade'),
+  },
+  { key: 'seam', label: tr('Seam'), about: tr('Boundary between fast and slow current') },
+  { key: 'confluence', label: tr('Confluence'), about: tr('Where a tributary joins') },
+  {
+    key: 'bend',
+    label: tr('Outer bend'),
+    about: tr('Scoured deeper water on the outside of a bend'),
+  },
   {
     key: 'magnitude',
-    label: 'River size',
-    about: 'Mean discharge and Strahler order of the reach',
+    label: tr('River size'),
+    about: tr('Mean discharge and Strahler order of the reach'),
   },
   {
     key: 'barrier-pool',
-    label: 'Below a barrier',
-    about: 'Fish stack under the first impassable falls',
+    label: tr('Below a barrier'),
+    about: tr('Fish stack under the first impassable falls'),
   },
-  { key: 'cover', label: 'Bank cover', about: 'Overhanging bank vegetation and shade' },
+  { key: 'cover', label: tr('Bank cover'), about: tr('Overhanging bank vegetation and shade') },
 ] as const satisfies readonly SignalMeta[];
 
 export type RiverSignalKey = (typeof RIVER_SIGNALS)[number]['key'];
 
 /** Hunt signals. `artfunksjon` is presence-only: a bonus behind a coverage gate, never a penalty. */
 export const HUNT_SIGNALS = [
-  { key: 'edge-farmland', label: 'Field edge', about: 'Forest meeting farmland' },
-  { key: 'edge-myr', label: 'Bog fringe', about: 'Forest meeting myr, on the dry side' },
-  { key: 'cover-young', label: 'Young cover', about: 'Dense regrowth and thickets' },
+  { key: 'edge-farmland', label: tr('Field edge'), about: tr('Forest meeting farmland') },
+  { key: 'edge-myr', label: tr('Bog fringe'), about: tr('Forest meeting myr, on the dry side') },
+  { key: 'cover-young', label: tr('Young cover'), about: tr('Dense regrowth and thickets') },
   {
     key: 'cover-mature',
-    label: 'Mature cover',
-    about: 'Closed mature stand for bedding and shelter',
+    label: tr('Mature cover'),
+    about: tr('Closed mature stand for bedding and shelter'),
   },
-  { key: 'pine-mature', label: 'Mature pine', about: 'Old pine on medium bonitet' },
-  { key: 'browse', label: 'Browse', about: 'Regrowth with a deciduous share' },
-  { key: 'water', label: 'Water', about: 'Proximity to open water' },
-  { key: 'slope', label: 'Terrain', about: "Ground within the quarry's slope tolerance" },
-  { key: 'warmth', label: 'Sun-facing', about: 'South-facing, warmer ground' },
-  { key: 'treeline', label: 'Tree line', about: 'Height band relative to the local tree line' },
-  { key: 'rocky-ridge', label: 'Rocky ridge', about: 'Exposed stony ground above the forest' },
-  { key: 'quiet', label: 'Undisturbed', about: 'Distance from roads and buildings' },
+  { key: 'pine-mature', label: tr('Mature pine'), about: tr('Old pine on medium bonitet') },
+  { key: 'browse', label: tr('Browse'), about: tr('Regrowth with a deciduous share') },
+  { key: 'water', label: tr('Water'), about: tr('Proximity to open water') },
+  { key: 'slope', label: tr('Terrain'), about: tr("Ground within the quarry's slope tolerance") },
+  { key: 'warmth', label: tr('Sun-facing'), about: tr('South-facing, warmer ground') },
+  {
+    key: 'treeline',
+    label: tr('Tree line'),
+    about: tr('Height band relative to the local tree line'),
+  },
+  {
+    key: 'rocky-ridge',
+    label: tr('Rocky ridge'),
+    about: tr('Exposed stony ground above the forest'),
+  },
+  { key: 'quiet', label: tr('Undisturbed'), about: tr('Distance from roads and buildings') },
   {
     key: 'artfunksjon',
-    label: 'Surveyed area',
-    about: 'Officially mapped functional area — grazing, calving or lek',
+    label: tr('Surveyed area'),
+    about: tr('Officially mapped functional area — grazing, calving or lek'),
   },
 ] as const satisfies readonly SignalMeta[];
 
@@ -121,19 +150,19 @@ export type HuntSignalKey = (typeof HUNT_SIGNALS)[number]['key'];
 export const BEAVER_SIGNALS = [
   {
     key: 'wood-near',
-    label: 'Wood on the bank',
-    about: 'Deciduous stands within 30 m of the water',
+    label: tr('Wood on the bank'),
+    about: tr('Deciduous stands within 30 m of the water'),
   },
   {
     key: 'wood-far',
-    label: 'Wood within reach',
-    about: 'Deciduous stands within 100 m of the water',
+    label: tr('Wood within reach'),
+    about: tr('Deciduous stands within 100 m of the water'),
   },
-  { key: 'dam-gradient', label: 'Dam grade', about: 'Water-surface grade a dam holds on' },
+  { key: 'dam-gradient', label: tr('Dam grade'), about: tr('Water-surface grade a dam holds on') },
   {
     key: 'dam-size',
-    label: 'Stream size',
-    about: 'Small enough to dam, large enough to keep running',
+    label: tr('Stream size'),
+    about: tr('Small enough to dam, large enough to keep running'),
   },
 ] as const satisfies readonly SignalMeta[];
 
@@ -141,21 +170,25 @@ export type BeaverSignalKey = (typeof BEAVER_SIGNALS)[number]['key'];
 
 /** Shore fishing signals, each measured from a casting position (`models/shore.ts`). */
 export const SEA_SIGNALS = [
-  { key: 'sea-drop', label: 'Drop-off', about: 'Steepest charted bottom within a cast' },
-  { key: 'sea-depth', label: 'Holding depth', about: "Share of a cast at the target's depth" },
+  { key: 'sea-drop', label: tr('Drop-off'), about: tr('Steepest charted bottom within a cast') },
+  {
+    key: 'sea-depth',
+    label: tr('Holding depth'),
+    about: tr("Share of a cast at the target's depth"),
+  },
   {
     key: 'sea-narrows',
-    label: 'Narrows',
-    about: 'A sound that opens out at both ends, so tide runs through it',
+    label: tr('Narrows'),
+    about: tr('A sound that opens out at both ends, so tide runs through it'),
   },
   {
     key: 'sea-point',
-    label: 'Exposed point',
-    about: 'Points and headlands that break the current',
+    label: tr('Exposed point'),
+    about: tr('Points and headlands that break the current'),
   },
-  { key: 'sea-bay', label: 'Sheltered bay', about: 'Bays and other concave shoreline' },
-  { key: 'sea-skerry', label: 'Skerries', about: 'Rocks and islets close to the shore' },
-  { key: 'sea-inflow', label: 'River outflow', about: 'Fresh water running into the sea' },
+  { key: 'sea-bay', label: tr('Sheltered bay'), about: tr('Bays and other concave shoreline') },
+  { key: 'sea-skerry', label: tr('Skerries'), about: tr('Rocks and islets close to the shore') },
+  { key: 'sea-inflow', label: tr('River outflow'), about: tr('Fresh water running into the sea') },
 ] as const satisfies readonly SignalMeta[];
 
 export type SeaSignalKey = (typeof SEA_SIGNALS)[number]['key'];
@@ -167,13 +200,13 @@ export type SeaSignalKey = (typeof SEA_SIGNALS)[number]['key'];
 export const SKARV_SIGNALS = [
   {
     key: 'skarv-rest',
-    label: 'Resting rocks',
-    about: 'Skerries and rocks where they dry their wings and roost',
+    label: tr('Resting rocks'),
+    about: tr('Skerries and rocks where they dry their wings and roost'),
   },
   {
     key: 'skarv-depth',
-    label: 'Diving depth',
-    about: 'Share of the water around it where they can reach the bottom',
+    label: tr('Diving depth'),
+    about: tr('Share of the water around it where they can reach the bottom'),
   },
 ] as const satisfies readonly SignalMeta[];
 
@@ -223,8 +256,15 @@ export function weightsCaption(
     .slice(0, 2)
     .map(([key]) => signalMeta(key)?.label.toLowerCase())
     .filter((label): label is string => Boolean(label));
-  const phrase = top.length === 2 ? `${top[0]} and ${top[1]}` : (top[0] ?? fallback);
-  return `${name} — ${phrase} weigh heaviest.${note ? ` ${note}` : ''}`;
+  const phrase =
+    top.length === 2
+      ? tr('{first} and {last}', { first: top[0]!, last: top[1]! })
+      : (top[0] ?? fallback);
+  return tr('{name} — {phrase} weigh heaviest.{value}', {
+    name,
+    phrase,
+    value: note ? ` ${note}` : '',
+  });
 }
 
 /**
@@ -236,8 +276,13 @@ export function weightsCaption(
  * (a test holds that), because the picker renders a heading wherever the group
  * changes rather than re-sorting what the catalog sends.
  */
-export const FISH_GROUPS = ['Salmonids', 'Other freshwater', 'Sea-run'] as const;
-export const QUARRY_GROUPS = ['Deer', 'Forest grouse', 'Ptarmigan', 'Small game'] as const;
+export const FISH_GROUPS = [tr('Salmonids'), tr('Other freshwater'), tr('Sea-run')] as const;
+export const QUARRY_GROUPS = [
+  tr('Deer'),
+  tr('Forest grouse'),
+  tr('Ptarmigan'),
+  tr('Small game'),
+] as const;
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
@@ -321,15 +366,15 @@ export interface FishSpecies {
 export const FISH_SPECIES = [
   {
     id: 'orret',
-    nameNo: 'Ørret',
-    nameEn: 'Brown trout',
+    nameNo: tr('Ørret'),
+    nameEn: tr('Brown trout'),
     depthBandM: { min: 0.3, peakMin: 1, peakMax: 6, max: 12 },
     seasonalDepthShiftM: { spring: 0, summer: 3, autumn: 0, winter: 2 },
     plausibleMaxAltitudeM: null,
     presenceTaxonId: 26165,
     anadromous: false,
     conditionsSpecies: 'trout',
-    group: 'Salmonids',
+    group: tr('Salmonids'),
     lakeWeights: {
       inlet: 1,
       structure: 0.8,
@@ -355,15 +400,15 @@ export const FISH_SPECIES = [
   },
   {
     id: 'roye',
-    nameNo: 'Røye',
-    nameEn: 'Arctic char',
+    nameNo: tr('Røye'),
+    nameEn: tr('Arctic char'),
     depthBandM: { min: 5, peakMin: 12, peakMax: 30, max: 45 },
     seasonalDepthShiftM: { spring: 0, summer: 6, autumn: 0, winter: 4 },
     plausibleMaxAltitudeM: null,
     presenceTaxonId: 189732,
     anadromous: false,
     conditionsSpecies: 'char',
-    group: 'Salmonids',
+    group: tr('Salmonids'),
     lakeWeights: {
       'depth-band': 0.9,
       structure: 0.8,
@@ -380,8 +425,8 @@ export const FISH_SPECIES = [
   },
   {
     id: 'harr',
-    nameNo: 'Harr',
-    nameEn: 'Grayling',
+    nameNo: tr('Harr'),
+    nameEn: tr('Grayling'),
     // Grayling hold in current far more than in still water; in a lake that
     // means the water an inlet or outlet keeps moving, rarely deep.
     depthBandM: { min: 0.3, peakMin: 1, peakMax: 5, max: 10 },
@@ -390,7 +435,7 @@ export const FISH_SPECIES = [
     presenceTaxonId: 26178,
     anadromous: false,
     conditionsSpecies: 'trout',
-    group: 'Salmonids',
+    group: tr('Salmonids'),
     lakeWeights: {
       outlet: 1,
       inlet: 0.9,
@@ -413,17 +458,18 @@ export const FISH_SPECIES = [
   },
   {
     id: 'sik',
-    nameNo: 'Sik',
-    nameEn: 'Whitefish',
+    nameNo: tr('Sik'),
+    nameEn: tr('Whitefish'),
     depthBandM: { min: 2, peakMin: 5, peakMax: 20, max: 40 },
     seasonalDepthShiftM: { spring: 0, summer: 4, autumn: 0, winter: 3 },
     plausibleMaxAltitudeM: null,
     presenceTaxonId: 26176,
     anadromous: false,
     conditionsSpecies: 'char',
-    group: 'Salmonids',
-    modelNote:
+    group: tr('Salmonids'),
+    modelNote: tr(
       'A coarse model: sik feed in open water the shore model cannot see, so this ranks depth and productivity, not where the shoal is.',
+    ),
     lakeWeights: {
       'depth-band': 1,
       productivity: 0.8,
@@ -438,15 +484,15 @@ export const FISH_SPECIES = [
   },
   {
     id: 'abbor',
-    nameNo: 'Abbor',
-    nameEn: 'Perch',
+    nameNo: tr('Abbor'),
+    nameEn: tr('Perch'),
     depthBandM: { min: 0.5, peakMin: 2, peakMax: 8, max: 16 },
     seasonalDepthShiftM: { spring: 0, summer: 1, autumn: 0, winter: 3 },
     plausibleMaxAltitudeM: 800,
     presenceTaxonId: 26439,
     anadromous: false,
     conditionsSpecies: 'perch',
-    group: 'Other freshwater',
+    group: tr('Other freshwater'),
     lakeWeights: {
       cove: 0.9,
       'shore-cover': 0.8,
@@ -463,15 +509,15 @@ export const FISH_SPECIES = [
   },
   {
     id: 'gjedde',
-    nameNo: 'Gjedde',
-    nameEn: 'Pike',
+    nameNo: tr('Gjedde'),
+    nameEn: tr('Pike'),
     depthBandM: { min: 0.2, peakMin: 0.5, peakMax: 4, max: 9 },
     seasonalDepthShiftM: { spring: 0, summer: 1, autumn: 0, winter: 1 },
     plausibleMaxAltitudeM: 500,
     presenceTaxonId: 26181,
     anadromous: false,
     conditionsSpecies: 'pike',
-    group: 'Other freshwater',
+    group: tr('Other freshwater'),
     lakeWeights: {
       cove: 1,
       'shore-cover': 0.9,
@@ -487,8 +533,8 @@ export const FISH_SPECIES = [
   },
   {
     id: 'gjors',
-    nameNo: 'Gjørs',
-    nameEn: 'Zander',
+    nameNo: tr('Gjørs'),
+    nameEn: tr('Zander'),
     depthBandM: { min: 1, peakMin: 3, peakMax: 10, max: 18 },
     seasonalDepthShiftM: { spring: 0, summer: 1, autumn: 0, winter: 4 },
     plausibleMaxAltitudeM: 250,
@@ -496,9 +542,10 @@ export const FISH_SPECIES = [
     presenceRequired: true,
     anadromous: false,
     conditionsSpecies: 'perch',
-    group: 'Other freshwater',
-    modelNote:
+    group: tr('Other freshwater'),
+    modelNote: tr(
       'Scored only in lakes with a precise Artskart record: gjørs live in a few lowland lakes.',
+    ),
     lakeWeights: {
       productivity: 1,
       structure: 0.8,
@@ -514,8 +561,8 @@ export const FISH_SPECIES = [
   },
   {
     id: 'lake',
-    nameNo: 'Lake',
-    nameEn: 'Burbot',
+    nameNo: tr('Lake'),
+    nameEn: tr('Burbot'),
     // A deep bottom fish most of the year that comes up the slope to spawn
     // under the ice, hence the one negative winter shift in the table.
     depthBandM: { min: 2, peakMin: 5, peakMax: 20, max: 40 },
@@ -524,7 +571,7 @@ export const FISH_SPECIES = [
     presenceTaxonId: 26265,
     anadromous: false,
     conditionsSpecies: 'char',
-    group: 'Other freshwater',
+    group: tr('Other freshwater'),
     lakeWeights: {
       structure: 1,
       'depth-band': 0.9,
@@ -539,15 +586,15 @@ export const FISH_SPECIES = [
   },
   {
     id: 'laks',
-    nameNo: 'Laks',
-    nameEn: 'Atlantic salmon',
+    nameNo: tr('Laks'),
+    nameEn: tr('Atlantic salmon'),
     depthBandM: null,
     seasonalDepthShiftM: { spring: 0, summer: 0, autumn: 0, winter: 0 },
     plausibleMaxAltitudeM: null,
     presenceTaxonId: null,
     anadromous: true,
     conditionsSpecies: 'trout',
-    group: 'Sea-run',
+    group: tr('Sea-run'),
     lakeWeights: {},
     riverWeights: {
       pool: 1,
@@ -562,15 +609,15 @@ export const FISH_SPECIES = [
   },
   {
     id: 'sjoorret',
-    nameNo: 'Sjøørret',
-    nameEn: 'Sea trout',
+    nameNo: tr('Sjøørret'),
+    nameEn: tr('Sea trout'),
     depthBandM: null,
     seasonalDepthShiftM: { spring: 0, summer: 0, autumn: 0, winter: 0 },
     plausibleMaxAltitudeM: null,
     presenceTaxonId: null,
     anadromous: true,
     conditionsSpecies: 'trout',
-    group: 'Sea-run',
+    group: tr('Sea-run'),
     lakeWeights: {},
     riverWeights: {
       pool: 0.8,
@@ -585,8 +632,8 @@ export const FISH_SPECIES = [
   },
   {
     id: 'sjoroye',
-    nameNo: 'Sjørøye',
-    nameEn: 'Sea-run Arctic char',
+    nameNo: tr('Sjørøye'),
+    nameEn: tr('Sea-run Arctic char'),
     depthBandM: null,
     seasonalDepthShiftM: { spring: 0, summer: 0, autumn: 0, winter: 0 },
     plausibleMaxAltitudeM: null,
@@ -594,7 +641,7 @@ export const FISH_SPECIES = [
     anadromous: true,
     registeredStocksOnly: true,
     conditionsSpecies: 'char',
-    group: 'Sea-run',
+    group: tr('Sea-run'),
     // Sea char run short, often only to the first lake, and lie in the pools
     // and slow water below it rather than in the long riffles salmon use.
     riverWeights: {
@@ -616,7 +663,7 @@ export function fishSpecies(id: string): FishSpecies | undefined {
   return FISH_SPECIES.find((s) => s.id === id);
 }
 
-export const SEA_GROUPS = ['Sea-run', 'Cod family', 'Flatfish'] as const;
+export const SEA_GROUPS = [tr('Sea-run'), tr('Cod family'), tr('Flatfish')] as const;
 
 /**
  * Which official closures apply to a target: `all` closes an area to every kind of fishing, `cod`
@@ -643,12 +690,12 @@ export const SEA_SPECIES = [
   {
     // Not the river row of the same fish: `sjoorret` there is tuned for running water.
     id: 'sjoorret-sjo',
-    nameNo: 'Sjøørret',
-    nameEn: 'Sea trout',
-    group: 'Sea-run',
+    nameNo: tr('Sjøørret'),
+    nameEn: tr('Sea trout'),
+    group: tr('Sea-run'),
     depthBandM: { min: 0.3, peakMin: 1, peakMax: 5, max: 9 },
     closures: ['all'],
-    modelNote: 'Weed and mixed bottom, where sea trout feed, are not on the chart.',
+    modelNote: tr('Weed and mixed bottom, where sea trout feed, are not on the chart.'),
     weights: {
       'sea-depth': 1,
       'sea-inflow': 0.9,
@@ -660,9 +707,9 @@ export const SEA_SPECIES = [
   },
   {
     id: 'torsk',
-    nameNo: 'Torsk',
-    nameEn: 'Cod',
-    group: 'Cod family',
+    nameNo: tr('Torsk'),
+    nameEn: tr('Cod'),
+    group: tr('Cod family'),
     depthBandM: { min: 2, peakMin: 5, peakMax: 25, max: 50 },
     closures: ['all', 'cod', 'spawning'],
     weights: {
@@ -675,9 +722,9 @@ export const SEA_SPECIES = [
   },
   {
     id: 'sei',
-    nameNo: 'Sei',
-    nameEn: 'Saithe',
-    group: 'Cod family',
+    nameNo: tr('Sei'),
+    nameEn: tr('Saithe'),
+    group: tr('Cod family'),
     depthBandM: { min: 5, peakMin: 10, peakMax: 40, max: 80 },
     closures: ['all', 'spawning'],
     weights: {
@@ -690,9 +737,9 @@ export const SEA_SPECIES = [
   },
   {
     id: 'lyr',
-    nameNo: 'Lyr',
-    nameEn: 'Pollack',
-    group: 'Cod family',
+    nameNo: tr('Lyr'),
+    nameEn: tr('Pollack'),
+    group: tr('Cod family'),
     depthBandM: { min: 4, peakMin: 8, peakMax: 30, max: 60 },
     closures: ['all', 'spawning'],
     weights: {
@@ -705,13 +752,14 @@ export const SEA_SPECIES = [
   },
   {
     id: 'kveite',
-    nameNo: 'Kveite',
-    nameEn: 'Halibut',
-    group: 'Flatfish',
+    nameNo: tr('Kveite'),
+    nameEn: tr('Halibut'),
+    group: tr('Flatfish'),
     depthBandM: { min: 5, peakMin: 10, peakMax: 20, max: 40 },
     closures: ['all', 'spawning'],
-    modelNote:
+    modelNote: tr(
       'A coarse model: kveite hunt over sand, which the chart does not show, and are caught from shore mostly in the north.',
+    ),
     weights: { 'sea-depth': 1, 'sea-narrows': 0.9, 'sea-drop': 0.6, 'sea-point': 0.4 },
   },
 ] as const satisfies readonly SeaSpecies[];
@@ -727,10 +775,10 @@ export function depthBandFor(species: FishSpecies, season: Season): Band | null 
 }
 
 const SEASON_LABEL: Record<Season, string> = {
-  spring: 'Spring',
-  summer: 'Summer',
-  autumn: 'Autumn',
-  winter: 'Winter',
+  spring: tr('Spring'),
+  summer: tr('Summer'),
+  autumn: tr('Autumn'),
+  winter: tr('Winter'),
 };
 
 /** "Summer band 4–9 m" — what the UI shows so the shift is never invisible. */
@@ -738,7 +786,11 @@ export function describeDepthBand(species: FishSpecies, season: Season): string 
   const band = depthBandFor(species, season);
   if (!band) return null;
   const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-  return `${SEASON_LABEL[season]} band ${fmt(Math.max(0, band.peakMin))}–${fmt(band.peakMax)} m`;
+  return tr('{seasonLabel} band {fmt}–{fmt2} m', {
+    seasonLabel: SEASON_LABEL[season],
+    fmt: fmt(Math.max(0, band.peakMin)),
+    fmt2: fmt(band.peakMax),
+  });
 }
 
 /**
@@ -826,10 +878,10 @@ const ROE_RUT_STAND_DISTANCE_M: Band = { min: 10, peakMin: 20, peakMax: 60, max:
 export const QUARRIES = [
   {
     id: 'radyr',
-    group: 'Deer',
-    nameNo: 'Rådyr',
-    nameEn: 'Roe deer rut calling',
-    targetLabel: 'Rådyr ▸ brunst',
+    group: tr('Deer'),
+    nameNo: tr('Rådyr'),
+    nameEn: tr('Roe deer rut calling'),
+    targetLabel: tr('Rådyr ▸ brunst'),
     conditionsProfile: 'roe-rut',
     treeHeightBandM: { min: 0, peakMin: 1, peakMax: 8, max: 16 },
     treeLineBandM: null,
@@ -853,10 +905,10 @@ export const QUARRIES = [
   },
   {
     id: 'radyr-generell',
-    group: 'Deer',
-    nameNo: 'Rådyr',
-    nameEn: 'Roe deer general',
-    targetLabel: 'Rådyr ▸ generell',
+    group: tr('Deer'),
+    nameNo: tr('Rådyr'),
+    nameEn: tr('Roe deer general'),
+    targetLabel: tr('Rådyr ▸ generell'),
     conditionsProfile: 'general',
     harvestKey: 'radyr',
     treeHeightBandM: { min: 0, peakMin: 2, peakMax: 12, max: 24 },
@@ -878,9 +930,9 @@ export const QUARRIES = [
   },
   {
     id: 'elg',
-    group: 'Deer',
-    nameNo: 'Elg',
-    nameEn: 'Moose',
+    group: tr('Deer'),
+    nameNo: tr('Elg'),
+    nameEn: tr('Moose'),
     treeHeightBandM: { min: 0, peakMin: 1, peakMax: 6, max: 12 },
     treeLineBandM: null,
     disturbanceBufferM: 300,
@@ -900,9 +952,9 @@ export const QUARRIES = [
   },
   {
     id: 'hjort',
-    group: 'Deer',
-    nameNo: 'Hjort',
-    nameEn: 'Red deer',
+    group: tr('Deer'),
+    nameNo: tr('Hjort'),
+    nameEn: tr('Red deer'),
     treeHeightBandM: { min: 8, peakMin: 14, peakMax: 30, max: 40 },
     treeLineBandM: null,
     disturbanceBufferM: 400,
@@ -921,9 +973,9 @@ export const QUARRIES = [
   },
   {
     id: 'villrein',
-    group: 'Deer',
-    nameNo: 'Villrein',
-    nameEn: 'Wild reindeer',
+    group: tr('Deer'),
+    nameNo: tr('Villrein'),
+    nameEn: tr('Wild reindeer'),
     treeHeightBandM: null,
     // Open fjell well above the forest; the band starts just under the line
     // because calving and summer grazing reach into the birch belt.
@@ -936,15 +988,15 @@ export const QUARRIES = [
     strongHarvest: 710,
     slopeBandPercent: { min: -1, peakMin: 0, peakMax: 25, max: 60 },
     standDistanceBandM: GENERAL_STAND_DISTANCE_M,
-    range: { id: 'villrein', label: 'the 24 villrein areas' },
-    modelNote: 'Scored only inside the 24 villrein areas.',
+    range: { id: 'villrein', label: tr('the 24 villrein areas') },
+    modelNote: tr('Scored only inside the 24 villrein areas.'),
     weights: { treeline: 1, quiet: 0.9, slope: 0.6, 'rocky-ridge': 0.5, water: 0.3 },
   },
   {
     id: 'storfugl',
-    group: 'Forest grouse',
-    nameNo: 'Storfugl',
-    nameEn: 'Capercaillie',
+    group: tr('Forest grouse'),
+    nameNo: tr('Storfugl'),
+    nameEn: tr('Capercaillie'),
     treeHeightBandM: { min: 10, peakMin: 16, peakMax: 30, max: 40 },
     treeLineBandM: null,
     disturbanceBufferM: 300,
@@ -962,9 +1014,9 @@ export const QUARRIES = [
   },
   {
     id: 'orrfugl',
-    group: 'Forest grouse',
-    nameNo: 'Orrfugl',
-    nameEn: 'Black grouse',
+    group: tr('Forest grouse'),
+    nameNo: tr('Orrfugl'),
+    nameEn: tr('Black grouse'),
     treeHeightBandM: { min: 0, peakMin: 2, peakMax: 10, max: 20 },
     treeLineBandM: null,
     disturbanceBufferM: 250,
@@ -981,9 +1033,9 @@ export const QUARRIES = [
   },
   {
     id: 'jerpe',
-    group: 'Forest grouse',
-    nameNo: 'Jerpe',
-    nameEn: 'Hazel grouse',
+    group: tr('Forest grouse'),
+    nameNo: tr('Jerpe'),
+    nameEn: tr('Hazel grouse'),
     treeHeightBandM: { min: 4, peakMin: 8, peakMax: 20, max: 30 },
     treeLineBandM: null,
     disturbanceBufferM: 200,
@@ -1005,9 +1057,9 @@ export const QUARRIES = [
   },
   {
     id: 'lirype',
-    group: 'Ptarmigan',
-    nameNo: 'Lirype',
-    nameEn: 'Willow ptarmigan',
+    group: tr('Ptarmigan'),
+    nameNo: tr('Lirype'),
+    nameEn: tr('Willow ptarmigan'),
     treeHeightBandM: { min: 0, peakMin: 0, peakMax: 3, max: 8 },
     treeLineBandM: { min: -250, peakMin: -100, peakMax: 100, max: 300 },
     disturbanceBufferM: 200,
@@ -1026,9 +1078,9 @@ export const QUARRIES = [
   },
   {
     id: 'fjellrype',
-    group: 'Ptarmigan',
-    nameNo: 'Fjellrype',
-    nameEn: 'Rock ptarmigan',
+    group: tr('Ptarmigan'),
+    nameNo: tr('Fjellrype'),
+    nameEn: tr('Rock ptarmigan'),
     treeHeightBandM: null,
     treeLineBandM: { min: 0, peakMin: 200, peakMax: 900, max: 1400 },
     disturbanceBufferM: 200,
@@ -1039,9 +1091,9 @@ export const QUARRIES = [
   },
   {
     id: 'hare',
-    group: 'Small game',
-    nameNo: 'Hare',
-    nameEn: 'Mountain hare',
+    group: tr('Small game'),
+    nameNo: tr('Hare'),
+    nameEn: tr('Mountain hare'),
     treeHeightBandM: { min: 0, peakMin: 1, peakMax: 8, max: 18 },
     treeLineBandM: null,
     disturbanceBufferM: 100,
@@ -1059,9 +1111,9 @@ export const QUARRIES = [
   },
   {
     id: 'rodrev',
-    group: 'Small game',
-    nameNo: 'Rødrev',
-    nameEn: 'Red fox',
+    group: tr('Small game'),
+    nameNo: tr('Rødrev'),
+    nameEn: tr('Red fox'),
     treeHeightBandM: { min: 0, peakMin: 1, peakMax: 10, max: 20 },
     treeLineBandM: null,
     // Foxes live beside farms and villages; no quiet term at all.
@@ -1069,7 +1121,9 @@ export const QUARRIES = [
     strongHarvest: 110,
     slopeBandPercent: { min: -1, peakMin: 0, peakMax: 30, max: 60 },
     standDistanceBandM: GENERAL_STAND_DISTANCE_M,
-    modelNote: 'A generalist: this reads the edge-and-cover mosaic a fox hunts along, not dens.',
+    modelNote: tr(
+      'A generalist: this reads the edge-and-cover mosaic a fox hunts along, not dens.',
+    ),
     weights: {
       'edge-farmland': 1,
       'cover-young': 0.6,
@@ -1080,9 +1134,9 @@ export const QUARRIES = [
   },
   {
     id: 'rugde',
-    group: 'Small game',
-    nameNo: 'Rugde',
-    nameEn: 'Woodcock',
+    group: tr('Small game'),
+    nameNo: tr('Rugde'),
+    nameEn: tr('Woodcock'),
     treeHeightBandM: { min: 0, peakMin: 2, peakMax: 12, max: 20 },
     treeLineBandM: null,
     disturbanceBufferM: 150,
@@ -1102,17 +1156,18 @@ export const QUARRIES = [
   },
   {
     id: 'ringdue',
-    group: 'Small game',
-    nameNo: 'Ringdue',
-    nameEn: 'Wood pigeon',
+    group: tr('Small game'),
+    nameNo: tr('Ringdue'),
+    nameEn: tr('Wood pigeon'),
     treeHeightBandM: { min: 4, peakMin: 10, peakMax: 25, max: 35 },
     treeLineBandM: null,
     disturbanceBufferM: 100,
     strongHarvest: 480,
     slopeBandPercent: { min: -1, peakMin: 0, peakMax: 20, max: 45 },
     standDistanceBandM: GENERAL_STAND_DISTANCE_M,
-    modelNote:
+    modelNote: tr(
       'AR5 maps cultivated land, not the crop on it: whether a field is stubble, peas or grass is for you to check.',
+    ),
     weights: { 'edge-farmland': 1, 'cover-mature': 0.6, warmth: 0.3, quiet: 0.2 },
   },
 ] as const satisfies readonly Quarry[];
@@ -1142,7 +1197,7 @@ export function quarryByLabel(label: string): Quarry | undefined {
   return QUARRIES.find((q) => quarryLabel(q) === label);
 }
 
-export const HUNT_PERMISSION_NOTE = 'Hunting requires local permission.';
+export const HUNT_PERMISSION_NOTE = tr('Hunting requires local permission.');
 
 /** One way of reading a channel for beaver. Dams are the only one modelled. */
 export interface BeaverMode {
@@ -1165,15 +1220,16 @@ export interface BeaverMode {
 export const BEAVER_MODES: readonly BeaverMode[] = [
   {
     id: 'demning',
-    label: 'Bever ▸ demning',
-    nameNo: 'Bever',
-    nameEn: 'Beaver dams',
-    group: 'Streams',
+    label: tr('Bever ▸ demning'),
+    nameNo: tr('Bever'),
+    nameEn: tr('Beaver dams'),
+    group: tr('Streams'),
     presenceTaxonId: 31052,
     harvestKey: 'bever',
     strongHarvest: 30,
-    modelNote:
+    modelNote: tr(
       'Dam habitat only: bank dens on larger rivers and the 10 m strip where most felling happens are finer than this map.',
+    ),
     weights: { 'wood-near': 1, 'wood-far': 0.6, 'dam-gradient': 0.7, 'dam-size': 0.7 },
   },
 ];
@@ -1199,14 +1255,16 @@ export interface SkarvSpecies {
   readonly weights: Readonly<Record<SkarvSignalKey, number>>;
 }
 
-const SKARV_NOTE = 'Reads the shape of the coast and the charted depth, not where birds are today.';
+const SKARV_NOTE = tr(
+  'Reads the shape of the coast and the charted depth, not where birds are today.',
+);
 
 export const SKARV_SPECIES: readonly SkarvSpecies[] = [
   {
     id: 'storskarv',
-    group: 'Seabirds',
-    nameNo: 'Storskarv',
-    nameEn: 'Great cormorant',
+    group: tr('Seabirds'),
+    nameNo: tr('Storskarv'),
+    nameEn: tr('Great cormorant'),
     depthBandM: { min: 0, peakMin: 2, peakMax: 12, max: 30 },
     harvestKey: 'storskarv',
     strongHarvest: 130,
@@ -1215,9 +1273,9 @@ export const SKARV_SPECIES: readonly SkarvSpecies[] = [
   },
   {
     id: 'toppskarv',
-    group: 'Seabirds',
-    nameNo: 'Toppskarv',
-    nameEn: 'European shag',
+    group: tr('Seabirds'),
+    nameNo: tr('Toppskarv'),
+    nameEn: tr('European shag'),
     // Feeds on the bottom in and below the kelp, clearly deeper than storskarv.
     depthBandM: { min: 2, peakMin: 8, peakMax: 35, max: 60 },
     // Five kommuner report any at all (2024-2025), too few to say what a good bag is.

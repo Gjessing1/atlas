@@ -1,3 +1,5 @@
+import { tr } from './i18n/index.js';
+
 export type NavWidgetId = 'speed' | 'altitude' | 'ascent' | 'next-turn' | 'remaining';
 
 export interface NavWidgetInfo {
@@ -7,11 +9,11 @@ export interface NavWidgetInfo {
 
 /** Small enough to scan while moving; settings cap the visible subset at three. */
 export const NAV_WIDGETS: readonly NavWidgetInfo[] = [
-  { id: 'speed', label: 'Speed' },
-  { id: 'altitude', label: 'Altitude' },
-  { id: 'ascent', label: 'Ascent remaining' },
-  { id: 'next-turn', label: 'Distance to turn' },
-  { id: 'remaining', label: 'Distance remaining' },
+  { id: 'speed', label: tr('Speed') },
+  { id: 'altitude', label: tr('Altitude') },
+  { id: 'ascent', label: tr('Ascent remaining') },
+  { id: 'next-turn', label: tr('Distance to turn') },
+  { id: 'remaining', label: tr('Distance remaining') },
 ];
 
 export const DEFAULT_NAV_WIDGETS: readonly NavWidgetId[] = ['speed'];

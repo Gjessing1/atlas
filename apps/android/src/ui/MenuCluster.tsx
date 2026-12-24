@@ -1,3 +1,4 @@
+import { trn, tr } from '@atlas/core';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 
@@ -48,8 +49,8 @@ export function MenuCluster({
           accessibilityRole="button"
           accessibilityLabel={
             alertCount > 0
-              ? `Menu — ${alertCount} data ${alertCount === 1 ? 'source needs' : 'sources need'} attention`
-              : 'Menu'
+              ? `${tr('Menu')} — ${trn(alertCount, '{n} data source needs attention', '{n} data sources need attention')}`
+              : tr('Menu')
           }
         >
           <MenuIcon />
@@ -63,7 +64,7 @@ export function MenuCluster({
           <Pressable
             style={styles.roundButton}
             onPress={onOpenSearch}
-            accessibilityLabel="Search"
+            accessibilityLabel={tr('Search')}
             hitSlop={2}
             testID="search-open"
           >
@@ -80,7 +81,7 @@ export function MenuCluster({
             hitSlop={2}
             accessibilityRole="button"
             accessibilityLabel={
-              boating ? 'Open the boat screen' : 'Follow my position without a destination'
+              boating ? tr('Open the boat screen') : tr('Follow my position without a destination')
             }
             testID="follow-position"
           >

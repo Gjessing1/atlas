@@ -1,4 +1,5 @@
 import {
+  trData,
   groupLayerCatalog,
   MODELLED_LAYER_LABEL,
   NAUTICAL_CHART_ID,
@@ -6,6 +7,7 @@ import {
   SHALLOW_WATER_ID,
   type LayerGroup,
   type LayerMeta,
+  tr,
 } from '@atlas/core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronIcon, CloseIcon, LayerGroupIcon, LayersIcon, SearchIcon } from '../icons.js';
@@ -61,7 +63,10 @@ function LayerRow({
         {variant && <span className="layer-switch-variant">{variant}</span>}
       </span>
       {on && tooLowZoom && (
-        <span className="layer-switch-hint" title={`Zoom in to z${meta.minzoom}+`}>
+        <span
+          className="layer-switch-hint"
+          title={tr('Zoom in to z{minzoom}+', { minzoom: meta.minzoom })}
+        >
           z{meta.minzoom}+
         </span>
       )}
@@ -169,13 +174,13 @@ export function LayerQuickSwitch({ layers, mapZoom, dockOn }: LayerQuickSwitchPr
   return (
     <div className="layer-switch" ref={rootRef}>
       {open && (
-        <div className="layer-switch-menu map-popover" role="group" aria-label="Map layers">
+        <div className="layer-switch-menu map-popover" role="group" aria-label={tr('Map layers')}>
           <div className="layer-switch-menu-head">
-            <strong>Layers</strong>
+            <strong>{tr('Layers')}</strong>
             <button
               type="button"
               className="layer-switch-close"
-              aria-label="Close layers"
+              aria-label={tr('Close layers')}
               onClick={() => {
                 close();
                 toggleRef.current?.focus();
@@ -191,8 +196,8 @@ export function LayerQuickSwitch({ layers, mapZoom, dockOn }: LayerQuickSwitchPr
               type="search"
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
-              placeholder="Search layers…"
-              aria-label="Search layers"
+              placeholder={tr('Search layers…')}
+              aria-label={tr('Search layers')}
             />
           </label>
 
@@ -201,13 +206,15 @@ export function LayerQuickSwitch({ layers, mapZoom, dockOn }: LayerQuickSwitchPr
               <>
                 {results.map((group) => (
                   <div key={group.name} className="layer-switch-group">
-                    <div className="layer-switch-heading">{group.name}</div>
+                    <div className="layer-switch-heading">{trData(group.name)}</div>
                     {group.layers.map((meta) => (
                       <LayerRow key={meta.id} layers={layers} meta={meta} mapZoom={mapZoom} />
                     ))}
                   </div>
                 ))}
-                {results.length === 0 && <p className="layer-switch-empty">No layers match.</p>}
+                {results.length === 0 && (
+                  <p className="layer-switch-empty">{tr('No layers match.')}</p>
+                )}
               </>
             ) : openGroup ? (
               <div className="layer-switch-group layer-switch-category-open">
@@ -215,7 +222,7 @@ export function LayerQuickSwitch({ layers, mapZoom, dockOn }: LayerQuickSwitchPr
                   type="button"
                   className="layer-switch-back"
                   onClick={() => setCategory(null)}
-                  aria-label={`Back to all layers from ${openGroup.name}`}
+                  aria-label={tr('Back to all layers from {name}', { name: openGroup.name })}
                 >
                   <ChevronIcon className="layer-switch-back-chevron" size={16} />
                   <LayerGroupIcon group={openGroup.name} size={18} />
@@ -229,9 +236,11 @@ export function LayerQuickSwitch({ layers, mapZoom, dockOn }: LayerQuickSwitchPr
               <>
                 <div className="layer-switch-group layer-switch-active">
                   <div className="layer-switch-heading layer-switch-heading-row">
-                    <span>Active layers</span>
+                    <span>{tr('Active layers')}</span>
                     <span className="layer-switch-heading-count">
-                      {activeLayers.length > 0 ? `${activeLayers.length} enabled` : 'None'}
+                      {activeLayers.length > 0
+                        ? tr('{count} enabled', { count: activeLayers.length })
+                        : tr('None')}
                     </span>
                   </div>
                   {activeLayers.map((meta) => (
@@ -244,7 +253,7 @@ export function LayerQuickSwitch({ layers, mapZoom, dockOn }: LayerQuickSwitchPr
                   ))}
                 </div>
                 <div className="layer-switch-group layer-switch-categories">
-                  <div className="layer-switch-heading">All layers</div>
+                  <div className="layer-switch-heading">{tr('All layers')}</div>
                   {groups.map((group) => {
                     const on = group.layers.filter((meta) => layers.isOn(meta.id)).length;
                     return (
@@ -253,10 +262,14 @@ export function LayerQuickSwitch({ layers, mapZoom, dockOn }: LayerQuickSwitchPr
                         type="button"
                         className="layer-switch-item layer-switch-category"
                         onClick={() => setCategory(group.name)}
-                        aria-label={on > 0 ? `${group.name}, ${on} on` : group.name}
+                        aria-label={
+                          on > 0
+                            ? tr('{name}, {on} on', { name: trData(group.name), on })
+                            : trData(group.name)
+                        }
                       >
                         <LayerGroupIcon group={group.name} size={18} />
-                        <span className="layer-switch-label">{group.name}</span>
+                        <span className="layer-switch-label">{trData(group.name)}</span>
                         {on > 0 && <span className="layer-switch-category-count">{on}</span>}
                         <ChevronIcon className="layer-switch-category-chevron" size={16} />
                       </button>
@@ -273,10 +286,10 @@ export function LayerQuickSwitch({ layers, mapZoom, dockOn }: LayerQuickSwitchPr
                 role="switch"
                 aria-checked={layers.poiOn}
                 onClick={() => layers.setPoiOn(!layers.poiOn)}
-                title="Show points of interest and category filters"
+                title={tr('Show points of interest and category filters')}
               >
-                <LayerGroupIcon group="points of interest" size={18} />
-                <span className="layer-switch-label">Points of interest</span>
+                <LayerGroupIcon group={tr('points of interest')} size={18} />
+                <span className="layer-switch-label">{tr('Points of interest')}</span>
                 <span
                   className={`layer-switch-control${layers.poiOn ? ' layer-switch-control-on' : ''}`}
                   aria-hidden="true"
@@ -288,10 +301,10 @@ export function LayerQuickSwitch({ layers, mapZoom, dockOn }: LayerQuickSwitchPr
                 role="switch"
                 aria-checked={layers.basemapOn}
                 onClick={() => layers.setBasemapOn(!layers.basemapOn)}
-                title="Draw the ordinary map under the overlays"
+                title={tr('Draw the ordinary map under the overlays')}
               >
-                <LayerGroupIcon group="base map" size={18} />
-                <span className="layer-switch-label">Base map</span>
+                <LayerGroupIcon group={tr('base map')} size={18} />
+                <span className="layer-switch-label">{tr('Base map')}</span>
                 <span
                   className={`layer-switch-control${layers.basemapOn ? ' layer-switch-control-on' : ''}`}
                   aria-hidden="true"
@@ -306,8 +319,10 @@ export function LayerQuickSwitch({ layers, mapZoom, dockOn }: LayerQuickSwitchPr
         type="button"
         className={`layer-switch-toggle map-control has-tip${activeCount > 0 ? ' layer-switch-toggle-on' : ''}${open ? ' open' : ''}`}
         aria-expanded={open}
-        aria-label={activeCount > 0 ? `Map layers (${activeCount} on)` : 'Map layers'}
-        data-tip="Map layers"
+        aria-label={
+          activeCount > 0 ? tr('Map layers ({activeCount} on)', { activeCount }) : tr('Map layers')
+        }
+        data-tip={tr('Map layers')}
         onClick={() => (open ? close() : setOpen(true))}
       >
         <LayersIcon size={18} />

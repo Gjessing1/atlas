@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { BBox, LatLng } from '@atlas/core';
 import type { TrackData, TrackPoint } from '@atlas/gpx';
 
@@ -22,12 +23,12 @@ export interface RoutingProfileInfo {
 
 /** All profiles, in display order. */
 export const ROUTING_PROFILES: readonly RoutingProfileInfo[] = [
-  { id: 'car', label: 'Drive' },
-  { id: 'bike', label: 'Cycle' },
-  { id: 'foot', label: 'Walk' },
-  { id: 'hike', label: 'Hike' },
-  { id: 'run', label: 'Run' },
-  { id: 'boat', label: 'Boat' },
+  { id: 'car', label: tr('Drive') },
+  { id: 'bike', label: tr('Cycle') },
+  { id: 'foot', label: tr('Walk') },
+  { id: 'hike', label: tr('Hike') },
+  { id: 'run', label: tr('Run') },
+  { id: 'boat', label: tr('Boat') },
 ];
 
 /**
@@ -52,7 +53,7 @@ export const ENGINE_PROFILES: readonly (RoutingProfileInfo & { id: EngineProfile
  */
 export function assertEngineProfile(profile: RoutingProfile): asserts profile is EngineProfile {
   if (!isEngineProfile(profile)) {
-    throw new RoutingError('Boat routes are steered from the boat screen, not routed.');
+    throw new RoutingError(tr('Boat routes are steered from the boat screen, not routed.'));
   }
 }
 
@@ -374,7 +375,7 @@ export interface ExitSign {
  */
 export function formatExitSign(sign: ExitSign): string {
   const parts: string[] = [];
-  if (sign.numbers?.length) parts.push(`Exit ${sign.numbers.join('/')}`);
+  if (sign.numbers?.length) parts.push(tr('Exit {numbers}', { numbers: sign.numbers.join('/') }));
   if (sign.branches?.length) parts.push(sign.branches.join(' / '));
   if (sign.toward?.length) parts.push(sign.toward.join(', '));
   return parts.join(' · ');
@@ -524,20 +525,20 @@ export interface RouteOptionInfo {
 export const ROUTE_OPTIONS: readonly RouteOptionInfo[] = [
   {
     key: 'avoidFerries',
-    label: 'Avoid ferries',
-    chipLabel: 'No ferries',
+    label: tr('Avoid ferries'),
+    chipLabel: tr('No ferries'),
     profiles: ['car'],
   },
   {
     key: 'avoidHighways',
-    label: 'Avoid motorways and other fast main roads',
-    chipLabel: 'No motorways',
+    label: tr('Avoid motorways and other fast main roads'),
+    chipLabel: tr('No motorways'),
     profiles: ['car'],
   },
   {
     key: 'avoidHighways',
-    label: 'Prefer quiet roads over main ones',
-    chipLabel: 'Quiet roads',
+    label: tr('Prefer quiet roads over main ones'),
+    chipLabel: tr('Quiet roads'),
     profiles: ['bike'],
   },
   {
@@ -547,26 +548,26 @@ export const ROUTE_OPTIONS: readonly RouteOptionInfo[] = [
     // avoiding tolls is +34 km and still passes a toll point), and Norway's
     // urban toll rings are unavoidable by construction. Saying "avoid" rather
     // than "no tolls" in the sentence keeps that honest; the chip has no room.
-    label: 'Avoid toll roads where there is a reasonable alternative',
-    chipLabel: 'No tolls',
+    label: tr('Avoid toll roads where there is a reasonable alternative'),
+    chipLabel: tr('No tolls'),
     profiles: ['car'],
   },
   {
     key: 'avoidHills',
-    label: 'Prefer flatter ways',
-    chipLabel: 'Flatter',
+    label: tr('Prefer flatter ways'),
+    chipLabel: tr('Flatter'),
     profiles: ['bike', 'foot', 'hike', 'run'],
   },
   {
     key: 'preferTrails',
-    label: 'Prefer trails',
-    chipLabel: 'Trails',
+    label: tr('Prefer trails'),
+    chipLabel: tr('Trails'),
     profiles: ['bike', 'hike', 'run'],
   },
   {
     key: 'avoidUnpaved',
-    label: 'Avoid unpaved surfaces',
-    chipLabel: 'Paved',
+    label: tr('Avoid unpaved surfaces'),
+    chipLabel: tr('Paved'),
     profiles: ['bike'],
   },
 ];
@@ -611,13 +612,15 @@ export function routeOptionsSummary(
   const active = routeOptionsFor(profile)
     .filter((option) => preferences[option.key])
     .map((option) => option.chipLabel);
-  if (roundTrip) active.push('Round trip');
-  const label = active.length === 0 ? 'Options' : (active[0] ?? 'Options');
+  if (roundTrip) active.push(tr('Round trip'));
+  const label = active.length === 0 ? tr('Options') : (active[0] ?? tr('Options'));
   return {
     count: active.length,
-    label: active.length > 1 ? `Options · ${active.length}` : label,
+    label: active.length > 1 ? tr('Options · {count}', { count: active.length }) : label,
     ariaLabel:
-      active.length === 0 ? 'Route options' : `Route options: ${active.join(', ').toLowerCase()}`,
+      active.length === 0
+        ? tr('Route options')
+        : tr('Route options: {active}', { active: active.join(', ').toLowerCase() }),
     active,
   };
 }
@@ -675,21 +678,21 @@ export const ROUTE_ACTIONS: readonly RouteActionInfo[] = [
   // Fuel, charging and rest areas are what a driving plan is edited for after
   // the ends are set; on foot the same browser offers cafés and viewpoints,
   // which is a detour worth taking but not the reason the panel is open.
-  { key: 'alongRoute', label: 'Stops along route', primary: ['car'], never: ['boat'] },
+  { key: 'alongRoute', label: tr('Stops along route'), primary: ['car'], never: ['boat'] },
   // A planned walk is a thing you keep; a planned drive is a thing you do.
-  { key: 'saveTrack', label: 'Save track', primary: [...ON_FOOT, 'boat'] },
+  { key: 'saveTrack', label: tr('Save track'), primary: [...ON_FOOT, 'boat'] },
   // The reason a bike or hiking route is planned on a desktop at all: it has
   // to reach the device that will be carried.
-  { key: 'exportGpx', label: 'Export GPX', primary: ['bike', ...ON_FOOT, 'boat'] },
+  { key: 'exportGpx', label: tr('Export GPX'), primary: ['bike', ...ON_FOOT, 'boat'] },
   // Garmin's courses are for walking, running, hiking and cycling only.
-  { key: 'sendGarmin', label: 'Send to Garmin', primary: [], never: ['boat'] },
+  { key: 'sendGarmin', label: tr('Send to Garmin'), primary: [], never: ['boat'] },
   // "Now get me home" — the commonest edit to a drive, and to a ride out.
-  { key: 'reverse', label: 'Reverse', primary: ['car', 'bike'] },
+  { key: 'reverse', label: tr('Reverse'), primary: ['car', 'bike'] },
   // Only ever offered on a four-stop tour, which is rare in every mode. Never at
   // sea: the order of the points is what keeps the line off the rocks.
-  { key: 'optimize', label: 'Optimize', primary: [], never: ['boat'] },
-  { key: 'clear', label: 'Clear', primary: EVERY_PROFILE },
-  { key: 'share', label: 'Share', primary: EVERY_PROFILE },
+  { key: 'optimize', label: tr('Optimize'), primary: [], never: ['boat'] },
+  { key: 'clear', label: tr('Clear'), primary: EVERY_PROFILE },
+  { key: 'share', label: tr('Share'), primary: EVERY_PROFILE },
 ];
 
 /** The toolbar for one profile: what it shows, and what folds under "More". */

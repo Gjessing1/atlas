@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 /**
  * What a library track's row does with the planner and guidance, shared by web and Android:
  * plan it, follow its line, or reshape the Garmin course it came from.
@@ -69,9 +70,9 @@ export function useTrackActions(input: TrackActionsInput): TrackActions {
         waypoints: legs.map((leg, index) => ({
           ...leg,
           ...(index === 0
-            ? { name: `${name} start` }
+            ? { name: tr('{name} start', { name }) }
             : index === legs.length - 1
-              ? { name: `${name} finish` }
+              ? { name: tr('{name} finish', { name }) }
               : {}),
         })),
       });

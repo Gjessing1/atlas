@@ -9,6 +9,7 @@ import {
   type OverlayIdentifyGroup,
   type SeaLayer,
   type SeaNoticeSource,
+  tr,
 } from '@atlas/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -139,7 +140,7 @@ export function useSeaLayers(
         // what they say. A place never fetched is blank for the wrong reason.
         const missing = have?.key !== addresses.get(layer.id);
         if (failed[layer.id] && (missing || layer.refreshMs)) {
-          return [`${meta.title}: ${missing ? 'not loaded here' : 'not updating'}`];
+          return [`${meta.title}: ${missing ? tr('not loaded here') : tr('not updating')}`];
         }
         const { sources, listeningSince } = have?.data ?? {};
         const gap =

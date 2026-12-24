@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { PotentialPill } from './PotentialPill.js';
 import { SpotsButton, SpotsPanel } from './SpotsPanel.js';
 import { StandBoardButton, StandBoardPanel } from './StandBoardPanel.js';
@@ -23,7 +24,7 @@ export function PotentialBar({ hunt, saveEnabled }: { hunt: FishHunt; saveEnable
       <PotentialPill prep={preparation} />
       {openShore && !spotsOpen && !standBoardOpen && (
         <button type="button" className="spots-button" onClick={openShore}>
-          Shore fishing
+          {tr('Shore fishing')}
         </button>
       )}
       {derived &&

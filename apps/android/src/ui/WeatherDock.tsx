@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type {
   DaylightController,
   SkyLayersController,
@@ -137,7 +138,10 @@ export function WeatherDock({
           {legend ? (
             <View
               style={styles.legend}
-              accessibilityLabel={`${title} colour scale in ${legend.unit}`}
+              accessibilityLabel={tr('{title} colour scale in {unit}', {
+                title,
+                unit: legend.unit,
+              })}
             >
               <Pressable
                 style={styles.legendHead}
@@ -152,7 +156,8 @@ export function WeatherDock({
               >
                 <Text style={styles.legendTitle}>{title}</Text>
                 <Text style={styles.legendUnit}>
-                  {legend.unit} · Legend {legendOpen ? '⌃' : '⌄'}
+                  {tr('{unit} · Legend ', { unit: legend.unit })}
+                  {legendOpen ? '⌃' : '⌄'}
                 </Text>
               </Pressable>
               {legendOpen
@@ -165,15 +170,15 @@ export function WeatherDock({
               {!frame ? (
                 <Text style={styles.status}>
                   {maps.status === 'error'
-                    ? 'Weather maps are unavailable right now.'
-                    : `Loading ${title.toLowerCase()}…`}
+                    ? tr('Weather maps are unavailable right now.')
+                    : tr('Loading {title}…', { title: title.toLowerCase() })}
                 </Text>
               ) : (
                 <>
                   <Pressable
                     style={styles.play}
                     onPress={maps.togglePlaying}
-                    accessibilityLabel={maps.playing ? 'Pause' : 'Play'}
+                    accessibilityLabel={maps.playing ? tr('Pause') : tr('Play')}
                     testID="weather-play"
                   >
                     <PlayGlyph playing={maps.playing} />
@@ -191,7 +196,7 @@ export function WeatherDock({
                               testID={`weather-timeline-${id}`}
                             >
                               <Text style={[styles.switchText, on ? styles.switchTextOn : null]}>
-                                {id === 'radar' ? 'Radar' : 'Forecast'}
+                                {id === 'radar' ? tr('Radar') : tr('Forecast')}
                               </Text>
                             </Pressable>
                           );
@@ -206,7 +211,7 @@ export function WeatherDock({
                       onResponderGrant={seek}
                       onResponderMove={seek}
                       accessibilityRole="adjustable"
-                      accessibilityLabel={`${title} time`}
+                      accessibilityLabel={tr('{title} time', { title })}
                       accessibilityValue={{
                         text: weatherFrameLabel(Date.parse(frame.time), nowMs),
                       }}
@@ -256,8 +261,8 @@ export function WeatherDock({
         </View>
       ) : null}
       {lightningOn ? (
-        <View style={styles.timeline} accessibilityLabel="Lightning time window">
-          <Text style={styles.skyTitle}>Lightning</Text>
+        <View style={styles.timeline} accessibilityLabel={tr('Lightning time window')}>
+          <Text style={styles.skyTitle}>{tr('Lightning')}</Text>
           <View style={styles.switch}>
             {sky.lightning.windows.map((candidate) => {
               const on = sky.lightning.window === candidate.id;
@@ -269,13 +274,13 @@ export function WeatherDock({
                   testID={`lightning-window-${candidate.id}`}
                 >
                   <Text style={[styles.switchText, on ? styles.switchTextOn : null]}>
-                    {candidate.id === '1h' ? 'Last hour' : candidate.label}
+                    {candidate.id === '1h' ? tr('Last hour') : candidate.label}
                   </Text>
                 </Pressable>
               );
             })}
           </View>
-          <View style={styles.ageKey} accessibilityLabel="Lightning strike age">
+          <View style={styles.ageKey} accessibilityLabel={tr('Lightning strike age')}>
             {lightningLegendBands(sky.lightning.window).map((band, index) => (
               <View key={band.age} style={styles.ageBand}>
                 <View
@@ -296,12 +301,12 @@ export function WeatherDock({
         </View>
       ) : null}
       {auroraOn ? (
-        <View style={styles.timeline} accessibilityLabel="Aurora forecast time">
+        <View style={styles.timeline} accessibilityLabel={tr('Aurora forecast time')}>
           <View style={styles.auroraDot} />
           <View style={styles.skyCopy}>
-            <Text style={styles.skyTitle}>Aurora viewing chance</Text>
+            <Text style={styles.skyTitle}>{tr('Aurora viewing chance')}</Text>
             <Text style={styles.skyCaption} numberOfLines={1}>
-              NOAA intensity · darkness · MET clouds · VIIRS light pollution
+              {tr('NOAA intensity · darkness · MET clouds · VIIRS light pollution')}
             </Text>
           </View>
           <View style={styles.time}>
@@ -309,10 +314,10 @@ export function WeatherDock({
               {Number.isFinite(forecastMs)
                 ? weatherFrameLabel(forecastMs, nowMs)
                 : sky.aurora.status === 'error'
-                  ? 'Unavailable'
-                  : 'Loading…'}
+                  ? tr('Unavailable')
+                  : tr('Loading…')}
             </Text>
-            <Text style={styles.timeCaption}>30-minute forecast</Text>
+            <Text style={styles.timeCaption}>{tr('30-minute forecast')}</Text>
           </View>
         </View>
       ) : null}
@@ -336,17 +341,17 @@ function DaylightTimeline({ daylight }: { daylight: DaylightController }) {
   };
   const label = weatherFrameLabel(daylight.timeMs, daylight.nowMs);
   return (
-    <View style={styles.timeline} accessibilityLabel="Day and night timeline">
+    <View style={styles.timeline} accessibilityLabel={tr('Day and night timeline')}>
       <Pressable
         style={styles.play}
         onPress={daylight.togglePlaying}
-        accessibilityLabel={daylight.playing ? 'Pause' : 'Play the next 24 hours'}
+        accessibilityLabel={daylight.playing ? tr('Pause') : tr('Play the next 24 hours')}
         testID="daylight-play"
       >
         <PlayGlyph playing={daylight.playing} />
       </Pressable>
       <View style={styles.middle}>
-        <Text style={styles.skyTitle}>Day &amp; night</Text>
+        <Text style={styles.skyTitle}>{tr('Day & night')}</Text>
         <View
           style={styles.track}
           onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
@@ -355,7 +360,7 @@ function DaylightTimeline({ daylight }: { daylight: DaylightController }) {
           onResponderGrant={seek}
           onResponderMove={seek}
           accessibilityRole="adjustable"
-          accessibilityLabel="Day and night time"
+          accessibilityLabel={tr('Day and night time')}
           accessibilityValue={{ text: label }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(event) =>

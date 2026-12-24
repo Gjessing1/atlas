@@ -18,6 +18,7 @@ import {
   lucideIcon,
   storedIcon,
 } from '@atlas/core';
+import { MAP_LOCALE } from './map/mapLocale.js';
 import type { PlaceRecord } from '@atlas/storage';
 import maplibregl, { type MapMouseEvent, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -206,6 +207,7 @@ export function MapView({
       center: initialView.center,
       zoom: initialView.zoom,
       attributionControl: false,
+      locale: MAP_LOCALE,
     });
     map.addControl(collapsedAttribution(), 'top-right');
     // Location puck + accuracy circle with a locate/recenter button; keeps

@@ -42,6 +42,7 @@ import {
   polygonLabelPoint,
   type LatLng,
   type OverlayIdentifyGroup,
+  tr,
 } from '@atlas/core';
 
 import { windArrow } from './display.js';
@@ -738,13 +739,13 @@ export function weatherMapLegend(layer: WeatherMapLayerId): WeatherMapLegend {
       // Only the three thresholds MET publishes for these classes are labelled.
       const n = PRECIPITATION_MAX_LEVEL;
       const centre = (level: number) => (level - 0.5) / n;
-      const rain = bandsRow('Rain', RAIN_COLORS);
+      const rain = bandsRow(tr('Rain'), RAIN_COLORS);
       rain.ticks = [
         { at: centre(1), label: '<0.2' },
         { at: centre(5), label: '≈5' },
         { at: centre(6), label: '>15' },
       ];
-      return { unit: 'mm/h', rows: [rain, bandsRow('Snow', SNOW_COLORS)] };
+      return { unit: 'mm/h', rows: [rain, bandsRow(tr('Snow'), SNOW_COLORS)] };
     }
   }
 }
@@ -788,43 +789,46 @@ export interface WeatherMapLayerSpec {
 export const WEATHER_MAP_LAYER_SPECS: readonly WeatherMapLayerSpec[] = [
   {
     id: 'precipitation',
-    title: 'Precipitation',
-    description: 'Radar for the last day and the next 90 minutes, or the three-day forecast.',
+    title: tr('Precipitation'),
+    description: tr('Radar for the last day and the next 90 minutes, or the three-day forecast.'),
     unit: 'mm/h',
-    coverageNote:
+    coverageNote: tr(
       'Radar covers Norway, Sweden, Finland and Denmark; the forecast covers the world. Snow and sleet are told from rain by the forecast air temperature.',
+    ),
     defaultOpacity: 0.9,
   },
   {
     id: 'wind',
-    title: 'Wind',
-    description: 'Mean wind 10 m above ground, hourly for about two days.',
+    title: tr('Wind'),
+    description: tr('Mean wind 10 m above ground, hourly for about two days.'),
     unit: 'm/s',
-    coverageNote: 'A model forecast; gusts and local sheltering are not shown.',
+    coverageNote: tr('A model forecast; gusts and local sheltering are not shown.'),
     defaultOpacity: 0.75,
   },
   {
     id: 'temperature',
-    title: 'Temperature',
-    description: 'Air temperature 2 m above ground, hourly for about two days.',
+    title: tr('Temperature'),
+    description: tr('Air temperature 2 m above ground, hourly for about two days.'),
     unit: '°C',
-    coverageNote: 'Whole degrees on a ~2.5 km grid, so a summit reads as warm as its valleys.',
+    coverageNote: tr('Whole degrees on a ~2.5 km grid, so a summit reads as warm as its valleys.'),
     defaultOpacity: 0.7,
   },
   {
     id: 'clouds',
-    title: 'Clouds',
-    description: 'Total cloud cover from low, medium and high cloud, hourly.',
+    title: tr('Clouds'),
+    description: tr('Total cloud cover from low, medium and high cloud, hourly.'),
     unit: '%',
-    coverageNote: 'A forecast, not a satellite picture: clear sky is darkened so the cloud reads.',
+    coverageNote: tr(
+      'A forecast, not a satellite picture: clear sky is darkened so the cloud reads.',
+    ),
     defaultOpacity: 0.85,
   },
   {
     id: 'sea-temperature',
-    title: 'Sea temperature',
-    description: 'Sea-surface temperature forecast for Nordic waters.',
+    title: tr('Sea temperature'),
+    description: tr('Sea-surface temperature forecast for Nordic waters.'),
     unit: '°C',
-    coverageNote: 'Only where MET’s ocean model runs — the Nordic seas, not lakes.',
+    coverageNote: tr('Only where MET’s ocean model runs — the Nordic seas, not lakes.'),
     defaultOpacity: 0.8,
   },
 ];
@@ -930,13 +934,21 @@ export function weatherFrameLabel(timeMs: number, nowMs = Date.now()): string {
  * minutes old has moved on.
  */
 export function weatherFrameCaption(frame: WeatherMapFrame, nowMs = Date.now()): string {
-  if (frame.kind === 'forecast') return 'Forecast';
+  if (frame.kind === 'forecast') return tr('Forecast');
   const minutes = Math.round((Date.parse(frame.time) - nowMs) / 60_000);
   const span = (m: number) =>
-    m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`;
+    m < 60
+      ? `${m} min`
+      : m % 60 === 0
+        ? tr('{hours} h', { hours: m / 60 })
+        : tr('{m} h {m2} min', { m: Math.floor(m / 60), m2: m % 60 });
   const when =
-    Math.abs(minutes) < 3 ? 'now' : minutes < 0 ? `${span(-minutes)} ago` : `in ${span(minutes)}`;
-  return `${frame.kind === 'observation' ? 'Radar' : 'Nowcast'} · ${when}`;
+    Math.abs(minutes) < 3
+      ? tr('now')
+      : minutes < 0
+        ? tr('{age} ago', { age: span(-minutes) })
+        : tr('in {span}', { span: span(minutes) });
+  return `${frame.kind === 'observation' ? tr('Radar') : tr('Nowcast')} · ${when}`;
 }
 
 /** Where each new day starts along a timeline, as 0–1 positions with a weekday label. */
@@ -970,34 +982,47 @@ export interface WeatherPointSample {
   seaTemperatureC: number | null;
 }
 
-const PRECIPITATION_WORDS = [
-  'Very light',
-  'Light',
-  'Light to moderate',
-  'Moderate',
-  'Heavy',
-  'Extreme',
+const RAIN_WORDS = [
+  tr('Very light rain'),
+  tr('Light rain'),
+  tr('Light to moderate rain'),
+  tr('Moderate rain'),
+  tr('Heavy rain'),
+  tr('Extreme rain'),
+] as const;
+
+const FROZEN_WORDS = [
+  tr('Very light snow or sleet'),
+  tr('Light snow or sleet'),
+  tr('Light to moderate snow or sleet'),
+  tr('Moderate snow or sleet'),
+  tr('Heavy snow or sleet'),
+  tr('Extreme snow or sleet'),
 ] as const;
 
 /** "Light rain", "Heavy snow or sleet", "Dry". */
 export function precipitationText(level: number, frozen: boolean): string {
-  if (level <= 0) return 'Dry';
-  const word = PRECIPITATION_WORDS[Math.min(level, PRECIPITATION_MAX_LEVEL) - 1]!;
-  const noun = frozen ? 'snow or sleet' : 'rain';
+  if (level <= 0) return tr('Dry');
+  const words = frozen ? FROZEN_WORDS : RAIN_WORDS;
+  const word = words[Math.min(level, PRECIPITATION_MAX_LEVEL) - 1]!;
   const hint =
     level === 1
-      ? ' (under 0.2 mm/h)'
+      ? tr(' (under 0.2 mm/h)')
       : level === 5
-        ? ' (about 5 mm/h)'
+        ? tr(' (about 5 mm/h)')
         : level === 6
-          ? ' (over 15 mm/h)'
+          ? tr(' (over 15 mm/h)')
           : '';
-  return `${word} ${noun}${hint}`;
+  return word + hint;
 }
 
 /** "6 m/s from SW ↗" — the arrow points where the wind is going, as on the forecast table. */
 export function windText(speed: number, fromDeg: number): string {
-  return `${Math.round(speed)} m/s from ${compass16(fromDeg)} ${windArrow(fromDeg)}`;
+  return tr('{speed} m/s from {compass16} {windArrow}', {
+    speed: Math.round(speed),
+    compass16: compass16(fromDeg),
+    windArrow: windArrow(fromDeg),
+  });
 }
 
 function fmtDegrees(value: number): string {
@@ -1016,21 +1041,22 @@ export function weatherPointIdentify(
 ): OverlayIdentifyGroup | null {
   const rows: [WeatherMapLayerId, string, string][] = [];
   if (sample.temperatureC !== null) {
-    rows.push(['temperature', 'Temperature', fmtDegrees(sample.temperatureC)]);
+    rows.push(['temperature', tr('Temperature'), fmtDegrees(sample.temperatureC)]);
   }
-  if (sample.wind) rows.push(['wind', 'Wind', windText(sample.wind.speed, sample.wind.fromDeg)]);
+  if (sample.wind)
+    rows.push(['wind', tr('Wind'), windText(sample.wind.speed, sample.wind.fromDeg)]);
   if (sample.precipitation) {
     rows.push([
       'precipitation',
-      sample.precipitation.radar ? 'Radar' : 'Precipitation',
+      sample.precipitation.radar ? tr('Radar') : tr('Precipitation'),
       precipitationText(sample.precipitation.level, sample.precipitation.frozen),
     ]);
   }
   if (sample.cloudCoverPct !== null) {
-    rows.push(['clouds', 'Cloud cover', `${Math.round(sample.cloudCoverPct)} %`]);
+    rows.push(['clouds', tr('Cloud cover'), `${Math.round(sample.cloudCoverPct)} %`]);
   }
   if (sample.seaTemperatureC !== null) {
-    rows.push(['sea-temperature', 'Sea', `${sample.seaTemperatureC.toFixed(1)}°`]);
+    rows.push(['sea-temperature', tr('Sea'), `${sample.seaTemperatureC.toFixed(1)}°`]);
   }
   if (rows.length === 0) return null;
   rows.sort((a, b) => Number(b[0] === lead) - Number(a[0] === lead));
@@ -1038,7 +1064,9 @@ export function weatherPointIdentify(
   for (const [, label, value] of rows) properties[label] = value;
   const time = Date.parse(sample.time);
   return {
-    title: Number.isFinite(time) ? `Weather · ${weatherFrameLabel(time, nowMs)}` : 'Weather',
+    title: Number.isFinite(time)
+      ? tr('Weather · {weatherFrameLabel}', { weatherFrameLabel: weatherFrameLabel(time, nowMs) })
+      : tr('Weather'),
     properties,
   };
 }
@@ -1341,22 +1369,22 @@ export const WEATHER_WARNING_COLORS: Record<WeatherWarningLevel, string> = {
 
 /** MET's event keys in words a reader expects on a badge. */
 const WARNING_EVENTS: Record<string, string> = {
-  avalanches: 'Avalanche danger',
-  blowingSnow: 'Blowing snow',
-  drivingConditions: 'Difficult driving',
-  flood: 'Flood',
-  forestFire: 'Forest fire danger',
-  gale: 'Gale',
-  ice: 'Ice',
-  icing: 'Icing',
-  landslide: 'Landslide',
-  lightning: 'Lightning',
-  polarLow: 'Polar low',
-  rain: 'Heavy rain',
-  rainFlood: 'Rain and flood',
-  snow: 'Heavy snow',
-  stormSurge: 'Storm surge',
-  wind: 'Strong wind',
+  avalanches: tr('Avalanche danger'),
+  blowingSnow: tr('Blowing snow'),
+  drivingConditions: tr('Difficult driving'),
+  flood: tr('Flood'),
+  forestFire: tr('Forest fire danger'),
+  gale: tr('Gale'),
+  ice: tr('Ice'),
+  icing: tr('Icing'),
+  landslide: tr('Landslide'),
+  lightning: tr('Lightning'),
+  polarLow: tr('Polar low'),
+  rain: tr('Heavy rain'),
+  rainFlood: tr('Rain and flood'),
+  snow: tr('Heavy snow'),
+  stormSurge: tr('Storm surge'),
+  wind: tr('Strong wind'),
 };
 
 /** Display-ready properties of one warning area (and its badge point). */
@@ -1426,7 +1454,8 @@ export function normalizeMetAlerts(raw: unknown, nowMs = Date.now()): GeoJSON.Fe
       level,
       color: WEATHER_WARNING_COLORS[level],
       event,
-      eventLabel: WARNING_EVENTS[event] ?? (text(props['eventAwarenessName']) || 'Weather warning'),
+      eventLabel:
+        WARNING_EVENTS[event] ?? (text(props['eventAwarenessName']) || tr('Weather warning')),
       area: text(props['area']),
       description: text(props['description']),
       instruction: text(props['instruction']),
@@ -1494,5 +1523,5 @@ export function weatherWarningIdentify(
   if (instruction) rows['Advice'] = instruction;
   const web = text(properties['web']);
   if (web) rows['More'] = web;
-  return { title: text(properties['eventLabel']) || 'Weather warning', properties: rows };
+  return { title: text(properties['eventLabel']) || tr('Weather warning'), properties: rows };
 }

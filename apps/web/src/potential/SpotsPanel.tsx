@@ -4,7 +4,7 @@ import {
   standWindRisk,
   type BestSpotsState,
 } from '@atlas/app-hooks';
-import { fmtClock } from '@atlas/core';
+import { trn, fmtClock, tr } from '@atlas/core';
 import {
   fishingLakeDepthLabel,
   nextShoreTides,
@@ -39,9 +39,9 @@ import { useState } from 'react';
  */
 /** What the shortlist is called for each kind of surface. */
 const SPOTS_BUTTON: Record<SurfaceVocabulary, string> = {
-  fishing: 'Best spots in view',
-  hunt: 'Plan stands in view',
-  habitat: 'Best habitat in view',
+  fishing: tr('Best spots in view'),
+  hunt: tr('Plan stands in view'),
+  habitat: tr('Best habitat in view'),
 };
 
 /**
@@ -103,16 +103,16 @@ export function SpotsPanel({
   const lake = lakeScope?.lake;
   const heading =
     state.mode === 'stands'
-      ? 'Calling stands in view'
+      ? tr('Calling stands in view')
       : lake
-        ? 'Best spots on this lake'
+        ? tr('Best spots on this lake')
         : SPOTS_BUTTON[vocabulary];
   return (
-    <aside className="spots-panel" aria-label="Best spots in view">
+    <aside className="spots-panel" aria-label={tr('Best spots in view')}>
       <div className="spots-head">
         <strong>{heading}</strong>
         {targetLabel && <span className="spots-target">{targetLabel}</span>}
-        <button type="button" className="spots-close" aria-label="Close" onClick={onClose}>
+        <button type="button" className="spots-close" aria-label={tr('Close')} onClick={onClose}>
           ✕
         </button>
       </div>
@@ -123,15 +123,15 @@ export function SpotsPanel({
             <>
               <strong>{lake.name}</strong>
               <button type="button" onClick={lakeScope.clear}>
-                Anything nearby
+                {tr('Anything nearby')}
               </button>
               <span>
-                {lakeScope.inViewOnly ? 'Shore in view · ' : ''}
+                {lakeScope.inViewOnly ? tr('Shore in view · ') : ''}
                 {fishingLakeDepthLabel(lake)}
               </span>
             </>
           ) : (
-            <span>Tap a lake to rank its shore.</span>
+            <span>{tr('Tap a lake to rank its shore.')}</span>
           )}
           {(lakeScope.notice || lakeScope.preparationError) && (
             <span role="status">{lakeScope.notice ?? lakeScope.preparationError}</span>
@@ -143,22 +143,28 @@ export function SpotsPanel({
         <div className="shore-tides" role="status">
           {state.tides && (
             <>
-              <strong>Next high and low tides</strong>
+              <strong>{tr('Next high and low tides')}</strong>
               {nextShoreTides(state.tides, Date.now()).map((tide) => (
                 <span key={tide.at}>{shoreTideLabel(tide)}</span>
               ))}
-              <small>Predicted from {state.tides.station} · heights above chart datum</small>
+              <small>
+                {tr('Predicted from {station} · heights above chart datum', {
+                  station: state.tides.station,
+                })}
+              </small>
             </>
           )}
           {state.tides === null && (
-            <span>Tide predictions are unavailable, so the window leaves the tide out.</span>
+            <span>
+              {tr('Tide predictions are unavailable, so the window leaves the tide out.')}
+            </span>
           )}
           <span className="shore-links">
             <a href={SHORE_RULES_URL} target="_blank" rel="noreferrer">
-              Fishing rules
+              {tr('Fishing rules')}
             </a>
             <a href={SHORE_TIDE_URL} target="_blank" rel="noreferrer">
-              Kartverket tides
+              {tr('Kartverket tides')}
             </a>
           </span>
         </div>
@@ -175,16 +181,16 @@ export function SpotsPanel({
       {/* The when, once — one forecast covers a viewport this size, and met.no
           asks not to be polled per point. */}
       {state.tomorrow && (
-        <div className="spots-days" role="group" aria-label="Fishing forecast day">
+        <div className="spots-days" role="group" aria-label={tr('Fishing forecast day')}>
           <button type="button" aria-pressed={day === 'today'} onClick={() => setDay('today')}>
-            Today
+            {tr('Today')}
           </button>
           <button
             type="button"
             aria-pressed={day === 'tomorrow'}
             onClick={() => setDay('tomorrow')}
           >
-            Tomorrow
+            {tr('Tomorrow')}
           </button>
         </div>
       )}
@@ -193,8 +199,8 @@ export function SpotsPanel({
           {conditions ? (
             <p className={`spots-window spots-window-${conditions.rating}`}>
               <strong>
-                Best window {tomorrow ? 'tomorrow' : 'today'}{' '}
-                {spotWindowLabel(conditions, fmtClock)}
+                {tr('Best window ')}
+                {tomorrow ? 'tomorrow' : 'today'} {spotWindowLabel(conditions, fmtClock)}
               </strong>
               <span>{conditions.summary}</span>
             </p>
@@ -206,14 +212,19 @@ export function SpotsPanel({
 
       {state.pending > 0 && (
         <p className="spots-pending" role="status">
-          Still reading {state.pending} more area{state.pending === 1 ? '' : 's'} — this list may
-          still change.
+          {trn(
+            state.pending,
+            'Still reading {n} more area — this list may still change.',
+            'Still reading {n} more areas — this list may still change.',
+          )}
         </p>
       )}
 
-      {state.status === 'loading' && spots.length === 0 && <p className="spots-note">Looking…</p>}
+      {state.status === 'loading' && spots.length === 0 && (
+        <p className="spots-note">{tr('Looking…')}</p>
+      )}
       {(state.status === 'empty' || state.status === 'error') && (
-        <p className="spots-note">{state.note ?? 'Nothing to show here.'}</p>
+        <p className="spots-note">{state.note ?? tr('Nothing to show here.')}</p>
       )}
       {state.status === 'ready' && state.note && <p className="spots-note">{state.note}</p>}
 
@@ -237,7 +248,7 @@ export function SpotsPanel({
                 type="button"
                 className="spots-row"
                 onClick={() => onPick(spot)}
-                title="Show this spot on the map"
+                title={tr('Show this spot on the map')}
               >
                 <span className="spots-number" style={{ background: spotColor(spot) }}>
                   {index + 1}
@@ -250,23 +261,24 @@ export function SpotsPanel({
                   <span className="spots-reason">{spot.reason}</span>
                   {spot.stand && (
                     <span className="spots-reason">
-                      Vantage {spot.stand.vantageM >= 0 ? '+' : ''}
+                      {tr('Vantage ')}
+                      {spot.stand.vantageM >= 0 ? '+' : ''}
                       {spot.stand.vantageM} m ·{' '}
                       {wind === 'blown'
-                        ? 'wind carries scent toward habitat — avoid'
+                        ? tr('wind carries scent toward habitat — avoid')
                         : wind === 'good'
-                          ? 'wind carries scent away from habitat'
+                          ? tr('wind carries scent away from habitat')
                           : wind === 'crosswind'
-                            ? 'crosswind — check locally'
-                            : 'verify wind and backstop on site'}
+                            ? tr('crosswind — check locally')
+                            : tr('verify wind and backstop on site')}
                     </span>
                   )}
                   {spot.stand && spot.access && (
                     <span className={`spots-reason spots-approach-${approachRisk ?? 'unknown'}`}>
                       {approach ??
                         (spot.access.approximate
-                          ? 'Direct off-path approach has too little cover data to assess.'
-                          : 'Approach cover could not be assessed.')}
+                          ? tr('Direct off-path approach has too little cover data to assess.')
+                          : tr('Approach cover could not be assessed.'))}
                     </span>
                   )}
                 </span>
@@ -275,7 +287,9 @@ export function SpotsPanel({
                 type="button"
                 className="spots-save"
                 disabled={!saveEnabled}
-                title={`Save “${spotPlaceDraft(spot, index, { targetLabel, vocabulary }).name}”`}
+                title={tr('Save “{name}”', {
+                  name: spotPlaceDraft(spot, index, { targetLabel, vocabulary }).name,
+                })}
                 onClick={() => onSave(spot, index)}
               >
                 ★
@@ -286,7 +300,7 @@ export function SpotsPanel({
       </ol>
 
       {spots.length > 0 && !state.accessAvailable && (
-        <p className="spots-note">Walk-in times are unavailable right now.</p>
+        <p className="spots-note">{tr('Walk-in times are unavailable right now.')}</p>
       )}
     </aside>
   );

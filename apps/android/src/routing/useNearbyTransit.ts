@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { useNearbyTransit as useShared, type NearbyTransitSeams } from '@atlas/app-hooks';
 import { fetchTransitNearby, fetchTransitService, transitCoversPoint } from '@atlas/transit';
 import { useMemo } from 'react';
@@ -19,7 +20,7 @@ export function useNearbyTransit(target: DestinationTarget | null) {
       walk: async (from, to, signal) => {
         const { paths } = await provider.route({ points: [from, to], profile: 'foot' }, signal);
         const path = paths[0];
-        if (!path) throw new Error('no walk there');
+        if (!path) throw new Error(tr('no walk there'));
         return { points: path.points, distanceM: path.distanceM, timeMs: path.timeMs };
       },
       visible: () => AppState.currentState === 'active',

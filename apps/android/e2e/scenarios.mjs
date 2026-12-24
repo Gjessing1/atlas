@@ -1127,6 +1127,38 @@ async function relaunchThenWrite() {
   if (!isChecked(theme)) throw new Error(`Dark theme did not persist: ${theme}`);
 }
 
+/** Choose Norwegian, restart into it, find it kept by a cold start, and go back to English. */
+async function switchLanguage() {
+  const menuReads = async (word) => {
+    const xml = await waitForId('search-open');
+    if (!nodeForId(xml, 'search-open')?.includes(`content-desc="${word}"`)) {
+      throw new Error(
+        `The Search button is not called "${word}": ${nodeForId(xml, 'search-open')}`,
+      );
+    }
+  };
+  const choose = async (language) => {
+    await openSettingsSection('appearance');
+    // At half height one swipe carries the row straight past the sheet.
+    await tap('settings-sheet-handle');
+    await waitForSettled(`language-${language}`);
+    await tap(`language-${language}`);
+    await tapAfterScroll('language-restart', 'settings-sheet');
+    await waitForId('settings-sheet', false, 30_000);
+    await waitForAppReady();
+  };
+  await menuReads('Search');
+  await choose('nb');
+  await menuReads('Søk');
+  await restartApp();
+  await menuReads('Søk');
+  await openSettingsSection('appearance');
+  keepScreenshot('norwegian-settings.png');
+  await closeSettings();
+  await choose('en');
+  await menuReads('Search');
+}
+
 /**
  * The nautical chart's three switches, and an area of it kept offline: the first copy the fixture
  * hands out is 23 days old, so the map says so and one tap replaces it.
@@ -1458,6 +1490,11 @@ export const SCENARIOS = [
     about: 'the update relaunch, and a setting written straight after it',
     seed: { place: true },
     run: relaunchThenWrite,
+  },
+  {
+    name: 'language',
+    about: 'Norwegian and back to English, kept by a cold start',
+    run: switchLanguage,
   },
   {
     name: 'shore',

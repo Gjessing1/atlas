@@ -1,5 +1,5 @@
 import type { NavController, NavFollowMode } from '@atlas/app-hooks';
-import { fmtDistanceM, routeDeltaLabel, type NavWidgetId } from '@atlas/core';
+import { fmtDistanceM, routeDeltaLabel, type NavWidgetId, tr } from '@atlas/core';
 import { fmtClock } from '@atlas/core';
 import {
   backToTrack,
@@ -32,7 +32,7 @@ function formatDuration(ms: number): string {
   const min = Math.round(ms / 60000);
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);
-  return `${h} h ${min % 60} min`;
+  return tr('{hours} h {minutes} min', { hours: h, minutes: min % 60 });
 }
 
 const formatEta = fmtClock;
@@ -50,7 +50,7 @@ function widgetValue(widget: NavWidgetId, nav: NavController): { value: string; 
     case 'altitude':
       return {
         value: nav.altitudeM === null ? '—' : String(Math.round(nav.altitudeM)),
-        unit: 'altitude m',
+        unit: tr('altitude m'),
       };
     case 'ascent': {
       // Climb still ahead — the number that matters on a hike. An honest dash
@@ -58,12 +58,12 @@ function widgetValue(widget: NavWidgetId, nav: NavController): { value: string; 
       const ascent = nav.activePath
         ? remainingAscentM(nav.activePath.points, nav.state?.traveledM ?? 0)
         : null;
-      return { value: ascent === null ? '—' : String(ascent), unit: 'climb m' };
+      return { value: ascent === null ? '—' : String(ascent), unit: tr('climb m') };
     }
     case 'next-turn':
       return {
         value: nav.state?.upcoming ? fmtDistanceM(nav.state.upcoming.distanceToM) : '—',
-        unit: 'next turn',
+        unit: tr('next turn'),
       };
     case 'remaining':
       return {
@@ -80,7 +80,7 @@ function LaneRow({ lanes, compact }: { lanes: RouteLane[]; compact: boolean }) {
       showsHorizontalScrollIndicator={false}
       style={[styles.lanesScroll, compact && styles.lanesScrollCompact]}
       contentContainerStyle={styles.lanes}
-      accessibilityLabel="Lane guidance"
+      accessibilityLabel={tr('Lane guidance')}
     >
       {lanes.map((lane, index) => {
         const carrying = lane.state !== 'invalid';
@@ -94,7 +94,10 @@ function LaneRow({ lanes, compact }: { lanes: RouteLane[]; compact: boolean }) {
               lane.state === 'active' && styles.laneActive,
             ]}
             accessible
-            accessibilityLabel={`Lane ${index + 1}: ${laneLabel(lane)}`}
+            accessibilityLabel={tr('Lane {index}: {laneLabel}', {
+              index: index + 1,
+              laneLabel: laneLabel(lane),
+            })}
           >
             <Svg width={compact ? 21 : 25} height={compact ? 28 : 34} viewBox="0 0 24 32">
               {laneGlyphs(lane).map((glyph) => (
@@ -136,11 +139,18 @@ function RemainingElevationChart({
     <View
       style={styles.elevationAhead}
       accessible
-      accessibilityLabel={`Elevation ahead for ${fmtDistanceM(distanceM)}, from ${Math.round(profile[0]!.elevationM)} to ${Math.round(profile.at(-1)!.elevationM)} metres`}
+      accessibilityLabel={tr(
+        'Elevation ahead for {distanceM}, from {elevationM} to {elevationM2} metres',
+        {
+          distanceM: fmtDistanceM(distanceM),
+          elevationM: Math.round(profile[0]!.elevationM),
+          elevationM2: Math.round(profile.at(-1)!.elevationM),
+        },
+      )}
       testID="nav-elevation-ahead"
     >
       <View style={styles.elevationLabels}>
-        <Text style={styles.elevationLabel}>Elevation ahead</Text>
+        <Text style={styles.elevationLabel}>{tr('Elevation ahead')}</Text>
         <Text style={styles.elevationLabel}>{fmtDistanceM(distanceM)}</Text>
       </View>
       <View style={styles.elevationChart} pointerEvents="none">
@@ -252,7 +262,7 @@ export function NavBanner({
     nav.rerouteOffered && state && nav.activePath
       ? backToTrack(nav.activePath.points, state.raw)
       : null;
-  const trackWord = nav.profile === 'hike' ? 'trail' : 'route';
+  const trackWord = nav.profile === 'hike' ? tr('trail') : tr('route');
   // The manual way out, offered only near the destination — where the automatic
   // rules can fail (a fix that never gets accurate enough in a car park) and
   // where "I've arrived" is the one thing the traveller knows better than we do.
@@ -310,45 +320,57 @@ export function NavBanner({
       >
         {exploring ? (
           <View style={styles.stateBlock}>
-            <Text style={styles.eyebrow}>Explorer mode</Text>
+            <Text style={styles.eyebrow}>{tr('Explorer mode')}</Text>
             <Text style={styles.maneuver}>
               {nav.position
-                ? `${profileLabel ?? 'Travel'} · Following your position`
-                : 'Finding your position…'}
+                ? tr('{profile} · Following your position', {
+                    profile: profileLabel ?? tr('Travel'),
+                  })
+                : tr('Finding your position…')}
             </Text>
-            <Text style={styles.arrivalSummary}>No destination or turn-by-turn guidance</Text>
+            <Text style={styles.arrivalSummary}>
+              {tr('No destination or turn-by-turn guidance')}
+            </Text>
           </View>
         ) : nav.phase === 'starting' ? (
           <View style={styles.stateBlock}>
-            <Text style={styles.eyebrow}>Navigation</Text>
-            <Text style={styles.maneuver}>Finding the best route…</Text>
+            <Text style={styles.eyebrow}>{tr('Navigation')}</Text>
+            <Text style={styles.maneuver}>{tr('Finding the best route…')}</Text>
           </View>
         ) : nav.phase === 'error' ? (
           <View style={styles.stateBlock}>
             <Text style={styles.eyebrow}>
-              {nav.activity === 'explorer' ? 'Explorer unavailable' : 'Navigation unavailable'}
+              {nav.activity === 'explorer'
+                ? tr('Explorer unavailable')
+                : tr('Navigation unavailable')}
             </Text>
-            <Text style={styles.error}>{nav.error ?? 'Navigation error'}</Text>
+            <Text style={styles.error}>{nav.error ?? tr('Navigation error')}</Text>
           </View>
         ) : nav.phase === 'paused' ? (
           <View style={styles.stateBlock}>
-            <Text style={styles.eyebrow}>Navigation paused</Text>
-            <Text style={styles.maneuver}>Your trip is waiting</Text>
+            <Text style={styles.eyebrow}>{tr('Navigation paused')}</Text>
+            <Text style={styles.maneuver}>{tr('Your trip is waiting')}</Text>
             <Text style={styles.arrivalSummary}>
-              {state ? `${formatDistance(state.distanceRemainingM)} remaining · ` : ''}
-              Position, progress and voice guidance are stopped
+              {state
+                ? tr('{distance} remaining · ', {
+                    distance: formatDistance(state.distanceRemainingM),
+                  })
+                : ''}
+              {tr('Position, progress and voice guidance are stopped')}
             </Text>
             {nav.error ? <Text style={styles.error}>{nav.error}</Text> : null}
           </View>
         ) : nav.phase === 'arrived' ? (
           <View style={styles.stateBlock}>
-            <Text style={styles.eyebrow}>Trip complete</Text>
-            <Text style={styles.maneuver}>You have arrived</Text>
+            <Text style={styles.eyebrow}>{tr('Trip complete')}</Text>
+            <Text style={styles.maneuver}>{tr('You have arrived')}</Text>
             {nav.tripSummary ? (
               <Text style={styles.arrivalSummary}>
-                Estimated {formatDuration(nav.tripSummary.originalEstimateMs)} · Actual{' '}
-                {formatDuration(nav.tripSummary.durationMs)} ·{' '}
-                {formatDistance(nav.tripSummary.distanceM)}
+                {tr('Estimated {duration} · Actual {duration2} · {distance}', {
+                  duration: formatDuration(nav.tripSummary.originalEstimateMs),
+                  duration2: formatDuration(nav.tripSummary.durationMs),
+                  distance: formatDistance(nav.tripSummary.distanceM),
+                })}
               </Text>
             ) : null}
           </View>
@@ -365,8 +387,10 @@ export function NavBanner({
               <View style={styles.maneuverText}>
                 <Text style={[styles.distanceTo, landscape && styles.distanceToCompact]}>
                   {sustain
-                    ? `Continue for ${formatDistance(sustain.distanceRemainingM)}`
-                    : `In ${formatDistance(maneuver.distanceToM)}`}
+                    ? tr('Continue for {distance}', {
+                        distance: formatDistance(sustain.distanceRemainingM),
+                      })
+                    : tr('In {distance}', { distance: formatDistance(maneuver.distanceToM) })}
                 </Text>
                 <Text
                   style={[styles.maneuver, landscape && styles.maneuverCompact]}
@@ -393,31 +417,39 @@ export function NavBanner({
               <View style={[styles.thenRow, landscape && styles.thenRowCompact]}>
                 <TurnIcon instruction={thenManeuver.instruction} size={20} color={theme.icon} />
                 <Text style={styles.thenText} numberOfLines={1}>
-                  Then {maneuverActionText(thenManeuver.instruction)}
+                  {tr('Then {maneuverActionText}', {
+                    maneuverActionText: maneuverActionText(thenManeuver.instruction),
+                  })}
                 </Text>
               </View>
             ) : null}
           </>
         ) : (
           <View style={styles.stateBlock}>
-            <Text style={styles.eyebrow}>On route</Text>
-            <Text style={styles.maneuver}>Continue straight ahead</Text>
+            <Text style={styles.eyebrow}>{tr('On route')}</Text>
+            <Text style={styles.maneuver}>{tr('Continue straight ahead')}</Text>
           </View>
         )}
 
-        {markedAtMs !== null ? <Text style={styles.marked}>Moment marked in the log</Text> : null}
-        {nav.phase === 'rerouting' ? <Text style={styles.reroute}>Rerouting…</Text> : null}
+        {markedAtMs !== null ? (
+          <Text style={styles.marked}>{tr('Moment marked in the log')}</Text>
+        ) : null}
+        {nav.phase === 'rerouting' ? <Text style={styles.reroute}>{tr('Rerouting…')}</Text> : null}
         {guiding && nav.headingCalibrationNeeded ? (
           <Text style={styles.reroute} accessibilityLiveRegion="polite">
-            Compass needs calibration — move your phone in a figure 8
+            {tr('Compass needs calibration — move your phone in a figure 8')}
           </Text>
         ) : null}
         {nav.rerouteOffered ? (
           <View style={styles.offRouteRow}>
             <Text style={styles.offRouteText} numberOfLines={2}>
-              Off route
+              {tr('Off route')}
               {trackBack
-                ? ` — ${trackWord} is ${fmtDistanceM(trackBack.distanceM)} ${trackBack.cardinal}`
+                ? tr(' — {trackWord} is {distanceM} {cardinal}', {
+                    trackWord,
+                    distanceM: fmtDistanceM(trackBack.distanceM),
+                    cardinal: trackBack.cardinal,
+                  })
                 : ''}
             </Text>
             <Pressable
@@ -425,9 +457,9 @@ export function NavBanner({
               onPress={nav.rerouteNow}
               testID="reroute-now"
               accessibilityRole="button"
-              accessibilityLabel="Reroute from here"
+              accessibilityLabel={tr('Reroute from here')}
             >
-              <Text style={styles.offRouteButtonText}>Reroute</Text>
+              <Text style={styles.offRouteButtonText}>{tr('Reroute')}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -436,41 +468,45 @@ export function NavBanner({
             {nav.rerouteOffered
               ? // The offline-hike case: no new line is coming, and the offer
                 // row above still points the way back to the track.
-                'Can’t reroute — no connection'
-              : 'Can’t reroute — continue on the line'}
+                tr('Can’t reroute — no connection')
+              : tr('Can’t reroute — continue on the line')}
           </Text>
         ) : null}
         {nav.fasterRoute && nav.phase === 'navigating' ? (
           <View style={styles.fasterRow}>
             <Text style={styles.fasterText} numberOfLines={2}>
               {nav.fasterRoute.reason === 'closure'
-                ? 'Road closure ahead — another route is available'
+                ? tr('Road closure ahead — another route is available')
                 : nav.fasterRoute.reason === 'time'
-                  ? `Faster route — saves ${formatDuration(nav.fasterRoute.savesMs)}`
-                  : `Shorter route — saves ${formatDistance(nav.fasterRoute.savesM)}`}
+                  ? tr('Faster route — saves {duration}', {
+                      duration: formatDuration(nav.fasterRoute.savesMs),
+                    })
+                  : tr('Shorter route — saves {distance}', {
+                      distance: formatDistance(nav.fasterRoute.savesM),
+                    })}
             </Text>
             <Pressable
               style={styles.fasterSwitch}
               onPress={nav.acceptFasterRoute}
               testID="faster-switch"
               accessibilityRole="button"
-              accessibilityLabel="Switch to the offered route"
+              accessibilityLabel={tr('Switch to the offered route')}
             >
-              <Text style={styles.fasterSwitchText}>Switch</Text>
+              <Text style={styles.fasterSwitchText}>{tr('Switch')}</Text>
             </Pressable>
             <Pressable
               onPress={nav.dismissFasterRoute}
               hitSlop={10}
               testID="faster-dismiss"
               accessibilityRole="button"
-              accessibilityLabel="Keep the current route"
+              accessibilityLabel={tr('Keep the current route')}
             >
               <Text style={styles.fasterDismiss}>✕</Text>
             </Pressable>
           </View>
         ) : null}
         {!nav.fasterRoute && guiding && nav.routeAlternatives.length > 0 ? (
-          <View style={styles.alternativesRow} accessibilityLabel="Other driving routes">
+          <View style={styles.alternativesRow} accessibilityLabel={tr('Other driving routes')}>
             {nav.routeAlternatives.map((alternative, index) => (
               <Pressable
                 key={index}
@@ -478,17 +514,25 @@ export function NavBanner({
                 onPress={() => nav.selectRouteAlternative(index)}
                 testID={`nav-alternative-${index}`}
                 accessibilityRole="button"
-                accessibilityLabel={`Switch to grey route ${index + 1}, ${routeDeltaLabel(alternative.deltaMs)} compared with current route`}
+                accessibilityLabel={tr(
+                  'Switch to grey route {index}, {routeDeltaLabel} compared with current route',
+                  { index: index + 1, routeDeltaLabel: routeDeltaLabel(alternative.deltaMs) },
+                )}
               >
                 <Text style={styles.alternativeText} numberOfLines={1}>
-                  Grey {index + 1} · {routeDeltaLabel(alternative.deltaMs)}
+                  {tr('Grey {index} · {routeDeltaLabel}', {
+                    index: index + 1,
+                    routeDeltaLabel: routeDeltaLabel(alternative.deltaMs),
+                  })}
                 </Text>
               </Pressable>
             ))}
           </View>
         ) : null}
         {state?.wrongBranch && nav.phase === 'navigating' ? (
-          <Text style={styles.reroute}>Check route — you may have taken a different turn</Text>
+          <Text style={styles.reroute}>
+            {tr('Check route — you may have taken a different turn')}
+          </Text>
         ) : null}
 
         {state && guiding ? (
@@ -509,8 +553,10 @@ export function NavBanner({
                 <>
                   <Text style={styles.eta}>{formatDuration(state.timeRemainingMs)}</Text>
                   <Text style={styles.summary} numberOfLines={1}>
-                    {formatEta(state.etaEpochMs)} arrival ·{' '}
-                    {formatDistance(state.distanceRemainingM)}
+                    {tr('{eta} arrival · {distance}', {
+                      eta: formatEta(state.etaEpochMs),
+                      distance: formatDistance(state.distanceRemainingM),
+                    })}
                   </Text>
                 </>
               )}
@@ -525,8 +571,10 @@ export function NavBanner({
             </View>
             {nav.roadWeatherWarning ? (
               <Text style={styles.roadWeather} numberOfLines={2} accessibilityLiveRegion="polite">
-                ⚠ {formatRoadWeatherWarning(nav.roadWeatherWarning)} ·{' '}
-                {formatDistance(nav.roadWeatherWarning.distanceAheadM)} ahead
+                {tr('⚠ {roadWeatherWarning} · {distance} ahead', {
+                  roadWeatherWarning: formatRoadWeatherWarning(nav.roadWeatherWarning),
+                  distance: formatDistance(nav.roadWeatherWarning.distanceAheadM),
+                })}
               </Text>
             ) : null}
             {nav.profile === 'hike' && nav.activePath ? (
@@ -561,7 +609,7 @@ export function NavBanner({
               testID="toggle-orientation"
               accessibilityRole="button"
               accessibilityLabel={
-                followMode === 'course' ? 'Switch to north-up' : 'Switch to course-up'
+                followMode === 'course' ? tr('Switch to north-up') : tr('Switch to course-up')
               }
             >
               {followMode === 'north' ? (
@@ -584,7 +632,7 @@ export function NavBanner({
                   testID="toggle-overview"
                   accessibilityRole="button"
                   accessibilityLabel={
-                    navCam.overview ? 'Back to follow view' : 'Show route overview'
+                    navCam.overview ? tr('Back to follow view') : tr('Show route overview')
                   }
                   accessibilityState={{ selected: navCam.overview }}
                 >
@@ -598,7 +646,7 @@ export function NavBanner({
                   onPress={onAddStop}
                   testID="nav-add-stop"
                   accessibilityRole="button"
-                  accessibilityLabel="Add a stop"
+                  accessibilityLabel={tr('Add a stop')}
                 >
                   <Svg width={22} height={22} viewBox="0 0 24 24">
                     <Path
@@ -620,12 +668,12 @@ export function NavBanner({
 
       <View style={[styles.actionRow, landscape && styles.actionRowLandscape]}>
         {moving && !canDeclareArrival ? (
-          <View style={styles.speedGroup} accessibilityLabel="Navigation widgets">
+          <View style={styles.speedGroup} accessibilityLabel={tr('Navigation widgets')}>
             {showSpeed ? (
               <View style={styles.speedCluster}>
                 <View style={styles.speedReading}>
                   <Text style={styles.speedValue}>{speedKph(nav.speedMps) ?? 0}</Text>
-                  <Text style={styles.speedUnit}>km/h</Text>
+                  <Text style={styles.speedUnit}>{tr('km/h')}</Text>
                 </View>
                 {speedLimit != null ? (
                   <View style={styles.speedLimitSign}>
@@ -657,7 +705,7 @@ export function NavBanner({
               testID="toggle-mute"
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel={nav.muted ? 'Unmute guidance' : 'Mute guidance'}
+              accessibilityLabel={nav.muted ? tr('Unmute guidance') : tr('Mute guidance')}
               accessibilityState={{ selected: nav.muted }}
             >
               <AudioIcon muted={nav.muted} />
@@ -669,9 +717,9 @@ export function NavBanner({
               onPress={nav.pause}
               testID="pause-nav"
               accessibilityRole="button"
-              accessibilityLabel="Pause navigation"
+              accessibilityLabel={tr('Pause navigation')}
             >
-              <Text style={styles.pauseText}>Pause</Text>
+              <Text style={styles.pauseText}>{tr('Pause')}</Text>
             </Pressable>
           ) : nav.phase === 'paused' ? (
             <Pressable
@@ -679,9 +727,9 @@ export function NavBanner({
               onPress={() => void nav.continueTrip()}
               testID="resume-nav"
               accessibilityRole="button"
-              accessibilityLabel="Resume navigation"
+              accessibilityLabel={tr('Resume navigation')}
             >
-              <Text style={styles.stopText}>Resume</Text>
+              <Text style={styles.stopText}>{tr('Resume')}</Text>
             </Pressable>
           ) : null}
           {canContinuePastStop ? (
@@ -690,9 +738,9 @@ export function NavBanner({
               onPress={nav.continuePastIntermediateStop}
               testID="continue-past-stop"
               accessibilityRole="button"
-              accessibilityLabel="Mark intermediate stop visited and continue"
+              accessibilityLabel={tr('Mark intermediate stop visited and continue')}
             >
-              <Text style={styles.stopText}>Stop visited</Text>
+              <Text style={styles.stopText}>{tr('Stop visited')}</Text>
             </Pressable>
           ) : null}
           {canDeclareArrival ? (
@@ -701,9 +749,9 @@ export function NavBanner({
               onPress={nav.arriveNow}
               testID="declare-arrived"
               accessibilityRole="button"
-              accessibilityLabel="I am here"
+              accessibilityLabel={tr('I am here')}
             >
-              <Text style={styles.stopText}>I&apos;ve arrived</Text>
+              <Text style={styles.stopText}>{tr("I've arrived")}</Text>
             </Pressable>
           ) : null}
           <Pressable
@@ -712,10 +760,14 @@ export function NavBanner({
             testID="stop-nav"
             accessibilityRole="button"
             accessibilityLabel={
-              nav.phase === 'arrived' ? 'Done' : exploring ? 'End Explorer mode' : 'End navigation'
+              nav.phase === 'arrived'
+                ? tr('Done')
+                : exploring
+                  ? tr('End Explorer mode')
+                  : tr('End navigation')
             }
           >
-            <Text style={styles.stopText}>{nav.phase === 'arrived' ? 'Done' : 'End'}</Text>
+            <Text style={styles.stopText}>{nav.phase === 'arrived' ? tr('Done') : tr('End')}</Text>
           </Pressable>
         </View>
       </View>

@@ -1,3 +1,4 @@
+import { tr } from './i18n/index.js';
 /**
  * Offline region packs (Phase 6): pre-built per-region bundles the Android app
  * downloads for offline use. Built out-of-band by infrastructure/packs/
@@ -366,7 +367,10 @@ export function packIncompatibleReason(
     return `pack "${manifest.id}" declares an invalid minimum runtime (${compat.minRuntime})`;
   }
   if (compat.minRuntime > runtime) {
-    return `pack "${manifest.id}" needs a newer version of Atlas (pack runtime ${compat.minRuntime}, this app reads ${runtime}) — update the app, then download it again`;
+    return tr(
+      '“{id}” needs a newer version of Atlas (pack runtime {needed}, this app reads {runtime}) — update the app, then download it again',
+      { id: manifest.id, needed: compat.minRuntime, runtime },
+    );
   }
   return null;
 }

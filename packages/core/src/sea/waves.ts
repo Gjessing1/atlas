@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import type { OverlayIdentifyGroup } from '../layers.js';
 import { DANGEROUS_WAVES_DATA, DANGEROUS_WAVES_DATE } from './dangerousWaves.generated.js';
 import { sourceRow } from './marks.js';
@@ -66,14 +67,14 @@ export function compassPoint(deg: number): CompassPoint {
 }
 
 const WORDS: Readonly<Record<CompassPoint, string>> = {
-  N: 'north',
-  NE: 'northeast',
-  E: 'east',
-  SE: 'southeast',
-  S: 'south',
-  SW: 'southwest',
-  W: 'west',
-  NW: 'northwest',
+  N: tr('north'),
+  NE: tr('northeast'),
+  E: tr('east'),
+  SE: tr('southeast'),
+  S: tr('south'),
+  SW: tr('southwest'),
+  W: tr('west'),
+  NW: tr('northwest'),
 };
 export const compassWord = (point: CompassPoint): string => WORDS[point];
 
@@ -82,7 +83,10 @@ export function directionList(points: readonly CompassPoint[]): string {
   const words = points.map(compassWord);
   return words.length < 2
     ? (words[0] ?? '')
-    : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]!}`;
+    : tr('{first} or {last}', {
+        first: words.slice(0, -1).join(', '),
+        last: words[words.length - 1]!,
+      });
 }
 
 export function dangerousWaveFeatures() {
@@ -102,11 +106,11 @@ export function dangerousWaveIdentify(
   if (!p || typeof p['name'] !== 'string') return null;
   const from = typeof p['from'] === 'string' ? p['from'] : '';
   return {
-    title: `Dangerous waves · ${p['name']}`,
+    title: tr('Dangerous waves · {p}', { p: p['name'] }),
     properties: {
       'Worst with': from
-        ? `Wind or waves from ${from}`
-        : 'No single direction named: it depends on current and depth',
+        ? tr('Wind or waves from {from}', { from })
+        : tr('No single direction named: it depends on current and depth'),
       Details: String(p['text'] ?? ''),
       Source: sourceRow('Kartverket', DANGEROUS_WAVES_DATE),
     },

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /**
@@ -281,7 +282,7 @@ export function useBottomSheet(
       onKeyDown,
       role: 'slider',
       tabIndex: active ? 0 : -1,
-      'aria-label': 'Resize route panel — drag, or use arrow keys',
+      'aria-label': tr('Resize route panel — drag, or use arrow keys'),
       'aria-valuetext': snap,
     } as React.HTMLAttributes<HTMLDivElement>,
   };

@@ -9,6 +9,7 @@ import {
   DRAFT_RANGE_M,
   parseMetres,
   type LayerMeta,
+  tr,
 } from '@atlas/core';
 import { useEffect, useId, useState } from 'react';
 
@@ -65,7 +66,7 @@ function MetresField({
         <span aria-hidden="true">m</span>
       </span>
       <small id={`${id}-hint`} data-wrong={wrong || undefined}>
-        {wrong ? `Give metres from ${range.min} to ${range.max}` : hint}
+        {wrong ? tr('Give metres from {min} to {max}', { min: range.min, max: range.max }) : hint}
       </small>
     </div>
   );
@@ -74,18 +75,18 @@ function MetresField({
 /** The draft and the water wanted under it. Everything that judges a depth goes by these two. */
 export function DraftFields({ depth }: { depth: BoatDepth }) {
   return (
-    <div className="depth-fields" role="group" aria-label="Your boat below the water">
+    <div className="depth-fields" role="group" aria-label={tr('Your boat below the water')}>
       <MetresField
-        label="Draft"
-        hint="Waterline to the lowest point"
+        label={tr('Draft')}
+        hint={tr('Waterline to the lowest point')}
         value={depth.draftM}
         range={DRAFT_RANGE_M}
         onChange={depth.setDraftM}
         onClear={() => depth.setDraftM(null)}
       />
       <MetresField
-        label="Margin"
-        hint="Water wanted under the boat"
+        label={tr('Margin')}
+        hint={tr('Water wanted under the boat')}
         value={depth.marginM}
         range={DEPTH_MARGIN_RANGE_M}
         onChange={depth.setMarginM}
@@ -96,7 +97,7 @@ export function DraftFields({ depth }: { depth: BoatDepth }) {
 
 function DepthLegend({ safeM }: { safeM: number | null }) {
   return (
-    <ul className="depth-legend" aria-label="Shallow water legend">
+    <ul className="depth-legend" aria-label={tr('Shallow water legend')}>
       {depthLegend(safeM).map(({ key, label, color, hatched }) => (
         <li key={key}>
           <span
@@ -134,7 +135,7 @@ export function DepthQuickDetails({ depth, meta }: { depth: BoatDepth; meta: Lay
       {depth.safeM === null && <p className="depth-missing">{DRAFT_MISSING_TEXT}</p>}
       <DraftFields depth={depth} />
       <DepthLegend safeM={depth.safeM} />
-      <p className="depth-note">Tide not included. {dates(meta)}.</p>
+      <p className="depth-note">{tr('Tide not included. {dates}.', { dates: dates(meta) })}</p>
     </div>
   );
 }
@@ -146,11 +147,14 @@ export function DepthWatchSettings({ depth }: { depth: BoatDepth }) {
       <DraftFields depth={depth} />
       <p className="depth-note">
         {depth.safeM === null
-          ? 'Without a draft there are no warnings of shallow water.'
-          : `Warns of charted depths under ${chartDepthText(depth.safeM)}. ${DEPTH_DATUM_TEXT}`}
+          ? tr('Without a draft there are no warnings of shallow water.')
+          : tr('Warns of charted depths under {chartDepthText}. {depthDatumText}', {
+              chartDepthText: chartDepthText(depth.safeM),
+              depthDatumText: DEPTH_DATUM_TEXT,
+            })}
       </p>
-      <div className="depth-choice" role="group" aria-label="Look ahead">
-        <span>Look ahead</span>
+      <div className="depth-choice" role="group" aria-label={tr('Look ahead')}>
+        <span>{tr('Look ahead')}</span>
         {DEPTH_LOOKAHEAD_CHOICES.map(({ metres, label }) => (
           <button
             key={metres}
@@ -163,7 +167,7 @@ export function DepthWatchSettings({ depth }: { depth: BoatDepth }) {
         ))}
       </div>
       <label className="depth-spoken">
-        <span>Say dangers close ahead aloud</span>
+        <span>{tr('Say dangers close ahead aloud')}</span>
         <input
           type="checkbox"
           checked={depth.spoken}

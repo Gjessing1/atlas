@@ -4,7 +4,7 @@ import {
   standWindRisk,
   type BestSpotsState,
 } from '@atlas/app-hooks';
-import { fmtClock } from '@atlas/core';
+import { trn, fmtClock, tr } from '@atlas/core';
 import {
   fishingLakeDepthLabel,
   nextShoreTides,
@@ -28,9 +28,9 @@ import { theme } from './theme';
 
 /** What the shortlist is called for each kind of surface. */
 const SPOTS_BUTTON: Record<SurfaceVocabulary, string> = {
-  fishing: 'Best spots in view',
-  hunt: 'Plan stands in view',
-  habitat: 'Best habitat in view',
+  fishing: tr('Best spots in view'),
+  hunt: tr('Plan stands in view'),
+  habitat: tr('Best habitat in view'),
 };
 
 /**
@@ -106,19 +106,19 @@ export function SpotsSheet({
   /** Casting positions on the coast: the tide and the closures come with the list. */
   shore?: boolean;
 }) {
-  const [day, setDay] = useState<'Today' | 'Tomorrow'>('Today');
+  const [day, setDay] = useState(tr('Today'));
   useEffect(() => {
-    if (state.status === 'off') setDay('Today');
+    if (state.status === 'off') setDay(tr('Today'));
   }, [state.status]);
-  const tomorrow = day === 'Tomorrow' ? state.tomorrow : null;
+  const tomorrow = day === tr('Tomorrow') ? state.tomorrow : null;
   const conditions = tomorrow ? tomorrow.window : state.window;
   const windowNote = tomorrow ? tomorrow.note : state.windowNote;
   const lake = lakeScope?.lake;
   const heading =
     state.mode === 'stands'
-      ? 'Calling stands in view'
+      ? tr('Calling stands in view')
       : lake
-        ? 'Best spots on this lake'
+        ? tr('Best spots on this lake')
         : SPOTS_BUTTON[vocabulary];
   return (
     <BottomSheet
@@ -134,7 +134,12 @@ export function SpotsSheet({
           <Text style={styles.heading}>{heading}</Text>
           {targetLabel ? <Text style={styles.muted}>{targetLabel}</Text> : null}
         </View>
-        <Pressable onPress={onClose} accessibilityLabel="Close" hitSlop={16} testID="spots-close">
+        <Pressable
+          onPress={onClose}
+          accessibilityLabel={tr('Close')}
+          hitSlop={16}
+          testID="spots-close"
+        >
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>
@@ -145,15 +150,15 @@ export function SpotsSheet({
             <>
               <Text style={styles.windowTitle}>{lake.name}</Text>
               <Text style={styles.muted}>
-                {lakeScope.inViewOnly ? 'Shore in view · ' : ''}
+                {lakeScope.inViewOnly ? tr('Shore in view · ') : ''}
                 {fishingLakeDepthLabel(lake)}
               </Text>
               <Pressable accessibilityRole="button" onPress={lakeScope.clear} testID="spots-nearby">
-                <Text style={styles.retry}>Anything nearby</Text>
+                <Text style={styles.retry}>{tr('Anything nearby')}</Text>
               </Pressable>
             </>
           ) : (
-            <Text style={styles.muted}>Tap a lake to rank its shore.</Text>
+            <Text style={styles.muted}>{tr('Tap a lake to rank its shore.')}</Text>
           )}
           {lakeScope.notice || lakeScope.preparationError ? (
             <Text accessibilityLiveRegion="polite" style={styles.note}>
@@ -168,24 +173,26 @@ export function SpotsSheet({
         <View testID="shore-tides">
           {state.tides ? (
             <>
-              <Text style={styles.windowTitle}>Next high and low tides</Text>
+              <Text style={styles.windowTitle}>{tr('Next high and low tides')}</Text>
               {nextShoreTides(state.tides, Date.now()).map((tide) => (
                 <Text key={tide.at} style={styles.muted}>
                   {shoreTideLabel(tide)}
                 </Text>
               ))}
               <Text style={styles.muted}>
-                Predicted from {state.tides.station} · heights above chart datum
+                {tr('Predicted from {station} · heights above chart datum', {
+                  station: state.tides.station,
+                })}
               </Text>
             </>
           ) : state.tides === null ? (
             <Text style={styles.note}>
-              Tide predictions are unavailable, so the window leaves the tide out.
+              {tr('Tide predictions are unavailable, so the window leaves the tide out.')}
             </Text>
           ) : null}
           <View style={styles.links}>
-            <SourceLink title="Fishing rules" url={SHORE_RULES_URL} />
-            <SourceLink title="Kartverket tides" url={SHORE_TIDE_URL} />
+            <SourceLink title={tr('Fishing rules')} url={SHORE_RULES_URL} />
+            <SourceLink title={tr('Kartverket tides')} url={SHORE_TIDE_URL} />
           </View>
         </View>
       ) : null}
@@ -199,7 +206,7 @@ export function SpotsSheet({
 
       {state.tomorrow ? (
         <View style={styles.days}>
-          {(['Today', 'Tomorrow'] as const).map((choice) => (
+          {([tr('Today'), tr('Tomorrow')] as const).map((choice) => (
             <Pressable
               key={choice}
               accessibilityRole="button"
@@ -215,7 +222,8 @@ export function SpotsSheet({
       {conditions ? (
         <View style={styles.window} accessibilityLiveRegion="polite">
           <Text style={styles.windowTitle}>
-            Best window {tomorrow ? 'tomorrow' : 'today'} {spotWindowLabel(conditions, fmtClock)}
+            {tr('Best window ')}
+            {tomorrow ? 'tomorrow' : 'today'} {spotWindowLabel(conditions, fmtClock)}
           </Text>
           <Text style={styles.muted}>{conditions.summary}</Text>
         </View>
@@ -227,22 +235,25 @@ export function SpotsSheet({
 
       {state.pending > 0 ? (
         <Text style={styles.note}>
-          Still reading {state.pending} more area{state.pending === 1 ? '' : 's'} — this list may
-          still change.
+          {trn(
+            state.pending,
+            'Still reading {n} more area — this list may still change.',
+            'Still reading {n} more areas — this list may still change.',
+          )}
         </Text>
       ) : null}
       {state.status === 'loading' && state.spots.length === 0 ? (
-        <Text style={styles.note}>Looking…</Text>
+        <Text style={styles.note}>{tr('Looking…')}</Text>
       ) : null}
       {state.status === 'empty' || state.status === 'error' ? (
-        <Text style={styles.note}>{state.note ?? 'Nothing to show here.'}</Text>
+        <Text style={styles.note}>{state.note ?? tr('Nothing to show here.')}</Text>
       ) : null}
       {state.status === 'ready' && state.note ? (
         <Text style={styles.note}>{state.note}</Text>
       ) : null}
       {state.status === 'error' || state.saved ? (
         <Pressable accessibilityRole="button" onPress={state.refresh} testID="spots-retry">
-          <Text style={styles.retry}>Refresh this view</Text>
+          <Text style={styles.retry}>{tr('Refresh this view')}</Text>
         </Pressable>
       ) : null}
 
@@ -279,15 +290,16 @@ export function SpotsSheet({
                   </Text>
                   {spot.stand ? (
                     <Text style={styles.reason} numberOfLines={1}>
-                      Vantage {spot.stand.vantageM >= 0 ? '+' : ''}
+                      {tr('Vantage ')}
+                      {spot.stand.vantageM >= 0 ? '+' : ''}
                       {spot.stand.vantageM} m ·{' '}
                       {wind === 'blown'
-                        ? 'wind carries scent toward habitat — avoid'
+                        ? tr('wind carries scent toward habitat — avoid')
                         : wind === 'good'
-                          ? 'wind carries scent away from habitat'
+                          ? tr('wind carries scent away from habitat')
                           : wind === 'crosswind'
-                            ? 'crosswind — check locally'
-                            : 'verify wind and backstop on site'}
+                            ? tr('crosswind — check locally')
+                            : tr('verify wind and backstop on site')}
                     </Text>
                   ) : null}
                   {spot.stand && spot.access ? (
@@ -301,8 +313,8 @@ export function SpotsSheet({
                     >
                       {approach ??
                         (spot.access.approximate
-                          ? 'Direct off-path approach has too little cover data to assess.'
-                          : 'Approach cover could not be assessed.')}
+                          ? tr('Direct off-path approach has too little cover data to assess.')
+                          : tr('Approach cover could not be assessed.'))}
                     </Text>
                   ) : null}
                 </View>
@@ -311,7 +323,9 @@ export function SpotsSheet({
                 onPress={() => onSave(spot, index)}
                 disabled={!saveEnabled}
                 hitSlop={8}
-                accessibilityLabel={`Save ${spotPlaceDraft(spot, index, { targetLabel, vocabulary }).name}`}
+                accessibilityLabel={tr('Save {name}', {
+                  name: spotPlaceDraft(spot, index, { targetLabel, vocabulary }).name,
+                })}
                 testID={`spot-save-${index}`}
               >
                 <Text style={[styles.save, !saveEnabled && styles.saveDisabled]}>★</Text>
@@ -322,7 +336,7 @@ export function SpotsSheet({
       </ScrollView>
 
       {state.spots.length > 0 && !state.accessAvailable ? (
-        <Text style={styles.note}>Walk-in times are unavailable right now.</Text>
+        <Text style={styles.note}>{tr('Walk-in times are unavailable right now.')}</Text>
       ) : null}
     </BottomSheet>
   );

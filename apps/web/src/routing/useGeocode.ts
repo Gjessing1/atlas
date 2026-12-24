@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { LatLng, SearchResult } from '@atlas/core';
 import type { StopGeocodeFn } from '@atlas/app-hooks';
 import { fetchTransitStops, mergeTransitSearchResults } from '@atlas/transit';
@@ -34,7 +35,7 @@ export function useGeocode(getBias: () => LatLng | null): StopGeocodeFn {
         general(),
       ]);
       if (stops.status === 'rejected' && addresses.status === 'rejected') {
-        throw new Error('online search unavailable');
+        throw new Error(tr('online search unavailable'));
       }
       return {
         results: mergeTransitSearchResults(

@@ -1,5 +1,5 @@
 import type { NavController } from '@atlas/app-hooks';
-import { fmtClock, fmtDistanceM } from '@atlas/core';
+import { fmtClock, fmtDistanceM, tr } from '@atlas/core';
 import { shortManeuverText } from '@atlas/navigation';
 import { formatExitSign, type RouteInstruction } from '@atlas/routing';
 
@@ -108,7 +108,7 @@ export function pipGuidance(
   if (nav.phase === 'arrived') {
     return {
       instruction: null,
-      headline: 'Arrived',
+      headline: tr('Arrived'),
       detail: nav.tripSummary ? fmtDistanceM(nav.tripSummary.distanceM) : null,
       footer: null,
       ended: true,
@@ -117,7 +117,7 @@ export function pipGuidance(
   if (nav.phase === 'error') {
     return {
       instruction: null,
-      headline: 'Navigation stopped',
+      headline: tr('Navigation stopped'),
       detail: nav.error ?? null,
       footer: null,
       ended: true,
@@ -126,7 +126,7 @@ export function pipGuidance(
   if (nav.phase === 'starting') {
     return {
       instruction: null,
-      headline: 'Finding route…',
+      headline: tr('Finding route…'),
       detail: null,
       footer: null,
       ended: false,
@@ -136,7 +136,7 @@ export function pipGuidance(
     return {
       instruction: null,
       headline: 'Atlas',
-      detail: 'Tap to open',
+      detail: tr('Tap to open'),
       footer: null,
       ended: true,
     };
@@ -158,7 +158,8 @@ export function pipGuidance(
   if (!maneuver) {
     return {
       instruction: null,
-      headline: nav.phase === 'rerouting' ? 'Rerouting…' : fmtDistanceM(state.distanceRemainingM),
+      headline:
+        nav.phase === 'rerouting' ? tr('Rerouting…') : fmtDistanceM(state.distanceRemainingM),
       detail: state.currentRoad,
       footer,
       ended: false,

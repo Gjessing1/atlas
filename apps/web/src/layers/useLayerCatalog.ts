@@ -5,7 +5,7 @@ import {
   type OverlayPreferences,
   type SettingsAccess,
 } from '@atlas/app-hooks';
-import { type LayerMeta, type LayersResponse } from '@atlas/core';
+import { localizeCatalog, type LayerMeta, type LayersResponse } from '@atlas/core';
 import { useEffect, useState } from 'react';
 
 /**
@@ -43,7 +43,7 @@ export function useLayerCatalog(
     fetch('/api/layers')
       .then((res) => (res.ok ? (res.json() as Promise<LayersResponse>) : { layers: [] }))
       .then((body) => {
-        if (!cancelled) setAllLayers(body.layers ?? []);
+        if (!cancelled) setAllLayers(localizeCatalog(body.layers ?? []));
       })
       .catch(() => {
         // No catalog (backend down / old server): the panel simply stays empty.

@@ -12,6 +12,7 @@ import {
   type LatLng,
   type LayerMeta,
   type RegionPackManifest,
+  tr,
 } from '@atlas/core';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
@@ -104,10 +105,10 @@ export function useChartOffline({
   );
   const progress = copying
     ? copying.status === 'queued'
-      ? 'Waiting for the server…'
-      : `Copying the chart ${Math.round(copying.progress * 100)}%`
+      ? tr('Waiting for the server…')
+      : tr('Copying the chart {progress}%', { progress: Math.round(copying.progress * 100) })
     : fetching
-      ? `Downloading ${Math.round(fetching.fraction * 100)}%`
+      ? tr('Downloading {fraction}%', { fraction: Math.round(fetching.fraction * 100) })
       : null;
 
   const send = useCallback(
@@ -117,7 +118,7 @@ export function useChartOffline({
       setSending(true);
       const problem = await createChart({ ...request, layer: NAUTICAL_CHART_ID });
       setSending(false);
-      if (problem) Alert.alert('Offline chart', problem);
+      if (problem) Alert.alert(tr('Offline chart'), problem);
       return problem === null;
     },
     [chartJobs, createChart, forget],
@@ -142,8 +143,8 @@ export function useChartOffline({
       chartTileCount(bbox, chart.offlineArea.maxzoom) > CHART_PACK_MAX_TILES
     ) {
       Alert.alert(
-        'Offline chart',
-        'The map shows too large an area to keep. Zoom in to about 40 km across and try again.',
+        tr('Offline chart'),
+        tr('The map shows too large an area to keep. Zoom in to about 40 km across and try again.'),
       );
       return;
     }
@@ -169,7 +170,7 @@ export function useChartOffline({
     confirm: (name: string) => {
       if (!area) return;
       setArea(null);
-      void send({ name: name.trim() || 'Nautical chart', bbox: area }).then((sent) => {
+      void send({ name: name.trim() || tr('Nautical chart'), bbox: area }).then((sent) => {
         if (sent) primary.openIfIdle({ kind: 'settings', section: 'offline' });
       });
     },

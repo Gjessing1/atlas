@@ -4,13 +4,15 @@
  * twice every 8 s". Pure text work, no source is asked.
  */
 
+import { tr } from '../i18n/index.js';
+
 export type LightColor = 'W' | 'R' | 'G' | 'Y';
 
 const COLOR_WORDS: Readonly<Record<LightColor, string>> = {
-  W: 'white',
-  R: 'red',
-  G: 'green',
-  Y: 'yellow',
+  W: tr('white'),
+  R: tr('red'),
+  G: tr('green'),
+  Y: tr('yellow'),
 };
 
 /** The hues a chart uses, dark enough to read on white and on water. */
@@ -25,8 +27,20 @@ export function lightColorWord(color: LightColor): string {
   return COLOR_WORDS[color];
 }
 
-const NUMBERS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
-const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${NUMBERS[n] ?? n} times`);
+const NUMBERS = [
+  '',
+  tr('one'),
+  tr('two'),
+  tr('three'),
+  tr('four'),
+  tr('five'),
+  tr('six'),
+  tr('seven'),
+  tr('eight'),
+  tr('nine'),
+];
+const times = (n: number) =>
+  n === 1 ? tr('once') : n === 2 ? tr('twice') : tr('{count} times', { count: NUMBERS[n] ?? n });
 const plural = (n: number, one: string, many: string) =>
   `${NUMBERS[n] ?? n} ${n === 1 ? one : many}`;
 
@@ -60,31 +74,44 @@ export function lightCharacter(raw: string | null | undefined): LightCharacter |
   const long = Boolean(m[4]);
   const period = m[5] ? `${Number(m[5])} s` : null;
   const n = group && /^\d+$/.test(group) ? Number(group) : 1;
-  const every = period ? ` every ${period}` : '';
+  const every = period ? tr(' every {period}', { period }) : '';
   const words = ((): string => {
     switch (rhythm.toLowerCase()) {
       case 'f':
-        return 'Steady, does not blink';
+        return tr('Steady, does not blink');
       case 'oc':
-        return `Occulting: mostly on, goes dark ${times(n)}${every}`;
+        return tr('Occulting: mostly on, goes dark {times}{every}', { times: times(n), every });
       case 'iso':
-        return `Isophase: on and off for equal time${every}`;
+        return tr('Isophase: on and off for equal time{every}', { every });
       case 'fl':
-        return `Flashing: ${plural(n, 'flash', 'flashes')}${every}`;
+        return tr('Flashing: {flashes}{every}', {
+          flashes: plural(n, tr('flash'), tr('flashes')),
+          every,
+        });
       case 'lfl':
-        return `Long flash${every}`;
+        return tr('Long flash{every}', { every });
       case 'ffl':
-        return `Steady, with ${plural(n, 'brighter flash', 'brighter flashes')}${every}`;
+        return tr('Steady, with {flashes}{every}', {
+          flashes: plural(n, tr('brighter flash'), tr('brighter flashes')),
+          every,
+        });
       case 'mo':
-        return `Flashes the Morse letter ${group?.toUpperCase() ?? ''}${every}`.trim();
+        return tr('Flashes the Morse letter {letter}{every}', {
+          letter: group?.toUpperCase() ?? '',
+          every,
+        }).trim();
       default: {
-        const pace = rhythm.toLowerCase() === 'vq' ? 'very quick' : 'quick';
+        const veryQuick = rhythm.toLowerCase() === 'vq';
         if (!group) {
-          return pace === 'quick'
-            ? 'Quick: flashes about once a second'
-            : 'Very quick: flashes about twice a second';
+          return veryQuick
+            ? tr('Very quick: flashes about twice a second')
+            : tr('Quick: flashes about once a second');
         }
-        return `${n} ${pace} flashes${long ? ', then a long one,' : ''}${every}`;
+        return (
+          (veryQuick ? tr('{n} very quick flashes', { n }) : tr('{n} quick flashes', { n })) +
+          (long ? tr(', then a long one,') : '') +
+          every
+        );
       }
     }
   })();

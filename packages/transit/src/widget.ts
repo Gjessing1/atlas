@@ -51,6 +51,7 @@
  *    timetable does not tick.
  */
 
+import { tr } from '@atlas/core';
 import {
   MINUTES_PER_DAY,
   nextCommuteInstant,
@@ -559,12 +560,12 @@ export function windowOpensAtMs(query: TransitCommuteQuery, nowMs: number): numb
 
 /** `"Entur live"`, or the reason there is nothing to show. */
 export function widgetSourceLabel(hasRows: boolean, note: string | null): string {
-  return hasRows ? 'Entur live' : (note ?? 'Nothing upcoming');
+  return hasRows ? tr('Entur live') : (note ?? tr('Nothing upcoming'));
 }
 
 /** `"checked 07:04"` — when this answer was true, in the clock the commuter reads. */
 export function widgetCheckedLabel(checkedMs: number): string {
-  return `checked ${norwayClock(checkedMs)}`;
+  return tr('checked {age}', { age: norwayClock(checkedMs) });
 }
 
 /** `"Entur live · checked 07:04"` — the one-line form, for a client that cannot age it. */
@@ -575,8 +576,8 @@ export function widgetStatusLine(source: string, checkedMs: number): string {
 /** How a direction with no rows explains itself. */
 export function emptyDirectionNote(reason: 'upstream' | 'filtered'): string {
   return reason === 'filtered'
-    ? 'No journey uses only your chosen lines'
-    : 'Nothing runs in this window';
+    ? tr('No journey uses only your chosen lines')
+    : tr('Nothing runs in this window');
 }
 
 /**

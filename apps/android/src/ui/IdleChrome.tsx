@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { TileSource } from '../map/useTileSource';
@@ -23,7 +24,7 @@ export function LocateButton({
       <Pressable
         style={({ pressed }) => [styles.roundButton, pressed && styles.roundButtonPressed]}
         onPress={onPress}
-        accessibilityLabel="My location"
+        accessibilityLabel={tr('My location')}
         hitSlop={2}
         testID="locate"
       >
@@ -57,13 +58,15 @@ export function OfflineBadge({
       <View style={styles.attributionCell} pointerEvents="none" />
       <View
         style={[styles.offlineBadge, stale && styles.offlineBadgeStale]}
-        accessibilityLabel={`Offline map${
-          tiles.coveringPack ? `: ${tiles.coveringPack.manifest.name}` : ''
-        }${stale ? ' · update available in Settings' : ''}`}
+        accessibilityLabel={
+          tr('Offline map') +
+          (tiles.coveringPack ? `: ${tiles.coveringPack.manifest.name}` : '') +
+          (stale ? tr(' · update available in Settings') : '')
+        }
         testID="offline-badge"
       >
         <CloudOffIcon color={stale ? theme.warning : undefined} />
-        {stale ? <Text style={styles.offlineBadgeStaleText}>Update</Text> : null}
+        {stale ? <Text style={styles.offlineBadgeStaleText}>{tr('Update')}</Text> : null}
       </View>
     </View>
   );

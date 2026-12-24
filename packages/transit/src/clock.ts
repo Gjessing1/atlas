@@ -22,6 +22,8 @@
  * October 01:00 UTC — and any change to it is legislated years ahead.
  */
 
+import { tr } from '@atlas/core';
+
 const WINTER_OFFSET_MINUTES = 60;
 const SUMMER_OFFSET_MINUTES = 120;
 
@@ -117,13 +119,13 @@ export function norwayClock(epochMs: number): string {
  * app's copy is English throughout ("Leave at", "Any line"), so these are too.
  */
 const WEEKDAY_NAMES = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
+  tr('Monday'),
+  tr('Tuesday'),
+  tr('Wednesday'),
+  tr('Thursday'),
+  tr('Friday'),
+  tr('Saturday'),
+  tr('Sunday'),
 ] as const;
 
 const MONTH_NAMES = [
@@ -131,7 +133,7 @@ const MONTH_NAMES = [
   'February',
   'March',
   'April',
-  'May',
+  tr('May'),
   'June',
   'July',
   'August',
@@ -175,8 +177,8 @@ export function norwayDayOffset(fromMs: number, toMs: number): number {
 export function norwayDayNote(nowMs: number, whenMs: number, short = false): string | null {
   const offset = norwayDayOffset(nowMs, whenMs);
   if (offset === 0) return null;
-  if (offset === 1) return 'Tomorrow';
-  if (offset === -1) return 'Yesterday';
+  if (offset === 1) return tr('Tomorrow');
+  if (offset === -1) return tr('Yesterday');
   return norwayDateLabel(whenMs, short);
 }
 

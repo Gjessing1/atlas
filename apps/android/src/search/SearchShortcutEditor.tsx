@@ -1,5 +1,5 @@
 import { searchShortcutChoices, type SearchShortcuts } from '@atlas/app-hooks';
-import { lucideIcon, recentLucideIcons } from '@atlas/core';
+import { lucideIcon, recentLucideIcons, tr } from '@atlas/core';
 import type { PlaceRecord } from '@atlas/storage';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FlatList, Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -65,14 +65,14 @@ export function SearchShortcutEditor({
         <ScrollView>
           <View style={styles.header}>
             <Text style={styles.title} accessibilityRole="header">
-              Edit shortcut
+              {tr('Edit shortcut')}
             </Text>
             <Pressable style={styles.action} onPress={onClose} testID="search-shortcut-done">
-              <Text style={styles.link}>Done</Text>
+              <Text style={styles.link}>{tr('Done')}</Text>
             </Pressable>
           </View>
           <SummaryRow
-            label="Icon"
+            label={tr('Icon')}
             value={lucideIcon(slot.icon).label}
             onPress={() => setPage('icon')}
             testID="search-shortcut-icon"
@@ -83,7 +83,7 @@ export function SearchShortcutEditor({
           </SummaryRow>
           <View style={styles.divider} />
           <SummaryRow
-            label="Destination"
+            label={tr('Destination')}
             value={slot.name}
             onPress={() => setPage('destination')}
             testID="search-shortcut-destination"
@@ -102,7 +102,7 @@ export function SearchShortcutEditor({
             testID="search-shortcut-remove"
           >
             <Glyph name="trash" size={24} color={theme.danger} />
-            <Text style={styles.removeText}>Remove shortcut</Text>
+            <Text style={styles.removeText}>{tr('Remove shortcut')}</Text>
           </Pressable>
         </ScrollView>
       ) : (
@@ -111,13 +111,13 @@ export function SearchShortcutEditor({
             <Pressable
               style={styles.back}
               onPress={back}
-              accessibilityLabel={slot ? 'Back to the shortcut' : 'Close'}
+              accessibilityLabel={slot ? tr('Back to the shortcut') : tr('Close')}
               testID="search-shortcut-back"
             >
               <ChevronLeftIcon />
             </Pressable>
             <Text style={styles.title} accessibilityRole="header">
-              {page === 'icon' ? 'Choose an icon' : 'Choose a destination'}
+              {page === 'icon' ? tr('Choose an icon') : tr('Choose a destination')}
             </Text>
           </View>
           {page === 'icon' ? (
@@ -163,7 +163,7 @@ function SummaryRow({
       style={styles.row}
       onPress={onPress}
       accessibilityLabel={`${label}: ${value}`}
-      accessibilityHint="Opens the choices"
+      accessibilityHint={tr('Opens the choices')}
       testID={testID}
     >
       {children}
@@ -193,7 +193,9 @@ function DestinationPicker({
   if (places.length === 0) {
     return (
       <Text style={styles.empty}>
-        Shortcuts open saved places, and you have none yet. Search for a place and save it first.
+        {tr(
+          'Shortcuts open saved places, and you have none yet. Search for a place and save it first.',
+        )}
       </Text>
     );
   }
@@ -203,8 +205,8 @@ function DestinationPicker({
         style={styles.filter}
         value={filter}
         onChangeText={setFilter}
-        placeholder="Search saved places"
-        accessibilityLabel="Search saved places"
+        placeholder={tr('Search saved places')}
+        accessibilityLabel={tr('Search saved places')}
         autoCorrect={false}
         disableFullscreenUI
         testID="search-shortcut-filter"
@@ -215,7 +217,7 @@ function DestinationPicker({
         keyExtractor={({ place }) => place.id}
         keyboardShouldPersistTaps="handled"
         testID="search-shortcut-places"
-        ListEmptyComponent={<Text style={styles.empty}>No saved place matches.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{tr('No saved place matches.')}</Text>}
         renderItem={({ item: { place, name } }) => {
           const on = value === place.id;
           const detail = place.address || place.category;

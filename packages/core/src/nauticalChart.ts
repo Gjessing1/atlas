@@ -1,3 +1,4 @@
+import { languageTag, tr } from './i18n/index.js';
 import { SHALLOW_WATER_ID } from './depth.js';
 import type { BBox } from './geo.js';
 import { DAYLIGHT_ID, type LayerMeta, type OverlayIdentifyGroup } from './layers.js';
@@ -31,28 +32,30 @@ export const CHART_PARTS: readonly {
 }[] = [
   {
     key: 'official',
-    label: 'Kartverket official',
-    short: 'Official',
-    caption: 'The chart exactly as Kartverket prints it.',
+    label: tr('Kartverket official'),
+    short: tr('Official'),
+    caption: tr('The chart exactly as Kartverket prints it.'),
   },
   {
     key: 'layers',
-    label: 'Layers',
-    short: 'Layers',
-    caption: 'Your other layers and the tide times, as their sources publish them.',
+    label: tr('Layers'),
+    short: tr('Layers'),
+    caption: tr('Your other layers and the tide times, as their sources publish them.'),
   },
   {
     key: 'explanations',
-    label: 'Atlas explanations',
+    label: tr('Atlas explanations'),
     short: 'Atlas',
-    caption: 'What Atlas works out or writes itself: notes, interpretations, modelled surfaces.',
+    caption: tr(
+      'What Atlas works out or writes itself: notes, interpretations, modelled surfaces.',
+    ),
   },
 ];
 
 export const ALL_CHART_PARTS: ChartParts = { official: true, layers: true, explanations: true };
 
 /** The heading over what Atlas wrote itself on a tap card. */
-export const ATLAS_EXPLANATIONS_TITLE = 'Atlas explanations';
+export const ATLAS_EXPLANATIONS_TITLE = tr('Atlas explanations');
 
 /** Which switch a layer belongs to. */
 export function chartPartOf(meta: Pick<LayerMeta, 'id' | 'derived'>): ChartPart {
@@ -152,14 +155,17 @@ export function chartIsOld(builtAt: number, now: number): boolean {
 
 /** "Fetched 9 Dec 2026", and how old it is once that matters. */
 export function chartFetchedLabel(builtAt: number, now: number): string {
-  const date = new Intl.DateTimeFormat('en-GB', {
+  const date = new Intl.DateTimeFormat(languageTag(), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
   }).format(builtAt);
   return chartIsOld(builtAt, now)
-    ? `Fetched ${date} · older than ${CHART_MAX_AGE_DAYS} days`
-    : `Fetched ${date}`;
+    ? tr('Fetched {date} · older than {chartMaxAgeDays} days', {
+        date,
+        chartMaxAgeDays: CHART_MAX_AGE_DAYS,
+      })
+    : tr('Fetched {date}', { date });
 }
 
 /** Whether a pack is a kept piece of the nautical chart. */

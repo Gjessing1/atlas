@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../ui/Pressable';
 
@@ -32,7 +33,7 @@ export function Map3dToggle({
         onPress={onPress}
         accessibilityRole="switch"
         accessibilityState={{ checked: on }}
-        accessibilityLabel={on ? 'Switch to 2D map' : 'Switch to 3D view'}
+        accessibilityLabel={on ? tr('Switch to 2D map') : tr('Switch to 3D view')}
         testID="map-3d-toggle"
       >
         <Text style={[styles.label, on && styles.labelOn]}>3D</Text>

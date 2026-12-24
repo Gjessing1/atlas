@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { AtlasStorage } from '@atlas/storage';
 import * as Updates from 'expo-updates';
 import { useEffect, useState } from 'react';
@@ -54,7 +55,7 @@ export function UpdateNotices({
         onPress={() => void relaunchIntoUpdate()}
         testID="ota-restart"
       >
-        <Text style={styles.noticeText}>Update ready — tap to restart</Text>
+        <Text style={styles.noticeText}>{tr('Update ready — tap to restart')}</Text>
       </Pressable>
     );
   }
@@ -65,7 +66,9 @@ export function UpdateNotices({
         onPress={() => setUpdatedFrom(null)}
         testID="ota-updated"
       >
-        <Text style={styles.noticeText}>Atlas updated to v{JS_VERSION}</Text>
+        <Text style={styles.noticeText}>
+          {tr('Atlas updated to v{jsVersion}', { jsVersion: JS_VERSION })}
+        </Text>
       </Pressable>
     );
   }

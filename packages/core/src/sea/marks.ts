@@ -1,3 +1,4 @@
+import { trData, languageTag, tr } from '../i18n/index.js';
 import { haversineM, type LatLng } from '../geo.js';
 import type { OverlayIdentifyGroup } from '../layers.js';
 import { lngLat, wedgeRing, type LngLat } from './geometry.js';
@@ -75,35 +76,42 @@ const day = (v: unknown): string | undefined => {
 };
 
 const COLORS: Readonly<Record<string, { word: string; hex: string; light?: LightColor }>> = {
-  Hvit: { word: 'white', hex: LIGHT_COLOR_HEX.W, light: 'W' },
-  Rød: { word: 'red', hex: LIGHT_COLOR_HEX.R, light: 'R' },
-  Grønn: { word: 'green', hex: LIGHT_COLOR_HEX.G, light: 'G' },
-  Gul: { word: 'yellow', hex: '#f0b400', light: 'Y' },
-  Svart: { word: 'black', hex: '#23272e' },
-  Oransje: { word: 'orange', hex: '#ec6a1c' },
-  Blå: { word: 'blue', hex: '#2463c9' },
+  Hvit: { word: tr('white'), hex: LIGHT_COLOR_HEX.W, light: 'W' },
+  Rød: { word: tr('red'), hex: LIGHT_COLOR_HEX.R, light: 'R' },
+  Grønn: { word: tr('green'), hex: LIGHT_COLOR_HEX.G, light: 'G' },
+  Gul: { word: tr('yellow'), hex: '#f0b400', light: 'Y' },
+  Svart: { word: tr('black'), hex: '#23272e' },
+  Oransje: { word: tr('orange'), hex: '#ec6a1c' },
+  Blå: { word: tr('blue'), hex: '#2463c9' },
 };
 
 const LIGHT_TYPES: Readonly<Record<string, string>> = {
-  FS: 'lighthouse',
-  LB: 'light buoy',
-  HIB: 'light with floodlit mark',
+  FS: tr('lighthouse'),
+  LB: tr('light buoy'),
+  HIB: tr('light with floodlit mark'),
 };
-
-const LATERAL = (side: 'right' | 'left') =>
-  `Keep it to your ${side} when coming in from sea, or following the coast from Sweden towards Russia`;
 
 /** What each mark asks of a boat, by the register's own class name. IALA region A. */
 const MEANINGS: readonly (readonly [RegExp, string])[] = [
-  [/^Styrbord Lateral/, LATERAL('right')],
-  [/^Babord Lateral/, LATERAL('left')],
-  [/^Nordkardinal/, 'Pass north of it'],
-  [/^Østkardinal/, 'Pass east of it'],
-  [/^Sørkardinal/, 'Pass south of it'],
-  [/^Vestkardinal/, 'Pass west of it'],
-  [/^(Isolert Farebøye|Frittliggende)/, 'Danger right beneath it, open water around'],
-  [/^Senterled/, 'Middle of the fairway'],
-  [/^Spesial/, 'Special mark: a cable, a farm, a race course or the like'],
+  [
+    /^Styrbord Lateral/,
+    tr(
+      'Keep it to your right when coming in from sea, or following the coast from Sweden towards Russia',
+    ),
+  ],
+  [
+    /^Babord Lateral/,
+    tr(
+      'Keep it to your left when coming in from sea, or following the coast from Sweden towards Russia',
+    ),
+  ],
+  [/^Nordkardinal/, tr('Pass north of it')],
+  [/^Østkardinal/, tr('Pass east of it')],
+  [/^Sørkardinal/, tr('Pass south of it')],
+  [/^Vestkardinal/, tr('Pass west of it')],
+  [/^(Isolert Farebøye|Frittliggende)/, tr('Danger right beneath it, open water around')],
+  [/^Senterled/, tr('Middle of the fairway')],
+  [/^Spesial/, tr('Special mark: a cable, a farm, a race course or the like')],
 ];
 
 function meaningOf(...classes: unknown[]): string | undefined {
@@ -131,7 +139,7 @@ function rangeWords(p: Raw): string | undefined {
   return parts.length > 0 ? parts.join(', ').replace(/^./, (c) => c.toUpperCase()) : undefined;
 }
 
-const markName = (p: Raw): string => text(p['navn']) ?? text(p['sted']) ?? 'Unnamed';
+const markName = (p: Raw): string => text(p['navn']) ?? text(p['sted']) ?? tr('Unnamed');
 
 function common(p: Raw, at: LatLng) {
   const updated = day(p['oppdatert_dato']);
@@ -159,7 +167,7 @@ export function seaLight(p: Raw, at: LatLng, sectors: readonly LightSector[]): S
     ...common(p, at),
     id: `l${String(p['objectid'])}`,
     kind: 'light',
-    type: LIGHT_TYPES[cls] ?? (sectors.length > 1 ? 'sector light' : 'light'),
+    type: LIGHT_TYPES[cls] ?? (sectors.length > 1 ? tr('sector light') : tr('light')),
     color: color ? LIGHT_COLOR_HEX[color] : (single?.hex ?? LIGHT_COLOR_HEX.W),
     ring: '#23272e',
     ...(character
@@ -183,7 +191,7 @@ export function seaBuoy(p: Raw, at: LatLng): SeaMark {
     ...common(p, at),
     id: `b${String(p['objectid'])}`,
     kind: 'buoy',
-    type: /stake/i.test(String(p['boye_form'])) ? 'spar buoy' : 'buoy',
+    type: /stake/i.test(String(p['boye_form'])) ? tr('spar buoy') : tr('buoy'),
     color: colors[0]?.hex ?? '#8a9099',
     ring: colors[1]?.hex ?? '#ffffff',
     ...(colors.length > 0 ? { colors: colors.map((c) => c.word).join('–') } : {}),
@@ -192,9 +200,9 @@ export function seaBuoy(p: Raw, at: LatLng): SeaMark {
 }
 
 const POLE_TYPES: Readonly<Record<string, string>> = {
-  SG: 'pole',
-  VA: 'cairn',
-  BK: 'beacon',
+  SG: tr('pole'),
+  VA: tr('cairn'),
+  BK: tr('beacon'),
 };
 
 /** A row of `Fast_sjømerke`: iron poles, cairns and beacons. */
@@ -209,15 +217,17 @@ export function seaPole(p: Raw, at: LatLng): SeaMark {
     ...common(p, at),
     id: `p${String(p['objectid'])}`,
     kind: cls === 'VA' ? 'cairn' : 'pole',
-    type: POLE_TYPES[cls] ?? 'mark',
+    type: POLE_TYPES[cls] ?? tr('mark'),
     color: reflector?.hex ?? '#5b6470',
     ring: '#ffffff',
     // 0 is how the register writes "direction not recorded" for most of them.
     ...(arrow
       ? {
           topmark: towards
-            ? `Arrow towards ${String(Math.round(towards) % 360).padStart(3, '0')}°, the navigable side`
-            : 'Arrow towards the navigable side',
+            ? tr('Arrow towards {bearing}°, the navigable side', {
+                bearing: String(Math.round(towards) % 360).padStart(3, '0'),
+              })
+            : tr('Arrow towards the navigable side'),
         }
       : {}),
     ...(reflector ? { reflector: reflector.word } : {}),
@@ -341,7 +351,7 @@ export function sourceRow(source: string, isoDay: string | null): string {
 
 /** "17 Dec 2026" on Norway's calendar. */
 export function seaDate(ms: number): string {
-  return new Intl.DateTimeFormat('en-GB', {
+  return new Intl.DateTimeFormat(languageTag(), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -355,9 +365,11 @@ export function seaMarkIdentify(p: Record<string, unknown> | null): OverlayIdent
   const source = sourceRow('Kystverket', str(p['updated']));
   if (p['kind'] === 'leading') {
     return {
-      title: `Leading line ${String(p['label'])}`,
+      title: tr('Leading line {p}', { p: String(p['label']) }),
       properties: {
-        'How to use': `Steer ${String(p['label'])} with the two ${lit(p) ? 'lights' : 'marks'} in line`,
+        'How to use': lit(p)
+          ? tr('Steer {bearing} with the two lights in line', { bearing: String(p['label']) })
+          : tr('Steer {bearing} with the two marks in line', { bearing: String(p['label']) }),
         ...(str(p['note']) ? { 'Note (Norwegian)': str(p['note'])! } : {}),
         Source: source,
       },
@@ -371,7 +383,8 @@ export function seaMarkIdentify(p: Record<string, unknown> | null): OverlayIdent
   };
   add('Reported', p['report']);
   add('Light', p['character']);
-  add('In words', p['words']);
+  // The server words the rhythm in English; the app reads the same character again to say it.
+  add('In words', lightCharacter(str(p['character']) ?? undefined)?.words ?? p['words']);
   add('Meaning', p['meaning']);
   add('Seen on bearing', p['sectors']);
   add('Range', p['range']);
@@ -384,7 +397,7 @@ export function seaMarkIdentify(p: Record<string, unknown> | null): OverlayIdent
   if (Object.keys(rows).length > 5) delete rows['Range'];
   rows['Source'] = source;
   return {
-    title: `${str(p['name']) ?? 'Unnamed'} · ${str(p['type']) ?? 'mark'}`,
+    title: `${str(p['name']) ?? tr('Unnamed')} · ${trData(str(p['type']) ?? 'mark')}`,
     properties: rows,
     atlasRows: ['In words', 'Meaning'],
   };

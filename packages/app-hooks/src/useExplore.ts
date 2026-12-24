@@ -13,7 +13,14 @@
  * {@link useRouteStops}; this one only ever asks about the current map view.
  */
 
-import { haversineM, type ExploreCategoryId, type LatLng, type SearchResult } from '@atlas/core';
+import {
+  trn,
+  haversineM,
+  type ExploreCategoryId,
+  type LatLng,
+  type SearchResult,
+  tr,
+} from '@atlas/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** The map view a browse asks about. */
@@ -41,14 +48,14 @@ export interface ExploreHits {
 export type ExploreFetchFn = (query: ExploreQuery) => Promise<ExploreHits>;
 
 /** Copy, in one place, so the two clients say the same thing. */
-export const EXPLORE_TITLE = 'Explore this area';
-export const EXPLORE_SUBTITLE = 'Top places in the current map view';
-export const EXPLORE_SUBTITLE_OFFLINE = 'From downloaded regions';
-export const EXPLORE_LOADING = 'Looking nearby…';
-export const EXPLORE_ERROR = 'Explore is unavailable.';
-export const EXPLORE_EMPTY = 'No places in this category are indexed here.';
-export const EXPLORE_REFRESH = 'Refresh map view';
-export const EXPLORE_STALE = 'Results are for the previous map view.';
+export const EXPLORE_TITLE = tr('Explore this area');
+export const EXPLORE_SUBTITLE = tr('Top places in the current map view');
+export const EXPLORE_SUBTITLE_OFFLINE = tr('From downloaded regions');
+export const EXPLORE_LOADING = tr('Looking nearby…');
+export const EXPLORE_ERROR = tr('Explore is unavailable.');
+export const EXPLORE_EMPTY = tr('No places in this category are indexed here.');
+export const EXPLORE_REFRESH = tr('Refresh map view');
+export const EXPLORE_STALE = tr('Results are for the previous map view.');
 
 /** Ignore sub-pixel camera settling, but call any deliberate pan or zoom stale. */
 export function exploreAreaIsStale(browsed: ExploreArea, current: ExploreArea): boolean {
@@ -167,7 +174,7 @@ export function useExplore({
         ? EXPLORE_ERROR
         : stale
           ? EXPLORE_STALE
-          : `${results.length} places`,
+          : trn(results.length, '{n} place', '{n} places'),
     showEmpty: !loading && !error && !stale && results.length === 0,
     refresh,
   };

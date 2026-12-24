@@ -7,6 +7,7 @@ import {
   rhumbBearingDeg,
   rhumbDistanceM,
   type LatLng,
+  tr,
 } from '@atlas/core';
 
 import { BOAT_STALE_MS, type BoatFix } from './fix.js';
@@ -78,9 +79,11 @@ export function mobView(mark: MobMark, fix: LatLng | null, nowMs: number): MobVi
   const elapsedMs = Math.max(0, nowMs - pressedAtMs);
   const ageMs = fixAtMs === null ? 0 : pressedAtMs - fixAtMs;
   let note: string | null = null;
-  if (!position) note = 'No position yet. The first one that comes will be marked.';
-  else if (ageMs >= BOAT_STALE_MS) note = `Marked from a position ${fmtAge(ageMs)} old`;
-  else if (ageMs <= -BOAT_STALE_MS) note = `Marked ${fmtAge(-ageMs)} after the button was pressed`;
+  if (!position) note = tr('No position yet. The first one that comes will be marked.');
+  else if (ageMs >= BOAT_STALE_MS)
+    note = tr('Marked from a position {age} old', { age: fmtAge(ageMs) });
+  else if (ageMs <= -BOAT_STALE_MS)
+    note = tr('Marked {age} after the button was pressed', { age: fmtAge(-ageMs) });
   return {
     mark,
     bearingDeg,

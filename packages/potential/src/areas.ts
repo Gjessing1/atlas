@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { LatLng, LngLatBbox } from '@atlas/core';
 
 type Ring = readonly (readonly [number, number])[];
@@ -17,12 +18,12 @@ export interface FishingLake extends PotentialArea {
 }
 
 export function fishingLakeDepthLabel(lake: FishingLake): string {
-  if (lake.charted === true) return 'NVE depth contours';
-  if (lake.charted === null) return 'Depth contours could not be checked';
+  if (lake.charted === true) return tr('NVE depth contours');
+  if (lake.charted === null) return tr('Depth contours could not be checked');
   if (lake.charted === false && lake.surveyed)
-    return 'Shore model · NVE survey has no digital contours';
-  if (lake.surveyed) return 'NVE depth survey';
-  return 'Shore model';
+    return tr('Shore model · NVE survey has no digital contours');
+  if (lake.surveyed) return tr('NVE depth survey');
+  return tr('Shore model');
 }
 
 export function fishingLakeOutline(lake: FishingLake) {

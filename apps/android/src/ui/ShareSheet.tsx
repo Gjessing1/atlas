@@ -1,4 +1,4 @@
-import { atlasShareUrl, shareFormats, type LatLng, type ShareFormat } from '@atlas/core';
+import { atlasShareUrl, shareFormats, type LatLng, type ShareFormat, tr } from '@atlas/core';
 import { Linking, Modal, Share, StyleSheet, Text } from 'react-native';
 import { Pressable } from './Pressable';
 
@@ -89,7 +89,7 @@ export function ShareSheet({
           testID="share-sheet"
         >
           <Text style={styles.heading} numberOfLines={1}>
-            Share {target.name}
+            {tr('Share {name}', { name: target.name })}
           </Text>
           {options.map((option) => (
             <Pressable

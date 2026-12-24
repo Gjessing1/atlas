@@ -5,7 +5,7 @@ import {
   type MeasureController,
   type PotentialTargetSwitch as PotentialTargets,
 } from '@atlas/app-hooks';
-import { MAP_3D_PITCH_DEG } from '@atlas/core';
+import { MAP_3D_PITCH_DEG, tr } from '@atlas/core';
 import type maplibregl from 'maplibre-gl';
 import { useEffect, useState } from 'react';
 
@@ -110,15 +110,15 @@ export function MapControls({
           onCustomize={onCustomizeProfiles}
         />
       </div>
-      <div className="map-control-group" role="group" aria-label="Map tools">
+      <div className="map-control-group" role="group" aria-label={tr('Map tools')}>
         {/* On land a trip is planned to a place, from its card. At sea there is
             only water to point at, so the plan starts here. */}
         {boating && (
           <button
             type="button"
             className="map-control has-tip"
-            aria-label="Plan a boat route"
-            data-tip="Plan a boat route"
+            aria-label={tr('Plan a boat route')}
+            data-tip={tr('Plan a boat route')}
             onClick={onPlanRoute}
           >
             <DirectionsIcon size={19} />
@@ -128,8 +128,8 @@ export function MapControls({
         <button
           type="button"
           className={`map-measure-control map-control has-tip${measure.open ? ' on' : ''}`}
-          aria-label="Measure distance and radius"
-          data-tip="Measure distance and radius"
+          aria-label={tr('Measure distance and radius')}
+          data-tip={tr('Measure distance and radius')}
           aria-pressed={measure.open}
           onClick={measure.toggleOpen}
         >
@@ -137,12 +137,16 @@ export function MapControls({
         </button>
       </div>
       <div className="map-control-utilities">
-        <div className="map-control-group map-zoom-controls" role="group" aria-label="Map view">
+        <div
+          className="map-control-group map-zoom-controls"
+          role="group"
+          aria-label={tr('Map view')}
+        >
           <button
             type="button"
             className="map-control map-zoom-step has-tip"
-            aria-label="Zoom in"
-            data-tip="Zoom in"
+            aria-label={tr('Zoom in')}
+            data-tip={tr('Zoom in')}
             onClick={() => map?.zoomIn()}
           >
             +
@@ -150,8 +154,8 @@ export function MapControls({
           <button
             type="button"
             className="map-control map-zoom-step has-tip"
-            aria-label="Zoom out"
-            data-tip="Zoom out"
+            aria-label={tr('Zoom out')}
+            data-tip={tr('Zoom out')}
             onClick={() => map?.zoomOut()}
           >
             −
@@ -161,8 +165,8 @@ export function MapControls({
           <button
             type="button"
             className="map-control has-tip"
-            aria-label="Reset north"
-            data-tip={terrain3d ? 'Reset north and tilt' : 'Reset north'}
+            aria-label={tr('Reset north')}
+            data-tip={terrain3d ? tr('Reset north and tilt') : tr('Reset north')}
             onClick={() => map?.easeTo({ bearing: 0, pitch: terrain3d ? MAP_3D_PITCH_DEG : 0 })}
           >
             <NorthIcon size={20} style={{ transform: `rotate(${-bearing}deg)` }} />
@@ -172,12 +176,12 @@ export function MapControls({
             continuously with no destination. Follow spent a full row inside
             the route planner until v0.173.0, where it read as a routing
             option, but it plans nothing. */}
-        <div className="map-control-group" role="group" aria-label="My position">
+        <div className="map-control-group" role="group" aria-label={tr('My position')}>
           <button
             type="button"
             className="map-locate-control map-control has-tip"
-            aria-label="Find my location"
-            data-tip="Find my location"
+            aria-label={tr('Find my location')}
+            data-tip={tr('Find my location')}
             onClick={onLocate}
           >
             <CrosshairIcon size={19} />
@@ -186,9 +190,9 @@ export function MapControls({
             type="button"
             className="map-follow-control map-control has-tip"
             aria-label={
-              boating ? 'Open the boat screen' : 'Follow my position without a destination'
+              boating ? tr('Open the boat screen') : tr('Follow my position without a destination')
             }
-            data-tip={boating ? 'Boat screen' : 'Follow my position'}
+            data-tip={boating ? tr('Boat screen') : tr('Follow my position')}
             onClick={onFollowPosition}
           >
             {boating ? <BoatIcon size={20} /> : <NavArrowIcon size={19} />}

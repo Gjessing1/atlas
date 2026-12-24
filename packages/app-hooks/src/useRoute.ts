@@ -1,4 +1,4 @@
-import { simplifyLine, type LatLng, type RoutePlanState } from '@atlas/core';
+import { simplifyLine, type LatLng, type RoutePlanState, tr } from '@atlas/core';
 import type { TrackPoint } from '@atlas/gpx';
 import {
   closestPointOnRoute,
@@ -57,7 +57,7 @@ const SHARED_BEND_M = 20;
  * sea nothing is looked up, so there a name is the user's own and stays.
  */
 function movedWaypoint(w: RouteWaypoint, pos: LatLng, profile: RoutingProfile): RouteWaypoint {
-  const keepName = profile === 'boat' && w.name !== undefined && w.name !== 'My location';
+  const keepName = profile === 'boat' && w.name !== undefined && w.name !== tr('My location');
   return {
     id: w.id,
     pos,
@@ -498,7 +498,7 @@ export function useRoute(
           setPaths(null);
           setOffPathM({});
           setLoading(false);
-          setError(err instanceof RoutingError ? err.message : 'Routing service unavailable');
+          setError(err instanceof RoutingError ? err.message : tr('Routing service unavailable'));
         }
       },
       local ? 0 : 250,

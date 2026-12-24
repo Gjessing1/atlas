@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import {
   useNavigationController,
   type NavController,
@@ -23,7 +24,7 @@ import { keepAwake, speak, toPosition } from './browserPlatform.js';
 function currentPosition(timeout: number): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
     if (!('geolocation' in navigator)) {
-      reject(new Error('This browser has no geolocation'));
+      reject(new Error(tr('This browser has no geolocation')));
       return;
     }
     navigator.geolocation.getCurrentPosition(resolve, (err) => reject(new Error(err.message)), {

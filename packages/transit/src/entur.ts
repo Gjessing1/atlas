@@ -1,4 +1,4 @@
-import { decodePolyline, haversineM, type LatLng } from '@atlas/core';
+import { decodePolyline, haversineM, type LatLng, tr } from '@atlas/core';
 import { expandModeFilter, RIDE_MODES } from './model.js';
 import type {
   TransitLineRef,
@@ -757,7 +757,7 @@ function toDepartures(wire: unknown): TransitDeparture[] {
         destination:
           typeof destination === 'string' && destination.trim()
             ? destination
-            : 'Destination unknown',
+            : tr('Destination unknown'),
         line,
         quay,
         situations: toSituations(call.situations),
@@ -887,7 +887,7 @@ export function parseEnturServiceResponse(
     ? (service.estimatedCalls as Record<string, unknown>[])
     : [];
   if (!service || wireCalls.length === 0) {
-    throw new TransitError('this departure is no longer in the timetable', 404);
+    throw new TransitError(tr('this departure is no longer in the timetable'), 404);
   }
   const quayIdOf = (call: Record<string, unknown> | undefined) =>
     (call?.quay as { id?: unknown } | null | undefined)?.id;
@@ -906,7 +906,7 @@ export function parseEnturServiceResponse(
     return [
       {
         position: toNumber(call.stopPositionInPattern),
-        name: quay.name ?? 'Stop',
+        name: quay.name ?? tr('Stop||transit'),
         at: quay.position,
         quay,
         aimedArrivalMs,
@@ -952,7 +952,7 @@ export function parseEnturServiceResponse(
     destination:
       typeof destination === 'string' && destination.trim()
         ? destination
-        : (calls.at(-1)?.name ?? 'Destination unknown'),
+        : (calls.at(-1)?.name ?? tr('Destination unknown')),
     calls,
     shapes,
   };

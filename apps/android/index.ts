@@ -1,3 +1,6 @@
+// First of all: every module below may hold translated text (see ./src/language).
+import './src/language';
+
 import { registerRootComponent } from 'expo';
 
 // Install the global crypto polyfill before anything touches storage or sync

@@ -1,3 +1,4 @@
+import { getLanguage } from '@atlas/core';
 /** The browser calls road guidance and the boat screen share. */
 
 import type { Position } from '@atlas/navigation';
@@ -49,8 +50,7 @@ export function keepAwake(): () => void {
 export function speak(text: string): void {
   if (!('speechSynthesis' in window)) return;
   const utterance = new SpeechSynthesisUtterance(text);
-  // Instructions are English; without a pinned language a Norwegian
-  // system voice garbles them.
-  utterance.lang = 'en';
+  // Pinned: a system voice of another language garbles the names and the numbers.
+  utterance.lang = getLanguage() === 'nb' ? 'nb-NO' : 'en';
   window.speechSynthesis.speak(utterance);
 }

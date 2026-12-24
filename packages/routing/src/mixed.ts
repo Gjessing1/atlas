@@ -1,4 +1,4 @@
-import { haversineM, type LatLng } from '@atlas/core';
+import { haversineM, type LatLng, tr } from '@atlas/core';
 import { computeTrackStats, type TrackPoint } from '@atlas/gpx';
 import { boatPlanPath } from './boat.js';
 import { joinPaths, travelSpeedMps } from './follow.js';
@@ -100,7 +100,8 @@ export async function routeMixedPlan(
       if (group.leg === 'route') {
         const result = await route({ ...query, points: group.points, alternatives: false }, signal);
         const path = result.paths[0];
-        if (!path) throw new Error(`No path for leg ${group.firstLeg + 1}`);
+        if (!path)
+          throw new Error(tr('No path for leg {firstLeg}', { firstLeg: group.firstLeg + 1 }));
         return path;
       }
       let points: TrackPoint[];

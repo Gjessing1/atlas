@@ -3,6 +3,7 @@
  * card for pins, saved places, POIs and search hits.
  */
 
+import { trData, tr } from './i18n/index.js';
 import { haversineM, type LatLng } from './geo.js';
 import { fmtCoords } from './format.js';
 import type { OverlayIdentifyGroup } from './layers.js';
@@ -35,20 +36,20 @@ export function placeColorChoices(current: string): string[] {
 }
 
 const PLACE_COLOR_NAMES: Readonly<Record<string, string>> = {
-  '#e11d48': 'Red',
-  '#f97316': 'Orange',
-  '#f59e0b': 'Yellow',
-  '#16a34a': 'Green',
-  '#0d9488': 'Teal',
-  '#2563eb': 'Blue',
-  '#7c3aed': 'Violet',
-  '#db2777': 'Pink',
-  '#475569': 'Slate',
+  '#e11d48': tr('Red'),
+  '#f97316': tr('Orange'),
+  '#f59e0b': tr('Yellow'),
+  '#16a34a': tr('Green'),
+  '#0d9488': tr('Teal'),
+  '#2563eb': tr('Blue'),
+  '#7c3aed': tr('Violet'),
+  '#db2777': tr('Pink'),
+  '#475569': tr('Slate'),
 };
 
 /** A swatch's name for a screen reader. */
 export const placeColorName = (color: string): string =>
-  PLACE_COLOR_NAMES[color.toLowerCase()] ?? `Colour ${color}`;
+  PLACE_COLOR_NAMES[color.toLowerCase()] ?? tr('Colour {color}', { color });
 
 /**
  * The emoji pickers offered before Lucide icons (v0.303.0). Saved places still hold them, so
@@ -231,7 +232,7 @@ export function poiCategoryLabel(
     if (typeof v !== 'string' || v.length === 0) return null;
     if (v === name) return null;
     const text = v.replaceAll('_', ' ');
-    return text[0]!.toUpperCase() + text.slice(1);
+    return trData(text[0]!.toUpperCase() + text.slice(1));
   };
   const parts: string[] = [];
   for (const key of ['class', 'subclass']) {
@@ -260,7 +261,7 @@ export function searchKindLabel(kind: string | undefined): string | undefined {
   if (!value || UNTELLING_KIND_VALUES.has(value)) return undefined;
   if (UNTELLING_KIND_KEYS.has(key) && value !== 'bus_stop') return undefined;
   const text = value.replaceAll('_', ' ');
-  return text[0]!.toUpperCase() + text.slice(1);
+  return trData(text[0]!.toUpperCase() + text.slice(1));
 }
 
 /** What the card shows as its heading: the name, or the coordinates for a bare pin. */

@@ -1,4 +1,4 @@
-import { fmtCoordsDdm, identifyCardGroups } from '@atlas/core';
+import { fmtCoordsDdm, identifyCardGroups, tr } from '@atlas/core';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import type { DestinationTarget } from '../ui/DestinationCard';
@@ -53,11 +53,11 @@ export function BoatTapCard({
         ))}
       </ScrollView>
       <View style={styles.actions}>
-        <BoatIconButton label="Close" onPress={onClose} testID="boat-tap-close">
+        <BoatIconButton label={tr('Close')} onPress={onClose} testID="boat-tap-close">
           <Glyph name="x" size={28} color={colors.ink} />
         </BoatIconButton>
         <BoatButton onPress={onSteer} testID="boat-tap-steer">
-          Steer here
+          {tr('Steer here')}
         </BoatButton>
       </View>
     </View>

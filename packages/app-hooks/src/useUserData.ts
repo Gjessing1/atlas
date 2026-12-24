@@ -21,6 +21,7 @@ import {
   isAbortError,
   type InaturArea,
   type LucideIconId,
+  tr,
 } from '@atlas/core';
 import type {
   AtlasStorage,
@@ -100,7 +101,10 @@ const DEFAULT_LIMITS: TransferLimits = { fileBytes: 256 * MB, expandedBytes: 511
 export function assertFileSize(size: number, maxBytes: number): void {
   if (size > maxBytes)
     throw new Error(
-      `is ${Math.ceil(size / MB)} MB; the largest file that can be imported here is ${Math.floor(maxBytes / MB)} MB`,
+      tr('is {size} MB; the largest file that can be imported here is {maxBytes} MB', {
+        size: Math.ceil(size / MB),
+        maxBytes: Math.floor(maxBytes / MB),
+      }),
     );
 }
 
@@ -157,9 +161,9 @@ export const importedCount = (s: ImportSummary): number =>
 /** What to tell the user after they stopped an import. */
 export function cancelledImportMessage(result: ImportResult): string {
   const kept = result.tracks.length + result.places.length;
-  if (kept === 0 && !result.restored) return 'Import cancelled. Nothing was saved.';
-  const what = kept > 0 ? `${kept} item(s)` : 'A backup';
-  return `Import cancelled. ${what} saved before that stayed in your library.`;
+  if (kept === 0 && !result.restored) return tr('Import cancelled. Nothing was saved.');
+  const what = kept > 0 ? tr('{kept} item(s)', { kept }) : tr('A backup');
+  return tr('Import cancelled. {what} saved before that stayed in your library.', { what });
 }
 
 /**
@@ -404,7 +408,12 @@ export function useUserData<TFile extends { name: string }>(
   // letting it look like a no-op (never *silently* lose user data).
   const reportWriteFailure = useCallback((action: string, err: unknown) => {
     console.error(`${action} failed`, err);
-    setWriteError(`${action} failed — ${err instanceof Error ? err.message : String(err)}`);
+    setWriteError(
+      tr('{action} failed — {reason}', {
+        action: tr(action),
+        reason: err instanceof Error ? err.message : String(err),
+      }),
+    );
   }, []);
 
   /**
@@ -418,7 +427,7 @@ export function useUserData<TFile extends { name: string }>(
       if (!deleted) return;
       const name = typeof deleted.data['name'] === 'string' ? deleted.data['name'] : 'item';
       setUndoable({
-        message: `Deleted "${name}"`,
+        message: tr('Deleted "{name}"', { name }),
         undo: async () => {
           try {
             await storageRef.current?.restore(deleted);
@@ -749,7 +758,7 @@ export function useUserData<TFile extends { name: string }>(
       if (!s) return result;
       const signal = monitor.begin('import', 'Reading files');
       if (!signal) {
-        result.errors.push('Another import or export is still running');
+        result.errors.push(tr('Another import or export is still running'));
         return result;
       }
       const limits = platform.transferLimits ?? DEFAULT_LIMITS;
@@ -774,7 +783,7 @@ export function useUserData<TFile extends { name: string }>(
         group = emptyGroup();
         if (names.length === 0) return;
         if (signal.aborted) throw abortError();
-        monitor.update({ label: 'Saving', cancellable: false });
+        monitor.update({ label: tr('Saving'), cancellable: false });
         try {
           const saved = await s.importRecords({
             tracks: newTracks.map((track) => ({ ...track, collectionId })),
@@ -789,7 +798,8 @@ export function useUserData<TFile extends { name: string }>(
           result.places = result.places.concat(saved.places);
         } catch (err) {
           const reason = err instanceof Error ? err.message : String(err);
-          for (const name of names) result.errors.push(`${name}: could not be saved — ${reason}`);
+          for (const name of names)
+            result.errors.push(tr('{name}: could not be saved — {reason}', { name, reason }));
         }
         monitor.update({ cancellable: true });
       };
@@ -799,7 +809,14 @@ export function useUserData<TFile extends { name: string }>(
           const { name } = file;
           const progress = (fraction: number) =>
             monitor.update({
-              label: files.length > 1 ? `${index + 1} of ${files.length} · ${name}` : name,
+              label:
+                files.length > 1
+                  ? tr('{index} of {count} · {name}', {
+                      index: index + 1,
+                      count: files.length,
+                      name,
+                    })
+                  : name,
               fraction: (index + fraction) / files.length,
             });
           try {
@@ -811,7 +828,7 @@ export function useUserData<TFile extends { name: string }>(
             );
             if (contents.kind === 'backup') {
               if (signal.aborted) throw abortError();
-              monitor.update({ label: 'Restoring backup', cancellable: false });
+              monitor.update({ label: tr('Restoring backup'), cancellable: false });
               result.restored = addSummary(result.restored, await s.importAll(contents.dump));
               monitor.update({ cancellable: true });
               continue;
@@ -853,7 +870,7 @@ export function useUserData<TFile extends { name: string }>(
       if (!s) return null;
       try {
         const routeMetadata = plannedRouteMetadata(metadata);
-        const savedName = name.trim() || data.name?.trim() || 'Planned route';
+        const savedName = name.trim() || data.name?.trim() || tr('Planned route');
         const track = await s.createTrack({
           name: savedName,
           gpx: buildGpx({ ...data, name: savedName }),

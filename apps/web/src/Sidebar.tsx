@@ -41,11 +41,13 @@ import {
 } from '@atlas/app-hooks';
 import { TransferProgress } from './TransferProgress.js';
 import {
+  trn,
   folderHasPinLabels,
   tagHasPinLabels,
   type CollectionRevealTarget,
   type LatLng,
   recentLucideIcons,
+  tr,
 } from '@atlas/core';
 import type { ImportSummary, PlaceRecord, TrackRecord } from '@atlas/storage';
 import type maplibregl from 'maplibre-gl';
@@ -124,16 +126,17 @@ interface SidebarProps {
  */
 function describeRestore(s: ImportSummary): string {
   const parts: string[] = [];
-  const say = (n: number, one: string, many: string) =>
-    n > 0 ? parts.push(`${n} ${n === 1 ? one : many}`) : undefined;
-  say(s.places.imported, 'place', 'places');
-  say(s.tracks.imported, 'track', 'tracks');
-  say(s.collections.imported, 'folder', 'folders');
-  say(s.settings.imported, 'setting', 'settings');
+  const { places, tracks, collections, settings } = s;
+  if (places.imported > 0) parts.push(trn(places.imported, '{n} place', '{n} places'));
+  if (tracks.imported > 0) parts.push(trn(tracks.imported, '{n} track', '{n} tracks'));
+  if (collections.imported > 0) {
+    parts.push(trn(collections.imported, '{n} folder', '{n} folders'));
+  }
+  if (settings.imported > 0) parts.push(trn(settings.imported, '{n} setting', '{n} settings'));
   const skipped = s.places.skipped + s.tracks.skipped + s.collections.skipped + s.settings.skipped;
-  const tail = skipped > 0 ? ` ${skipped} already up to date.` : '';
-  if (parts.length === 0) return `Backup restored — everything here was already up to date.`;
-  return `Restored ${parts.join(', ')}.${tail}`;
+  const tail = skipped > 0 ? tr(' {skipped} already up to date.', { skipped }) : '';
+  if (parts.length === 0) return tr('Backup restored — everything here was already up to date.');
+  return tr('Restored {parts}.', { parts: parts.join(', ') }) + tail;
 }
 
 /**
@@ -207,8 +210,8 @@ function TagChips({
           className="tag-chip"
           // The word alone is the label a screen reader would otherwise read,
           // and "stand" says nothing about what pressing it does.
-          aria-label={`Filter by ${labelOf(tag)}`}
-          title={`Filter by ${labelOf(tag)}`}
+          aria-label={tr('Filter by {labelOf}', { labelOf: labelOf(tag) })}
+          title={tr('Filter by {labelOf}', { labelOf: labelOf(tag) })}
           onClick={() => onPick(tagQuery(labelOf(tag)))}
         >
           {labelOf(tag)}
@@ -236,8 +239,12 @@ function PinLabelToggle({
     <button
       type="button"
       className={`icon-button label-toggle${on ? ' on' : ''}`}
-      title={on ? `Hide names of ${what} on the map` : `Show names of ${what} on the map`}
-      aria-label={`Names of ${what} on the map`}
+      title={
+        on
+          ? tr('Hide names of {what} on the map', { what })
+          : tr('Show names of {what} on the map', { what })
+      }
+      aria-label={tr('Names of {what} on the map', { what })}
       aria-pressed={on}
       onClick={onToggle}
     >
@@ -656,7 +663,12 @@ export function Sidebar({
         return setMoving({ kind: 'place', record: place });
       case 'share':
         return void onSharePlace(place).then((how) => {
-          if (how === 'copied') setShareNotice(`Link to “${libraryPlaceName(place)}” copied`);
+          if (how === 'copied')
+            setShareNotice(
+              tr('Link to “{libraryPlaceName}” copied', {
+                libraryPlaceName: libraryPlaceName(place),
+              }),
+            );
         });
       case 'quick-access':
         return void data.updatePlace(place.id, { tags: quickAccessTags(place) });
@@ -664,8 +676,8 @@ export function Sidebar({
         return toggleExpanded(`place:${place.id}`);
       case 'delete':
         return setConfirm({
-          title: `Delete “${place.name}”?`,
-          confirmLabel: 'Delete place',
+          title: tr('Delete “{name}”?', { name: place.name }),
+          confirmLabel: tr('Delete place'),
           onConfirm: () => void data.deletePlace(place.id),
         });
     }
@@ -692,8 +704,8 @@ export function Sidebar({
         return toggleExpanded(`track:${track.id}`);
       case 'delete':
         return setConfirm({
-          title: `Delete “${track.name}”?`,
-          confirmLabel: 'Delete track',
+          title: tr('Delete “{name}”?', { name: track.name }),
+          confirmLabel: tr('Delete track'),
           onConfirm: () => void data.deleteTrack(track.id),
         });
     }
@@ -781,7 +793,9 @@ export function Sidebar({
                   key={action.verb}
                   type="button"
                   className={action.danger ? 'danger' : undefined}
-                  aria-label={action.verb === 'edit' ? `Edit ${place.name}` : undefined}
+                  aria-label={
+                    action.verb === 'edit' ? tr('Edit {name}', { name: place.name }) : undefined
+                  }
                   onClick={() => placeVerb(place, action.verb)}
                 >
                   {action.label}
@@ -794,11 +808,15 @@ export function Sidebar({
             className="icon-button visibility-toggle"
             // The tooltip says what the eye alone cannot: whether a folder hides it.
             title={mapState}
-            aria-label={`${place.visible ? 'Hide' : 'Show'} ${place.name} ${place.visible ? 'from' : 'on'} map`}
+            aria-label={
+              place.visible
+                ? tr('Hide {name} from map', { name: place.name })
+                : tr('Show {name} on map', { name: place.name })
+            }
             aria-pressed={place.visible}
             onClick={() => void data.updatePlace(place.id, { visible: !place.visible })}
           >
-            <EyeIcon off={mapState !== 'On map'} size={18} />
+            <EyeIcon off={mapState !== tr('On map')} size={18} />
           </button>
         </div>
         <TagChips
@@ -815,8 +833,8 @@ export function Sidebar({
             onPatch={(patch) => void data.updatePlace(place.id, patch)}
             onDelete={() =>
               setConfirm({
-                title: `Delete “${place.name}”?`,
-                confirmLabel: 'Delete place',
+                title: tr('Delete “{name}”?', { name: place.name }),
+                confirmLabel: tr('Delete place'),
                 onConfirm: () => void data.deletePlace(place.id),
               })
             }
@@ -881,7 +899,9 @@ export function Sidebar({
                   key={action.verb}
                   type="button"
                   className={action.danger ? 'danger' : undefined}
-                  aria-label={action.verb === 'edit' ? `Edit ${track.name}` : undefined}
+                  aria-label={
+                    action.verb === 'edit' ? tr('Edit {name}', { name: track.name }) : undefined
+                  }
                   onClick={() => trackVerb(track, action.verb)}
                 >
                   {action.label}
@@ -893,11 +913,15 @@ export function Sidebar({
             type="button"
             className="icon-button visibility-toggle"
             title={mapState}
-            aria-label={`${track.visible ? 'Hide' : 'Show'} ${track.name} ${track.visible ? 'from' : 'on'} map`}
+            aria-label={
+              track.visible
+                ? tr('Hide {name} from map', { name: track.name })
+                : tr('Show {name} on map', { name: track.name })
+            }
             aria-pressed={track.visible}
             onClick={() => void data.updateTrack(track.id, { visible: !track.visible })}
           >
-            <EyeIcon off={mapState !== 'On map'} size={18} />
+            <EyeIcon off={mapState !== tr('On map')} size={18} />
           </button>
         </div>
         <TagChips tags={libraryTrackTags(track)} labelOf={labelOf} onPick={setFilter} />
@@ -910,8 +934,8 @@ export function Sidebar({
             onPatch={(patch) => void data.updateTrack(track.id, patch)}
             onDelete={() =>
               setConfirm({
-                title: `Delete “${track.name}”?`,
-                confirmLabel: 'Delete track',
+                title: tr('Delete “{name}”?', { name: track.name }),
+                confirmLabel: tr('Delete track'),
                 onConfirm: () => void data.deleteTrack(track.id),
               })
             }
@@ -937,12 +961,14 @@ export function Sidebar({
       // a pin" to someone whose pins are all still there reads as data loss.
       return filtered.active ? (
         <p className="sidebar-empty">
-          Nothing here matches <strong>{filter.trim()}</strong>.
+          {tr('Nothing here matches ')}
+          <strong>{filter.trim()}</strong>.
         </p>
       ) : (
         <p className="sidebar-empty">
-          Nothing saved yet. Drop a pin and save it, import a GPX/KML/KMZ file, or restore an Atlas
-          backup.
+          {tr(
+            'Nothing saved yet. Drop a pin and save it, import a GPX/KML/KMZ file, or restore an Atlas backup.',
+          )}
         </p>
       );
     }
@@ -957,7 +983,7 @@ export function Sidebar({
               </span>
               <FolderNameInput
                 initial=""
-                placeholder="New folder name"
+                placeholder={tr('New folder name')}
                 onCommit={(name) => {
                   void data.createCollection(name, parentId);
                   setCreating(null);
@@ -1001,7 +1027,7 @@ export function Sidebar({
                 <button
                   type="button"
                   className="icon-button folder-toggle"
-                  aria-label={`${open ? 'Collapse' : 'Expand'} ${folder.name}`}
+                  aria-label={`${open ? tr('Collapse') : tr('Expand')} ${folder.name}`}
                   aria-expanded={open}
                   onClick={() => toggleFolder(folder.id)}
                 >
@@ -1013,7 +1039,7 @@ export function Sidebar({
                 {renaming === folder.id ? (
                   <FolderNameInput
                     initial={folder.name}
-                    placeholder="Folder name"
+                    placeholder={tr('Folder name')}
                     onCommit={(name) => {
                       void data.renameCollection(folder.id, name);
                       setRenaming(null);
@@ -1046,61 +1072,61 @@ export function Sidebar({
                       <button
                         type="button"
                         className="icon-button"
-                        aria-label={`Move ${folder.name} up one level`}
-                        title="Move up one level"
+                        aria-label={tr('Move {name} up one level', { name: folder.name })}
+                        title={tr('Move up one level')}
                         onClick={() => moveCollectionUp(folder)}
                       >
-                        Move up one level
+                        {tr('Move up one level')}
                       </button>
                     )}
                     <button
                       type="button"
                       className="icon-button"
-                      aria-label={`New folder inside ${folder.name}`}
-                      title="New subfolder"
+                      aria-label={tr('New folder inside {name}', { name: folder.name })}
+                      title={tr('New subfolder')}
                       onClick={() => startCreating(folder.id)}
                     >
-                      New subfolder
+                      {tr('New subfolder')}
                     </button>
                     <button
                       type="button"
                       className="icon-button"
-                      aria-label={`Rename ${folder.name}`}
+                      aria-label={tr('Rename {name}', { name: folder.name })}
                       onClick={() => setRenaming(folder.id)}
                     >
-                      Rename
+                      {tr('Rename')}
                     </button>
                     <button
                       type="button"
-                      aria-label={`Change the icon of ${folder.name}`}
+                      aria-label={tr('Change the icon of {name}', { name: folder.name })}
                       onClick={() => setIconFolderId(folder.id)}
                     >
-                      Change icon
+                      {tr('Change icon')}
                     </button>
                     <button
                       type="button"
                       className="icon-button"
-                      aria-label={`Delete ${folder.name}`}
-                      title="Delete folder (contents move up a level)"
+                      aria-label={tr('Delete {name}', { name: folder.name })}
+                      title={tr('Delete folder (contents move up a level)')}
                       onClick={() =>
                         setConfirm({
-                          title: `Delete folder “${folder.name}”?`,
-                          body: 'Places, tracks and subfolders inside it move up one level.',
-                          confirmLabel: 'Delete folder',
+                          title: tr('Delete folder “{name}”?', { name: folder.name }),
+                          body: tr('Places, tracks and subfolders inside it move up one level.'),
+                          confirmLabel: tr('Delete folder'),
                           onConfirm: () => void data.deleteCollection(folder.id),
                         })
                       }
                     >
-                      Delete folder…
+                      {tr('Delete folder…')}
                     </button>
                     <button
                       type="button"
-                      aria-label={`Names of ${folder.name} on the map`}
+                      aria-label={tr('Names of {name} on the map', { name: folder.name })}
                       aria-pressed={folderHasPinLabels(pinLabels.prefs, folder.id)}
                       onClick={() => void pinLabels.toggleFolder(folder.id)}
                     >
                       <PinLabelIcon size={18} />
-                      Show labels
+                      {tr('Show labels')}
                     </button>
                   </CollectionMenu>
                 </span>
@@ -1112,7 +1138,11 @@ export function Sidebar({
                     { visible: folder.visible, collectionId: folder.parentId },
                     data.collections,
                   )}
-                  aria-label={`${folder.visible ? 'Hide' : 'Show'} collection ${folder.name} ${folder.visible ? 'from' : 'on'} map`}
+                  aria-label={
+                    folder.visible
+                      ? tr('Hide collection {name} from map', { name: folder.name })
+                      : tr('Show collection {name} on map', { name: folder.name })
+                  }
                   aria-pressed={folder.visible}
                   onClick={() => void data.setCollectionVisible(folder.id, !folder.visible)}
                 >
@@ -1128,13 +1158,13 @@ export function Sidebar({
             <li className="all-places-row">
               <button
                 type="button"
-                aria-label="All places"
-                aria-description={`${data.places.length} saved`}
+                aria-label={tr('All places')}
+                aria-description={trn(data.places.length, '{n} place', '{n} places')}
                 onClick={() => setView('places')}
               >
                 <MapPinIcon size={18} />
                 <span>
-                  All places
+                  {tr('All places')}
                   <small aria-hidden="true">{data.places.length}</small>
                 </span>
                 <span aria-hidden="true">›</span>
@@ -1143,7 +1173,7 @@ export function Sidebar({
             {places.length + tracks.length > 0 && (
               <li>
                 <h4 className="sidebar-section-label">
-                  Not in a folder
+                  {tr('Not in a folder')}
                   <span className="sidebar-section-count">{places.length + tracks.length}</span>
                 </h4>
               </li>
@@ -1154,7 +1184,7 @@ export function Sidebar({
         {places.length > placeLimit && (
           <li>
             <button type="button" onClick={() => setPlaceLimit((limit) => limit + 40)}>
-              Show more places ({places.length - placeLimit} remaining)
+              {tr('Show more places ({count} remaining)', { count: places.length - placeLimit })}
             </button>
           </li>
         )}
@@ -1162,7 +1192,7 @@ export function Sidebar({
         {tracks.length > trackLimit && (
           <li>
             <button type="button" onClick={() => setTrackLimit((limit) => limit + 30)}>
-              Show more tracks ({tracks.length - trackLimit} remaining)
+              {tr('Show more tracks ({count} remaining)', { count: tracks.length - trackLimit })}
             </button>
           </li>
         )}
@@ -1180,18 +1210,18 @@ export function Sidebar({
     const { shown, more } = quickAccessTiles(data.places, quickExpanded);
     const editing = quickEditing && shown.length > 0;
     return (
-      <section className="quick-access" aria-label="Quick access">
+      <section className="quick-access" aria-label={tr('Quick access')}>
         <div className="sidebar-section-head">
-          <h4>Quick access</h4>
+          <h4>{tr('Quick access')}</h4>
           {shown.length > 0 && (
             <button type="button" className="text-link" onClick={() => setQuickEditing((v) => !v)}>
-              {editing ? 'Done' : 'Edit'}
+              {editing ? tr('Done') : tr('Edit')}
             </button>
           )}
         </div>
         {shown.length === 0 ? (
           <p className="settings-note">
-            Pin a saved place here from its ⋯ menu for one-click access.
+            {tr('Pin a saved place here from its ⋯ menu for one-click access.')}
           </p>
         ) : (
           <ul className="quick-tiles">
@@ -1204,7 +1234,7 @@ export function Sidebar({
                     className="quick-tile-main"
                     disabled={editing}
                     aria-label={name}
-                    title={`Show ${name} on the map`}
+                    title={tr('Show {name} on the map', { name })}
                     onClick={() => onShowPlace(place)}
                   >
                     <span className="quick-tile-icon" style={{ background: place.color }}>
@@ -1216,7 +1246,7 @@ export function Sidebar({
                     <button
                       type="button"
                       className="quick-tile-corner remove"
-                      aria-label={`Remove ${name} from Quick access`}
+                      aria-label={tr('Remove {name} from Quick access', { name })}
                       onClick={() =>
                         void data.updatePlace(place.id, { tags: quickAccessTags(place) })
                       }
@@ -1235,7 +1265,7 @@ export function Sidebar({
                   onClick={() => setQuickExpanded(true)}
                 >
                   <span className="quick-tile-icon more">⋯</span>
-                  <span className="quick-tile-name">{more} more</span>
+                  <span className="quick-tile-name">{tr('{more} more', { more })}</span>
                 </button>
               </li>
             )}
@@ -1249,7 +1279,7 @@ export function Sidebar({
   const renderFoldersHead = () => (
     <div className="sidebar-section-head">
       <h4>
-        Folders
+        {tr('Folders')}
         {data.collections.length > 0 && (
           <span className="sidebar-section-count">{data.collections.length}</span>
         )}
@@ -1260,14 +1290,14 @@ export function Sidebar({
           className="text-link sidebar-section-action"
           onClick={() => setExpandedFolders(new Set())}
         >
-          Collapse all
+          {tr('Collapse all')}
         </button>
       )}
       <button
         type="button"
         className="icon-button"
-        aria-label="New folder"
-        title="New folder"
+        aria-label={tr('New folder')}
+        title={tr('New folder')}
         disabled={data.status !== 'ready'}
         onClick={() => startCreating(null)}
       >
@@ -1281,27 +1311,29 @@ export function Sidebar({
       type="button"
       className={`library-in-view${inViewOnly ? ' on' : ''}`}
       aria-pressed={inViewOnly}
-      title="List only what the map shows"
+      title={tr('List only what the map shows')}
       onClick={() => setInViewOnly((on) => !on)}
     >
-      In view
+      {tr('In view')}
     </button>
   );
 
   return (
-    <aside className="sidebar" aria-label="Collections" ref={panelRef}>
+    <aside className="sidebar" aria-label={tr('Collections')} ref={panelRef}>
       <div className="sidebar-header">
-        <strong>Collections</strong>
+        <strong>{tr('Collections')}</strong>
         <div className="sidebar-actions">
-          <CollectionMenu title="Collections">
+          <CollectionMenu title={tr('Collections')}>
             <button
               type="button"
               onClick={() => setImportOpen((open) => !open)}
               disabled={importing || data.status !== 'ready'}
-              title="Import GPX/KML/KMZ into a folder, or restore an Atlas backup (.json/.zip)"
+              title={tr(
+                'Import GPX/KML/KMZ into a folder, or restore an Atlas backup (.json/.zip)',
+              )}
               aria-expanded={importOpen}
             >
-              Import
+              {tr('Import')}
             </button>
             <button
               type="button"
@@ -1310,17 +1342,19 @@ export function Sidebar({
                 setInaturError(null);
               }}
               disabled={data.status !== 'ready'}
-              title="Turn an iNatur hunting/fishing permit into a saved area (paste its offer link)"
+              title={tr(
+                'Turn an iNatur hunting/fishing permit into a saved area (paste its offer link)',
+              )}
               aria-expanded={inaturOpen}
             >
-              iNatur permit
+              {tr('iNatur permit')}
             </button>
             <button
               type="button"
               onClick={() => void data.exportAll()}
               disabled={importing || data.status !== 'ready'}
             >
-              Export all
+              {tr('Export all')}
             </button>
             {/* Routes & courses and Activities have their own, for what they list. */}
             {view !== 'courses' && view !== 'activities' && (
@@ -1328,9 +1362,11 @@ export function Sidebar({
                 type="button"
                 onClick={() => void data.setAllVisible(anyHidden)}
                 disabled={data.status !== 'ready' || !hasItems}
-                title={anyHidden ? 'Show everything on the map' : 'Hide everything from the map'}
+                title={
+                  anyHidden ? tr('Show everything on the map') : tr('Hide everything from the map')
+                }
               >
-                {anyHidden ? 'Show all' : 'Hide all'}
+                {anyHidden ? tr('Show all') : tr('Hide all')}
               </button>
             )}
             <button
@@ -1340,10 +1376,15 @@ export function Sidebar({
                 setReordering((value) => !value);
               }}
             >
-              {reordering ? 'Done reordering' : 'Reorder'}
+              {reordering ? tr('Done reordering') : tr('Reorder')}
             </button>
           </CollectionMenu>
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Close panel">
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onClose}
+            aria-label={tr('Close panel')}
+          >
             ✕
           </button>
         </div>
@@ -1355,7 +1396,7 @@ export function Sidebar({
           hidden
           onChange={(e) => void onImportFiles(e.target.files)}
         />
-        <div className="library-tabs" role="tablist" aria-label="Collections view">
+        <div className="library-tabs" role="tablist" aria-label={tr('Collections view')}>
           {(['folders', 'courses', 'activities'] as const).map((item) => {
             const on = view === item || (item === 'folders' && placesTab);
             return (
@@ -1372,7 +1413,11 @@ export function Sidebar({
                   setQuickEditing(false);
                 }}
               >
-                {{ folders: 'Places', courses: 'Routes', activities: 'Activities' }[item]}
+                {
+                  { folders: tr('Places'), courses: tr('Routes'), activities: tr('Activities') }[
+                    item
+                  ]
+                }
               </button>
             );
           })}
@@ -1392,12 +1437,12 @@ export function Sidebar({
               }}
               placeholder={
                 placesTab
-                  ? 'Search saved places'
+                  ? tr('Search saved places')
                   : view === 'activities'
-                    ? 'Search activities'
-                    : 'Search routes'
+                    ? tr('Search activities')
+                    : tr('Search routes')
               }
-              aria-label="Filter collections"
+              aria-label={tr('Filter collections')}
             />
             {filterTag !== null && (
               <PinLabelToggle
@@ -1410,7 +1455,7 @@ export function Sidebar({
               <button
                 type="button"
                 className="icon-button"
-                aria-label="Clear filter"
+                aria-label={tr('Clear filter')}
                 onClick={() => setFilter('')}
               >
                 ✕
@@ -1423,30 +1468,30 @@ export function Sidebar({
             <button
               type="button"
               className="icon-button"
-              aria-label="Back to Places"
+              aria-label={tr('Back to Places')}
               onClick={() => setView('folders')}
             >
               ‹
             </button>
-            <strong>All places</strong>
+            <strong>{tr('All places')}</strong>
             {inViewToggle}
             <select
-              aria-label="Sort places"
+              aria-label={tr('Sort places')}
               value={placeSort}
               onChange={(event) => setPlaceSort(event.target.value as LibraryPlaceSort)}
             >
-              <option value="name">Name</option>
-              <option value="recent">Recently added</option>
-              <option value="folder">Folder</option>
-              <option value="nearby">Nearest the map centre</option>
+              <option value="name">{tr('Name')}</option>
+              <option value="recent">{tr('Recently added')}</option>
+              <option value="folder">{tr('Folder')}</option>
+              <option value="nearby">{tr('Nearest the map centre')}</option>
             </select>
           </div>
         )}
         {reordering && (
           <div className="places-navigation">
-            <span>Drag a row to reorder or move it into a folder.</span>
+            <span>{tr('Drag a row to reorder or move it into a folder.')}</span>
             <button type="button" onClick={() => setReordering(false)}>
-              Done
+              {tr('Done')}
             </button>
           </div>
         )}
@@ -1456,11 +1501,11 @@ export function Sidebar({
               {inViewToggle}
               {sports.length > 0 && (
                 <select
-                  aria-label="Library sport"
+                  aria-label={tr('Library sport')}
                   value={sport ?? ''}
                   onChange={(event) => setSport(event.target.value || null)}
                 >
-                  <option value="">Sport</option>
+                  <option value="">{tr('Sport')}</option>
                   {sports.map((item) => (
                     <option key={item} value={item}>
                       {item}
@@ -1470,13 +1515,13 @@ export function Sidebar({
               )}
               {view === 'activities' && years.length > 0 && (
                 <select
-                  aria-label="Activity year"
+                  aria-label={tr('Activity year')}
                   value={year ?? ''}
                   onChange={(event) =>
                     setYear(event.target.value ? Number(event.target.value) : null)
                   }
                 >
-                  <option value="">Year</option>
+                  <option value="">{tr('Year')}</option>
                   {years.map((item) => (
                     <option key={item} value={item}>
                       {item}
@@ -1485,28 +1530,28 @@ export function Sidebar({
                 </select>
               )}
               <select
-                aria-label="Sort tracks"
+                aria-label={tr('Sort tracks')}
                 value={trackSort}
                 onChange={(event) => setTrackSort(event.target.value as LibraryTrackSort)}
               >
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
-                <option value="name">Name</option>
-                <option value="distance">Longest first</option>
-                <option value="nearby">Nearest first</option>
+                <option value="newest">{tr('Newest first')}</option>
+                <option value="oldest">{tr('Oldest first')}</option>
+                <option value="name">{tr('Name')}</option>
+                <option value="distance">{tr('Longest first')}</option>
+                <option value="nearby">{tr('Nearest first')}</option>
               </select>
             </div>
             {/* How much of the list is drawn, in one line; showing or hiding all of it is
                 under Manage — the tab is for finding a track, not running a map layer. */}
             <div className="library-on-map">
               <LayersIcon size={18} />
-              <span>
-                On map · {onMap} of {viewTracks.length}
-              </span>
+              <span>{tr('On map · {onMap} of {count}', { onMap, count: viewTracks.length })}</span>
               {viewTracks.length > 0 && (
                 <CollectionMenu
-                  label="Manage"
-                  title={view === 'activities' ? 'activities on the map' : 'routes on the map'}
+                  label={tr('Manage')}
+                  title={
+                    view === 'activities' ? tr('activities on the map') : tr('routes on the map')
+                  }
                 >
                   <button
                     type="button"
@@ -1517,7 +1562,7 @@ export function Sidebar({
                       )
                     }
                   >
-                    Show all {viewTracks.length} on map
+                    {tr('Show all {count} on map', { count: viewTracks.length })}
                   </button>
                   <button
                     type="button"
@@ -1528,13 +1573,13 @@ export function Sidebar({
                       )
                     }
                   >
-                    Hide all {viewTracks.length} from map
+                    {tr('Hide all {count} from map', { count: viewTracks.length })}
                   </button>
                   <button
                     type="button"
                     onClick={() => void data.showOnlyTracks(viewTracks.map((track) => track.id))}
                   >
-                    Show only these {viewTracks.length}, hide other tracks
+                    {tr('Show only these {count}, hide other tracks', { count: viewTracks.length })}
                   </button>
                 </CollectionMenu>
               )}
@@ -1545,23 +1590,23 @@ export function Sidebar({
       {importOpen && (
         <div className="sidebar-import">
           <label>
-            Import into
+            {tr('Import into')}
             <select value={importTarget} onChange={(event) => setImportTarget(event.target.value)}>
-              <option value="root">No folder</option>
+              <option value="root">{tr('No folder')}</option>
               {data.collections.map((folder) => (
                 <option key={folder.id} value={folder.id}>
                   {folder.name}
                 </option>
               ))}
-              <option value="new">Create new folder…</option>
+              <option value="new">{tr('Create new folder…')}</option>
             </select>
           </label>
           {importTarget === 'new' && (
             <input
               value={importFolderName}
               onChange={(event) => setImportFolderName(event.target.value)}
-              placeholder="New folder name"
-              aria-label="New import folder name"
+              placeholder={tr('New folder name')}
+              aria-label={tr('New import folder name')}
             />
           )}
           <button
@@ -1569,18 +1614,19 @@ export function Sidebar({
             disabled={importing || (importTarget === 'new' && !importFolderName.trim())}
             onClick={() => fileInputRef.current?.click()}
           >
-            Choose files
+            {tr('Choose files')}
           </button>
           <small>
-            GPX, KML and KMZ tracks or waypoints use this folder. Atlas JSON/ZIP backups keep their
-            original folders.
+            {tr(
+              'GPX, KML and KMZ tracks or waypoints use this folder. Atlas JSON/ZIP backups keep their original folders.',
+            )}
           </small>
         </div>
       )}
       {inaturOpen && (
         <div className="sidebar-import">
           <label>
-            iNatur offer link or id
+            {tr('iNatur offer link or id')}
             <input
               value={inaturInput}
               onChange={(event) => {
@@ -1591,28 +1637,28 @@ export function Sidebar({
                 if (event.key === 'Enter') void onResolveInatur();
               }}
               placeholder="https://www.inatur.no/jakt/…"
-              aria-label="iNatur offer link or id"
+              aria-label={tr('iNatur offer link or id')}
               autoFocus
             />
           </label>
           <label>
-            Save into
+            {tr('Save into')}
             <select value={importTarget} onChange={(event) => setImportTarget(event.target.value)}>
-              <option value="root">No folder</option>
+              <option value="root">{tr('No folder')}</option>
               {data.collections.map((folder) => (
                 <option key={folder.id} value={folder.id}>
                   {folder.name}
                 </option>
               ))}
-              <option value="new">Create new folder…</option>
+              <option value="new">{tr('Create new folder…')}</option>
             </select>
           </label>
           {importTarget === 'new' && (
             <input
               value={importFolderName}
               onChange={(event) => setImportFolderName(event.target.value)}
-              placeholder="New folder name"
-              aria-label="New folder name"
+              placeholder={tr('New folder name')}
+              aria-label={tr('New folder name')}
             />
           )}
           <button
@@ -1624,12 +1670,13 @@ export function Sidebar({
             }
             onClick={() => void onResolveInatur()}
           >
-            {inaturBusy ? 'Resolving…' : 'Add permit area'}
+            {inaturBusy ? tr('Resolving…') : tr('Add permit area')}
           </button>
           {inaturError && <small className="sidebar-import-error">{inaturError}</small>}
           <small>
-            Paste the link (or id) of an iNatur hunting or fishing offer to save its exact boundary
-            as a track you can see on the map.
+            {tr(
+              'Paste the link (or id) of an iNatur hunting or fishing offer to save its exact boundary as a track you can see on the map.',
+            )}
           </small>
         </div>
       )}
@@ -1650,11 +1697,12 @@ export function Sidebar({
         </div>
       )}
       <div className="sidebar-body" ref={bodyRef}>
-        {data.status === 'loading' && <p className="sidebar-empty">Opening your data…</p>}
+        {data.status === 'loading' && <p className="sidebar-empty">{tr('Opening your data…')}</p>}
         {data.status === 'error' && (
           <p className="sidebar-empty">
-            Persistent storage is unavailable in this browser (it needs OPFS + WebAssembly), so
-            saving is disabled.
+            {tr(
+              'Persistent storage is unavailable in this browser (it needs OPFS + WebAssembly), so saving is disabled.',
+            )}
           </p>
         )}
         {data.status === 'ready' &&
@@ -1668,17 +1716,17 @@ export function Sidebar({
             <>
               {view === 'activities' && garmin.connected && (
                 <div className="garmin-courses-head">
-                  <h4>From Garmin Connect</h4>
+                  <h4>{tr('From Garmin Connect')}</h4>
                   <button
                     type="button"
                     disabled={garmin.busy}
                     onClick={() => void garmin.importActivities()}
                   >
                     {garmin.busy
-                      ? 'Working…'
+                      ? tr('Working…')
                       : garmin.nextActivityOffset > 0
-                        ? 'Import older'
-                        : 'Import recent'}
+                        ? tr('Import older')
+                        : tr('Import recent')}
                   </button>
                   {garmin.nextActivityOffset > 0 && (
                     <button
@@ -1686,7 +1734,7 @@ export function Sidebar({
                       disabled={garmin.busy}
                       onClick={() => void garmin.restartActivityImport()}
                     >
-                      Check newest
+                      {tr('Check newest')}
                     </button>
                   )}
                 </div>
@@ -1698,49 +1746,54 @@ export function Sidebar({
               </ul>
               {view === 'places' && sortedPlaces.length > placeLimit && (
                 <button type="button" onClick={() => setPlaceLimit((limit) => limit + 40)}>
-                  Show more places ({sortedPlaces.length - placeLimit} remaining)
+                  {tr('Show more places ({count} remaining)', {
+                    count: sortedPlaces.length - placeLimit,
+                  })}
                 </button>
               )}
               {view !== 'places' && viewTracks.length > trackLimit && (
                 <button type="button" onClick={() => setTrackLimit((limit) => limit + 30)}>
-                  Show more ({viewTracks.length - trackLimit} remaining)
+                  {tr('Show more ({count} remaining)', { count: viewTracks.length - trackLimit })}
                 </button>
               )}
               {unmeasured > 0 && (
                 <p className="settings-note">
-                  Still measuring {unmeasured} {unmeasured === 1 ? 'track' : 'tracks'}; more may
-                  appear.
+                  {trn(
+                    unmeasured,
+                    'Still measuring {n} track; more may appear.',
+                    'Still measuring {n} tracks; more may appear.',
+                  )}
                 </p>
               )}
               {(view === 'places' ? sortedPlaces.length === 0 : viewTracks.length === 0) && (
                 <div className="sidebar-empty">
                   {inViewBbox &&
                   (view === 'places' ? filtered.places.length > 0 : listedTracks.length > 0) ? (
-                    <p>Nothing here is in view. Move the map, or turn off In view.</p>
+                    <p>{tr('Nothing here is in view. Move the map, or turn off In view.')}</p>
                   ) : filtered.active || (view !== 'places' && viewSource.length > 0) ? (
-                    <p>Nothing matches these filters.</p>
+                    <p>{tr('Nothing matches these filters.')}</p>
                   ) : (
                     <>
                       <h4>
                         {view === 'places'
-                          ? 'Save your first place'
+                          ? tr('Save your first place')
                           : view === 'courses'
-                            ? 'Your next route starts here'
-                            : 'Your adventures, in one place'}
+                            ? tr('Your next route starts here')
+                            : tr('Your adventures, in one place')}
                       </h4>
                       <p>
                         {view === 'places'
-                          ? 'Save a pin from the map, or import places from a file.'
+                          ? tr('Save a pin from the map, or import places from a file.')
                           : view === 'courses'
-                            ? 'Plan a route on the map and save it here, or import a GPX file.'
-                            : 'Import recordings from Garmin Connect or a GPX file.'}
+                            ? tr('Plan a route on the map and save it here, or import a GPX file.')
+                            : tr('Import recordings from Garmin Connect or a GPX file.')}
                       </p>
                       <button type="button" onClick={() => setImportOpen(true)}>
-                        Import GPX / KML
+                        {tr('Import GPX / KML')}
                       </button>
                       {view === 'courses' && (
                         <button type="button" onClick={onClose}>
-                          Back to map to plan a route
+                          {tr('Back to map to plan a route')}
                         </button>
                       )}
                     </>
@@ -1758,10 +1811,11 @@ export function Sidebar({
               )}
               {view === 'places' && garmin.connected && (
                 <div className="garmin-library">
-                  <h4>Garmin saved locations</h4>
+                  <h4>{tr('Garmin saved locations')}</h4>
                   <p className="settings-note">
-                    Export waypoints as GPX from Garmin Explore, then import the file here. Garmin
-                    Connect does not provide these watch locations through this connection.
+                    {tr(
+                      'Export waypoints as GPX from Garmin Explore, then import the file here. Garmin Connect does not provide these watch locations through this connection.',
+                    )}
                   </p>
                   <input
                     ref={garminLocationInputRef}
@@ -1785,7 +1839,7 @@ export function Sidebar({
                     disabled={importing}
                     onClick={() => garminLocationInputRef.current?.click()}
                   >
-                    Import saved locations
+                    {tr('Import saved locations')}
                   </button>
                 </div>
               )}

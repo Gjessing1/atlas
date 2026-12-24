@@ -1,3 +1,4 @@
+import { trData, tr } from './i18n/index.js';
 import { haversineM, type LatLng } from './geo.js';
 import type { LngLatBbox } from './geoproject.js';
 import type { PlaceTarget } from './places.js';
@@ -28,35 +29,35 @@ export interface PoiCategory {
 export const POI_CATEGORIES = [
   {
     id: 'food',
-    label: 'Restaurants',
+    label: tr('Restaurants'),
     hierarchy: 'business',
     marker: 'R',
     selectors: [{ key: 'amenity', values: ['restaurant', 'fast_food', 'food_court'] }],
   },
   {
     id: 'coffee',
-    label: 'Cafes',
+    label: tr('Cafes'),
     hierarchy: 'business',
     marker: 'C',
     selectors: [{ key: 'amenity', values: ['cafe'] }],
   },
   {
     id: 'groceries',
-    label: 'Groceries',
+    label: tr('Groceries'),
     hierarchy: 'business',
     marker: 'G',
     selectors: [{ key: 'shop', values: ['supermarket', 'convenience', 'greengrocer', 'deli'] }],
   },
   {
     id: 'shops',
-    label: 'Shops',
+    label: tr('Shops'),
     hierarchy: 'business',
     marker: 'S',
     selectors: [{ key: 'shop' }],
   },
   {
     id: 'museums',
-    label: 'Museums',
+    label: tr('Museums'),
     hierarchy: 'business',
     marker: 'M',
     selectors: [
@@ -66,14 +67,14 @@ export const POI_CATEGORIES = [
   },
   {
     id: 'sights',
-    label: 'Sights',
+    label: tr('Sights'),
     hierarchy: 'outdoor',
     marker: '★',
     selectors: [{ key: 'tourism', values: ['attraction'] }, { key: 'historic' }],
   },
   {
     id: 'nature',
-    label: 'Nature',
+    label: tr('Nature'),
     hierarchy: 'outdoor',
     marker: 'N',
     selectors: [
@@ -84,7 +85,7 @@ export const POI_CATEGORIES = [
   },
   {
     id: 'health',
-    label: 'Pharmacies',
+    label: tr('Pharmacies'),
     hierarchy: 'business',
     marker: '+',
     // `healthcare=pharmacy` is the newer tag; some pharmacies carry only it.
@@ -95,7 +96,7 @@ export const POI_CATEGORIES = [
   },
   {
     id: 'banks',
-    label: 'Bank / ATM',
+    label: tr('Bank / ATM'),
     hierarchy: 'business',
     marker: '$',
     // `atm=yes` is how an ATM inside a bank, shop or fuel station is mapped.
@@ -106,14 +107,14 @@ export const POI_CATEGORIES = [
   },
   {
     id: 'toilets',
-    label: 'Toilets',
+    label: tr('Toilets'),
     hierarchy: 'business',
     marker: 'WC',
     selectors: [{ key: 'amenity', values: ['toilets'] }],
   },
   {
     id: 'post',
-    label: 'Post / parcels',
+    label: tr('Post / parcels'),
     hierarchy: 'business',
     marker: 'P',
     // Norway's "Post i butikk" counters sit on the host shop as `post_office=post_partner`.
@@ -124,42 +125,42 @@ export const POI_CATEGORIES = [
   },
   {
     id: 'playgrounds',
-    label: 'Playgrounds',
+    label: tr('Playgrounds'),
     hierarchy: 'outdoor',
     marker: '▶',
     selectors: [{ key: 'leisure', values: ['playground'] }],
   },
   {
     id: 'camping',
-    label: 'Camping',
+    label: tr('Camping'),
     hierarchy: 'outdoor',
     marker: '△',
     selectors: [{ key: 'tourism', values: ['camp_site', 'caravan_site'] }],
   },
   {
     id: 'fuel',
-    label: 'Gas stations',
+    label: tr('Gas stations'),
     hierarchy: 'business',
     marker: 'F',
     selectors: [{ key: 'amenity', values: ['fuel'] }],
   },
   {
     id: 'charging',
-    label: 'EV charging',
+    label: tr('EV charging'),
     hierarchy: 'business',
     marker: '⚡',
     selectors: [{ key: 'amenity', values: ['charging_station'] }],
   },
   {
     id: 'parking',
-    label: 'Parking',
+    label: tr('Parking'),
     hierarchy: 'business',
     marker: 'P',
     selectors: [{ key: 'amenity', values: ['parking', 'bicycle_parking', 'motorcycle_parking'] }],
   },
   {
     id: 'cabins',
-    label: 'Cabins / shelters',
+    label: tr('Cabins / shelters'),
     hierarchy: 'outdoor',
     marker: 'H',
     selectors: [
@@ -169,14 +170,14 @@ export const POI_CATEGORIES = [
   },
   {
     id: 'viewpoints',
-    label: 'Viewpoints',
+    label: tr('Viewpoints'),
     hierarchy: 'outdoor',
     marker: 'V',
     selectors: [{ key: 'tourism', values: ['viewpoint'] }],
   },
   {
     id: 'boat-access',
-    label: 'Boat access',
+    label: tr('Boat access'),
     hierarchy: 'outdoor',
     marker: 'B',
     selectors: [
@@ -300,7 +301,7 @@ function unnamedLabel(tags: Record<string, string>, category: PoiCategory): stri
     .map((selector) => tags[selector.key])
     .find((value) => value && value !== 'yes');
   const value = matched ?? category.label;
-  return (value[0]!.toUpperCase() + value.slice(1)).replace(/_/g, ' ');
+  return trData((value[0]!.toUpperCase() + value.slice(1)).replace(/_/g, ' '));
 }
 
 /** One full-tag Overpass element as a display-ready, contact-aware POI. */

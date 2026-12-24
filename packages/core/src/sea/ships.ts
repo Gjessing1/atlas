@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import type { OverlayIdentifyGroup } from '../layers.js';
 
 /**
@@ -199,37 +200,37 @@ export class AisLineDecoder {
 export function shipTypeWord(code: number | undefined): string | null {
   if (code === undefined) return null;
   const exact: Readonly<Record<number, string>> = {
-    30: 'Fishing vessel',
-    31: 'Tug',
-    32: 'Tug',
-    33: 'Dredger',
-    34: 'Diving vessel',
-    35: 'Naval vessel',
-    36: 'Sailing vessel',
-    37: 'Leisure craft',
-    50: 'Pilot boat',
-    51: 'Rescue vessel',
-    52: 'Tug',
-    53: 'Port tender',
-    55: 'Police or coastguard',
-    58: 'Medical transport',
+    30: tr('Fishing vessel'),
+    31: tr('Tug'),
+    32: tr('Tug'),
+    33: tr('Dredger'),
+    34: tr('Diving vessel'),
+    35: tr('Naval vessel'),
+    36: tr('Sailing vessel'),
+    37: tr('Leisure craft'),
+    50: tr('Pilot boat'),
+    51: tr('Rescue vessel'),
+    52: tr('Tug'),
+    53: tr('Port tender'),
+    55: tr('Police or coastguard'),
+    58: tr('Medical transport'),
   };
   if (exact[code]) return exact[code];
-  if (code >= 40 && code < 50) return 'High-speed craft';
-  if (code >= 60 && code < 70) return 'Passenger ship';
-  if (code >= 70 && code < 80) return 'Cargo ship';
-  if (code >= 80 && code < 90) return 'Tanker';
+  if (code >= 40 && code < 50) return tr('High-speed craft');
+  if (code >= 60 && code < 70) return tr('Passenger ship');
+  if (code >= 70 && code < 80) return tr('Cargo ship');
+  if (code >= 80 && code < 90) return tr('Tanker');
   return null;
 }
 
 const STATUS_WORDS: Readonly<Record<number, string>> = {
-  1: 'At anchor',
-  2: 'Not under command',
-  3: 'Restricted in its ability to manoeuvre',
-  4: 'Constrained by its draught',
-  5: 'Moored',
-  6: 'Aground',
-  7: 'Fishing',
+  1: tr('At anchor'),
+  2: tr('Not under command'),
+  3: tr('Restricted in its ability to manoeuvre'),
+  4: tr('Constrained by its draught'),
+  5: tr('Moored'),
+  6: tr('Aground'),
+  7: tr('Fishing||ship'),
 };
 
 export interface ShipProperties {
@@ -290,7 +291,7 @@ const SHIPS_COMPLETE_MS = 6 * 60_000;
 /** Said until every ship has had time to report: the stream is only heard while somebody looks. */
 export function shipsGap(listeningSince: number, now: number): string | null {
   return now - listeningSince < SHIPS_COMPLETE_MS
-    ? 'Ships: just started listening, more will appear'
+    ? tr('Ships: just started listening, more will appear')
     : null;
 }
 
@@ -316,14 +317,15 @@ export function shipIdentify(
   const status = text(p['status']);
   if (sog !== null) {
     rows['Speed'] =
-      `${sog.toFixed(1)} kn${moving && cog !== null ? `, course ${String(Math.round(cog) % 360).padStart(3, '0')}°` : ''}`;
+      `${sog.toFixed(1)} kn${moving && cog !== null ? tr(', course {cog}°', { cog: String(Math.round(cog) % 360).padStart(3, '0') }) : ''}`;
   }
   if (status) rows['Status'] = status;
   if (text(p['destination'])) rows['Bound for'] = text(p['destination'])!;
   if (seen !== null) {
     const s = Math.max(0, Math.round((now - seen) / 1000));
-    rows['Position from'] = s < 90 ? `${s} s ago` : `${Math.round(s / 60)} min ago`;
+    rows['Position from'] =
+      s < 90 ? tr('{s} s ago', { s }) : tr('{s} min ago', { s: Math.round(s / 60) });
   }
-  rows['Source'] = 'Kystverket AIS; small craft are not in it';
-  return { title: String(p['name'] ?? 'Ship'), properties: rows };
+  rows['Source'] = tr('Kystverket AIS; small craft are not in it');
+  return { title: String(p['name'] ?? tr('Ship')), properties: rows };
 }

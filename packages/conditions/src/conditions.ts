@@ -13,6 +13,7 @@
  * "transparent" means here. Species profiles are pure data (tempBand); the
  * engine never branches on a specific species.
  */
+import { tr } from '@atlas/core';
 import { compass16 } from './sun.js';
 import { roePhenologyAt } from './phenology.js';
 import type { TideMovement } from './tide.js';
@@ -77,9 +78,12 @@ function summarise(factors: ConditionFactor[]): string {
   const sorted = [...factors].sort((a, b) => b.score - a.score);
   const best = sorted[0]!;
   const worst = sorted[sorted.length - 1]!;
-  const lead = `${best.label.toLowerCase()} is working for you`;
+  const lead = tr('{label} is working for you', { label: best.label.toLowerCase() });
   return worst.score < 0.45 && worst.key !== best.key
-    ? `${cap(lead)}; ${worst.label.toLowerCase()} is the main limiter.`
+    ? tr('{cap}; {label} is the main limiter.', {
+        cap: cap(lead),
+        label: worst.label.toLowerCase(),
+      })
     : `${cap(lead)}.`;
 }
 function cap(s: string): string {
@@ -154,37 +158,53 @@ export function assessFishingBite(input: FishingConditionsInput): ConditionAsses
     let detail: string;
     if (alt <= -6) {
       s = 0.55;
-      detail = 'Darkness — quiet for daytime feeders, but night specialists can still move.';
+      detail = tr('Darkness — quiet for daytime feeders, but night specialists can still move.');
     } else if (alt <= 0) {
       // Twilight: a strong window, but not the full golden hour — very low light limits
       // sight-feeders (a midsummer 03:00 under heavy cloud reads "good", not "prime").
       s = overcast ? 0.78 : 0.82;
       detail = overcast
-        ? 'Twilight under heavy cloud — low, dim light; a solid window but past the golden-hour peak.'
-        : 'Twilight (sun below the horizon) — a solid low-light window approaching/leaving the peak.';
+        ? tr(
+            'Twilight under heavy cloud — low, dim light; a solid window but past the golden-hour peak.',
+          )
+        : tr(
+            'Twilight (sun below the horizon) — a solid low-light window approaching/leaving the peak.',
+          );
     } else if (alt <= 10) {
       // Sun on/just above the horizon — the genuine dawn/dusk golden hour.
       s = overcast ? 1 : 0.95;
       detail = overcast
-        ? 'Low sun under cloud — soft, even golden-hour light; the prime feeding window.'
-        : 'Low sun (dawn/dusk golden hour) — the prime feeding window.';
+        ? tr('Low sun under cloud — soft, even golden-hour light; the prime feeding window.')
+        : tr('Low sun (dawn/dusk golden hour) — the prime feeding window.');
     } else if (alt <= 25) {
       s = overcast ? 0.85 : broken ? 0.7 : 0.58;
       detail = overcast
-        ? 'Sun up but heavy overcast keeps the light soft — fish stay active and bold.'
+        ? tr('Sun up but heavy overcast keeps the light soft — fish stay active and bold.')
         : broken
-          ? 'Sun up with broken cloud — fair; fish the shaded, deeper edges between breaks.'
-          : 'Sun getting up under a clear sky — fish the shaded and deeper edges.';
+          ? tr('Sun up with broken cloud — fair; fish the shaded, deeper edges between breaks.')
+          : tr('Sun getting up under a clear sky — fish the shaded and deeper edges.');
     } else {
       // High sun: cloud decides — thick overcast rescues it, a clear sky shuts the shallows down.
       s = overcast ? 0.7 : broken ? 0.5 : 0.35;
       detail = overcast
-        ? 'High sun but thick overcast tempers the glare — even light keeps fish active in the shallows.'
+        ? tr(
+            'High sun but thick overcast tempers the glare — even light keeps fish active in the shallows.',
+          )
         : broken
-          ? 'High sun through broken cloud — patchy; fish hold to shade and cover between bright spells.'
-          : 'High sun, clear sky — bright and harsh; fish hold deep or under cover until the light drops.';
+          ? tr(
+              'High sun through broken cloud — patchy; fish hold to shade and cover between bright spells.',
+            )
+          : tr(
+              'High sun, clear sky — bright and harsh; fish hold deep or under cover until the light drops.',
+            );
     }
-    add('light', 'Light & cloud', s, 0.42, `${Math.round(c)}% cloud. ${detail}`);
+    add(
+      'light',
+      tr('Light & cloud'),
+      s,
+      0.42,
+      tr('{c}% cloud. {detail}', { c: Math.round(c), detail }),
+    );
   }
 
   // Air temperature as a PROXY for water temperature. The two ends are NOT symmetric: cold air →
@@ -197,17 +217,22 @@ export function assessFishingBite(input: FishingConditionsInput): ConditionAsses
     let detail: string;
     if (t >= pkMax) {
       s = trapezoid(t, min, pkMin, pkMax, Math.max(max, pkMax + 1)) * 0.5 + 0.5;
-      detail = `${Math.round(t)}° air — surface warms but fish hold in the cooler depths; fish deep and shaded, early and late.`;
+      detail = tr(
+        '{t}° air — surface warms but fish hold in the cooler depths; fish deep and shaded, early and late.',
+        { t: Math.round(t) },
+      );
     } else {
       s = trapezoid(t, min, pkMin, pkMax, max);
       detail =
         s >= 0.7
-          ? `${Math.round(t)}° air — water likely in the active feeding range.`
+          ? tr('{t}° air — water likely in the active feeding range.', { t: Math.round(t) })
           : s > 0
-            ? `${Math.round(t)}° air — water cool and at the edge of the range; expect a slow, deep bite.`
-            : `${Math.round(t)}° air — water cold; metabolism low.`;
+            ? tr('{t}° air — water cool and at the edge of the range; expect a slow, deep bite.', {
+                t: Math.round(t),
+              })
+            : tr('{t}° air — water cold; metabolism low.', { t: Math.round(t) });
     }
-    add('temp', 'Air temp (water proxy)', s, 0.18, detail);
+    add('temp', tr('Air temp (water proxy)'), s, 0.18, detail);
   }
 
   // Wind. Also tells you WHERE to stand: surface drift carries food to the DOWNWIND shore (the bank
@@ -221,18 +246,30 @@ export function assessFishingBite(input: FishingConditionsInput): ConditionAsses
     let detail: string;
     if (w < 1.5) {
       s = 0.55;
-      detail = `Flat calm (wind from ${from}) — no drift to concentrate food; fish wary. A surface/finesse approach at dusk works best.`;
+      detail = tr(
+        'Flat calm (wind from {from}) — no drift to concentrate food; fish wary. A surface/finesse approach at dusk works best.',
+        { from },
+      );
     } else if (w <= 5) {
       s = 0.95;
-      detail = `Light breeze from the ${from} — a fish-friendly ripple pushing food onto the downwind (${downwind}) shore; fish the ${downwind} bank with the wind at your back.`;
+      detail = tr(
+        'Light breeze from the {from} — a fish-friendly ripple pushing food onto the downwind ({downwind}) shore; fish the {downwind2} bank with the wind at your back.',
+        { from, downwind, downwind2: downwind },
+      );
     } else if (w <= 8) {
       s = 0.6;
-      detail = `Fresh wind from the ${from} — fishable but choppy; food still stacks on the downwind (${downwind}) shore, or tuck into the sheltered ${from} bank.`;
+      detail = tr(
+        'Fresh wind from the {from} — fishable but choppy; food still stacks on the downwind ({downwind}) shore, or tuck into the sheltered {from2} bank.',
+        { from, downwind, from2: from },
+      );
     } else {
       s = 0.3;
-      detail = `Strong wind from the ${from} — tough going; shelter in the calmer ${from}-side bays.`;
+      detail = tr(
+        'Strong wind from the {from} — tough going; shelter in the calmer {from2}-side bays.',
+        { from, from2: from },
+      );
     }
-    add('wind', 'Wind', s, 0.18, `${Math.round(w)} m/s. ${detail}`);
+    add('wind', tr('Wind'), s, 0.18, `${Math.round(w)} m/s. ${detail}`);
   }
 
   // Rain.
@@ -242,18 +279,18 @@ export function assessFishingBite(input: FishingConditionsInput): ConditionAsses
     let detail: string;
     if (r == null || r === 0) {
       s = 0.7;
-      detail = 'Dry.';
+      detail = tr('Dry.');
     } else if (r <= 1) {
       s = 0.9;
-      detail = 'Light rain/drizzle — often a feeding trigger and welcome low light.';
+      detail = tr('Light rain/drizzle — often a feeding trigger and welcome low light.');
     } else if (r <= 4) {
       s = 0.55;
-      detail = 'Moderate rain — workable, watch for rising/colouring water.';
+      detail = tr('Moderate rain — workable, watch for rising/colouring water.');
     } else {
       s = 0.3;
-      detail = 'Heavy rain — runoff colours the water and pushes the bite off.';
+      detail = tr('Heavy rain — runoff colours the water and pushes the bite off.');
     }
-    add('precip', 'Rain', s, 0.1, detail);
+    add('precip', tr('Rain'), s, 0.1, detail);
   }
 
   // Pressure trend (only when we can measure it).
@@ -263,15 +300,17 @@ export function assessFishingBite(input: FishingConditionsInput): ConditionAsses
     let detail: string;
     if (dp <= -1) {
       s = 0.95;
-      detail = `Falling ${Math.abs(dp).toFixed(0)} hPa — classic pre-front feeding window.`;
+      detail = tr('Falling {dp} hPa — classic pre-front feeding window.', {
+        dp: Math.abs(dp).toFixed(0),
+      });
     } else if (dp < 1) {
       s = 0.65;
-      detail = 'Steady pressure — neutral.';
+      detail = tr('Steady pressure — neutral.');
     } else {
       s = 0.5;
-      detail = `Rising ${dp.toFixed(0)} hPa — the bite often slows behind a front.`;
+      detail = tr('Rising {dp} hPa — the bite often slows behind a front.', { dp: dp.toFixed(0) });
     }
-    add('pressure', 'Pressure', s, 0.12, detail);
+    add('pressure', tr('Pressure'), s, 0.12, detail);
   }
 
   return combine(factors, summarise(factors));
@@ -297,15 +336,23 @@ export function assessShoreBite(input: FishingConditionsInput): ConditionAssessm
     const metres = (tide.rangeCm / 100).toFixed(1);
     const range = Math.max(0, Math.min(1, (tide.rangeCm - 30) / 120));
     const moving =
-      tide.flow >= 0.7 ? 'moving well' : tide.flow >= 0.35 ? 'moving slowly' : 'near the turn';
+      tide.flow >= 0.7
+        ? tr('moving well')
+        : tide.flow >= 0.35
+          ? tr('moving slowly')
+          : tr('near the turn');
     add(
       'tide',
-      'Tide',
+      tr('Tide'),
       0.15 + 0.85 * tide.flow,
       0.15 + 0.4 * range,
-      `${tide.rising ? 'Rising' : 'Falling'} tide, ${moving}. ${metres} m between high and low` +
-        (range < 0.25 ? ', a small tide that decides little here.' : '.') +
-        ' In a sound the current can lag the tide table.',
+      tr('{value} tide, {moving}. {metres} m between high and low', {
+        value: tide.rising ? tr('Rising') : tr('Falling'),
+        moving,
+        metres,
+      }) +
+        (range < 0.25 ? tr(', a small tide that decides little here.') : '.') +
+        tr(' In a sound the current can lag the tide table.'),
     );
   }
 
@@ -313,44 +360,48 @@ export function assessShoreBite(input: FishingConditionsInput): ConditionAssessm
     const overcast = p.cloud >= 70;
     const [s, detail] =
       alt <= -6
-        ? [0.55, 'Dark. Fish come shallower, and the footing is harder to read.']
+        ? [0.55, tr('Dark. Fish come shallower, and the footing is harder to read.')]
         : alt <= 10
-          ? [0.95, 'Low light, when fish come closest to the shore.']
+          ? [0.95, tr('Low light, when fish come closest to the shore.')]
           : overcast
-            ? [0.7, 'Overcast keeps the light soft.']
+            ? [0.7, tr('Overcast keeps the light soft.')]
             : alt <= 25
-              ? [0.6, 'The sun is up; fish the deeper side.']
-              : [0.4, 'High sun and clear sky; fish hold deeper.'];
-    add('light', 'Light', s, 0.25, detail);
+              ? [0.6, tr('The sun is up; fish the deeper side.')]
+              : [0.4, tr('High sun and clear sky; fish hold deeper.')];
+    add('light', tr('Light'), s, 0.25, detail);
   }
 
   {
     const w = p.windSpeed;
     const [s, detail] =
       w < 1.5
-        ? [0.6, 'Calm.']
+        ? [0.6, tr('Calm.')]
         : w <= 6
-          ? [0.9, 'A breeze breaks the surface and drifts food along the shore.']
+          ? [0.9, tr('A breeze breaks the surface and drifts food along the shore.')]
           : w <= 9
-            ? [0.55, 'Fresh wind; pick a sheltered side.']
-            : [0.15, 'Strong wind. Swell can sweep exposed rocks, so stay off them.'];
+            ? [0.55, tr('Fresh wind; pick a sheltered side.')]
+            : [0.15, tr('Strong wind. Swell can sweep exposed rocks, so stay off them.')];
     add(
       'wind',
-      'Wind',
+      tr('Wind'),
       s,
       0.18,
-      `${Math.round(w)} m/s from the ${compass16(p.windFromDir)}. ${detail}`,
+      tr('{w} m/s from the {compass16}. {detail}', {
+        w: Math.round(w),
+        compass16: compass16(p.windFromDir),
+        detail,
+      }),
     );
   }
 
   if (pressureTrendHpa != null && Number.isFinite(pressureTrendHpa)) {
     const [s, detail] =
       pressureTrendHpa <= -1
-        ? [0.8, 'Falling pressure ahead of a front.']
+        ? [0.8, tr('Falling pressure ahead of a front.')]
         : pressureTrendHpa < 1
-          ? [0.65, 'Steady pressure.']
-          : [0.55, 'Rising pressure.'];
-    add('pressure', 'Pressure', s, 0.07, detail);
+          ? [0.65, tr('Steady pressure.')]
+          : [0.55, tr('Rising pressure.')];
+    add('pressure', tr('Pressure'), s, 0.07, detail);
   }
   return combine(factors, summarise(factors));
 }
@@ -402,18 +453,18 @@ export function assessHuntStand(input: HuntConditionsInput): ConditionAssessment
     let detail: string;
     if (w < 1) {
       s = 0.4;
-      detail = 'Dead calm — your scent pools and swirls; deer can wind you from any side.';
+      detail = tr('Dead calm — your scent pools and swirls; deer can wind you from any side.');
     } else if (w <= 5) {
       s = 0.95;
-      detail = 'Steady light wind — keep it in your face and sit downwind of the trail.';
+      detail = tr('Steady light wind — keep it in your face and sit downwind of the trail.');
     } else if (w <= 9) {
       s = 0.6;
-      detail = 'Fresh wind — scent carries far but swirls; deer are jumpy.';
+      detail = tr('Fresh wind — scent carries far but swirls; deer are jumpy.');
     } else {
       s = 0.35;
-      detail = 'Strong wind — deer hold bedded and scent is unreliable.';
+      detail = tr('Strong wind — deer hold bedded and scent is unreliable.');
     }
-    add('wind', 'Scent (wind)', s, 0.45, `${Math.round(w)} m/s. ${detail}`);
+    add('wind', tr('Scent (wind)'), s, 0.45, `${Math.round(w)} m/s. ${detail}`);
   }
 
   // Activity / light.
@@ -422,24 +473,28 @@ export function assessHuntStand(input: HuntConditionsInput): ConditionAssessment
     let detail: string;
     if (alt <= -8) {
       s = 0.55;
-      detail = 'Dark — movement not yet started or winding down.';
+      detail = tr('Dark — movement not yet started or winding down.');
     } else if (alt <= 6) {
       s = 0.95;
-      detail = 'First/last light — peak roe-deer feeding movement.';
+      detail = tr('First/last light — peak roe-deer feeding movement.');
     } else if (alt <= 25) {
       s = 0.6;
-      detail = 'Sun up — movement easing; watch shaded feeding edges.';
+      detail = tr('Sun up — movement easing; watch shaded feeding edges.');
     } else if (rut) {
       s = rut.middayActivity;
       detail =
         rut.middayActivity >= 0.7
-          ? `High sun, but ${rut.label.toLowerCase()} keeps bucks searching through midday.`
-          : `High sun — ${rut.label.toLowerCase()} does not remove the usual bedding lull.`;
+          ? tr('High sun, but {label} keeps bucks searching through midday.', {
+              label: rut.label.toLowerCase(),
+            })
+          : tr('High sun — {label} does not remove the usual bedding lull.', {
+              label: rut.label.toLowerCase(),
+            });
     } else {
       s = 0.4;
-      detail = 'High sun — deer bedded in cover.';
+      detail = tr('High sun — deer bedded in cover.');
     }
-    add('light', 'Activity (light)', s, 0.3, detail);
+    add('light', tr('Activity (light)'), s, 0.3, detail);
   }
 
   if (rut) {
@@ -447,18 +502,18 @@ export function assessHuntStand(input: HuntConditionsInput): ConditionAssessment
     const temperatureScore = temp <= 12 ? 0.95 : temp <= 18 ? 0.78 : temp <= 23 ? 0.5 : 0.25;
     add(
       'temp',
-      'Heat',
+      tr('Heat'),
       temperatureScore,
       0.15,
       `${Math.round(temp)}°C — ${
         temperatureScore >= 0.75
-          ? 'cool enough for sustained movement.'
+          ? tr('cool enough for sustained movement.')
           : temperatureScore >= 0.45
-            ? 'warm; shaded edges and the cooler hours improve the sit.'
-            : 'hot enough to suppress daytime movement; favour the coolest hours and cover.'
+            ? tr('warm; shaded edges and the cooler hours improve the sit.')
+            : tr('hot enough to suppress daytime movement; favour the coolest hours and cover.')
       }`,
     );
-    add('rut', 'Calling phase', rut.calling, 0.15, `${rut.label}. ${rut.detail}`);
+    add('rut', tr('Calling phase'), rut.calling, 0.15, `${rut.label}. ${rut.detail}`);
   }
 
   // Thermal (terrain-driven slope flow) — only on a defined slope. In light winds the slope's own
@@ -474,22 +529,36 @@ export function assessHuntStand(input: HuntConditionsInput): ConditionAssessment
     let detail: string;
     if (w >= 6) {
       s = 0.6;
-      detail = `${Math.round(slopeDeg)}° slope, but the fresh forecast wind (${Math.round(w)} m/s) overrides the thermals — go by the wind.`;
+      detail = tr(
+        '{slopeDeg}° slope, but the fresh forecast wind ({w} m/s) overrides the thermals — go by the wind.',
+        { slopeDeg: Math.round(slopeDeg), w: Math.round(w) },
+      );
     } else if (draining) {
       s = w <= 3 ? 0.9 : 0.7;
       detail = downhill
-        ? `Cold air drains downhill to the ${downhill} at first/last light — your scent flows that way, so sit above the deer or on the uphill flank.`
-        : 'Cold air drains downhill at first/last light — keep above the deer so your scent flows away below them.';
+        ? tr(
+            'Cold air drains downhill to the {downhill} at first/last light — your scent flows that way, so sit above the deer or on the uphill flank.',
+            { downhill },
+          )
+        : tr(
+            'Cold air drains downhill at first/last light — keep above the deer so your scent flows away below them.',
+          );
     } else if (rising) {
       s = w <= 3 ? 0.85 : 0.7;
       detail = uphill
-        ? `Midday sun lifts air uphill to the ${uphill} — your scent rises, so deer above you will wind you; work from above or across the slope.`
-        : 'Midday sun lifts air uphill — your scent rises, so deer above you will wind you.';
+        ? tr(
+            'Midday sun lifts air uphill to the {uphill} — your scent rises, so deer above you will wind you; work from above or across the slope.',
+            { uphill },
+          )
+        : tr('Midday sun lifts air uphill — your scent rises, so deer above you will wind you.');
     } else {
       s = 0.45;
-      detail = `${Math.round(slopeDeg)}° slope at the thermal changeover (dawn/dusk switch) — the drift reverses and swirls; trust the forecast wind and watch for eddies.`;
+      detail = tr(
+        '{slopeDeg}° slope at the thermal changeover (dawn/dusk switch) — the drift reverses and swirls; trust the forecast wind and watch for eddies.',
+        { slopeDeg: Math.round(slopeDeg) },
+      );
     }
-    add('thermal', 'Thermal (slope)', s, 0.15, detail);
+    add('thermal', tr('Thermal (slope)'), s, 0.15, detail);
   }
 
   // Sky / rain.
@@ -499,15 +568,17 @@ export function assessHuntStand(input: HuntConditionsInput): ConditionAssessment
     let detail: string;
     if (r != null && r > 4) {
       s = 0.4;
-      detail = 'Heavy rain — deer hold tight in cover.';
+      detail = tr('Heavy rain — deer hold tight in cover.');
     } else if (r != null && r > 0) {
       s = 0.75;
-      detail = 'Light rain — deer move and stay calm in the soft light.';
+      detail = tr('Light rain — deer move and stay calm in the soft light.');
     } else {
       s = 0.8;
-      detail = `${Math.round(p.cloud)}% cloud, dry — fine; cloud softens the light.`;
+      detail = tr('{cloud}% cloud, dry — fine; cloud softens the light.', {
+        cloud: Math.round(p.cloud),
+      });
     }
-    add('sky', 'Sky', s, 0.15, detail);
+    add('sky', tr('Sky'), s, 0.15, detail);
   }
 
   return combine(factors, summarise(factors));

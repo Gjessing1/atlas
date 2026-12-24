@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { SearchShortcuts } from '@atlas/app-hooks';
 import type { PlaceRecord } from '@atlas/storage';
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
@@ -76,22 +77,31 @@ export function SearchShortcutRow({
     if (!(to in slots)) return;
     shortcuts.move(index, to);
     buttons.current[to]?.focus();
-    setAnnouncement(`${slot.name} moved to position ${to + 1} of ${slots.length}`);
+    setAnnouncement(
+      tr('{name} moved to position {to} of {count}', {
+        name: slot.name,
+        to: to + 1,
+        count: slots.length,
+      }),
+    );
   };
 
   const labelFor = (index: number) => {
     const slot = slots[index];
-    if (!slot) return 'Add a shortcut';
+    if (!slot) return tr('Add a shortcut');
     return editing
-      ? `Edit the ${slot.name} shortcut, position ${index + 1} of ${slots.length}. Use the left and right arrow keys to move it.`
-      : `Show ${slot.name} on the map`;
+      ? tr(
+          'Edit the {name} shortcut, position {index} of {count}. Use the left and right arrow keys to move it.',
+          { name: slot.name, index: index + 1, count: slots.length },
+        )
+      : tr('Show {name} on the map', { name: slot.name });
   };
 
   return (
     <div
       className="search-shortcuts"
       role="group"
-      aria-label="Shortcuts"
+      aria-label={tr('Shortcuts')}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         // Handled here, so the drawer behind stays open.
@@ -114,7 +124,7 @@ export function SearchShortcutRow({
               className={`search-shortcut${slot ? '' : ' empty'}${drag?.from === index ? ' dragged' : ''}`}
               style={{ transform: offset(index) }}
               aria-label={labelFor(index)}
-              title={slot?.name ?? 'Add a shortcut'}
+              title={slot?.name ?? tr('Add a shortcut')}
               onPointerDown={(event) => onPointerDown(event, index)}
               onPointerMove={(event) => onPointerMove(event, index)}
               onPointerUp={() => endDrag(true)}
@@ -134,15 +144,15 @@ export function SearchShortcutRow({
           <button
             type="button"
             className="search-shortcuts-edit"
-            aria-label={editing ? 'Finish editing shortcuts' : 'Edit shortcuts'}
-            title={editing ? 'Done' : 'Edit shortcuts'}
+            aria-label={editing ? tr('Finish editing shortcuts') : tr('Edit shortcuts')}
+            title={editing ? tr('Done') : tr('Edit shortcuts')}
             onClick={() => setEditMode(!editing)}
           >
             {editing ? <CheckIcon /> : <PencilIcon />}
           </button>
         )}
       </div>
-      {editing && <p className="search-shortcuts-hint">Drag to reorder, select to edit</p>}
+      {editing && <p className="search-shortcuts-hint">{tr('Drag to reorder, select to edit')}</p>}
       <span className="sr-only" role="status">
         {announcement}
       </span>

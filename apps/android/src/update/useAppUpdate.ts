@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { AppVersionResponse } from '@atlas/core';
 import * as Application from 'expo-application';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -78,7 +79,7 @@ export function useAppUpdate(): AppUpdateState {
       // `success` ends this process as Android replaces the app; nothing to show.
       if (status === 'cancelled') setPhase('idle');
       else if (status === 'failed') {
-        setError(message ?? 'Install failed');
+        setError(message ?? tr('Install failed'));
         setPhase('error');
       }
     });
@@ -123,7 +124,7 @@ export function useAppUpdate(): AppUpdateState {
     }
     setPhase('permission');
     if (!openInstallSettings()) {
-      setError('Android settings did not open; allow Atlas to install apps there');
+      setError(tr('Android settings did not open; allow Atlas to install apps there'));
       setPhase('error');
     }
   }, [update, phase, serverOrigin, start]);

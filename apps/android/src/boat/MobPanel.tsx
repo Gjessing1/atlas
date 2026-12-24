@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { BoatController } from '@atlas/app-hooks';
 import type { MobView } from '@atlas/navigation';
 import { Linking, StyleSheet, Text, View } from 'react-native';
@@ -20,12 +21,12 @@ export function MobHead({ mob }: { mob: MobView }) {
         adjustsFontSizeToFit
         accessibilityRole="header"
       >
-        Man overboard
+        {tr('Man overboard')}
       </Text>
       <Text
         style={styles.elapsed}
         maxFontSizeMultiplier={BIG_TEXT_SCALE}
-        accessibilityLabel={`${mob.elapsed} since marked`}
+        accessibilityLabel={tr('{elapsed} since marked', { elapsed: mob.elapsed })}
         testID="boat-mob-elapsed"
       >
         {mob.elapsed}
@@ -56,7 +57,7 @@ export function MobBody({ boat, mob }: { boat: BoatController; mob: MobView }) {
       ) : null}
       {error ? (
         <BoatButton onPress={boat.retry} testID="boat-retry">
-          Try again
+          {tr('Try again')}
         </BoatButton>
       ) : null}
       <View style={styles.row}>
@@ -73,14 +74,14 @@ export function MobBody({ boat, mob }: { boat: BoatController; mob: MobView }) {
           </View>
         ) : null}
         <Reading
-          label="Bearing"
+          label={tr('Bearing')}
           value={mob.bearing}
           size={46}
           dim={!live}
           testID="boat-mob-bearing"
         />
         <Reading
-          label="Distance"
+          label={tr('Distance')}
           value={mob.distance}
           size={46}
           dim={!live}
@@ -95,7 +96,7 @@ export function MobBody({ boat, mob }: { boat: BoatController; mob: MobView }) {
       {mob.position ? (
         <View style={[styles.position, { borderColor: colors.line }]}>
           <BoatText quiet size={14}>
-            Position to give
+            {tr('Position to give')}
           </BoatText>
           <Text
             style={[styles.coords, { color: colors.ink }]}
@@ -108,7 +109,7 @@ export function MobBody({ boat, mob }: { boat: BoatController; mob: MobView }) {
         </View>
       ) : null}
       <BoatText quiet size={15} testID="boat-mob-speed">
-        {`Speed ${panel.speed} · Course ${panel.course}`}
+        {tr('Speed {speed} · Course {course}', { speed: panel.speed, course: panel.course })}
       </BoatText>
     </>
   );
@@ -124,20 +125,20 @@ export function MobCalls() {
         kind="danger"
         role="link"
         icon={<Glyph name="phone" size={24} color="#ffffff" />}
-        label={`Call ${RESCUE}, sea rescue`}
+        label={tr('Call {rescue}, sea rescue', { rescue: RESCUE })}
         onPress={() => void Linking.openURL(`tel:${RESCUE}`).catch(() => undefined)}
         testID="boat-mob-call"
       >
-        {`Call ${RESCUE}`}
+        {tr('Call {rescue}', { rescue: RESCUE })}
       </BoatButton>
       <View
         style={[styles.vhf, { borderColor: colors.line }]}
         accessible
-        accessibilityLabel="Or call on VHF, channel 16"
+        accessibilityLabel={tr('Or call on VHF, channel 16')}
         testID="boat-mob-vhf"
       >
         <BoatText bold size={20}>
-          VHF 16
+          {tr('VHF 16')}
         </BoatText>
       </View>
     </>
@@ -145,11 +146,12 @@ export function MobCalls() {
 }
 
 function turnWords(turn: number): string {
-  const side = turn <= 180 ? 'right' : 'left';
   const degrees = Math.round(turn <= 180 ? turn : 360 - turn);
-  if (degrees <= 10) return 'Straight ahead';
-  if (degrees >= 170) return 'Straight behind you';
-  return `${degrees} degrees to the ${side}`;
+  if (degrees <= 10) return tr('Straight ahead');
+  if (degrees >= 170) return tr('Straight behind you');
+  return turn <= 180
+    ? tr('{degrees} degrees to the right', { degrees })
+    : tr('{degrees} degrees to the left', { degrees });
 }
 
 const styles = StyleSheet.create({

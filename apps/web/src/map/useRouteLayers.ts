@@ -1,4 +1,4 @@
-import { waypointLabel, type LatLng } from '@atlas/core';
+import { waypointLabel, type LatLng, tr } from '@atlas/core';
 import { BoatPlanFraming } from '@atlas/navigation';
 import { viaInsertIndex, type RoutePath } from '@atlas/routing';
 import type { Feature, FeatureCollection } from 'geojson';
@@ -402,7 +402,7 @@ export function useRouteLayers(
       const content = document.createElement('div');
       content.className = 'route-point-actions';
       const title = document.createElement('strong');
-      title.textContent = waypoint.name ?? `Point ${index + 1}`;
+      title.textContent = waypoint.name ?? tr('Point {index}', { index: index + 1 });
       content.append(title);
       const action = (label: string, run: () => void) => {
         const button = document.createElement('button');
@@ -415,36 +415,39 @@ export function useRouteLayers(
         });
         content.append(button);
       };
-      action('Remove', () => routeRef.current.removeWaypoint(id));
-      if (index > 0) action('Make start', () => routeRef.current.makeStart(id));
+      action(tr('Remove'), () => routeRef.current.removeWaypoint(id));
+      if (index > 0) action(tr('Make start'), () => routeRef.current.makeStart(id));
       if (index < r.waypoints.length - 1) {
-        action('Make finish', () => routeRef.current.makeFinish(id));
+        action(tr('Make finish'), () => routeRef.current.makeFinish(id));
         if (boatRef.current) {
           if (waypoint.trackAfter)
-            action('Straight leg to next', () => routeRef.current.setLegStraight(id, false));
+            action(tr('Straight leg to next'), () => routeRef.current.setLegStraight(id, false));
         } else if (!r.roundTrip) {
-          action(waypoint.straightAfter ? 'Follow paths to next' : 'Straight line to next', () =>
-            routeRef.current.setLegStraight(id, !waypoint.straightAfter),
+          action(
+            waypoint.straightAfter ? tr('Follow paths to next') : tr('Straight line to next'),
+            () => routeRef.current.setLegStraight(id, !waypoint.straightAfter),
           );
           // A saved-line leg is neither routed nor direct: offer routing it too.
           if (waypoint.trackAfter)
-            action('Route along paths to next', () => routeRef.current.setLegStraight(id, false));
+            action(tr('Route along paths to next'), () =>
+              routeRef.current.setLegStraight(id, false),
+            );
         }
       }
       const nameButton = document.createElement('button');
       nameButton.type = 'button';
-      nameButton.textContent = 'Name it';
+      nameButton.textContent = tr('Name it');
       nameButton.addEventListener('click', (event) => {
         event.stopPropagation();
         nameButton.remove();
         const input = document.createElement('input');
         input.type = 'text';
         input.value = waypoint.name ?? '';
-        input.placeholder = 'Point name';
-        input.setAttribute('aria-label', 'Point name');
+        input.placeholder = tr('Point name');
+        input.setAttribute('aria-label', tr('Point name'));
         const save = document.createElement('button');
         save.type = 'button';
-        save.textContent = 'Save name';
+        save.textContent = tr('Save name');
         const commit = () => {
           routeRef.current.renameWaypoint(id, input.value);
           popupRef.current?.remove();

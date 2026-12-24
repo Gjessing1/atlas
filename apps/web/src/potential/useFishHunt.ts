@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import {
   useBestSpots,
   useFishingLake,
@@ -117,7 +118,7 @@ export function useFishHunt(
       const picked: PlaceTarget = {
         source: 'poi',
         position: spot.position,
-        name: `${spot.stand ? 'Stand' : 'Spot'} ${index + 1}`,
+        name: `${spot.stand ? tr('Stand') : tr('Spot')} ${index + 1}`,
         category: spot.stand ? spot.reason : spot.bandLabel,
       };
       setStandReview(
@@ -139,7 +140,7 @@ export function useFishHunt(
   // coordinates is the one carrying the stand block, the rose and the notes.
   const pickStand = useCallback(
     (row: StandBoardRow) =>
-      open({ source: 'poi', position: row.position, name: row.name, category: 'Stand' }),
+      open({ source: 'poi', position: row.position, name: row.name, category: tr('Stand') }),
     [open],
   );
 

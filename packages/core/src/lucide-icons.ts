@@ -1,11 +1,28 @@
 /** Icons the user can put on their own things, and the glyphs of the app's own controls. */
 
-import { LUCIDE_GLYPHS, LUCIDE_ICONS } from './lucide-icons.generated.js';
+import { tr, trData } from './i18n/index.js';
+import { LUCIDE_GLYPHS, LUCIDE_ICONS as SHIPPED_ICONS } from './lucide-icons.generated.js';
 
-export { LUCIDE_GLYPHS, LUCIDE_ICONS };
+export { LUCIDE_GLYPHS };
 export type LucideGlyphId = keyof typeof LUCIDE_GLYPHS;
-export type LucideIcon = (typeof LUCIDE_ICONS)[number];
-export type LucideIconId = LucideIcon['id'];
+export type LucideIconId = (typeof SHIPPED_ICONS)[number]['id'];
+export interface LucideIcon {
+  id: LucideIconId;
+  label: string;
+  category: string;
+  keywords: string;
+  path: string;
+}
+
+/** `||icon` keeps an icon's name apart from the same word elsewhere, such as Sun for Sunday. */
+const iconWord = (word: string): string => trData(`${word}||icon`).replace('||icon', '');
+
+/** The icons a user can choose, named in the interface language. The keywords cover both. */
+export const LUCIDE_ICONS: readonly LucideIcon[] = SHIPPED_ICONS.map((icon) => ({
+  ...icon,
+  label: iconWord(icon.label),
+  category: iconWord(icon.category),
+}));
 
 const BY_ID: ReadonlyMap<string, LucideIcon> = new Map(LUCIDE_ICONS.map((icon) => [icon.id, icon]));
 
@@ -72,7 +89,7 @@ export function lucideIconSections(
     else sections.set(icon.category, [icon]);
   }
   return [
-    ...(recent.length > 0 ? [{ title: 'Recently used', icons: recent.map(lucideIcon) }] : []),
+    ...(recent.length > 0 ? [{ title: tr('Recently used'), icons: recent.map(lucideIcon) }] : []),
     ...[...sections].map(([title, icons]) => ({ title, icons })),
   ];
 }

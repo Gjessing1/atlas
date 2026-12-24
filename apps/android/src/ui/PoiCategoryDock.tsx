@@ -1,4 +1,4 @@
-import { POI_CATEGORIES, type PoiCategoryId } from '@atlas/core';
+import { POI_CATEGORIES, type PoiCategoryId, tr } from '@atlas/core';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 
@@ -15,8 +15,8 @@ export function PoiCategoryDock({
   onShowAll: () => void;
 }) {
   return (
-    <View style={styles.control} accessibilityLabel="POI categories">
-      <Text style={styles.title}>POIs</Text>
+    <View style={styles.control} accessibilityLabel={tr('POI categories')}>
+      <Text style={styles.title}>{tr('POIs')}</Text>
       <ScrollView
         horizontal
         style={styles.scroller}
@@ -31,7 +31,9 @@ export function PoiCategoryDock({
           accessibilityState={{ selected: categories.length === 0 }}
           testID="poi-category-all"
         >
-          <Text style={[styles.text, categories.length === 0 ? styles.textOn : null]}>All</Text>
+          <Text style={[styles.text, categories.length === 0 ? styles.textOn : null]}>
+            {tr('All')}
+          </Text>
         </Pressable>
         {POI_CATEGORIES.map((category) => {
           const on = categories.includes(category.id);

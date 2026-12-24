@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { AtlasStorage } from '@atlas/storage';
 import { useSyncExternalStore } from 'react';
 
@@ -59,7 +60,7 @@ export function normalizeServerOrigin(raw: string): string | null {
 export async function setServerOrigin(storage: AtlasStorage, raw: string): Promise<string | null> {
   const trimmed = raw.trim();
   const next = trimmed.length === 0 ? DEFAULT_SERVER_ORIGIN : normalizeServerOrigin(trimmed);
-  if (!next) return 'Enter a full http(s):// server URL.';
+  if (!next) return tr('Enter a full http(s):// server URL.');
   await storage.setSetting(SETTING_KEY, next === DEFAULT_SERVER_ORIGIN ? '' : next);
   if (next !== current) {
     current = next;

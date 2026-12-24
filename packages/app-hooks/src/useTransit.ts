@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { RIDE_MODES, TransitError, transitCoverage, transitCoversPoint } from '@atlas/transit';
 import type {
   TransitLocation,
@@ -164,7 +165,7 @@ export function useTransit(
         setError(
           err instanceof TransitError
             ? err.message
-            : 'Journey planner unavailable — check your connection.',
+            : tr('Journey planner unavailable — check your connection.'),
         );
       }
     }, 250);

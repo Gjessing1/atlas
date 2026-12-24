@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { LatLng } from '@atlas/core';
 import {
   CELL_ZOOM,
@@ -48,7 +49,7 @@ export function useFishingLake(
       pending.current?.abort();
       const request = new AbortController();
       pending.current = request;
-      setNotice('Looking up lake…');
+      setNotice(tr('Looking up lake…'));
       const timeout = setTimeout(() => request.abort(), opts.connection?.timeoutMs ?? 8000);
       void (async () => {
         try {
@@ -56,11 +57,11 @@ export function useFishingLake(
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           const result = (await response.json()) as { lake: FishingLake | null };
           if (pending.current !== request) return;
-          if (request.signal.aborted) throw new Error('Lake lookup timed out');
+          if (request.signal.aborted) throw new Error(tr('Lake lookup timed out'));
           if (result.lake) setLake(result.lake);
-          setNotice(result.lake ? null : 'No registered lake at that point.');
+          setNotice(result.lake ? null : tr('No registered lake at that point.'));
         } catch {
-          if (pending.current === request) setNotice('Lake lookup unavailable. Try again.');
+          if (pending.current === request) setNotice(tr('Lake lookup unavailable. Try again.'));
         } finally {
           clearTimeout(timeout);
           if (pending.current === request) pending.current = null;

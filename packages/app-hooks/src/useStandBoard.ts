@@ -37,6 +37,7 @@ import {
   type ElevationProfileResponse,
   type LatLng,
   type PlaceStand,
+  tr,
 } from '@atlas/core';
 import { quarryByLabel } from '@atlas/potential';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -140,7 +141,7 @@ export function useStandBoard(
         ? [
             {
               placeId: place.id,
-              name: place.name?.trim() || 'Stand',
+              name: place.name?.trim() || tr('Stand'),
               position: { lat: place.lat, lng: place.lng },
               stand: place.stand,
             },
@@ -287,7 +288,7 @@ export function useStandBoard(
         ...IDLE,
         ...controls,
         status: 'empty',
-        note: 'No saved stands yet — plan stands in view and star the ones worth keeping.',
+        note: tr('No saved stands yet — plan stands in view and star the ones worth keeping.'),
       };
     }
     const missing = rows.filter((row) => row.cell?.score == null).length;
@@ -298,9 +299,12 @@ export function useStandBoard(
       dayStamps,
       note:
         dropped > 0
-          ? `Showing the ${STAND_BOARD_LIMIT} stands nearest the map; ${dropped} more are saved.`
+          ? tr('Showing the {standBoardLimit} stands nearest the map; {dropped} more are saved.', {
+              standBoardLimit: STAND_BOARD_LIMIT,
+              dropped,
+            })
           : missing > 0 && missing === rows.length
-            ? 'No forecast right now — the sit times are still exact.'
+            ? tr('No forecast right now — the sit times are still exact.')
             : null,
     };
   }, [

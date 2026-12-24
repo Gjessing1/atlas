@@ -8,6 +8,7 @@ import {
   settingScopeOf,
   type PlaceStand,
   type SettingDefinition,
+  tr,
 } from '@atlas/core';
 
 import type { SqlDriver, SqlRow, SqlStatement, SqlValue } from './driver.js';
@@ -1164,7 +1165,7 @@ export class AtlasStorage {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           params: [
             change.id,
-            str('name', '(unnamed)'),
+            str('name', tr('(unnamed)')),
             strOrNull('parentId'),
             createdAt,
             change.updatedAt,
@@ -1181,7 +1182,7 @@ export class AtlasStorage {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           params: [
             change.id,
-            str('name', '(unnamed)'),
+            str('name', tr('(unnamed)')),
             num('lat'),
             num('lng'),
             str('address'),
@@ -1221,7 +1222,7 @@ export class AtlasStorage {
                 FROM incoming i LEFT JOIN tracks old ON old.id = i.id`,
           params: [
             change.id,
-            str('name', '(unnamed)'),
+            str('name', tr('(unnamed)')),
             str('gpx'),
             json('stats', '{}'),
             strOrNull('collectionId'),

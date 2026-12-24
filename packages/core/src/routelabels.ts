@@ -8,6 +8,7 @@
  * copies of a label are copies that eventually disagree.
  */
 
+import { tr } from './i18n/index.js';
 import { fmtCompactDuration, fmtDuration, fmtKm } from './format.js';
 import type { LatLng } from './geo.js';
 
@@ -19,7 +20,11 @@ export function altChipLabel(
 ): string {
   const extraMin = Math.round((paths[i]!.timeMs - paths[0]!.timeMs) / 60000);
   const head =
-    i === 0 ? fmtDuration(paths[0]!.timeMs) : extraMin < 1 ? '+<1 min' : `+${extraMin} min`;
+    i === 0
+      ? fmtDuration(paths[0]!.timeMs)
+      : extraMin < 1
+        ? tr('+<1 min')
+        : tr('+{extraMin} min', { extraMin });
   const via = vias[i];
   return via ? `${head} via ${via}` : head;
 }
@@ -27,8 +32,8 @@ export function altChipLabel(
 /** Compact relative ETA for an in-navigation route badge. */
 export function routeDeltaLabel(deltaMs: number): string {
   const absoluteMs = Math.abs(deltaMs);
-  if (absoluteMs < 30_000) return 'Same ETA';
-  if (absoluteMs < 60_000) return deltaMs > 0 ? '+<1 min' : '−<1 min';
+  if (absoluteMs < 30_000) return tr('Same ETA');
+  if (absoluteMs < 60_000) return deltaMs > 0 ? tr('+<1 min') : tr('−<1 min');
   const minutes = Math.round(absoluteMs / 60_000);
   return `${deltaMs > 0 ? '+' : '−'}${minutes} min`;
 }
@@ -65,7 +70,7 @@ export function waypointLabel(index: number, roundTrip: boolean, count: number):
  */
 export function stopRole(index: number, count: number, roundTrip: boolean): string | null {
   if (roundTrip || count !== 2) return null;
-  return index === 0 ? 'From' : 'To';
+  return index === 0 ? tr('From') : tr('To');
 }
 
 /** What a stop is called: its looked-up name, or coordinates when it has none. */
@@ -79,7 +84,7 @@ export function stopTitle(w: { pos: LatLng; name?: string }): string {
  * distance, and a rounded zero reads as a bug.
  */
 export function stopAlongLabel(alongM: number): string {
-  return alongM < 100 ? 'at the start' : `at ${fmtKm(alongM)}`;
+  return alongM < 100 ? tr('at the start') : tr('at {km}', { km: fmtKm(alongM) });
 }
 
 /** A candidate stop offered by the route planner's search. */

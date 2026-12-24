@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { StyleSheet, Text } from 'react-native';
 
 import { LucideIcon } from '../ui/LucideIcon';
@@ -17,7 +18,7 @@ export function AnchorChip({ anchor }: { anchor: AnchorWatchView }) {
   return (
     <Pressable
       onPress={anchor.show}
-      accessibilityLabel={`${text}. Open.`}
+      accessibilityLabel={tr('{text}. Open.', { text })}
       testID="anchor-chip"
       style={({ pressed }) => [
         styles.chip,

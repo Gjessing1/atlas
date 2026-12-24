@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { useNoticeExpiry } from '@atlas/app-hooks';
 
 import { StorageBanner } from './StorageBanner.js';
@@ -12,8 +13,8 @@ export function Notices({ data }: { data: UserData }) {
       <StorageBanner storage={data} />
       {writeError && (
         <div className="write-error-toast" role="alert">
-          <span>{writeError} — the change was not saved.</span>
-          <button type="button" onClick={clearWriteError} aria-label="Dismiss">
+          <span>{tr('{writeError} — the change was not saved.', { writeError })}</span>
+          <button type="button" onClick={clearWriteError} aria-label={tr('Dismiss')}>
             ✕
           </button>
         </div>
@@ -22,9 +23,9 @@ export function Notices({ data }: { data: UserData }) {
         <div className="undo-toast" role="status">
           <span>{undoable.message}</span>
           <button type="button" className="undo-action" onClick={() => void undoable.undo()}>
-            Undo
+            {tr('Undo')}
           </button>
-          <button type="button" onClick={clearUndoable} aria-label="Dismiss">
+          <button type="button" onClick={clearUndoable} aria-label={tr('Dismiss')}>
             ✕
           </button>
         </div>

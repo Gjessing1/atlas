@@ -1,4 +1,4 @@
-import { fmtClock, haversineM, type LatLng } from '@atlas/core';
+import { fmtClock, haversineM, type LatLng, roadConditionWords, tr } from '@atlas/core';
 import type { RoadWeatherRoute, RoadWeatherWarning } from '@atlas/routing';
 import { SaxesParser } from 'saxes';
 
@@ -126,7 +126,7 @@ export function parseRoadWeatherSites(xml: string): {
       ) {
         sites.push({
           id: current.id,
-          name: current.name || current.roadNumber || 'Road weather station',
+          name: current.name || current.roadNumber || tr('Road weather station'),
           roadNumber: current.roadNumber,
           position: { lat: current.lat, lng: current.lng },
         });
@@ -651,16 +651,23 @@ export function formatRoadWeatherWarning(warning: RoadWeatherWarning | undefined
   const temperature =
     warning.surfaceTemperatureC === undefined
       ? ''
-      : ` · road ${Math.round(warning.surfaceTemperatureC)} °C`;
-  const condition = warning.condition
-    ? ` · ${warning.condition.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}`
-    : '';
+      : tr(' · road {surfaceTemperatureC} °C', {
+          surfaceTemperatureC: Math.round(warning.surfaceTemperatureC),
+        });
+  const condition = warning.condition ? ` · ${roadConditionWords(warning.condition)}` : '';
   const at = Date.parse(warning.validAt);
   const forecast =
     warning.source === 'forecast' && Number.isFinite(at)
-      ? `Forecast ${warning.risk === 'high' ? 'ice risk' : 'possible ice'} at ${fmtClock(at)}`
+      ? tr('Forecast {value} at {clock}', {
+          value: warning.risk === 'high' ? tr('ice risk') : tr('possible ice'),
+          clock: fmtClock(at),
+        })
       : warning.risk === 'high'
-        ? 'Ice risk'
-        : 'Possible ice';
-  return `${forecast} near ${warning.stationName}${temperature}${condition}`;
+        ? tr('Ice risk')
+        : tr('Possible ice');
+  return (
+    tr('{forecast} near {station}', { forecast, station: warning.stationName }) +
+    temperature +
+    condition
+  );
 }

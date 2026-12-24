@@ -25,7 +25,13 @@
  *   to an hour it does not have.
  */
 
-import { fmtClock, standScentExposure, type PlaceStand, type StandScentReading } from '@atlas/core';
+import {
+  fmtClock,
+  standScentExposure,
+  type PlaceStand,
+  type StandScentReading,
+  tr,
+} from '@atlas/core';
 import { assessConditions, type ActivityRating, type HuntConditionsProfile } from './conditions.js';
 import { windArrow } from './display.js';
 import { buildPlanner, type PlannerHour } from './planner.js';
@@ -210,8 +216,8 @@ export function standWatchDays(
         coarse: false,
         note:
           window.endMs < now.getTime()
-            ? 'This sit is already past.'
-            : 'Beyond the forecast — the timing is known, the weather is not.',
+            ? tr('This sit is already past.')
+            : tr('Beyond the forecast — the timing is known, the weather is not.'),
       });
       continue;
     }
@@ -306,18 +312,23 @@ export interface StandCellSummary {
 }
 
 const SCENT_WORDS = {
-  good: 'Wind clean',
-  crosswind: 'Crosswind',
-  blown: 'Blown out',
+  good: tr('Wind clean'),
+  crosswind: tr('Crosswind'),
+  blown: tr('Blown out'),
 } as const;
 
-const RATING_WORDS = { prime: 'Prime', good: 'Good', fair: 'Fair', slow: 'Slow' } as const;
+const RATING_WORDS = {
+  prime: tr('Prime'),
+  good: tr('Good'),
+  fair: tr('Fair'),
+  slow: tr('Slow'),
+} as const;
 
 export function standCellSummary(cell: StandDayCell): StandCellSummary {
   return {
     windowLabel: `${fmtClock(cell.window.startMs)}–${fmtClock(cell.window.endMs)}`,
-    scentLabel: cell.scent ? SCENT_WORDS[cell.scent.verdict] : 'Wind unknown',
-    detail: cell.scent?.detail ?? cell.note ?? 'No wind forecast for this sit.',
+    scentLabel: cell.scent ? SCENT_WORDS[cell.scent.verdict] : tr('Wind unknown'),
+    detail: cell.scent?.detail ?? cell.note ?? tr('No wind forecast for this sit.'),
     windLabel:
       cell.windFromDeg === null
         ? null
@@ -325,12 +336,12 @@ export function standCellSummary(cell: StandDayCell): StandCellSummary {
     ratingLabel: cell.rating === null ? null : `${RATING_WORDS[cell.rating]} · ${cell.score}`,
     // Named rather than hidden: a six-hour average cannot resolve a dawn sit,
     // and a cell that looked like the others would be claiming it can.
-    coarseNote: cell.coarse ? 'Six-hourly forecast — read as a day, not an hour.' : null,
+    coarseNote: cell.coarse ? tr('Six-hourly forecast — read as a day, not an hour.') : null,
     polarNote:
       cell.window.polar === 'day'
-        ? 'Midnight sun — first and last light do not separate here.'
+        ? tr('Midnight sun — first and last light do not separate here.')
         : cell.window.polar === 'night'
-          ? 'Polar night — these are the brightest hours, not first light.'
+          ? tr('Polar night — these are the brightest hours, not first light.')
           : null,
   };
 }

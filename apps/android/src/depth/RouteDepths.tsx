@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { BoatDepth, RouteDepths as RouteDepthState } from '@atlas/app-hooks';
 import type { LatLng } from '@atlas/core';
 import { useState } from 'react';
@@ -32,10 +33,10 @@ export function RouteDepths({
     <View style={[styles.box, found && styles.boxFound]} testID="route-depths">
       <Text style={styles.title} accessibilityLiveRegion="polite" testID="route-depths-title">
         {depths.state === 'no-draft'
-          ? 'Not checked for shallow water: set your boat’s draft'
+          ? tr('Not checked for shallow water: set your boat’s draft')
           : report
             ? report.title
-            : 'Checking the depths…'}
+            : tr('Checking the depths…')}
       </Text>
       {(all ? lines : lines.slice(0, SHOWN)).map(({ key, at, text, where }) => (
         <Pressable
@@ -43,7 +44,7 @@ export function RouteDepths({
           style={({ pressed }) => [styles.line, pressed && styles.pressed]}
           onPress={() => onShowPlace(at)}
           accessibilityRole="button"
-          accessibilityLabel={`${text}, ${where}. Show on the map.`}
+          accessibilityLabel={tr('{text}, {where}. Show on the map.', { text, where })}
           testID={`route-depth-${key}`}
         >
           <Text style={styles.lineText}>{text}</Text>
@@ -52,7 +53,7 @@ export function RouteDepths({
       ))}
       {lines.length > SHOWN ? (
         <Button kind="tonal" onPress={() => setAll(!all)} testID="route-depths-all">
-          {all ? 'Show fewer' : `Show all ${lines.length}`}
+          {all ? tr('Show fewer') : tr('Show all {count}', { count: lines.length })}
         </Button>
       ) : null}
       {report?.notes.map((note) => (
@@ -63,7 +64,7 @@ export function RouteDepths({
       {fields ? <DraftFields depth={depth} /> : null}
       {depths.state !== 'no-draft' ? (
         <Button kind="tonal" onPress={() => setEditing(!editing)} testID="route-depths-draft">
-          {editing ? 'Done' : 'Change draft or margin'}
+          {editing ? tr('Done') : tr('Change draft or margin')}
         </Button>
       ) : null}
     </View>

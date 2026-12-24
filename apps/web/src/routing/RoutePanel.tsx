@@ -18,6 +18,7 @@ import {
   stopTitle,
   waypointLabel,
   type LatLng,
+  tr,
 } from '@atlas/core';
 import {
   routeStopCategories,
@@ -169,7 +170,12 @@ function StopSearch({
           onFocus={autoFocus ? (e) => e.currentTarget.select() : undefined}
         />
         {onCancel && (
-          <button type="button" className="icon-button" onClick={onCancel} aria-label="Cancel edit">
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onCancel}
+            aria-label={tr('Cancel edit')}
+          >
             ✕
           </button>
         )}
@@ -180,7 +186,7 @@ function StopSearch({
         </p>
       )}
       {hits.length > 0 && (
-        <ul role="listbox" id={listId} aria-label={`${ariaLabel}: matches`}>
+        <ul role="listbox" id={listId} aria-label={tr('{ariaLabel}: matches', { ariaLabel })}>
           {hits.map((hit, i) => (
             <li key={`${hit.position.lat}/${hit.position.lng}/${i}`} role="presentation">
               <button
@@ -241,7 +247,7 @@ function AlongRouteStops({
 
   return (
     <div className="route-along-search">
-      <div className="route-along-categories" role="tablist" aria-label="Stop category">
+      <div className="route-along-categories" role="tablist" aria-label={tr('Stop category')}>
         {categories.map((item) => (
           <button
             key={item.id}
@@ -255,10 +261,10 @@ function AlongRouteStops({
           </button>
         ))}
       </div>
-      {status === 'loading' && <p className="route-hint">Looking along the route…</p>}
-      {status === 'error' && <p className="route-hint">Search unavailable right now.</p>}
+      {status === 'loading' && <p className="route-hint">{tr('Looking along the route…')}</p>}
+      {status === 'error' && <p className="route-hint">{tr('Search unavailable right now.')}</p>}
       {status === 'ready' && hits.length === 0 && (
-        <p className="route-hint">Nothing in this category along this route.</p>
+        <p className="route-hint">{tr('Nothing in this category along this route.')}</p>
       )}
       {hits.length > 0 && (
         <ul>
@@ -275,7 +281,9 @@ function AlongRouteStops({
                 <span className="result-label">
                   <strong>{stopAlongLabel(hit.alongM)}</strong>
                   {/* Only worth saying when it is a real detour. */}
-                  {hit.offRouteM > 250 ? ` · ${fmtDistanceM(hit.offRouteM)} off route` : ''}
+                  {hit.offRouteM > 250
+                    ? tr(' · {distanceM} off route', { distanceM: fmtDistanceM(hit.offRouteM) })
+                    : ''}
                   {hit.label ? ` · ${hit.label}` : ''}
                 </span>
               </button>
@@ -379,7 +387,7 @@ export function RoutePanel({
   // same ones as last time, and a fold that remembers being open would spend
   // the space this fold exists to give back.
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [saveName, setSaveName] = useState('Planned route');
+  const [saveName, setSaveName] = useState(tr('Planned route'));
   const [saveCollection, setSaveCollection] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -441,7 +449,7 @@ export function RoutePanel({
     depth.safeM,
   );
   const pointTitle = (w: (typeof stops)[number], i: number) =>
-    boat ? (w.name ?? `Point ${i + 1}`) : stopTitle(w);
+    boat ? (w.name ?? tr('Point {i}', { i: i + 1 })) : stopTitle(w);
   const roundTripOption = roundTripOffered(route.profile);
   // Which end the add-a-stop box fills: the first stop is the start, anything
   // after it extends the route, which in transit mode means the destination.
@@ -475,8 +483,8 @@ export function RoutePanel({
         setLocateFailed(true);
         return;
       }
-      if (stops.length === 0) route.addWaypoint(here, 'My location');
-      else route.insertWaypoint(0, here, 'My location');
+      if (stops.length === 0) route.addWaypoint(here, tr('My location'));
+      else route.insertWaypoint(0, here, tr('My location'));
     } finally {
       setLocating(false);
     }
@@ -485,7 +493,9 @@ export function RoutePanel({
   const exportGpx = () => {
     if (!path) return;
     const profile = ROUTING_PROFILES.find((p) => p.id === route.profile);
-    const name = `Atlas ${profile?.label.toLowerCase() ?? route.profile} route`;
+    const name = tr('Atlas {label} route', {
+      label: profile?.label.toLowerCase() ?? route.profile,
+    });
     downloadText(
       `atlas-route-${route.profile}.gpx`,
       buildGpx(routePathToTrackData(path, name)),
@@ -560,15 +570,15 @@ export function RoutePanel({
       (action.key === 'saveTrack' && saved) || (action.key === 'share' && copied) ? true : false;
     const label =
       action.key === 'saveTrack' && saved
-        ? 'Saved as track'
+        ? tr('Saved as track')
         : action.key === 'share' && copied
-          ? 'Link copied'
+          ? tr('Link copied')
           : action.label;
     const title =
       action.key === 'optimize'
-        ? 'Reorder intermediate stops for a shorter tour'
+        ? tr('Reorder intermediate stops for a shorter tour')
         : action.key === 'share'
-          ? 'Copy a link that reopens this plan'
+          ? tr('Copy a link that reopens this plan')
           : action.label;
     const onClick = {
       alongRoute: () => setAlongOpen((open) => !open),
@@ -581,7 +591,7 @@ export function RoutePanel({
         if (!garmin.connected) onOpenGarminSettings();
         else {
           garmin.clearCourseResult();
-          setGarminName(`Atlas ${route.profile} route`);
+          setGarminName(tr('Atlas {profile} route', { profile: route.profile }));
           setGarminDevice('');
           void garmin.loadDevices();
           setGarminOpen((open) => !open);
@@ -627,20 +637,20 @@ export function RoutePanel({
         }}
       >
         <div className="route-header">
-          <strong>{boat ? 'Boat route' : 'Route'}</strong>
-          {route.loading && <span className="route-loading">Routing…</span>}
-          {locatingOrigin && <span className="route-loading">Getting location…</span>}
+          <strong>{boat ? tr('Boat route') : tr('Route')}</strong>
+          {route.loading && <span className="route-loading">{tr('Routing…')}</span>}
+          {locatingOrigin && <span className="route-loading">{tr('Getting location…')}</span>}
           <button
             type="button"
             className="icon-button"
             onClick={route.stop}
-            aria-label="Close route planning"
+            aria-label={tr('Close route planning')}
           >
             ✕
           </button>
         </div>
 
-        <div className="route-profiles" role="group" aria-label="Routing profile">
+        <div className="route-profiles" role="group" aria-label={tr('Routing profile')}>
           {ROUTING_PROFILES.map((p) => {
             const Icon = ROUTING_ICON[p.id];
             return (
@@ -667,10 +677,11 @@ export function RoutePanel({
               type="button"
               aria-pressed={transitMode}
               onClick={() => transit.setEnabled(true)}
-              title="Public transport departures (Norway, live from Entur)"
+              title={tr('Public transport departures (Norway, live from Entur)')}
             >
               <span className="mode-label">
-                <TrainIcon size={18} /> Transit
+                <TrainIcon size={18} />
+                {tr(' Transit')}
               </span>
               {showModeTimes && transitTimeMs !== undefined && (
                 <span className="mode-time">{fmtCompactDuration(transitTimeMs)}</span>
@@ -684,15 +695,15 @@ export function RoutePanel({
             the always-open field for the next one. */}
         {editing === null && (
           <div className="route-source-row">
-            {stops[0]?.name !== 'My location' && (
+            {stops[0]?.name !== tr('My location') && (
               <button
                 type="button"
                 className="route-chip"
                 disabled={locating}
-                aria-label="Use my location as the start"
+                aria-label={tr('Use my location as the start')}
                 onClick={() => void addMyLocation()}
               >
-                <CrosshairIcon size={14} /> {locating ? 'Locating…' : 'My location'}
+                <CrosshairIcon size={14} /> {locating ? tr('Locating…') : tr('My location')}
               </button>
             )}
             {!transitMode && (roundTripOption || routeOptionsFor(route.profile).length > 0) && (
@@ -711,8 +722,8 @@ export function RoutePanel({
                 type="button"
                 className="route-chip route-chip-set"
                 onClick={onOpenVehicleSettings}
-                title="Height, width and cruising speed — opens Settings → Navigation"
-                aria-label={`Vehicle: ${vehicleLabel}. Change in settings`}
+                title={tr('Height, width and cruising speed — opens Settings → Navigation')}
+                aria-label={tr('Vehicle: {vehicleLabel}. Change in settings', { vehicleLabel })}
               >
                 <CarIcon size={14} /> {vehicleLabel}
               </button>
@@ -727,22 +738,22 @@ export function RoutePanel({
           </>
         )}
 
-        <div className="route-edit-history" role="group" aria-label="Point edits">
+        <div className="route-edit-history" role="group" aria-label={tr('Point edits')}>
           <button
             type="button"
             onClick={route.undo}
             disabled={!route.canUndo}
-            aria-label="Undo point edit"
+            aria-label={tr('Undo point edit')}
           >
-            Undo
+            {tr('Undo')}
           </button>
           <button
             type="button"
             onClick={route.redo}
             disabled={!route.canRedo}
-            aria-label="Redo point edit"
+            aria-label={tr('Redo point edit')}
           >
-            Redo
+            {tr('Redo')}
           </button>
         </div>
 
@@ -775,7 +786,7 @@ export function RoutePanel({
                     onMove={(step) => route.reorderWaypoint(i, i + step)}
                   />
                   {!boat && !route.roundTrip && w.straightAfter && (
-                    <span className="route-leg-tag">Direct →</span>
+                    <span className="route-leg-tag">{tr('Direct →')}</span>
                   )}
                   <span
                     className={role ? 'route-wp-role' : 'route-wp-label'}
@@ -790,8 +801,8 @@ export function RoutePanel({
                       <StopSearch
                         places={places}
                         geocode={geocode}
-                        placeholder={boat ? 'Move this point to…' : 'Change this stop…'}
-                        ariaLabel={boat ? 'Move this point to a place' : 'Change this stop'}
+                        placeholder={boat ? tr('Move this point to…') : tr('Change this stop…')}
+                        ariaLabel={boat ? tr('Move this point to a place') : tr('Change this stop')}
                         initialQuery={w.name ?? ''}
                         autoFocus
                         transit={transitMode}
@@ -812,14 +823,14 @@ export function RoutePanel({
                         className={`route-wp-tap ${w.name || boat ? 'route-wp-name' : 'route-wp-coords'}`}
                         title={w.name}
                         onClick={() => setEditing(w.id)}
-                        aria-label={`Change ${pointTitle(w, i)}`}
+                        aria-label={tr('Change {pointTitle}', { pointTitle: pointTitle(w, i) })}
                       >
                         {pointTitle(w, i)}
                       </button>
                       <button
                         type="button"
                         className="icon-button"
-                        aria-label={`Point ${i + 1} actions`}
+                        aria-label={tr('Point {i} actions', { i: i + 1 })}
                         aria-expanded={pointActionsId === w.id}
                         onClick={() => {
                           setPointActionsId(pointActionsId === w.id ? null : w.id);
@@ -835,8 +846,14 @@ export function RoutePanel({
                           onClick={() => route.removeWaypoint(w.id)}
                           aria-label={
                             boat
-                              ? `Remove ${pointTitle(w, i)}`
-                              : `Remove stop ${waypointLabel(i, route.roundTrip, route.waypoints.length)}`
+                              ? tr('Remove {pointTitle}', { pointTitle: pointTitle(w, i) })
+                              : tr('Remove stop {waypointLabel}', {
+                                  waypointLabel: waypointLabel(
+                                    i,
+                                    route.roundTrip,
+                                    route.waypoints.length,
+                                  ),
+                                })
                           }
                         >
                           ✕
@@ -852,10 +869,10 @@ export function RoutePanel({
         ) : (
           <p className="route-hint">
             {boat
-              ? 'Click the map where the trip starts, then wherever you will change course.'
+              ? tr('Click the map where the trip starts, then wherever you will change course.')
               : route.roundTrip
-                ? 'Click the map to set the starting point.'
-                : 'Click the map to add start and destination.'}
+                ? tr('Click the map to set the starting point.')
+                : tr('Click the map to add start and destination.')}
           </p>
         )}
         {pointActionsId !== null &&
@@ -868,7 +885,7 @@ export function RoutePanel({
               <div
                 className="route-list-point-actions"
                 role="group"
-                aria-label={`Point ${index + 1} actions`}
+                aria-label={tr('Point {index} actions', { index: index + 1 })}
               >
                 <button
                   type="button"
@@ -877,7 +894,7 @@ export function RoutePanel({
                     close();
                   }}
                 >
-                  Remove
+                  {tr('Remove')}
                 </button>
                 {/* Dragging a row needs a mouse; these are the same move for touch. */}
                 {([-1, 1] as const).map(
@@ -891,7 +908,7 @@ export function RoutePanel({
                           close();
                         }}
                       >
-                        {step < 0 ? 'Move earlier' : 'Move later'}
+                        {step < 0 ? tr('Move earlier') : tr('Move later')}
                       </button>
                     ),
                 )}
@@ -903,7 +920,7 @@ export function RoutePanel({
                       close();
                     }}
                   >
-                    Make start
+                    {tr('Make start')}
                   </button>
                 )}
                 {index < route.waypoints.length - 1 && (
@@ -915,7 +932,7 @@ export function RoutePanel({
                         close();
                       }}
                     >
-                      Make finish
+                      {tr('Make finish')}
                     </button>
                     {boat && point.trackAfter && (
                       <button
@@ -925,7 +942,7 @@ export function RoutePanel({
                           close();
                         }}
                       >
-                        Straight leg to next
+                        {tr('Straight leg to next')}
                       </button>
                     )}
                     {!boat && !route.roundTrip && (
@@ -936,7 +953,9 @@ export function RoutePanel({
                           close();
                         }}
                       >
-                        {point.straightAfter ? 'Follow paths to next' : 'Straight line to next'}
+                        {point.straightAfter
+                          ? tr('Follow paths to next')
+                          : tr('Straight line to next')}
                       </button>
                     )}
                     {!boat && !route.roundTrip && point.trackAfter && (
@@ -947,14 +966,14 @@ export function RoutePanel({
                           close();
                         }}
                       >
-                        Route along paths to next
+                        {tr('Route along paths to next')}
                       </button>
                     )}
                   </>
                 )}
                 <input
-                  aria-label="Point name"
-                  placeholder="Name it"
+                  aria-label={tr('Point name')}
+                  placeholder={tr('Name it')}
                   value={pointName}
                   onChange={(event) => setPointName(event.target.value)}
                 />
@@ -965,7 +984,7 @@ export function RoutePanel({
                     close();
                   }}
                 >
-                  Save name
+                  {tr('Save name')}
                 </button>
               </div>
             );
@@ -975,8 +994,10 @@ export function RoutePanel({
             {route.waypoints.map((w, i) =>
               route.offPathM[w.id] ? (
                 <p key={w.id}>
-                  Point {i + 1} is {route.offPathM[w.id]} m from the routed path. The line uses the
-                  nearest mapped way.
+                  {tr(
+                    'Point {i} is {offPathM} m from the routed path. The line uses the nearest mapped way.',
+                    { i: i + 1, offPathM: route.offPathM[w.id] },
+                  )}
                 </p>
               ) : null,
             )}
@@ -996,23 +1017,23 @@ export function RoutePanel({
             geocode={geocode}
             placeholder={
               boat
-                ? 'Add a point: harbour or saved place…'
+                ? tr('Add a point: harbour or saved place…')
                 : nextRole === 'start'
-                  ? 'Start: address or saved place…'
+                  ? tr('Start: address or saved place…')
                   : // A loop comes home to its start, so nothing entered after the
                     // first point is a destination — it is somewhere to go by way of.
                     route.roundTrip || stops.length >= 2
-                    ? 'Add a stop…'
-                    : 'Destination: address or saved place…'
+                    ? tr('Add a stop…')
+                    : tr('Destination: address or saved place…')
             }
             ariaLabel={
               boat
-                ? 'Search for a point'
+                ? tr('Search for a point')
                 : nextRole === 'start'
-                  ? 'Search for a start'
+                  ? tr('Search for a start')
                   : route.roundTrip
-                    ? 'Search for a stop on the loop'
-                    : 'Search for a destination'
+                    ? tr('Search for a stop on the loop')
+                    : tr('Search for a destination')
             }
             transit={transitMode}
             onPick={(position, name, transitStopId) => {
@@ -1027,7 +1048,7 @@ export function RoutePanel({
           ferries are wanted or refused, and that is expensive on a route about
           to put a vehicle on a boat. */}
         {optionsOpen && !transitMode && (
-          <div className="route-options" role="group" aria-label="Route options">
+          <div className="route-options" role="group" aria-label={tr('Route options')}>
             {routeOptionsFor(route.profile).map((option) => (
               <button
                 key={option.key}
@@ -1047,10 +1068,10 @@ export function RoutePanel({
                 className="route-chip"
                 role="switch"
                 aria-checked={route.roundTrip}
-                title="Come back to the start instead of ending at a destination"
+                title={tr('Come back to the start instead of ending at a destination')}
                 onClick={() => route.setRoundTrip(!route.roundTrip)}
               >
-                Round trip
+                {tr('Round trip')}
               </button>
             )}
             {/* Driving only: a described vehicle changes both the road chosen
@@ -1063,10 +1084,11 @@ export function RoutePanel({
                 type="button"
                 className="route-chip"
                 onClick={onOpenVehicleSettings}
-                title="Height, width and cruising speed — opens Settings → Navigation"
-                aria-label="Vehicle: describe a taller or slower one"
+                title={tr('Height, width and cruising speed — opens Settings → Navigation')}
+                aria-label={tr('Vehicle: describe a taller or slower one')}
               >
-                <CarIcon size={14} /> Vehicle
+                <CarIcon size={14} />
+                {tr(' Vehicle')}
               </button>
             )}
             {/* The loop's length and direction, once there is a loop to
@@ -1079,9 +1101,9 @@ export function RoutePanel({
                   max={500}
                   value={route.roundTripKm}
                   onChange={(e) => route.setRoundTripKm(Math.max(Number(e.target.value) || 1, 1))}
-                  aria-label="Round trip distance in kilometers"
+                  aria-label={tr('Round trip distance in kilometers')}
                 />
-                <span>km</span>
+                <span>{tr('km')}</span>
                 <select
                   value={route.roundTripDirection}
                   onChange={(event) =>
@@ -1089,18 +1111,18 @@ export function RoutePanel({
                       event.currentTarget.value as typeof route.roundTripDirection,
                     )
                   }
-                  aria-label="Round trip direction"
+                  aria-label={tr('Round trip direction')}
                 >
-                  <option value="either">Either direction</option>
-                  <option value="clockwise">Clockwise</option>
-                  <option value="counterclockwise">Counterclockwise</option>
+                  <option value="either">{tr('Either direction')}</option>
+                  <option value="clockwise">{tr('Clockwise')}</option>
+                  <option value="counterclockwise">{tr('Counterclockwise')}</option>
                 </select>
                 <button
                   type="button"
                   onClick={route.newLoop}
                   disabled={route.waypoints.length === 0}
                 >
-                  New loop
+                  {tr('New loop')}
                 </button>
               </div>
             )}
@@ -1109,14 +1131,16 @@ export function RoutePanel({
         {/* A silent no-op would read as a dead button; say why nothing happened. */}
         {locateFailed && (
           <p className="route-hint">
-            No location fix — check location permission, or click the map.
+            {tr('No location fix — check location permission, or click the map.')}
           </p>
         )}
         {!route.roundTrip && route.waypoints.length === 1 && (
           <p className="route-hint">
             {boat && !route.missingStart
-              ? 'Click the map to add the next point.'
-              : `Click the map to add the ${route.missingStart ? 'start' : 'destination'}.`}
+              ? tr('Click the map to add the next point.')
+              : route.missingStart
+                ? tr('Click the map to add the start.')
+                : tr('Click the map to add the destination.')}
           </p>
         )}
         {/* Via points and route-line clicks belong to the road profiles: a
@@ -1128,8 +1152,9 @@ export function RoutePanel({
         {!transitMode && route.waypoints.length >= 2 && (
           <p className="route-hint route-hint-quiet">
             {boat
-              ? 'Drag a point to move it, or a leg to bend it around something'
-              : `Drag to reorder · drag a marker to move it${route.roundTrip ? '' : ' · click the line for a via point'}`}
+              ? tr('Drag a point to move it, or a leg to bend it around something')
+              : tr('Drag to reorder · drag a marker to move it') +
+                (route.roundTrip ? '' : tr(' · click the line for a via point'))}
           </p>
         )}
 
@@ -1161,7 +1186,10 @@ export function RoutePanel({
                   <>
                     <strong className="route-summary-time">{fmtDuration(path.timeMs)}</strong>
                     <span className="route-summary-detail">
-                      {fmtKm(path.distanceM)} · ETA {fmtEta(path.timeMs)}
+                      {tr('{km} · ETA {eta}', {
+                        km: fmtKm(path.distanceM),
+                        eta: fmtEta(path.timeMs),
+                      })}
                     </span>
                     {/* Climb gets its own line rather than a fourth clause on
                         the one above: with Start beside it the detail line has
@@ -1178,22 +1206,22 @@ export function RoutePanel({
                       <span className="route-weather-warning">
                         ⚠ {formatRoadWeatherWarning(path.roadWeather.warnings[0])}
                         {' · '}
-                        {fmtKm(path.roadWeather.warnings[0].atM)} along route
+                        {tr('{km} along route', { km: fmtKm(path.roadWeather.warnings[0].atM) })}
                       </span>
                     )}
                   </>
                 ) : (
                   <span className="route-summary-detail">
                     {route.loading
-                      ? 'Routing…'
+                      ? tr('Routing…')
                       : // The place-card hand-off lands here with the destination
                         // alone, and no route can be drawn until there is a start.
                         // Say what Start will do rather than leaving the button
                         // beside an empty readout.
                         stops.length === 1
                         ? boat
-                          ? 'Start steers for it from where you are.'
-                          : 'Guidance starts from where you are.'
+                          ? tr('Start steers for it from where you are.')
+                          : tr('Guidance starts from where you are.')
                         : null}
                   </span>
                 )}
@@ -1213,10 +1241,10 @@ export function RoutePanel({
               and the traveller needs to know before setting out. */}
             {path?.hasFerry && (
               <div className="route-ferry-note">
-                ⛴️ This route crosses by ferry
+                {tr('⛴️ This route crosses by ferry')}
                 {route.profile === 'car'
                   ? '.'
-                  : ' — there is no land route. Check sailing times, or try public transport.'}
+                  : tr(' — there is no land route. Check sailing times, or try public transport.')}
               </div>
             )}
             {/* What the toll roads on this path cost, priced for the saved
@@ -1238,16 +1266,16 @@ export function RoutePanel({
                   ))}
                 </ul>
                 <button type="button" className="link-button" onClick={onOpenVehicleSettings}>
-                  Change vehicle
+                  {tr('Change vehicle')}
                 </button>
               </details>
             )}
             {tolls && !tollLabel && route.preferences.avoidTolls && (
-              <div className="route-tolls-none">No toll stations on this route.</div>
+              <div className="route-tolls-none">{tr('No toll stations on this route.')}</div>
             )}
             {surfaces.length > 0 && (
-              <div className="surface-breakdown" aria-label="Route surfaces">
-                <strong>Surface</strong>
+              <div className="surface-breakdown" aria-label={tr('Route surfaces')}>
+                <strong>{tr('Surface')}</strong>
                 {surfaces.map((surface) => (
                   <span key={surface.label}>
                     {surface.label} {surface.percent}%
@@ -1271,11 +1299,11 @@ export function RoutePanel({
         )}
         {boat && (
           <div className="boat-plan-note">
-            Legs are straight and go exactly where you put the points.
-            {!depthSource && ' Atlas does not check them for land or shallow water.'}
+            {tr('Legs are straight and go exactly where you put the points.')}
+            {!depthSource && tr(' Atlas does not check them for land or shallow water.')}
             {onShowChart && (
               <button type="button" onClick={onShowChart}>
-                Show the nautical chart
+                {tr('Show the nautical chart')}
               </button>
             )}
           </div>
@@ -1284,7 +1312,7 @@ export function RoutePanel({
         {/* Beside the result, not below the toolbar: an alternative is a choice
           about the answer, so it belongs where the answer is read. */}
         {!transitMode && route.paths && route.paths.length > 1 && (
-          <div className="route-alternatives" role="group" aria-label="Route alternatives">
+          <div className="route-alternatives" role="group" aria-label={tr('Route alternatives')}>
             {route.paths.map((p, i) => (
               <button
                 key={i}
@@ -1312,15 +1340,15 @@ export function RoutePanel({
           like Share. The words survive as the accessible name, the tooltip and
           the fold's own labels. */}
         {(primaryActions.length > 0 || moreActions.length > 0) && (
-          <div className="route-actions" role="group" aria-label="Route actions">
+          <div className="route-actions" role="group" aria-label={tr('Route actions')}>
             {primaryActions.map((action) => renderAction(action))}
             {moreActions.length > 0 && (
               <button
                 type="button"
                 className="route-action route-more"
                 aria-expanded={moreOpen}
-                aria-label="More route actions"
-                title="More route actions"
+                aria-label={tr('More route actions')}
+                title={tr('More route actions')}
                 onClick={() => setMoreOpen((open) => !open)}
               >
                 <MoreIcon size={18} />
@@ -1348,7 +1376,7 @@ export function RoutePanel({
         {garminOpen && path && !transitMode && (
           <div className="route-save-track">
             <label>
-              Garmin course name
+              {tr('Garmin course name')}
               <input
                 value={garminName}
                 onChange={(event) => setGarminName(event.currentTarget.value)}
@@ -1356,12 +1384,12 @@ export function RoutePanel({
             </label>
             {garmin.devices.length > 0 && (
               <label>
-                Device
+                {tr('Device')}
                 <select
                   value={garminDevice}
                   onChange={(event) => setGarminDevice(event.currentTarget.value)}
                 >
-                  <option value="">Save in Garmin Connect only</option>
+                  <option value="">{tr('Save in Garmin Connect only')}</option>
                   {garmin.devices.map((device) => (
                     <option key={device.id} value={device.id}>
                       {device.name}
@@ -1383,20 +1411,22 @@ export function RoutePanel({
                 )
               }
             >
-              {garmin.busy ? 'Sending…' : 'Send course'}
+              {garmin.busy ? tr('Sending…') : tr('Send course')}
             </button>
             {garmin.error && <p role="alert">{garmin.error}</p>}
             {garmin.lastCourseUrl && garminDevice && (
               <p role="status">
                 {garmin.lastCourseQueued
-                  ? 'Queued for your device. Sync it in Garmin Connect.'
-                  : 'Course saved, but device delivery was not confirmed. Send it from Garmin Connect.'}
+                  ? tr('Queued for your device. Sync it in Garmin Connect.')
+                  : tr(
+                      'Course saved, but device delivery was not confirmed. Send it from Garmin Connect.',
+                    )}
               </p>
             )}
             {garmin.lastCourseUrl && (
               <p>
                 <a href={garmin.lastCourseUrl} target="_blank" rel="noreferrer">
-                  Open course in Garmin Connect
+                  {tr('Open course in Garmin Connect')}
                 </a>
               </p>
             )}
@@ -1406,7 +1436,7 @@ export function RoutePanel({
         {saveOpen && path && !transitMode && (
           <div className="route-save-track">
             <label>
-              Track name
+              {tr('Track name')}
               <input
                 value={saveName}
                 onChange={(event) => setSaveName(event.currentTarget.value)}
@@ -1414,12 +1444,12 @@ export function RoutePanel({
               />
             </label>
             <label>
-              Folder
+              {tr('Folder')}
               <select
                 value={saveCollection}
                 onChange={(event) => setSaveCollection(event.currentTarget.value)}
               >
-                <option value="">No folder</option>
+                <option value="">{tr('No folder')}</option>
                 {[...collections]
                   .sort((a, b) => a.name.localeCompare(b.name))
                   .map((collection) => (
@@ -1436,10 +1466,10 @@ export function RoutePanel({
                 disabled={saving || !saveName.trim()}
                 onClick={() => void saveRoute()}
               >
-                {saving ? 'Saving…' : 'Save'}
+                {saving ? tr('Saving…') : tr('Save')}
               </button>
               <button type="button" onClick={() => setSaveOpen(false)}>
-                Cancel
+                {tr('Cancel')}
               </button>
             </div>
           </div>
@@ -1447,7 +1477,7 @@ export function RoutePanel({
 
         {transitMode && route.waypoints.length > 2 && (
           <p className="route-hint">
-            Public transport plans between the first and last stop; via points are ignored.
+            {tr('Public transport plans between the first and last stop; via points are ignored.')}
           </p>
         )}
         {transitMode && (
@@ -1457,11 +1487,13 @@ export function RoutePanel({
           <button
             type="button"
             className="route-navigate route-navigate-sticky"
-            aria-label="Start navigation"
+            aria-label={tr('Start navigation')}
             disabled={!boat && !route.roundTrip && route.waypoints.some((w) => w.straightAfter)}
             title={
               !boat && !route.roundTrip && route.waypoints.some((w) => w.straightAfter)
-                ? 'Guidance follows mapped paths. Save or export this direct-line plan as a track.'
+                ? tr(
+                    'Guidance follows mapped paths. Save or export this direct-line plan as a track.',
+                  )
                 : undefined
             }
             onClick={() =>
@@ -1471,7 +1503,7 @@ export function RoutePanel({
               )
             }
           >
-            Start
+            {tr('Start')}
           </button>
         )}
         {!transitMode &&
@@ -1479,8 +1511,9 @@ export function RoutePanel({
           !route.roundTrip &&
           route.waypoints.some((w) => w.straightAfter) && (
             <p className="route-hint">
-              Direct legs are included in the distance, elevation profile and GPX. Turn them back to
-              Follow paths for guided navigation.
+              {tr(
+                'Direct legs are included in the distance, elevation profile and GPX. Turn them back to Follow paths for guided navigation.',
+              )}
             </p>
           )}
       </div>

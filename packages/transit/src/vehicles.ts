@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { OverlayIdentifyGroup } from '@atlas/core';
 
 import { norwayClock } from './clock.js';
@@ -95,6 +96,16 @@ const modeName = (value: unknown): string => {
     : 'transit';
 };
 
+const MODE_NAMES: Readonly<Record<string, string>> = {
+  bus: tr('Bus'),
+  rail: tr('Rail'),
+  tram: tr('Tram'),
+  metro: tr('Metro'),
+  ferry: tr('Ferry'),
+  water: tr('Boat'),
+  air: tr('Air||transport'),
+};
+
 const markerColor = (mode: string): string => {
   switch (mode) {
     case 'bus':
@@ -159,15 +170,15 @@ export function parseEnturVehiclesResponse(value: unknown): TransitVehicleFeatur
 
 const occupancyLabel = (value: string): string | null => {
   const labels: Record<string, string> = {
-    empty: 'Empty',
-    manySeatsAvailable: 'Many seats available',
-    fewSeatsAvailable: 'Few seats available',
-    seatsAvailable: 'Seats available',
-    standingRoomOnly: 'Standing room only',
-    crushedStandingRoomOnly: 'Very crowded',
-    full: 'Full',
-    notAcceptingPassengers: 'Not accepting passengers',
-    noData: 'Not reported',
+    empty: tr('Empty'),
+    manySeatsAvailable: tr('Many seats available'),
+    fewSeatsAvailable: tr('Few seats available'),
+    seatsAvailable: tr('Seats available'),
+    standingRoomOnly: tr('Standing room only'),
+    crushedStandingRoomOnly: tr('Very crowded'),
+    full: tr('Full'),
+    notAcceptingPassengers: tr('Not accepting passengers'),
+    noData: tr('Not reported'),
   };
   return labels[value] ?? null;
 };
@@ -188,10 +199,10 @@ export function transitVehicleIdentify(
   if (delayS !== null) {
     rows['Running'] =
       Math.abs(delayS) < 60
-        ? 'On time'
+        ? tr('On time')
         : delayS > 0
-          ? `${Math.round(delayS / 60)} min late`
-          : `${Math.round(Math.abs(delayS) / 60)} min early`;
+          ? tr('{delayS} min late', { delayS: Math.round(delayS / 60) })
+          : tr('{delayS} min early', { delayS: Math.round(Math.abs(delayS) / 60) });
   }
   const occupancy = occupancyLabel(text(properties['occupancy']));
   if (occupancy) rows['Occupancy'] = occupancy;
@@ -199,6 +210,6 @@ export function transitVehicleIdentify(
   if (operator) rows['Operator'] = operator;
   const updatedAt = Date.parse(text(properties['updatedAt']));
   if (Number.isFinite(updatedAt)) rows['Position updated'] = norwayClock(updatedAt);
-  const title = `${mode === 'transit' ? 'Transit' : mode[0]!.toUpperCase() + mode.slice(1)}${line ? ` ${line}` : ''}`;
+  const title = `${MODE_NAMES[mode] ?? tr('Transit')}${line ? ` ${line}` : ''}`;
   return { title, properties: rows };
 }

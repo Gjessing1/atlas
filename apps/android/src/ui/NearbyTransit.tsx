@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { NearbyTransit, NearbyTransitRoute } from '@atlas/app-hooks';
 import {
   departureInLabel,
@@ -85,7 +86,7 @@ function NoticeText({ notice }: { notice: TransitNotice }) {
           accessibilityRole="link"
           onPress={() => void Linking.openURL(url)}
         >
-          <Text style={styles.link}>More from the operator ↗</Text>
+          <Text style={styles.link}>{tr('More from the operator ↗')}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -139,7 +140,7 @@ function ServiceRow({
             {entry.next ? (
               timeOf(entry.next, nearby)
             ) : (
-              <Text style={[styles.timeText, styles.cancelled]}>Cancelled</Text>
+              <Text style={[styles.timeText, styles.cancelled]}>{tr('Cancelled')}</Text>
             )}
             {later ? (
               <Text style={[styles.later, { color: colors.onSurfaceVariant }]}>{later}</Text>
@@ -149,7 +150,9 @@ function ServiceRow({
         {notices.length > 0 ? (
           <Pressable
             style={styles.noticeButton}
-            accessibilityLabel={`Service notice for line ${entry.line.publicCode}`}
+            accessibilityLabel={tr('Service notice for line {publicCode}', {
+              publicCode: entry.line.publicCode,
+            })}
             accessibilityState={{ expanded: reading }}
             onPress={() => setReading(!reading)}
           >
@@ -202,7 +205,7 @@ function StopSection({
         <Pressable
           style={[styles.stopHead, styles.stopButton]}
           accessibilityLabel={[stop.name, walk].filter(Boolean).join(', ')}
-          accessibilityHint="Shows the stop on the map"
+          accessibilityHint={tr('Shows the stop on the map')}
           onPress={() => {
             // A screen reader's press comes without a touch.
             nearby.highlightStop(stop.id);
@@ -270,7 +273,7 @@ function StatusLine({ nearby }: { nearby: NearbyTransit }) {
   return (
     <View>
       <Note>{nearbyStatusLabel(nearby.updatedMs, nearby.stale)}</Note>
-      {nearby.stale ? <TextButton label="Try again" onPress={nearby.refresh} /> : null}
+      {nearby.stale ? <TextButton label={tr('Try again')} onPress={nearby.refresh} /> : null}
     </View>
   );
 }
@@ -281,17 +284,17 @@ function EmptyState({ nearby }: { nearby: NearbyTransit }) {
     return nearby.error ? (
       <View>
         <Note>{nearby.error}</Note>
-        <TextButton label="Try again" onPress={nearby.refresh} />
+        <TextButton label={tr('Try again')} onPress={nearby.refresh} />
       </View>
     ) : (
-      <Note>Looking up departures…</Note>
+      <Note>{tr('Looking up departures…')}</Note>
     );
   }
   return (
     <Note>
       {nearby.groups.length === 0
-        ? 'No public transport stop within 1.5 km.'
-        : 'Nothing leaves nearby in the next three hours.'}
+        ? tr('No public transport stop within 1.5 km.')
+        : tr('Nothing leaves nearby in the next three hours.')}
     </Note>
   );
 }
@@ -315,7 +318,7 @@ export function NearbyDepartures({ nearby }: { nearby: NearbyTransit }) {
       )}
       {groups && groups.length > 0 ? (
         <TextButton
-          label="View all departures"
+          label={tr('View all departures')}
           chevron
           onPress={nearby.showAll}
           testID="nearby-view-all"
@@ -385,14 +388,17 @@ function CallRow({
   const colors = useCardColors();
   const first = index === 0;
   const note = call.cancelled
-    ? 'Not served'
+    ? tr('Not served')
     : first
-      ? ['Board here', call.quay.publicCode && `platform ${call.quay.publicCode}`]
+      ? [
+          tr('Board here'),
+          call.quay.publicCode && tr('platform {code}', { code: call.quay.publicCode }),
+        ]
           .filter(Boolean)
           .join(', ')
       : call.alighting
         ? null
-        : 'Pick-up only';
+        : tr('Pick-up only');
   return (
     <View onLayout={({ nativeEvent }) => onLayout(nativeEvent.layout.y)}>
       <Pressable
@@ -515,9 +521,11 @@ function RouteDetail({
               testID={`transit-run-${index}`}
             >
               {run.cancelled ? (
-                <Text style={[styles.timeText, styles.cancelled]}>Cancelled</Text>
+                <Text style={[styles.timeText, styles.cancelled]}>{tr('Cancelled')}</Text>
               ) : run.expectedDepartureMs < nowMs - 30_000 ? (
-                <Text style={styles.timeText}>Left {norwayClock(run.expectedDepartureMs)}</Text>
+                <Text style={styles.timeText}>
+                  {tr('Left {norwayClock}', { norwayClock: norwayClock(run.expectedDepartureMs) })}
+                </Text>
               ) : (
                 timeOf(run, nearby)
               )}
@@ -525,21 +533,23 @@ function RouteDetail({
           );
         })}
       </View>
-      {walkText ? <Note>{walkText} to the stop</Note> : null}
+      {walkText ? <Note>{tr('{walkText} to the stop', { walkText })}</Note> : null}
       {notices.map((notice) => (
         <RouteNotice key={notice.key} notice={notice} />
       ))}
-      {detail.loading ? <Note>Looking up the route…</Note> : null}
+      {detail.loading ? <Note>{tr('Looking up the route…')}</Note> : null}
       {detail.error ? <Note>{detail.error}</Note> : null}
       {route && !route.shapes.some(Boolean) ? (
         <Note>
-          The operator has not published this route’s line, so only its stops are on the map.
+          {tr(
+            'The operator has not published this route’s line, so only its stops are on the map.',
+          )}
         </Note>
       ) : null}
       {route ? (
         <>
           <TextButton
-            label={detail.whole ? 'Show where to board' : 'Show the whole route'}
+            label={detail.whole ? tr('Show where to board') : tr('Show the whole route')}
             onPress={() => nearby.setWhole(!detail.whole)}
             testID="transit-whole-route"
           />
@@ -635,9 +645,9 @@ export function TransitSheets({
         testID="transit-all-sheet"
       >
         <SheetHead
-          title="Departures nearby"
-          subtitle={`Around ${placeName}`}
-          backLabel={`Back to ${placeName}`}
+          title={tr('Departures nearby')}
+          subtitle={tr('Around {placeName}', { placeName })}
+          backLabel={tr('Back to {placeName}', { placeName })}
           onBack={back}
           testID="transit-all-back"
         />
@@ -663,13 +673,13 @@ export function TransitSheets({
             )}
             {served.length > 0 && quiet.length > 0 ? (
               <Note>
-                Nothing in the next three hours from {quiet.map(({ stop }) => stop.name).join(', ')}
-                .
+                {tr('Nothing in the next three hours from ')}
+                {quiet.map(({ stop }) => stop.name).join(', ')}.
               </Note>
             ) : null}
             {nearby.loadMore ? (
               <TextButton
-                label={nearby.loading ? 'Looking for more stops…' : 'Show more stops'}
+                label={nearby.loading ? tr('Looking for more stops…') : tr('Show more stops')}
                 disabled={nearby.loading}
                 onPress={nearby.loadMore}
                 testID="transit-more-stops"
@@ -696,13 +706,18 @@ export function TransitSheets({
             title={route.entry.destination}
             subtitle={[
               TRANSIT_MODE_LABEL[route.entry.mode],
-              `from ${route.entry.stop.name}`,
-              route.departure.quay.publicCode && `platform ${route.departure.quay.publicCode}`,
+              tr('from {name}', { name: route.entry.stop.name }),
+              route.departure.quay.publicCode &&
+                tr('platform {code}', { code: route.departure.quay.publicCode }),
             ]
               .filter(Boolean)
               .join(' · ')}
             badge={<LineBadge line={route.entry.line} />}
-            backLabel={nearby.allOpen ? 'Back to all departures' : `Back to ${placeName}`}
+            backLabel={
+              nearby.allOpen
+                ? tr('Back to all departures')
+                : tr('Back to {placeName}', { placeName })
+            }
             onBack={back}
             testID="transit-route-back"
           />

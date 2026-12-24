@@ -81,6 +81,7 @@ function inTimeRange(time: string, from: string, to: string): boolean {
   return from < to ? time >= from && beforeEnd : time >= from || beforeEnd;
 }
 
+// The weekday codes `osloClock` returns, never shown and so never translated.
 // In Norwegian traffic regulation `hverdager` includes Saturday, which is why
 // the register has a separate value for Monday to Friday.
 const WEEKDAYS: Record<string, readonly string[]> = {

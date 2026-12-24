@@ -1,5 +1,5 @@
 import type { NavResumeController } from '@atlas/app-hooks';
-import { fmtDistanceM } from '@atlas/core';
+import { trn, fmtDistanceM, tr } from '@atlas/core';
 
 /** Offers back a trip that died with the tab; nothing when there is none. */
 export function NavResumeCard({ resume }: { resume: NavResumeController }) {
@@ -8,23 +8,23 @@ export function NavResumeCard({ resume }: { resume: NavResumeController }) {
   return (
     <div className="nav-resume" data-testid="nav-resume-card">
       <div className="nav-resume-text">
-        <div className="nav-resume-title">Resume navigation?</div>
+        <div className="nav-resume-title">{tr('Resume navigation?')}</div>
         <div className="nav-resume-detail">
           {trip.remainingM !== null
-            ? `${fmtDistanceM(trip.remainingM)} to go`
-            : 'Your last trip was interrupted'}
+            ? tr('{distanceM} to go', { distanceM: fmtDistanceM(trip.remainingM) })
+            : tr('Your last trip was interrupted')}
           {trip.vias.length > 0
-            ? ` · ${trip.vias.length} stop${trip.vias.length === 1 ? '' : 's'} left`
+            ? ` · ${trn(trip.vias.length, '{n} stop left', '{n} stops left')}`
             : ''}
         </div>
       </div>
       <button type="button" className="nav-resume-go" onClick={resume.resume}>
-        Resume
+        {tr('Resume')}
       </button>
       <button
         type="button"
         className="nav-resume-dismiss"
-        aria-label="Dismiss"
+        aria-label={tr('Dismiss')}
         onClick={resume.dismiss}
       >
         ✕

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { LatLng } from '@atlas/core';
 import { spotStandRecord } from '@atlas/potential';
 
@@ -82,9 +83,9 @@ export function PlaceOverlay({
           potential={explain.data}
           potentialNote={
             explain.saved
-              ? 'Saved explanation'
+              ? tr('Saved explanation')
               : !pager && explain.status === 'connection'
-                ? 'Connect to Atlas for the full explanation.'
+                ? tr('Connect to Atlas for the full explanation.')
                 : undefined
           }
           rankedSpotPager={pager}

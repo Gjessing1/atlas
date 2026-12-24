@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { useTransferStatus, type TransferMonitor } from '@atlas/app-hooks';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -18,7 +19,9 @@ export function TransferProgress({ transfer }: { transfer: TransferMonitor }) {
         <View
           style={styles.track}
           accessibilityRole="progressbar"
-          accessibilityLabel={status.kind === 'import' ? 'Import progress' : 'Export progress'}
+          accessibilityLabel={
+            status.kind === 'import' ? tr('Import progress') : tr('Export progress')
+          }
           accessibilityValue={{ min: 0, max: 100, now: percent }}
         >
           <View style={[styles.fill, { width: `${percent}%` }]} />
@@ -30,7 +33,7 @@ export function TransferProgress({ transfer }: { transfer: TransferMonitor }) {
         onPress={transfer.cancel}
         testID="transfer-cancel"
       >
-        <Text style={styles.cancelText}>Cancel</Text>
+        <Text style={styles.cancelText}>{tr('Cancel')}</Text>
       </Pressable>
     </View>
   );

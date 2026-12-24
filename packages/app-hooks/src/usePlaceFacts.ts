@@ -15,6 +15,7 @@
  * at sea off Denmark) is deliberately not the same state as "the lookup broke".
  */
 
+import { tr } from '@atlas/core';
 import { calendarNoon, sunDay, sunDayFacts, type SunDayFacts } from '@atlas/conditions';
 import type { ElevationResponse, LatLng } from '@atlas/core';
 import { useEffect, useMemo, useState } from 'react';
@@ -29,7 +30,7 @@ export interface ElevationState {
 export function elevationText({ status, elevationM }: ElevationState): string {
   if (status === 'error') return 'unavailable';
   if (status !== 'ready') return '…';
-  return elevationM === null ? 'no data here' : `${Math.round(elevationM)} m`;
+  return elevationM === null ? tr('no data here') : `${Math.round(elevationM)} m`;
 }
 
 export interface PlaceFacts {

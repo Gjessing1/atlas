@@ -4,6 +4,7 @@ import type {
   PotentialTargetSwitch,
 } from '@atlas/app-hooks';
 import {
+  trData,
   CHART_PARTS,
   groupLayerCatalog,
   MODELLED_LAYER_LABEL,
@@ -13,6 +14,7 @@ import {
   searchLayerGroups,
   type LayerMeta,
   type MapProfile,
+  tr,
 } from '@atlas/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -241,7 +243,7 @@ export function MapActivityControls({
     return (
       <View key={testID}>
         {row}
-        <View style={styles.chartSwitches} accessibilityLabel="Nautical chart shows">
+        <View style={styles.chartSwitches} accessibilityLabel={tr('Nautical chart shows')}>
           {CHART_PARTS.map((part) => (
             <Pressable
               key={part.key}
@@ -267,11 +269,12 @@ export function MapActivityControls({
               disabled={oldChart.progress !== null}
               onPress={oldChart.refresh}
               accessibilityRole="button"
-              accessibilityLabel={`${oldChart.label}. Refresh the kept chart`}
+              accessibilityLabel={tr('{label}. Refresh the kept chart', { label: oldChart.label })}
               testID="chart-old"
             >
               <Text style={styles.oldChartLabel} numberOfLines={1}>
-                {oldChart.progress ?? `Kept chart ${oldChart.ageDays} days old · Refresh`}
+                {oldChart.progress ??
+                  tr('Kept chart {ageDays} days old · Refresh', { ageDays: oldChart.ageDays })}
               </Text>
             </Pressable>
           ) : null}
@@ -310,7 +313,7 @@ export function MapActivityControls({
         <Pressable
           style={styles.backdrop}
           onPress={closeMenus}
-          accessibilityLabel="Close map controls"
+          accessibilityLabel={tr('Close map controls')}
           testID="layer-quick-backdrop"
         />
       ) : null}
@@ -325,9 +328,9 @@ export function MapActivityControls({
               maxHeight: Math.max(160, Math.min(win.height * 0.7, win.height - menuBottom - 64)),
             },
           ]}
-          accessibilityLabel="Map profile"
+          accessibilityLabel={tr('Map profile')}
         >
-          <Text style={styles.menuHeading}>Map profiles</Text>
+          <Text style={styles.menuHeading}>{tr('Map profiles')}</Text>
           <ScrollView bounces={false} style={styles.profileList}>
             {visibleProfiles.map((item) => {
               const active = item.id === activeProfile.id;
@@ -365,11 +368,11 @@ export function MapActivityControls({
               onCustomizeProfiles();
             }}
             accessibilityRole="button"
-            accessibilityLabel="Customise profiles"
+            accessibilityLabel={tr('Customise profiles')}
             testID="map-profile-customize"
           >
             <SlidersIcon color={theme.icon} size={19} />
-            <Text style={styles.customizeLabel}>Customise profiles</Text>
+            <Text style={styles.customizeLabel}>{tr('Customise profiles')}</Text>
             <Text style={styles.chevron}>›</Text>
           </Pressable>
         </View>
@@ -390,7 +393,7 @@ export function MapActivityControls({
               ),
             },
           ]}
-          accessibilityLabel="Fish & game"
+          accessibilityLabel={tr('Fish & game')}
         >
           <ScrollView bounces={false} contentContainerStyle={styles.layerMenuContent}>
             {targets.groups.map((group) => (
@@ -437,10 +440,10 @@ export function MapActivityControls({
                   setTargetsOpen(false);
                 }}
                 accessibilityRole="button"
-                accessibilityLabel="Turn the surface off"
+                accessibilityLabel={tr('Turn the surface off')}
                 testID="quarry-clear"
               >
-                <Text style={styles.quarryClearLabel}>Turn the surface off</Text>
+                <Text style={styles.quarryClearLabel}>{tr('Turn the surface off')}</Text>
               </Pressable>
             ) : null}
           </ScrollView>
@@ -464,7 +467,7 @@ export function MapActivityControls({
               ),
             },
           ]}
-          accessibilityLabel="Layer filters"
+          accessibilityLabel={tr('Layer filters')}
         >
           <ScrollView bounces={false} contentContainerStyle={styles.filterMenuContent}>
             {filters.groups.map((group) => (
@@ -524,18 +527,18 @@ export function MapActivityControls({
               ),
             },
           ]}
-          accessibilityLabel="Map layers"
+          accessibilityLabel={tr('Map layers')}
         >
           {/* Web's twin (LayerQuickSwitch): the active layers with a count,
               then one row per category that opens its layers, and a search
               across the profile's catalog that is always in view. */}
           <View style={styles.layerMenuHead}>
-            <Text style={styles.layerMenuTitle}>Layers</Text>
+            <Text style={styles.layerMenuTitle}>{tr('Layers')}</Text>
             <Pressable
               style={styles.layerSearchButton}
               onPress={closeLayerMenu}
               accessibilityRole="button"
-              accessibilityLabel="Close layers"
+              accessibilityLabel={tr('Close layers')}
               testID="layer-quick-close"
             >
               <Text style={styles.closeGlyph}>×</Text>
@@ -548,7 +551,7 @@ export function MapActivityControls({
               style={styles.layerSearchInput}
               value={layerQuery}
               onChangeText={setLayerQuery}
-              placeholder="Search layers…"
+              placeholder={tr('Search layers…')}
               placeholderTextColor={theme.textMuted}
               returnKeyType="done"
               onSubmitEditing={dismissLayerKeyboard}
@@ -561,7 +564,7 @@ export function MapActivityControls({
                   setLayerQuery('');
                 }}
                 accessibilityRole="button"
-                accessibilityLabel="Clear layer search"
+                accessibilityLabel={tr('Clear layer search')}
                 hitSlop={8}
                 testID="layer-quick-search-clear"
               >
@@ -579,12 +582,12 @@ export function MapActivityControls({
               <>
                 {layerResults.map((group) => (
                   <View key={group.name}>
-                    <Text style={styles.layerGroupHeading}>{group.name}</Text>
+                    <Text style={styles.layerGroupHeading}>{trData(group.name)}</Text>
                     {group.layers.map((meta) => layerRow(meta, `layer-quick-${meta.id}`))}
                   </View>
                 ))}
                 {layerResults.length === 0 ? (
-                  <Text style={styles.layerNoMatch}>No layers match.</Text>
+                  <Text style={styles.layerNoMatch}>{tr('No layers match.')}</Text>
                 ) : null}
               </>
             ) : openCategory ? (
@@ -593,7 +596,9 @@ export function MapActivityControls({
                   style={styles.categoryBack}
                   onPress={() => setLayerCategory(null)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Back to all layers from ${openCategory.name}`}
+                  accessibilityLabel={tr('Back to all layers from {name}', {
+                    name: openCategory.name,
+                  })}
                   testID="layer-quick-back"
                 >
                   <Text style={styles.chevron}>‹</Text>
@@ -605,14 +610,16 @@ export function MapActivityControls({
             ) : (
               <>
                 <View style={styles.layerHeadingRow}>
-                  <Text style={styles.layerGroupHeading}>Active layers</Text>
+                  <Text style={styles.layerGroupHeading}>{tr('Active layers')}</Text>
                   <Text style={styles.layerHeadingCount}>
-                    {activeLayers.length > 0 ? `${activeLayers.length} enabled` : 'None'}
+                    {activeLayers.length > 0
+                      ? tr('{count} enabled', { count: activeLayers.length })
+                      : tr('None')}
                   </Text>
                 </View>
                 {activeLayers.map((meta) => layerRow(meta, `layer-quick-active-${meta.id}`))}
                 <View style={styles.sectionRule} />
-                <Text style={styles.layerGroupHeading}>All layers</Text>
+                <Text style={styles.layerGroupHeading}>{tr('All layers')}</Text>
                 {layerGroups.map((group) => {
                   const on = group.layers.filter((meta) => overlays.isOn(meta.id)).length;
                   return (
@@ -624,12 +631,16 @@ export function MapActivityControls({
                         setLayerCategory(group.name);
                       }}
                       accessibilityRole="button"
-                      accessibilityLabel={on > 0 ? `${group.name}, ${on} on` : group.name}
+                      accessibilityLabel={
+                        on > 0
+                          ? tr('{name}, {on} on', { name: trData(group.name), on })
+                          : trData(group.name)
+                      }
                       testID={`layer-quick-group-${group.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
                     >
                       <LayerGroupIcon group={group.name} color={theme.icon} size={19} />
                       <Text style={styles.layerLabel} numberOfLines={1}>
-                        {group.name}
+                        {trData(group.name)}
                       </Text>
                       {on > 0 ? (
                         <View style={styles.categoryCount}>
@@ -653,15 +664,15 @@ export function MapActivityControls({
               }}
               accessibilityRole="switch"
               accessibilityState={{ checked: overlays.poiOn }}
-              accessibilityLabel="Points of interest"
+              accessibilityLabel={tr('Points of interest')}
               testID="layer-quick-points-of-interest"
             >
-              <LayerGroupIcon group="points of interest" color={theme.icon} size={19} />
+              <LayerGroupIcon group={tr('points of interest')} color={theme.icon} size={19} />
               <Text
                 style={[styles.layerLabel, overlays.poiOn && styles.layerLabelOn]}
                 numberOfLines={1}
               >
-                Points of interest
+                {tr('Points of interest')}
               </Text>
               <SwitchTrack on={overlays.poiOn} />
             </Pressable>
@@ -673,15 +684,15 @@ export function MapActivityControls({
               }}
               accessibilityRole="switch"
               accessibilityState={{ checked: overlays.basemapOn }}
-              accessibilityLabel="Base map"
+              accessibilityLabel={tr('Base map')}
               testID="layer-quick-basemap"
             >
-              <LayerGroupIcon group="base map" color={theme.icon} size={19} />
+              <LayerGroupIcon group={tr('base map')} color={theme.icon} size={19} />
               <Text
                 style={[styles.layerLabel, overlays.basemapOn && styles.layerLabelOn]}
                 numberOfLines={1}
               >
-                Base map
+                {tr('Base map')}
               </Text>
               <SwitchTrack on={overlays.basemapOn} />
             </Pressable>
@@ -704,8 +715,11 @@ export function MapActivityControls({
             accessibilityRole="button"
             accessibilityLabel={
               quarry
-                ? `Fish & game: ${quarry.label}, ${quarry.layerTitle}`
-                : 'Fish & game potential'
+                ? tr('Fish & game: {label}, {layerTitle}', {
+                    label: quarry.label,
+                    layerTitle: quarry.layerTitle,
+                  })
+                : tr('Fish & game potential')
             }
             accessibilityState={{ expanded: targetsOpen }}
             testID="quarry-toggle"
@@ -715,7 +729,7 @@ export function MapActivityControls({
               style={[styles.quarryTriggerLabel, quarry && styles.quarryTriggerLabelOn]}
               numberOfLines={1}
             >
-              {quarry ? quarry.label : 'What to look for'}
+              {quarry ? quarry.label : tr('What to look for')}
             </Text>
           </Pressable>
         </View>
@@ -736,14 +750,16 @@ export function MapActivityControls({
             }}
             accessibilityRole="button"
             accessibilityLabel={
-              filters.summary ? `Layer filters: ${filters.summary}` : 'Filter the layers on the map'
+              filters.summary
+                ? tr('Layer filters: {summary}', { summary: filters.summary })
+                : tr('Filter the layers on the map')
             }
             accessibilityState={{ expanded: filtersOpen }}
             testID="layer-filters-toggle"
           >
             <FilterIcon color={theme.icon} size={19} />
             <Text style={styles.quarryTriggerLabel} numberOfLines={1}>
-              {filters.summary ?? 'Filters'}
+              {filters.summary ?? tr('Filters')}
             </Text>
           </Pressable>
         </View>
@@ -759,7 +775,7 @@ export function MapActivityControls({
             setProfilesOpen((open) => !open);
           }}
           accessibilityRole="button"
-          accessibilityLabel={`Map profile: ${activeProfile.label}`}
+          accessibilityLabel={tr('Map profile: {label}', { label: activeProfile.label })}
           accessibilityState={{ expanded: profilesOpen }}
           testID="map-profile-toggle"
         >
@@ -777,9 +793,11 @@ export function MapActivityControls({
               else setLayersOpen(true);
             }}
             accessibilityRole="button"
-            accessibilityLabel={`Map layers${activeCount > 0 ? `, ${activeCount} on` : ''}${
-              chart && oldChart ? ', kept chart is old' : ''
-            }`}
+            accessibilityLabel={
+              tr('Map layers') +
+              (activeCount > 0 ? tr(', {activeCount} on', { activeCount }) : '') +
+              (chart && oldChart ? tr(', kept chart is old') : '')
+            }
             accessibilityState={{ expanded: layersOpen }}
             testID="layer-quick-toggle"
           >

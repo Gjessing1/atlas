@@ -1,5 +1,5 @@
 import type { ResumableTrip } from '@atlas/app-hooks';
-import { fmtDistanceM } from '@atlas/core';
+import { trn, fmtDistanceM, tr } from '@atlas/core';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../ui/Pressable';
 
@@ -30,10 +30,10 @@ export function NavResumeCard({
   onDismiss: () => void;
 }) {
   const detail = [
-    trip.remainingM !== null ? `${fmtDistanceM(trip.remainingM)} to go` : null,
-    trip.vias.length > 0
-      ? `${trip.vias.length} stop${trip.vias.length === 1 ? '' : 's'} left`
+    trip.remainingM !== null
+      ? tr('{distanceM} to go', { distanceM: fmtDistanceM(trip.remainingM) })
       : null,
+    trip.vias.length > 0 ? trn(trip.vias.length, '{n} stop left', '{n} stops left') : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -41,9 +41,9 @@ export function NavResumeCard({
   return (
     <View style={[styles.card, { bottom, left, right }]} testID="nav-resume-card">
       <View style={styles.text}>
-        <Text style={styles.title}>Resume navigation?</Text>
+        <Text style={styles.title}>{tr('Resume navigation?')}</Text>
         <Text style={styles.detail} numberOfLines={1}>
-          {detail || 'Your last trip was interrupted'}
+          {detail || tr('Your last trip was interrupted')}
         </Text>
       </View>
       <Pressable
@@ -51,16 +51,16 @@ export function NavResumeCard({
         onPress={onResume}
         testID="nav-resume"
         accessibilityRole="button"
-        accessibilityLabel="Resume navigation to your previous destination"
+        accessibilityLabel={tr('Resume navigation to your previous destination')}
       >
-        <Text style={styles.resumeText}>Resume</Text>
+        <Text style={styles.resumeText}>{tr('Resume')}</Text>
       </Pressable>
       <Pressable
         onPress={onDismiss}
         hitSlop={10}
         testID="nav-resume-dismiss"
         accessibilityRole="button"
-        accessibilityLabel="Dismiss"
+        accessibilityLabel={tr('Dismiss')}
       >
         <Text style={styles.close}>✕</Text>
       </Pressable>

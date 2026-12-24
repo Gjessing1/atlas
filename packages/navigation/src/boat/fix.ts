@@ -1,4 +1,4 @@
-import { fmtAge, knotsToMps, rhumbBearingDeg, rhumbDistanceM, type LatLng } from '@atlas/core';
+import { fmtAge, knotsToMps, rhumbBearingDeg, rhumbDistanceM, type LatLng, tr } from '@atlas/core';
 
 import type { Position } from '../model.js';
 
@@ -186,15 +186,17 @@ export function boatFixStatus(
 ): BoatFixStatus {
   const ageMs = Math.max(0, nowMs - (fix?.atMs ?? startedAtMs));
   if (ageMs >= BOAT_STALE_MS) {
-    const message = `No position for ${fmtAge(ageMs)}`;
+    const message = tr('No position for {age}', { age: fmtAge(ageMs) });
     return { state: fix ? 'stale' : 'none', ageMs, coarse: false, message };
   }
-  if (!fix) return { state: 'none', ageMs, coarse: false, message: 'Waiting for position' };
+  if (!fix) return { state: 'none', ageMs, coarse: false, message: tr('Waiting for position') };
   const coarse = fix.accuracyM !== null && fix.accuracyM > BOAT_COARSE_M;
   return {
     state: 'live',
     ageMs,
     coarse,
-    message: coarse ? `Position ±${Math.round(fix.accuracyM!)} m` : null,
+    message: coarse
+      ? tr('Position ±{accuracyM} m', { accuracyM: Math.round(fix.accuracyM!) })
+      : null,
   };
 }

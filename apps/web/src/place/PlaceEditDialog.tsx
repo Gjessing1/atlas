@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { CollectionRecord, PlaceRecord, TrackRecord } from '@atlas/storage';
 import { useEffect, useRef, useState } from 'react';
 import { useModalFocus } from '../useModalFocus.js';
@@ -73,12 +74,17 @@ export function PlaceEditDialog({
           className="place-edit-dialog"
           role="dialog"
           aria-modal="true"
-          aria-label={`Edit ${place.name}`}
+          aria-label={tr('Edit {name}', { name: place.name })}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="place-edit-head">
-            <strong>Edit place</strong>
-            <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
+            <strong>{tr('Edit place')}</strong>
+            <button
+              type="button"
+              className="icon-button"
+              onClick={onClose}
+              aria-label={tr('Close')}
+            >
               ✕
             </button>
           </div>
@@ -93,8 +99,8 @@ export function PlaceEditDialog({
               onPatch={onPatch}
               onDelete={() =>
                 setConfirm({
-                  title: `Delete “${place.name}”?`,
-                  confirmLabel: 'Delete place',
+                  title: tr('Delete “{name}”?', { name: place.name }),
+                  confirmLabel: tr('Delete place'),
                   onConfirm: () => {
                     onDelete();
                     onClose();
@@ -103,7 +109,7 @@ export function PlaceEditDialog({
               }
               actions={
                 <button type="button" onClick={onShowInCollections}>
-                  Show in collections
+                  {tr('Show in collections')}
                 </button>
               }
             />

@@ -17,6 +17,7 @@ import {
   type SearchableFolder,
   type SearchablePlace,
   type SearchResult,
+  tr,
 } from '@atlas/core';
 import type { TrackRecord } from '@atlas/storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -39,12 +40,12 @@ export interface SearchQuery {
 /** Search the platform index — web proxy / Android packs-with-fallback. */
 export type SearchFn = (query: SearchQuery) => Promise<SearchHits>;
 
-export const SEARCH_LOADING = 'Searching…';
-export const SEARCH_EMPTY = 'No matches found.';
-export const SEARCH_OFFLINE = 'Offline results';
-export const SEARCH_OFFLINE_EMPTY = 'No matches in downloaded regions.';
-export const SEARCH_ERROR = 'Search is unavailable.';
-export const SEARCH_LOCAL_ERROR = 'Saved results · online search unavailable';
+export const SEARCH_LOADING = tr('Searching…');
+export const SEARCH_EMPTY = tr('No matches found.');
+export const SEARCH_OFFLINE = tr('Offline results');
+export const SEARCH_OFFLINE_EMPTY = tr('No matches in downloaded regions.');
+export const SEARCH_ERROR = tr('Search is unavailable.');
+export const SEARCH_LOCAL_ERROR = tr('Saved results · online search unavailable');
 
 export function searchStatusText(status: SearchStatus, resultCount: number): string | null {
   switch (status) {
@@ -212,22 +213,22 @@ export function mergeSearchResults(local: SearchResult[], remote: SearchResult[]
 }
 
 export const SAVED_SEARCH_KINDS = [
-  { key: 'place', label: 'Saved places' },
-  { key: 'track', label: 'Routes & tracks' },
+  { key: 'place', label: tr('Saved places') },
+  { key: 'track', label: tr('Routes & tracks') },
   { key: 'course', label: 'Garmin courses' },
-  { key: 'activity', label: 'Activities' },
-  { key: 'folder', label: 'Folders' },
-  { key: 'area', label: 'Saved areas' },
+  { key: 'activity', label: tr('Activities') },
+  { key: 'folder', label: tr('Folders') },
+  { key: 'area', label: tr('Saved areas') },
 ] as const;
 
 export type SavedSearchKind = (typeof SAVED_SEARCH_KINDS)[number]['key'];
 type SearchTrackKind = Exclude<SavedSearchKind, 'place' | 'folder'>;
 
 const TRACK_SEARCH_LABELS: Record<SearchTrackKind, string> = {
-  track: 'Saved track',
-  course: 'Garmin course',
-  activity: 'Saved activity',
-  area: 'Saved area',
+  track: tr('Saved track'),
+  course: tr('Garmin course'),
+  activity: tr('Saved activity'),
+  area: tr('Saved area'),
 };
 
 function searchTrackKind(track: TrackRecord): SearchTrackKind {

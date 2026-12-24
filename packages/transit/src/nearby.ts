@@ -6,7 +6,7 @@
  * which few the place card shows, the words for a time, and the map features.
  * The apps only choose how a row looks.
  */
-import { decodePolyline, fmtDistanceM, haversineM, type LatLng } from '@atlas/core';
+import { decodePolyline, fmtDistanceM, haversineM, type LatLng, tr } from '@atlas/core';
 
 import { norwayClock } from './clock.js';
 import type {
@@ -205,28 +205,25 @@ export function pickServiceEntries(
 /** "Now", "4 min", and past an hour the clock, which is easier to plan with. */
 export function departureInLabel(expectedMs: number, nowMs: number): string {
   const minutes = Math.floor((expectedMs - nowMs) / 60_000);
-  if (minutes < 1) return 'Now';
+  if (minutes < 1) return tr('Now');
   return minutes < 60 ? `${minutes} min` : norwayClock(expectedMs);
 }
 
 const HEADINGS = [
-  'north',
-  'north-east',
-  'east',
-  'south-east',
-  'south',
-  'south-west',
-  'west',
-  'north-west',
-] as const;
-
-/**
- * The arrow in front of a destination: one of eight ways, in degrees from north. It
+  tr('north'),
+  tr('north-east'),
+  tr('east'),
+  tr('south-east'),
+  tr('south'),
+  tr('south-west'),
+  tr('west'),
+  tr('north-west'),
+]; /** * The arrow in front of a destination: one of eight ways, in degrees from north. It
  * is about the ground, so it stays put however the map is turned.
  */
 export function headingArrow(
   departure: Pick<TransitDeparture, 'heading'> | undefined,
-): { degrees: number; label: (typeof HEADINGS)[number] } | null {
+): { degrees: number; label: string } | null {
   if (departure?.heading === undefined) return null;
   const eighth = Math.round(departure.heading / 45) % 8;
   return { degrees: eighth * 45, label: HEADINGS[eighth]! };
@@ -236,9 +233,9 @@ export function headingArrow(
 export function serviceEntryNote(entry: TransitServiceEntry): string | null {
   const run = entryRun(entry);
   const parts = [
-    run?.via?.length ? `Via ${run.via.join(', ')}` : null,
+    run?.via?.length ? tr('Via {via}', { via: run.via.join(', ') }) : null,
     // Held together, so that a narrow row breaks before it and not inside it.
-    run?.quay.publicCode ? `Platform\u00a0${run.quay.publicCode}` : null,
+    run?.quay.publicCode ? tr('Platform {publicCode}', { publicCode: run.quay.publicCode }) : null,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : null;
 }
@@ -275,7 +272,10 @@ export function walkMinutes(distanceM: number): number {
 /** "199 m · 3 min walk"; null for a stop the place itself is. */
 export function stopWalkLabel(stop: TransitDepartureStop): string | null {
   if (stop.distanceM === undefined || stop.distanceM < 15) return null;
-  return `${fmtDistanceM(stop.distanceM)} · ${walkMinutes(stop.distanceM)} min walk`;
+  return tr('{distanceM} · {walkMinutes} min walk', {
+    distanceM: fmtDistanceM(stop.distanceM),
+    walkMinutes: walkMinutes(stop.distanceM),
+  });
 }
 
 export interface TransitNotice {
@@ -307,18 +307,23 @@ export function serviceEntryLabel(
   stale = false,
 ): string {
   const { next } = entry;
-  const spoken = next ? departureInLabel(next.expectedDepartureMs, nowMs) : 'cancelled';
+  const spoken = next ? departureInLabel(next.expectedDepartureMs, nowMs) : tr('cancelled');
   const notices = transitNotices(entry.departures);
   const run = entryRun(entry);
   const later = laterDeparturesLabel(entry, nowMs);
   return [
-    `Line ${entry.line.publicCode} towards ${entry.destination}`,
-    run?.via?.length ? `via ${run.via.join(' and ')}` : null,
-    run && headingArrow(run) ? `heading ${headingArrow(run)!.label}` : null,
-    next?.quay.publicCode ? `platform ${next.quay.publicCode}` : null,
-    next ? `${spoken}, ${departureIsLive(next, stale) ? 'live' : 'scheduled'}` : spoken,
-    later && `then ${later}`,
-    notices.length > 0 ? 'has a service notice' : null,
+    tr('Line {publicCode} towards {destination}', {
+      publicCode: entry.line.publicCode,
+      destination: entry.destination,
+    }),
+    run?.via?.length ? tr('via {places}', { places: run.via.join(tr(' and ')) }) : null,
+    run && headingArrow(run)
+      ? tr('heading {direction}', { direction: headingArrow(run)!.label })
+      : null,
+    next?.quay.publicCode ? tr('platform {code}', { code: next.quay.publicCode }) : null,
+    next ? `${spoken}, ${departureIsLive(next, stale) ? tr('live') : tr('scheduled')}` : spoken,
+    later && tr('then {later}', { later }),
+    notices.length > 0 ? tr('has a service notice') : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -329,8 +334,8 @@ export function nearbyStatusLabel(updatedMs: number | null, stale: boolean): str
   if (updatedMs === null) return 'Entur';
   const at = norwayClock(updatedMs);
   return stale
-    ? `Could not update. Scheduled times from ${at}, Entur`
-    : `Green times are live. Entur, checked ${at}`;
+    ? tr('Could not update. Scheduled times from {at}, Entur', { at })
+    : tr('Green times are live. Entur, checked {at}', { at });
 }
 
 /* ---- the route on the map ---- */

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { AnchorReadiness, AnchorSettings } from '../../modules/anchorwatch';
 
 /** Where a fix-it button leads: one of the module's switches, or a system page of its own. */
@@ -30,43 +31,55 @@ export function anchorIssues(
     fix: AnchorFix,
   ) => issues.push({ id, level, text, action, fix });
   if (readiness && !readiness.gps)
-    add('gps', 'stop', 'Location is switched off on this phone.', 'Turn it on', 'location');
+    add('gps', 'stop', tr('Location is switched off on this phone.'), tr('Turn it on'), 'location');
   if (volume && volume.level <= 0)
-    add('volume', 'stop', 'Alarm sound is off. You would not hear it.', 'Turn it up', 'sound');
+    add(
+      'volume',
+      'stop',
+      tr('Alarm sound is off. You would not hear it.'),
+      tr('Turn it up'),
+      'sound',
+    );
   if (readiness?.backgroundRestricted)
     add(
       'background',
       'stop',
-      'Atlas is not allowed to run in the background, which ends the watch.',
-      'Allow it',
+      tr('Atlas is not allowed to run in the background, which ends the watch.'),
+      tr('Allow it'),
       'app',
     );
   if (readiness?.batterySaverStopsGps)
     add(
       'saver',
       'stop',
-      'Battery saver turns positions off with the screen.',
-      'Battery saver',
+      tr('Battery saver turns positions off with the screen.'),
+      tr('Battery saver'),
       'batterySaver',
     );
   if (volume && volume.level > 0 && volume.level < volume.max / 2)
-    add('volume', 'warn', 'Alarm sound is low.', 'Turn it up', 'sound');
+    add('volume', 'warn', tr('Alarm sound is low.'), tr('Turn it up'), 'sound');
   if (readiness && !readiness.notifications)
     add(
       'notifications',
       'warn',
-      'Notifications are off: the alarm sounds, but shows no button to silence it.',
-      'Allow them',
+      tr('Notifications are off: the alarm sounds, but shows no button to silence it.'),
+      tr('Allow them'),
       'notifications',
     );
   if (readiness && !readiness.fullScreen)
-    add('screen', 'warn', 'The alarm will not light up the screen.', 'Allow it', 'fullScreen');
+    add(
+      'screen',
+      'warn',
+      tr('The alarm will not light up the screen.'),
+      tr('Allow it'),
+      'fullScreen',
+    );
   if (readiness?.batteryOptimised)
     add(
       'battery',
       'warn',
-      'Some phones end the watch at night to save battery. Set Atlas to “Not optimised”.',
-      'Battery settings',
+      tr('Some phones end the watch at night to save battery. Set Atlas to “Not optimised”.'),
+      tr('Battery settings'),
       'battery',
     );
   return issues;

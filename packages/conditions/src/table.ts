@@ -20,6 +20,7 @@
  * the location's local time. A step landing on a period boundary counts as the
  * start of the later period (06:00 is Morning, not Night).
  */
+import { tr } from '@atlas/core';
 import type { PlannerHour } from './planner.js';
 
 /** One of yr.no's four six-hour reading periods. */
@@ -62,10 +63,10 @@ export interface ForecastDay {
 }
 
 const PERIOD_META: { period: DayPeriod; label: string }[] = [
-  { period: 'night', label: 'Night' },
-  { period: 'morning', label: 'Morning' },
-  { period: 'afternoon', label: 'Afternoon' },
-  { period: 'evening', label: 'Evening' },
+  { period: 'night', label: tr('Night') },
+  { period: 'morning', label: tr('Morning') },
+  { period: 'afternoon', label: tr('Afternoon') },
+  { period: 'evening', label: tr('Evening') },
 ];
 
 const pad2 = (n: number): string => `${n}`.padStart(2, '0');

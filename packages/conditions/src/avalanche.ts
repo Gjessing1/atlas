@@ -18,7 +18,7 @@
  * - Dates are Norwegian calendar days: `ValidFrom` 00:00 to `ValidTo` 23:59:59
  *   local time, no offset given. Tomorrow's warning appears around 16:00.
  */
-import { polygonLabelPoint, type OverlayIdentifyGroup } from '@atlas/core';
+import { polygonLabelPoint, type OverlayIdentifyGroup, tr } from '@atlas/core';
 
 /** The overlay-catalog row. */
 export const AVALANCHE_DANGER_ID = 'avalanche-danger';
@@ -41,12 +41,12 @@ export const AVALANCHE_DANGER_COLORS: Record<AvalancheDangerLevel, string> = {
 };
 
 export const AVALANCHE_DANGER_NAMES: Record<AvalancheDangerLevel, string> = {
-  0: 'Not rated',
-  1: 'Low',
-  2: 'Moderate',
-  3: 'Considerable',
-  4: 'High',
-  5: 'Very high',
+  0: tr('Not rated'),
+  1: tr('Low||avalanche'),
+  2: tr('Moderate'),
+  3: tr('Considerable'),
+  4: tr('High||avalanche'),
+  5: tr('Very high'),
 };
 
 /** Display-ready properties of one region (and of its badge point). */
@@ -252,14 +252,14 @@ export function avalancheDangerIdentify(
     // empty reads as "safe".
     rows['Danger'] =
       properties['regionType'] === 'A'
-        ? 'Not rated for this day — no forecast published yet, or out of season'
-        : 'Not rated — this region gets a forecast only when danger is unusual';
+        ? tr('Not rated for this day — no forecast published yet, or out of season')
+        : tr('Not rated — this region gets a forecast only when danger is unusual');
   }
   if (day) rows['Valid'] = day;
   const tomorrow = avalancheLevel(properties['tomorrowLevel']);
   if (tomorrow) rows['Tomorrow'] = levelLabel(tomorrow);
-  rows['Note'] = 'A rating for the whole region — a single slope can be more dangerous.';
+  rows['Note'] = tr('A rating for the whole region — a single slope can be more dangerous.');
   const url = text(properties['url']);
   if (url) rows['Varsom'] = url;
-  return { title: 'Avalanche danger', properties: rows };
+  return { title: tr('Avalanche danger'), properties: rows };
 }

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { PotentialPrep } from '@atlas/app-hooks';
 
 /**
@@ -27,13 +28,13 @@ export function PotentialPill({ prep }: { prep: PotentialPrep }) {
       {working && <span className="potential-pill-spinner" aria-hidden="true" />}
       <span className="potential-pill-text">{prep.message}</span>
       {working && (
-        <button type="button" onClick={prep.pause} title="Stop preparing">
-          Stop
+        <button type="button" onClick={prep.pause} title={tr('Stop preparing')}>
+          {tr('Stop')}
         </button>
       )}
       {prep.status === 'paused' && (
         <button type="button" onClick={prep.resume}>
-          Resume
+          {tr('Resume')}
         </button>
       )}
     </div>

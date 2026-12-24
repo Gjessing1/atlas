@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
@@ -61,7 +62,7 @@ export function FilterMenu<K extends string | number>({
             style={styles.clear}
             onPress={() => onChange(null)}
             hitSlop={8}
-            accessibilityLabel={`Clear ${label.toLocaleLowerCase()} filter`}
+            accessibilityLabel={tr('Clear {label} filter', { label: label.toLocaleLowerCase() })}
             testID={`${testID}-clear`}
           >
             <Text style={[styles.pillText, styles.pillTextOn]}>✕</Text>
@@ -73,7 +74,7 @@ export function FilterMenu<K extends string | number>({
           accessible={false}
           style={[styles.backdrop, { paddingLeft: 24 + side.left, paddingRight: 24 + side.right }]}
           onPress={() => setOpen(false)}
-          accessibilityLabel="Close menu"
+          accessibilityLabel={tr('Close menu')}
         >
           {/* A Pressable that does nothing keeps taps inside the card off the backdrop.
               Neither is `accessible`: as controls they would swallow the options into one
@@ -163,7 +164,7 @@ export function ActionMenu({
         style={[styles.pill, styles.morePill]}
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={`More actions for ${title}`}
+        accessibilityLabel={tr('More actions for {title}', { title })}
         testID={testID}
       >
         <Text style={styles.more}>⋯</Text>
@@ -194,7 +195,7 @@ export function ActionSheet({
         accessible={false}
         style={[styles.backdrop, { paddingLeft: 24 + side.left, paddingRight: 24 + side.right }]}
         onPress={onClose}
-        accessibilityLabel="Close menu"
+        accessibilityLabel={tr('Close menu')}
       >
         <Pressable accessible={false} style={styles.card} onPress={() => {}}>
           <Text style={styles.title} numberOfLines={1}>

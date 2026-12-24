@@ -9,6 +9,7 @@
  * only in markup and in how the explore request is made (the seam).
  */
 
+import { tr } from '@atlas/core';
 import type { ExploreCategoryId, LatLng, SearchResult } from '@atlas/core';
 import { cumulativeDistances, snapToRoute } from '@atlas/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,11 +18,11 @@ import type { NavController } from './useNavigationController.js';
 
 /** The categories a driving stop is actually made for, in display order. */
 export const NAV_STOP_CATEGORIES: readonly { id: ExploreCategoryId; label: string }[] = [
-  { id: 'fuel', label: 'Gas' },
-  { id: 'charging', label: 'Charging' },
-  { id: 'food', label: 'Food' },
-  { id: 'supermarket', label: 'Groceries' },
-  { id: 'rest-area', label: 'Rest area' },
+  { id: 'fuel', label: tr('Gas') },
+  { id: 'charging', label: tr('Charging') },
+  { id: 'food', label: tr('Food') },
+  { id: 'supermarket', label: tr('Groceries') },
+  { id: 'rest-area', label: tr('Rest area') },
 ];
 
 /** A candidate stop: a nearby POI projected onto the remaining route. */

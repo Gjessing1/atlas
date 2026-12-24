@@ -8,6 +8,7 @@ import {
   type LatLng,
   type LayerMeta,
   type OverlayIdentifyGroup,
+  tr,
 } from '@atlas/core';
 import {
   depthCard,
@@ -164,8 +165,8 @@ export function useDepths(
       : null
     : (meta?.vectorTiles ?? null);
 
-  const title = meta?.title ?? 'Shallow water';
-  const dataDate = dates ? depthDatesLabel(dates) : 'Date unknown';
+  const title = meta?.title ?? tr('Shallow water');
+  const dataDate = dates ? depthDatesLabel(dates) : tr('Date unknown');
   const depthAt = useCallback(
     (at: LatLng) => depthCard(source!, at, { title, safeM, dataDate }),
     [source, title, safeM, dataDate],

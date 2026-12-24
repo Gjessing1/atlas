@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { LaneDirection, RouteLane } from '@atlas/routing';
 
 /** One stroke-drawn arrow in the shared 24×32 lane-glyph coordinate space. */
@@ -40,5 +41,5 @@ export function laneLabel(lane: RouteLane): string {
   const directions = lane.directions
     .map((direction) => (direction === 'none' ? 'unmarked' : direction.replace('-', ' ')))
     .join(' or ');
-  return `${directions}, ${lane.state === 'invalid' ? 'do not use' : 'use this lane'}`;
+  return `${directions}, ${lane.state === 'invalid' ? tr('do not use') : tr('use this lane')}`;
 }

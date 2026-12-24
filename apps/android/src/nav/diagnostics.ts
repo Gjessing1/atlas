@@ -23,7 +23,7 @@
  *    trip end or app start rather than being lost.
  */
 
-import { booleanSetting } from '@atlas/core';
+import { booleanSetting, tr } from '@atlas/core';
 import type { NavDiagnosticRecord, NavDiagnosticsSink, NavTripOutcome } from '@atlas/navigation';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -477,7 +477,7 @@ export async function shareNavigationDiagnosticTrip(id: string): Promise<boolean
   if (!(await quietly(() => FileSystem.getInfoAsync(uri)))?.exists) return false;
   await Sharing.shareAsync(uri, {
     mimeType: 'application/x-ndjson',
-    dialogTitle: 'Share Atlas navigation diagnostics',
+    dialogTitle: tr('Share Atlas navigation diagnostics'),
   });
   return true;
 }
@@ -489,9 +489,9 @@ export async function shareNavigationDiagnosticTrip(id: string): Promise<boolean
  */
 export async function uploadNavigationDiagnosticTrip(id: string): Promise<string> {
   const trip = await tripById(id);
-  if (!trip) throw new Error('That trip is no longer on this device.');
+  if (!trip) throw new Error(tr('That trip is no longer on this device.'));
   if (trip.uploaded !== null) return trip.uploaded;
-  if (uploading.has(id)) throw new Error('That trip is already uploading.');
+  if (uploading.has(id)) throw new Error(tr('That trip is already uploading.'));
   uploading.add(id);
   try {
     return await postTrip(trip);
@@ -513,7 +513,7 @@ async function postTrip(trip: NavDiagnosticTrip): Promise<string> {
   // exactly the trip a crash report is about.
   const body = raw.endsWith('\n') ? raw : raw.slice(0, raw.lastIndexOf('\n') + 1);
   if (!body.trim()) {
-    trip.uploadError = 'That trip recorded nothing to upload.';
+    trip.uploadError = tr('That trip recorded nothing to upload.');
     trip.rejected = true;
     await writeIndex();
     throw new Error(trip.uploadError);
@@ -531,7 +531,7 @@ async function postTrip(trip: NavDiagnosticTrip): Promise<string> {
       body,
     });
   } catch (error) {
-    trip.uploadError = error instanceof Error ? error.message : 'Upload failed.';
+    trip.uploadError = error instanceof Error ? error.message : tr('Upload failed.');
     await writeIndex();
     throw new UploadDeferred(trip.uploadError);
   }
@@ -540,7 +540,8 @@ async function postTrip(trip: NavDiagnosticTrip): Promise<string> {
     error?: string;
   } | null;
   if (!response.ok || !result?.reference) {
-    trip.uploadError = result?.error ?? `Upload failed (${response.status}).`;
+    trip.uploadError =
+      result?.error ?? tr('Upload failed ({status}).', { status: response.status });
     // A 4xx other than timeout or rate limit answers the same bytes the same
     // way however often they are sent.
     const status = response.status;

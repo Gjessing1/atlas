@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import {
   useBoat,
   useBoatSea,
@@ -16,10 +17,12 @@ import { keepAwake, speak, toPosition } from '../nav/browserPlatform.js';
  */
 const QUIET_MS = 4_000;
 
-const BLOCKED =
-  'Atlas is not allowed to see your position. Allow location for this site in the browser, then try again.';
-const UNAVAILABLE =
-  'This device cannot find its position. Check that location is switched on, then try again.';
+const BLOCKED = tr(
+  'Atlas is not allowed to see your position. Allow location for this site in the browser, then try again.',
+);
+const UNAVAILABLE = tr(
+  'This device cannot find its position. Check that location is switched on, then try again.',
+);
 
 /** Positions for the boat screen: the browser's watch, and a question when it goes quiet. */
 export function watchBoatFixes(
@@ -27,7 +30,7 @@ export function watchBoatFixes(
   onError: (message: string) => void,
 ): Promise<() => void> {
   if (!('geolocation' in navigator)) {
-    return Promise.reject(new Error('This browser cannot give a position.'));
+    return Promise.reject(new Error(tr('This browser cannot give a position.')));
   }
   const { geolocation } = navigator;
   let heardAtMs = Date.now();

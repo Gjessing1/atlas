@@ -1,4 +1,4 @@
-import { parseMetres } from '@atlas/core';
+import { parseMetres, tr } from '@atlas/core';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -48,13 +48,13 @@ export function MetresField({
           selectTextOnFocus
           placeholder="–"
           placeholderTextColor={theme.textMuted}
-          accessibilityLabel={`${label} in metres. ${hint}`}
+          accessibilityLabel={tr('{label} in metres. {hint}', { label, hint })}
           testID={testID}
         />
         <Text style={styles.unit}>m</Text>
       </View>
       <Text style={[styles.hint, wrong && styles.hintWrong]} accessibilityLiveRegion="polite">
-        {wrong ? `Give metres from ${range.min} to ${range.max}` : hint}
+        {wrong ? tr('Give metres from {min} to {max}', { min: range.min, max: range.max }) : hint}
       </Text>
     </View>
   );

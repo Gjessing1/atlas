@@ -3,6 +3,7 @@ import {
   RECENT_ICONS,
   type LucideIcon as LucideIconData,
   type LucideIconId,
+  tr,
 } from '@atlas/core';
 import { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -50,8 +51,8 @@ export function LucideIconPicker({
         style={styles.search}
         value={query}
         onChangeText={setQuery}
-        placeholder="Search icons"
-        accessibilityLabel="Search icons"
+        placeholder={tr('Search icons')}
+        accessibilityLabel={tr('Search icons')}
         autoCorrect={false}
         disableFullscreenUI
         testID={`${testID}-search`}
@@ -63,7 +64,7 @@ export function LucideIconPicker({
         keyboardShouldPersistTaps="handled"
         initialNumToRender={14}
         testID={testID}
-        ListEmptyComponent={<Text style={styles.empty}>No icon matches.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{tr('No icon matches.')}</Text>}
         renderItem={({ item }) =>
           'title' in item ? (
             <Text style={styles.title} accessibilityRole="header">

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { SearchShortcuts, SearchShortcutSlot } from '@atlas/app-hooks';
 import type { PlaceRecord } from '@atlas/storage';
 import { useRef, useState } from 'react';
@@ -88,18 +89,20 @@ export function SearchShortcutRow({
   const moveBy = (index: number, step: -1 | 1) => {
     shortcuts.move(index, index + step);
     AccessibilityInfo.announceForAccessibility(
-      `Moved to position ${index + step + 1} of ${slots.length}`,
+      tr('Moved to position {index} of {count}', { index: index + step + 1, count: slots.length }),
     );
   };
 
   const labelFor = (slot: SearchShortcutSlot | null) => {
-    if (!slot) return 'Add a shortcut';
-    return editing ? `Edit the ${slot.name} shortcut` : `Show ${slot.name} on the map`;
+    if (!slot) return tr('Add a shortcut');
+    return editing
+      ? tr('Edit the {name} shortcut', { name: slot.name })
+      : tr('Show {name} on the map', { name: slot.name });
   };
   // Dragging needs sight and a steady finger; these are the same moves by name.
   const movesFor = (index: number) => [
-    ...(index > 0 ? [{ name: 'left', label: 'Move left' }] : []),
-    ...(index < slots.length - 1 ? [{ name: 'right', label: 'Move right' }] : []),
+    ...(index > 0 ? [{ name: 'left', label: tr('Move left') }] : []),
+    ...(index < slots.length - 1 ? [{ name: 'right', label: tr('Move right') }] : []),
   ];
 
   return (
@@ -139,10 +142,17 @@ export function SearchShortcutRow({
                   onLongPress={() => onEditingChange(true)}
                   accessibilityLabel={labelFor(slot)}
                   accessibilityHint={
-                    slot && !editing ? 'Long press to edit the shortcuts' : undefined
+                    slot && !editing ? tr('Long press to edit the shortcuts') : undefined
                   }
                   accessibilityValue={
-                    editing ? { text: `Position ${index + 1} of ${slots.length}` } : undefined
+                    editing
+                      ? {
+                          text: tr('Position {index} of {count}', {
+                            index: index + 1,
+                            count: slots.length,
+                          }),
+                        }
+                      : undefined
                   }
                   accessibilityActions={slot && editing ? movesFor(index) : undefined}
                   onAccessibilityAction={({ nativeEvent }) =>
@@ -158,14 +168,14 @@ export function SearchShortcutRow({
       </View>
       {editing ? (
         <View style={styles.editBar}>
-          <Text style={styles.hint}>Drag to reorder, tap to edit</Text>
+          <Text style={styles.hint}>{tr('Drag to reorder, tap to edit')}</Text>
           <Pressable
             style={styles.done}
             onPress={() => onEditingChange(false)}
-            accessibilityLabel="Finish editing shortcuts"
+            accessibilityLabel={tr('Finish editing shortcuts')}
             testID="search-shortcuts-done"
           >
-            <Text style={styles.doneText}>Done</Text>
+            <Text style={styles.doneText}>{tr('Done')}</Text>
           </Pressable>
         </View>
       ) : null}

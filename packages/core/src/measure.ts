@@ -10,6 +10,7 @@
  * scenes draw and the one set of words both panels show.
  */
 
+import { trn, tr } from './i18n/index.js';
 import { fmtKm } from './format.js';
 import { circleFeature, destinationPoint, haversineM, pathLengthM, type LatLng } from './geo.js';
 
@@ -30,8 +31,8 @@ export const MEASURE_DEFAULT_RADII_M: readonly number[] = [100, 200];
  * wrong on a desktop mouse, and the two clients used to be free to pick
  * differently — which is exactly the drift the parity checklist exists to stop.
  */
-export const MEASURE_DISTANCE_HINT = 'Add points along a line to measure it.';
-export const MEASURE_RADIUS_HINT = 'Drop a circle to see range rings around it.';
+export const MEASURE_DISTANCE_HINT = tr('Add points along a line to measure it.');
+export const MEASURE_RADIUS_HINT = tr('Drop a circle to see range rings around it.');
 
 /** A ring radius as a label: metres below a kilometre, whole km above. */
 export function fmtRadius(m: number): string {
@@ -84,7 +85,10 @@ export function measureReadout(state: MeasureState): MeasureReadout {
       headline: fmtKm(totalM),
       // Only worth saying when the line actually bends — on a two-point
       // measurement it would restate the headline.
-      detail: straightM > 0 && straightM !== totalM ? `straight line ${fmtKm(straightM)}` : null,
+      detail:
+        straightM > 0 && straightM !== totalM
+          ? tr('straight line {km}', { km: fmtKm(straightM) })
+          : null,
       hint: null,
     };
   }
@@ -93,7 +97,7 @@ export function measureReadout(state: MeasureState): MeasureReadout {
   }
   return {
     headline: null,
-    detail: `${state.centers.length} ${state.centers.length === 1 ? 'circle' : 'circles'}`,
+    detail: trn(state.centers.length, '{n} circle', '{n} circles'),
     hint: null,
   };
 }

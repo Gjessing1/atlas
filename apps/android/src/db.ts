@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { AtlasStorage, createConnectionDriver, serializeDriver } from '@atlas/storage';
 import { openDatabaseAsync } from 'expo-sqlite';
 
@@ -27,7 +28,7 @@ import { openDatabaseAsync } from 'expo-sqlite';
 let live: AtlasStorage | null = null;
 let released = false;
 
-const RELEASED = 'User data is closed for an app restart';
+const RELEASED = tr('User data is closed for an app restart');
 
 export async function openStorage(): Promise<AtlasStorage> {
   // After a release the runtime is on its way out; a remount reopening here

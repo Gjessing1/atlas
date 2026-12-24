@@ -1,3 +1,5 @@
+import { tr } from '@atlas/core';
+
 interface TerrainControlProps {
   enabled: boolean;
   basemap: boolean;
@@ -10,15 +12,15 @@ interface TerrainControlProps {
  * switch for buildings; MapLibre Native has no terrain mesh to raise.
  */
 export function TerrainControl({ enabled, basemap, onToggle }: TerrainControlProps) {
-  const label = enabled ? 'Switch to 2D map' : 'Switch to 3D view';
-  const tip = enabled ? label : '3D view: terrain and buildings';
+  const label = enabled ? tr('Switch to 2D map') : tr('Switch to 3D view');
+  const tip = enabled ? label : tr('3D view: terrain and buildings');
   return (
     <button
       type="button"
       className={`map-terrain-control map-control has-tip${enabled ? ' on' : ''}`}
       aria-label={label}
       aria-pressed={enabled}
-      data-tip={basemap ? tip : 'Turn on the base map to use the 3D view'}
+      data-tip={basemap ? tip : tr('Turn on the base map to use the 3D view')}
       disabled={!basemap}
       onClick={onToggle}
     >

@@ -1,5 +1,5 @@
 import type { WeatherForecast } from '@atlas/conditions';
-import { standScentExposure, type LatLng, type StandGeometry } from '@atlas/core';
+import { standScentExposure, type LatLng, type StandGeometry, tr } from '@atlas/core';
 import { useEffect, useState } from 'react';
 
 const HOUR_MS = 3_600_000;
@@ -32,16 +32,20 @@ export function useStandWind(origin: string, at: LatLng, stand: StandGeometry) {
     };
   }, [url]);
 
-  if (answer?.url !== url) return { detail: 'Reading the wind forecast…' };
+  if (answer?.url !== url) return { detail: tr('Reading the wind forecast…') };
   const step = answer.forecast?.series.find(({ time }) => {
     const start = Date.parse(time);
     // Forecasts commonly start on the next whole hour.
     return Math.abs(start - now) < HOUR_MS;
   });
-  if (step?.windSpeed === 0) return { detail: 'Calm forecast. Wind direction is unavailable.' };
+  if (step?.windSpeed === 0) return { detail: tr('Calm forecast. Wind direction is unavailable.') };
   const scent = standScentExposure(stand, step?.windFromDir);
-  if (!step || !scent) return { detail: 'Current wind forecast unavailable.' };
-  const label = { good: 'Wind clean', crosswind: 'Crosswind', blown: 'Blown out' }[scent.verdict];
+  if (!step || !scent) return { detail: tr('Current wind forecast unavailable.') };
+  const label = { good: tr('Wind clean'), crosswind: tr('Crosswind'), blown: tr('Blown out') }[
+    scent.verdict
+  ];
   const time = new Date(step.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return { detail: `${label} · ${time} forecast. ${scent.detail}` };
+  return {
+    detail: tr('{label} · {time} forecast. {detail}', { label, time, detail: scent.detail }),
+  };
 }

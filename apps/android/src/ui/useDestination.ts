@@ -4,6 +4,7 @@ import {
   type LatLng,
   type OverlayIdentifyGroup,
   type SearchResult,
+  tr,
 } from '@atlas/core';
 import type { PlaceRecord } from '@atlas/storage';
 import { useCallback, useRef, useState } from 'react';
@@ -134,7 +135,7 @@ export function useDestination(
       pick({
         lat: result.position.lat,
         lng: result.position.lng,
-        name: result.name || result.label || 'Dropped pin',
+        name: result.name || result.label || tr('Dropped pin'),
         address: result.address,
         detail: result.address ? undefined : result.label || undefined,
         kind: searchKindLabel(result.kind),

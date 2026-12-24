@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { RegionPackManifest } from '@atlas/core';
 
 import {
@@ -50,15 +51,15 @@ export function packJobLabel(job: PackJob): string {
   const percent = Math.round(job.fraction * 100);
   switch (job.phase) {
     case 'waiting':
-      return job.wifiOnly ? 'Waiting for Wi-Fi…' : 'Queued…';
+      return job.wifiOnly ? tr('Waiting for Wi-Fi…') : tr('Queued…');
     case 'downloading':
-      return `Downloading ${percent}%`;
+      return tr('Downloading {percent}%', { percent });
     case 'installing':
-      return `Installing ${percent}%`;
+      return tr('Installing {percent}%', { percent });
     case 'paused':
-      return 'Paused — tap Resume to continue';
+      return tr('Paused — tap Resume to continue');
     case 'failed':
-      return job.error ?? 'Download failed';
+      return job.error ?? tr('Download failed');
   }
 }
 
@@ -273,7 +274,7 @@ export class PackDownloadManager {
             next.set(manifest.id, {
               ...base,
               phase: 'failed',
-              error: job.error ?? 'Download failed',
+              error: job.error ?? tr('Download failed'),
             });
             break;
           case 'succeeded':

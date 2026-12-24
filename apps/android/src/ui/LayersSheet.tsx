@@ -1,4 +1,5 @@
 import {
+  trData,
   CHART_PARTS,
   groupLayerCatalog,
   MODELLED_LAYER_LABEL,
@@ -10,6 +11,7 @@ import {
   type DepthDates,
   type LayerMeta,
   type LayerOption,
+  tr,
 } from '@atlas/core';
 import { useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -119,7 +121,9 @@ export interface KeepOfflineControls {
 
 function KeepOffline({ meta, controls }: { meta: LayerMeta; controls: KeepOfflineControls }) {
   if (controls.kept) {
-    return <Text style={styles.hint}>Kept offline — this area draws without a connection.</Text>;
+    return (
+      <Text style={styles.hint}>{tr('Kept offline — this area draws without a connection.')}</Text>
+    );
   }
   return (
     <Pressable
@@ -129,7 +133,7 @@ function KeepOffline({ meta, controls }: { meta: LayerMeta; controls: KeepOfflin
       testID={`layer-keep-offline-${meta.id}`}
     >
       <Text style={styles.keepOfflineText}>
-        {controls.busy ? 'Packing this area…' : '↓ Keep this area offline'}
+        {controls.busy ? tr('Packing this area…') : tr('↓ Keep this area offline')}
       </Text>
     </Pressable>
   );
@@ -170,7 +174,9 @@ function KeepChart({ offline }: { offline: ChartOffline }) {
   return (
     <View>
       {here ? (
-        <Text style={here.old ? styles.hint : styles.muted}>Kept offline here. {here.label}.</Text>
+        <Text style={here.old ? styles.hint : styles.muted}>
+          {tr('Kept offline here. {label}.', { label: here.label })}
+        </Text>
       ) : null}
       {progress ? <Text style={styles.muted}>{progress}</Text> : null}
       {failure ? <Text style={styles.hint}>{failure}</Text> : null}
@@ -183,7 +189,7 @@ function KeepChart({ offline }: { offline: ChartOffline }) {
               accessibilityRole="button"
               testID="chart-refresh"
             >
-              <Text style={styles.keepOfflineText}>Refresh kept chart</Text>
+              <Text style={styles.keepOfflineText}>{tr('Refresh kept chart')}</Text>
             </Pressable>
           ) : null}
           {keep ? (
@@ -193,7 +199,7 @@ function KeepChart({ offline }: { offline: ChartOffline }) {
               accessibilityRole="button"
               testID="chart-keep-offline"
             >
-              <Text style={styles.keepOfflineText}>↓ Keep this area’s chart offline</Text>
+              <Text style={styles.keepOfflineText}>{tr('↓ Keep this area’s chart offline')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -224,7 +230,7 @@ export function LayersContent({
   if (overlays.catalog.length === 0) {
     return (
       <Text style={styles.muted}>
-        No layers available — the layer catalog needs a server connection at least once.
+        {tr('No layers available — the layer catalog needs a server connection at least once.')}
       </Text>
     );
   }
@@ -269,7 +275,7 @@ export function LayersContent({
           {meta.description}{' '}
           {meta.metadataUrl ? (
             <Text style={styles.sourceLink} onPress={() => void Linking.openURL(meta.metadataUrl!)}>
-              source
+              {tr('source')}
             </Text>
           ) : null}
         </Text>
@@ -293,7 +299,9 @@ export function LayersContent({
           <KeepOffline meta={meta} controls={keepOffline} />
         ) : null}
         {on && meta.minzoom !== undefined ? (
-          <Text style={styles.hint}>Visible from zoom {meta.minzoom} — zoom in.</Text>
+          <Text style={styles.hint}>
+            {tr('Visible from zoom {minzoom} — zoom in.', { minzoom: meta.minzoom })}
+          </Text>
         ) : null}
         {/* The chart's note is Atlas's own words, so it goes with that switch. */}
         {on &&
@@ -331,7 +339,7 @@ export function LayersContent({
   return (
     <View>
       <View style={styles.searchHead}>
-        <Text style={styles.searchTitle}>Available to this profile</Text>
+        <Text style={styles.searchTitle}>{tr('Available to this profile')}</Text>
         <Pressable
           style={styles.searchButton}
           onPress={() => {
@@ -339,7 +347,7 @@ export function LayersContent({
             if (searchOpen) setQuery('');
           }}
           accessibilityRole="button"
-          accessibilityLabel="Search layers"
+          accessibilityLabel={tr('Search layers')}
           accessibilityState={{ expanded: searchOpen }}
           testID="layer-search-toggle"
         >
@@ -351,7 +359,7 @@ export function LayersContent({
           style={styles.searchInput}
           value={query}
           onChangeText={setQuery}
-          placeholder="Search layers"
+          placeholder={tr('Search layers')}
           autoFocus
           testID="layer-search"
         />
@@ -363,14 +371,15 @@ export function LayersContent({
           onPress={() => overlays.setPoiOn(!overlays.poiOn)}
           testID="layer-toggle-points-of-interest"
         >
-          <Text style={styles.layerTitle}>Points of interest</Text>
+          <Text style={styles.layerTitle}>{tr('Points of interest')}</Text>
           <View style={[styles.toggle, overlays.poiOn ? styles.toggleOn : null]}>
             <View style={[styles.toggleThumb, overlays.poiOn ? styles.toggleThumbOn : null]} />
           </View>
         </Pressable>
         <Text style={styles.muted}>
-          Show OSM places, then filter them from the map with pills for groceries, shops, museums,
-          food, services and outdoor destinations — this profile only.
+          {tr(
+            'Show OSM places, then filter them from the map with pills for groceries, shops, museums, food, services and outdoor destinations — this profile only.',
+          )}
         </Text>
       </View>
       {/* The map the overlays are drawn on, above the overlays themselves. Off
@@ -384,25 +393,26 @@ export function LayersContent({
           onPress={() => overlays.setBasemapOn(!overlays.basemapOn)}
           testID="layer-toggle-basemap"
         >
-          <Text style={styles.layerTitle}>Base map</Text>
+          <Text style={styles.layerTitle}>{tr('Base map')}</Text>
           <View style={[styles.toggle, overlays.basemapOn ? styles.toggleOn : null]}>
             <View style={[styles.toggleThumb, overlays.basemapOn ? styles.toggleThumbOn : null]} />
           </View>
         </Pressable>
         <Text style={styles.muted}>
-          Roads, land and place names under the overlays. Turn it off to read a historic map or any
-          overlay with gaps on its own — this profile only.
+          {tr(
+            'Roads, land and place names under the overlays. Turn it off to read a historic map or any overlay with gaps on its own — this profile only.',
+          )}
         </Text>
       </View>
       {visibleActiveLayers.length > 0 ? (
         <View style={styles.activeSection}>
-          <Text style={styles.groupHeading}>Active</Text>
+          <Text style={styles.groupHeading}>{tr('Active')}</Text>
           {visibleActiveLayers.map((meta) => layerRow(meta, 'active-'))}
         </View>
       ) : null}
       {availableGroups.map((group) => (
         <View key={group.name}>
-          <Text style={styles.groupHeading}>{group.name}</Text>
+          <Text style={styles.groupHeading}>{trData(group.name)}</Text>
           {group.layers.map((meta) => layerRow(meta))}
         </View>
       ))}
@@ -445,7 +455,7 @@ export function LayersSheet({
       bottomInset={bottomInset}
       testID="layers-sheet"
     >
-      <Text style={styles.heading}>Map layers</Text>
+      <Text style={styles.heading}>{tr('Map layers')}</Text>
       <ScrollView style={styles.scroll}>
         <LayersContent
           overlays={overlays}
@@ -455,7 +465,7 @@ export function LayersSheet({
         />
       </ScrollView>
       <Button style={styles.closeButton} onPress={onClose} testID="layers-close">
-        Close
+        {tr('Close')}
       </Button>
     </BottomSheet>
   );

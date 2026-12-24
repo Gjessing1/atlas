@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { Steps } from '@atlas/core';
 
 /**
@@ -172,7 +173,7 @@ export function* parseXmlSteps(xml: string, options: XmlOptions): Steps<XmlNode>
       // Never closed (a cut-off file): read the rest normally rather than searching again.
       skip = undefined;
     }
-    if (stack.length > MAX_DEPTH) throw new Error('The file is nested too deeply to read');
+    if (stack.length > MAX_DEPTH) throw new Error(tr('The file is nested too deeply to read'));
     top = { name, node: space === -1 ? null : readAttributes(tag.slice(space)), text: '' };
     stack.push(top);
     if (selfClosing) close();

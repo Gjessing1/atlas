@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { TransitError, parseEnturResponse } from './entur.js';
 import type { LatLng, SearchResult } from '@atlas/core';
 import { transitCoverage, transitCoversPoint } from './model.js';
@@ -84,10 +85,10 @@ export async function fetchTransitTrips(
   // already knows — and give the caller the reason, not an empty list that
   // looks like "no departures".
   if (!transitCoverage(query.from, query.to)) {
-    throw new TransitError('public transport is available for journeys within Norway only');
+    throw new TransitError(tr('public transport is available for journeys within Norway only'));
   }
   if (query.via?.some((place) => !transitCoversPoint(place))) {
-    throw new TransitError('public transport is available for journeys within Norway only');
+    throw new TransitError(tr('public transport is available for journeys within Norway only'));
   }
   const doFetch = opts.fetchImpl ?? fetch;
   const res = await doFetch(`${opts.baseUrl ?? ''}/api/transit`, {
@@ -131,7 +132,7 @@ export async function fetchTransitNearby(
   opts: FetchTransitOptions = {},
 ): Promise<TransitNearbyResult> {
   if (!transitCoversPoint(query)) {
-    throw new TransitError('departure boards are available within Norway only');
+    throw new TransitError(tr('departure boards are available within Norway only'));
   }
   const params = new URLSearchParams({ lat: String(query.lat), lon: String(query.lng) });
   if (query.stopId) params.set('stopId', query.stopId);
@@ -201,7 +202,7 @@ export async function fetchTransitCommute(
 ): Promise<TransitCommuteResult> {
   const places = [query.from, ...query.via, query.to];
   if (places.some((place) => !transitCoversPoint(place))) {
-    throw new TransitError('public transport is available for journeys within Norway only');
+    throw new TransitError(tr('public transport is available for journeys within Norway only'));
   }
   const doFetch = opts.fetchImpl ?? fetch;
   const res = await doFetch(`${opts.baseUrl ?? ''}/api/transit/commute`, {

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { AtlasStorage } from '@atlas/storage';
 import type { AuthResponse, RegistrationMode } from '@atlas/sync';
 import { SESSION_RENEW_AFTER_MS, SyncEngine, SyncError, tokenIssuedAtMs } from '@atlas/sync';
@@ -11,7 +12,7 @@ const DEBOUNCE_MS = 2_500;
 const HEALTH_TIMEOUT_MS = 5_000;
 /** Bound on auth requests, so a half-open connection can't pin buttons busy forever. */
 const AUTH_TIMEOUT_MS = 15_000;
-const SESSION_EXPIRED = 'Session expired — sign in again.';
+const SESSION_EXPIRED = tr('Session expired — sign in again.');
 /** While the capability is unknown (probe unreachable), retry on this backoff. */
 const PROBE_RETRY_MS = [5_000, 15_000, 60_000, 300_000];
 
@@ -294,7 +295,10 @@ export function useSync(
           // stops syncing while the status light stays green.
           reportFailure(
             'error',
-            `${result.failed.length} item(s) could not be synced: ${result.failed[0]!.reason}.`,
+            tr('{count} item(s) could not be synced: {reason}.', {
+              count: result.failed.length,
+              reason: result.failed[0]!.reason,
+            }),
           );
         } else {
           setProblem(null);
@@ -330,8 +334,8 @@ export function useSync(
   const signInFlight = useRef(false);
   const signIn = useCallback(
     async (email: string, password: string, mode: 'login' | 'register', invite?: string) => {
-      if (!storage || !engine) return 'Storage is not ready.';
-      if (signInFlight.current) return 'Sign-in already in progress.';
+      if (!storage || !engine) return tr('Storage is not ready.');
+      if (signInFlight.current) return tr('Sign-in already in progress.');
       signInFlight.current = true;
       try {
         let res: Response;
@@ -347,13 +351,13 @@ export function useSync(
             },
           );
         } catch {
-          return 'Server unreachable.';
+          return tr('Server unreachable.');
         }
         const body = (await res.json().catch(() => ({}))) as Partial<AuthResponse> & {
           error?: string;
         };
         if (!res.ok || typeof body.token !== 'string' || typeof body.email !== 'string') {
-          return body.error ?? `Sign-in failed (${res.status}).`;
+          return body.error ?? tr('Sign-in failed ({status}).', { status: res.status });
         }
         const next: SyncSession = { token: body.token, email: body.email };
         await platform.saveSession(storage, next);
@@ -386,7 +390,7 @@ export function useSync(
   const authedPost = useCallback(
     async (path: string, body: unknown): Promise<{ error: string } | { body: unknown }> => {
       const token = sessionRef.current?.token;
-      if (!token) return { error: 'Not signed in.' };
+      if (!token) return { error: tr('Not signed in.') };
       let res: Response;
       try {
         res = await fetchImpl(`${baseUrl}${path}`, {
@@ -396,10 +400,11 @@ export function useSync(
           signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
         });
       } catch {
-        return { error: 'Server unreachable.' };
+        return { error: tr('Server unreachable.') };
       }
       const parsed = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) return { error: parsed.error ?? `Request failed (${res.status}).` };
+      if (!res.ok)
+        return { error: parsed.error ?? tr('Request failed ({status}).', { status: res.status }) };
       return { body: parsed };
     },
     [baseUrl, fetchImpl],
@@ -408,7 +413,7 @@ export function useSync(
   const accountRequest = useCallback(
     async <T>(path: `/api/${string}`, body?: unknown, method?: 'PATCH' | 'DELETE'): Promise<T> => {
       const token = sessionRef.current?.token;
-      if (!token) throw new Error('Sign in to your Atlas account first.');
+      if (!token) throw new Error(tr('Sign in to your Atlas account first.'));
       let res: Response;
       try {
         res = await fetchImpl(`${baseUrl}${path}`, {
@@ -421,7 +426,7 @@ export function useSync(
           signal: AbortSignal.timeout(path.startsWith('/api/garmin/') ? 90_000 : AUTH_TIMEOUT_MS),
         });
       } catch {
-        throw new Error('Server unreachable.');
+        throw new Error(tr('Server unreachable.'));
       }
       const parsed = (await res.json().catch(() => ({}))) as { error?: string };
       // The server's auth guard answers exactly this. Account features (Garmin,
@@ -431,7 +436,8 @@ export function useSync(
         reportFailure('authExpired', SESSION_EXPIRED);
         throw new Error(SESSION_EXPIRED);
       }
-      if (!res.ok) throw new Error(parsed.error ?? `Request failed (${res.status}).`);
+      if (!res.ok)
+        throw new Error(parsed.error ?? tr('Request failed ({status}).', { status: res.status }));
       return parsed as T;
     },
     [baseUrl, fetchImpl, reportFailure],
@@ -439,14 +445,14 @@ export function useSync(
 
   const changePassword = useCallback(
     async (currentPassword: string, newPassword: string) => {
-      if (!storage) return 'Storage is not ready.';
+      if (!storage) return tr('Storage is not ready.');
       const result = await authedPost('/api/auth/password', { currentPassword, newPassword });
       if ('error' in result) return result.error;
       // The server rotated the token epoch, so the token we hold is now dead —
       // adopt the replacement it handed back or this device signs itself out.
       const fresh = result.body as Partial<AuthResponse>;
       if (typeof fresh.token !== 'string' || typeof fresh.email !== 'string') {
-        return 'Password changed, but the server sent no new session — sign in again.';
+        return tr('Password changed, but the server sent no new session — sign in again.');
       }
       const next: SyncSession = { token: fresh.token, email: fresh.email };
       await platform.saveSession(storage, next);

@@ -8,6 +8,7 @@ import {
   DRAFT_MISSING_TEXT,
   DRAFT_RANGE_M,
   type DepthDates,
+  tr,
 } from '@atlas/core';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -20,8 +21,8 @@ export function DraftFields({ depth }: { depth: BoatDepth }) {
   return (
     <View style={styles.fields}>
       <MetresField
-        label="Draft"
-        hint="Waterline to the lowest point"
+        label={tr('Draft')}
+        hint={tr('Waterline to the lowest point')}
         value={depth.draftM}
         range={DRAFT_RANGE_M}
         onChange={depth.setDraftM}
@@ -29,8 +30,8 @@ export function DraftFields({ depth }: { depth: BoatDepth }) {
         testID="depth-draft"
       />
       <MetresField
-        label="Margin"
-        hint="Water wanted under the boat"
+        label={tr('Margin')}
+        hint={tr('Water wanted under the boat')}
         value={depth.marginM}
         range={DEPTH_MARGIN_RANGE_M}
         onChange={depth.setMarginM}
@@ -86,7 +87,7 @@ export function DepthLayerDetails({
       <DraftFields depth={depth} />
       <DepthLegend safeM={depth.safeM} />
       <Text style={styles.note}>
-        {short ? 'Tide not included.' : DEPTH_DATUM_TEXT}
+        {short ? tr('Tide not included.') : DEPTH_DATUM_TEXT}
         {dates ? ` ${depthDatesLabel(dates)}.` : ''}
       </Text>
     </View>
@@ -100,10 +101,13 @@ export function DepthWatchSettings({ depth }: { depth: BoatDepth }) {
       <DraftFields depth={depth} />
       <Text style={styles.note}>
         {depth.safeM === null
-          ? 'Without a draft there are no warnings of shallow water.'
-          : `Warns of charted depths under ${chartDepthText(depth.safeM)}. ${DEPTH_DATUM_TEXT}`}
+          ? tr('Without a draft there are no warnings of shallow water.')
+          : tr('Warns of charted depths under {chartDepthText}. {depthDatumText}', {
+              chartDepthText: chartDepthText(depth.safeM),
+              depthDatumText: DEPTH_DATUM_TEXT,
+            })}
       </Text>
-      <Text style={styles.label}>Look ahead</Text>
+      <Text style={styles.label}>{tr('Look ahead')}</Text>
       <View style={styles.choices}>
         {DEPTH_LOOKAHEAD_CHOICES.map(({ metres, label }) => (
           <Chip
@@ -118,11 +122,11 @@ export function DepthWatchSettings({ depth }: { depth: BoatDepth }) {
         ))}
       </View>
       <View style={styles.spoken}>
-        <Text style={[styles.label, styles.grow]}>Say dangers close ahead aloud</Text>
+        <Text style={[styles.label, styles.grow]}>{tr('Say dangers close ahead aloud')}</Text>
         <Switch
           value={depth.spoken}
           onValueChange={depth.setSpoken}
-          accessibilityLabel="Say dangers close ahead aloud"
+          accessibilityLabel={tr('Say dangers close ahead aloud')}
           testID="depth-spoken"
         />
       </View>

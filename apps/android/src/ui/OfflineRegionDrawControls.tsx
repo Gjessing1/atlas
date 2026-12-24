@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { BBox, LatLng } from '@atlas/core';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -28,10 +29,10 @@ export function OfflineRegionDrawControls({
 }) {
   const side = useSideInsets();
   const instruction = bbox
-    ? 'Region selected. Pan or zoom to inspect it, or reset the corners.'
+    ? tr('Region selected. Pan or zoom to inspect it, or reset the corners.')
     : corner
-      ? 'Tap the opposite corner of the region.'
-      : 'Tap the first corner of the offline region.';
+      ? tr('Tap the opposite corner of the region.')
+      : tr('Tap the first corner of the offline region.');
 
   return (
     <View
@@ -47,20 +48,20 @@ export function OfflineRegionDrawControls({
       ]}
     >
       <View style={styles.card}>
-        <Text style={styles.title}>Custom offline region</Text>
+        <Text style={styles.title}>{tr('Custom offline region')}</Text>
         <Text style={styles.instruction}>{instruction}</Text>
       </View>
       <View style={styles.buttons}>
         {corner ? (
           <Button kind="tonal" onPress={onReset}>
-            Reset
+            {tr('Reset')}
           </Button>
         ) : null}
         <Button kind="tonal" onPress={onCancel}>
-          Cancel
+          {tr('Cancel')}
         </Button>
         <Button disabled={!bbox} onPress={onBuild} testID="offline-region-build">
-          Build region
+          {tr('Build region')}
         </Button>
       </View>
     </View>

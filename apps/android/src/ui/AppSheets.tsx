@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type {
   MapStyleEditorController,
   MapProfilePreferencesController,
@@ -190,7 +191,7 @@ export function AppSheets({
         }}
         onNavigateTrackStart={(track) =>
           void libraryTrackStart(track.id, data.trackDigests, data.getTrackData).then((start) => {
-            if (start) onDirectionsTo(start, `${track.name} start`);
+            if (start) onDirectionsTo(start, tr('{name} start', { name: track.name }));
           })
         }
         onSharePlace={(place) =>

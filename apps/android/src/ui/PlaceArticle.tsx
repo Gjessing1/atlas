@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { PlaceContent } from '@atlas/core';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
@@ -29,11 +30,11 @@ export function PlaceArticle({ article }: { article: PlaceContent }) {
           <WikiBadge />
           <Text style={styles.articleSource}>
             {article.source === 'wikipedia' ? 'Wikipedia' : 'Wikivoyage'}
-            {article.offline ? ' · offline' : ''}
+            {article.offline ? tr(' · offline') : ''}
           </Text>
         </View>
         <Pressable onPress={() => void Linking.openURL(article.url)}>
-          <Text style={styles.articleLink}>Read article</Text>
+          <Text style={styles.articleLink}>{tr('Read article')}</Text>
         </Pressable>
       </View>
       <Text style={styles.articleText}>{article.extract}</Text>

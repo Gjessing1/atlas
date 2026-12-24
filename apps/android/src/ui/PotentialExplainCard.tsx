@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { PotentialExplainResponse, PotentialSpot } from '@atlas/potential';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -33,7 +34,10 @@ export function PotentialExplainCard({
   const rank = data && Number.isFinite(data.score) ? Math.round(data.score) : null;
   const headline =
     data?.standout && rank !== null && rank >= 60
-      ? `${data.bandLabel} · top ${Math.max(1, 100 - rank)} % here`
+      ? tr('{bandLabel} · top {value} % here', {
+          bandLabel: data.bandLabel,
+          value: Math.max(1, 100 - rank),
+        })
       : (data ?? spot).bandLabel;
   const colors = useCardColors();
   const summary = data
@@ -62,7 +66,9 @@ export function PotentialExplainCard({
       ))}
       {data && data.missing.length > 0 ? (
         <Text style={styles.note}>
-          No {data.missing.map((m) => m.toLowerCase()).join(', ')} data here — unknown, not poor.
+          {tr('No ')}
+          {data.missing.map((m) => m.toLowerCase()).join(', ')}
+          {tr(' data here — unknown, not poor.')}
         </Text>
       ) : null}
       {data?.notes.map((note) => (
@@ -72,7 +78,9 @@ export function PotentialExplainCard({
       ))}
       {data ? (
         <Pressable onPress={() => setShowSources((open) => !open)} hitSlop={6}>
-          <Text style={styles.sources}>Built from {data.inputs.length} sources</Text>
+          <Text style={styles.sources}>
+            {tr('Built from {count} sources', { count: data.inputs.length })}
+          </Text>
         </Pressable>
       ) : null}
       {showSources
@@ -80,7 +88,7 @@ export function PotentialExplainCard({
             <View key={input.id} style={styles.inputRow}>
               <Text style={[styles.note, !input.ok && styles.inputFailed]}>{input.label}</Text>
               <Text style={styles.note} numberOfLines={1}>
-                {input.ok ? input.detail : 'did not answer'}
+                {input.ok ? input.detail : tr('did not answer')}
               </Text>
             </View>
           ))

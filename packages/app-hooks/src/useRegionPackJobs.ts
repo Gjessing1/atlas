@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { BBox, CreateChartJobRequest, RegionPackJob } from '@atlas/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -103,7 +104,7 @@ export function useRegionPackJobs(
         return next;
       });
       setError(
-        results.some((result) => 'failed' in result) ? 'Could not refresh region jobs.' : null,
+        results.some((result) => 'failed' in result) ? tr('Could not refresh region jobs.') : null,
       );
     };
     void update();
@@ -127,15 +128,19 @@ export function useRegionPackJobs(
           error?: string;
         };
         if (!response.ok || typeof body.id !== 'string') {
-          setError(body.error ?? `Could not create region (${response.status}).`);
-          return body.error ?? `Could not create region (${response.status}).`;
+          setError(
+            body.error ?? tr('Could not create region ({status}).', { status: response.status }),
+          );
+          return (
+            body.error ?? tr('Could not create region ({status}).', { status: response.status })
+          );
         }
         const job = body as RegionPackJob;
         setJobs((current) => ({ ...current, [job.id]: job }));
         storeIds([...new Set([...latestIds.current, job.id])]);
         return null;
       } catch {
-        const message = 'Server unreachable — nothing was queued.';
+        const message = tr('Server unreachable — nothing was queued.');
         setError(message);
         return message;
       }

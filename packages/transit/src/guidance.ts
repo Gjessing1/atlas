@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { isRideMode, type TransitLeg, type TransitTrip } from './model.js';
 
 /** How long before a vehicle arrives Atlas warns the passenger to get ready. */
@@ -32,19 +33,25 @@ export function transitCountdown(targetMs: number, nowMs: number): string {
   const remainingMs = Math.max(0, targetMs - nowMs);
   if (remainingMs < 45_000) return 'now';
   const minutes = Math.ceil(remainingMs / 60_000);
-  if (minutes < 60) return `in ${minutes} min`;
+  if (minutes < 60) return tr('in {minutes} min', { minutes });
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return rest === 0 ? `in ${hours} h` : `in ${hours} h ${rest} min`;
+  return rest === 0
+    ? tr('in {hours} h', { hours })
+    : tr('in {hours} h {rest} min', { hours, rest });
 }
 
 function rideName(leg: TransitLeg): string {
-  return leg.line?.publicCode ? `line ${leg.line.publicCode}` : 'public transport';
+  return leg.line?.publicCode
+    ? tr('line {code}', { code: leg.line.publicCode })
+    : tr('public transport');
 }
 
 function boardingDetail(leg: TransitLeg): string {
-  const platform = leg.from.quay?.publicCode ? ` · platform ${leg.from.quay.publicCode}` : '';
-  const destination = leg.line?.headsign ? ` toward ${leg.line.headsign}` : '';
+  const platform = leg.from.quay?.publicCode
+    ? tr(' · platform {publicCode}', { publicCode: leg.from.quay.publicCode })
+    : '';
+  const destination = leg.line?.headsign ? tr(' toward {place}', { place: leg.line.headsign }) : '';
   return `${leg.from.name}${platform}${destination}`;
 }
 
@@ -66,8 +73,10 @@ export function transitGuidanceAt(
     return {
       phase: 'arrived',
       legIndex: Math.max(0, legs.length - 1),
-      headline: `Arrived${legs.at(-1)?.to.name ? ` at ${legs.at(-1)!.to.name}` : ''}`,
-      detail: 'Journey complete',
+      headline: tr('Arrived{value}', {
+        value: legs.at(-1)?.to.name ? tr(' at {place}', { place: legs.at(-1)!.to.name }) : '',
+      }),
+      detail: tr('Journey complete'),
       actionAtMs: null,
       countdown: null,
       alightSoon: false,
@@ -86,8 +95,10 @@ export function transitGuidanceAt(
     return {
       phase: legIndex === 0 ? 'waiting' : 'transfer',
       legIndex,
-      headline: ride ? `Board ${rideName(leg)}` : `Walk to ${leg.to.name}`,
-      detail: ride ? boardingDetail(leg) : `Next: ${leg.to.name}`,
+      headline: ride
+        ? tr('Board {rideName}', { rideName: rideName(leg) })
+        : tr('Walk to {name}', { name: leg.to.name }),
+      detail: ride ? boardingDetail(leg) : tr('Next: {name}', { name: leg.to.name }),
       actionAtMs: leg.expectedStartMs,
       countdown: transitCountdown(leg.expectedStartMs, nowMs),
       alightSoon: false,
@@ -98,8 +109,10 @@ export function transitGuidanceAt(
     return {
       phase: 'walking',
       legIndex,
-      headline: `Walk to ${leg.to.name}`,
-      detail: `Arrive ${transitCountdown(leg.expectedEndMs, nowMs)}`,
+      headline: tr('Walk to {name}', { name: leg.to.name }),
+      detail: tr('Arrive {transitCountdown}', {
+        transitCountdown: transitCountdown(leg.expectedEndMs, nowMs),
+      }),
       actionAtMs: leg.expectedEndMs,
       countdown: transitCountdown(leg.expectedEndMs, nowMs),
       alightSoon: false,
@@ -112,11 +125,17 @@ export function transitGuidanceAt(
     phase: 'riding',
     legIndex,
     headline: alightSoon
-      ? `Get off at ${leg.to.name}`
-      : `Ride ${rideName(leg)}${leg.line?.headsign ? ` toward ${leg.line.headsign}` : ''}`,
+      ? tr('Get off at {name}', { name: leg.to.name })
+      : tr('Ride {rideName}{value}', {
+          rideName: rideName(leg),
+          value: leg.line?.headsign ? tr(' toward {place}', { place: leg.line.headsign }) : '',
+        }),
     detail: alightSoon
-      ? `${leg.line?.publicCode ?? 'Your stop'} · ${transitCountdown(leg.expectedEndMs, nowMs)}`
-      : `Get off at ${leg.to.name} ${transitCountdown(leg.expectedEndMs, nowMs)}`,
+      ? `${leg.line?.publicCode ?? tr('Your stop')} · ${transitCountdown(leg.expectedEndMs, nowMs)}`
+      : tr('Get off at {name} {transitCountdown}', {
+          name: leg.to.name,
+          transitCountdown: transitCountdown(leg.expectedEndMs, nowMs),
+        }),
     actionAtMs: leg.expectedEndMs,
     countdown: transitCountdown(leg.expectedEndMs, nowMs),
     alightSoon,
@@ -137,8 +156,13 @@ export function transitAlightAlarms(
         id: `${index}:${leg.aimedEndMs}`,
         triggerAtMs,
         arrivalAtMs: leg.expectedEndMs,
-        title: 'Get off soon',
-        body: `${leg.line?.publicCode ? `Line ${leg.line.publicCode}: ` : ''}get ready for ${leg.to.name}.`,
+        title: tr('Get off soon'),
+        body: tr('{value}get ready for {name}.', {
+          value: leg.line?.publicCode
+            ? tr('Line {publicCode}: ', { publicCode: leg.line.publicCode })
+            : '',
+          name: leg.to.name,
+        }),
       },
     ];
   });

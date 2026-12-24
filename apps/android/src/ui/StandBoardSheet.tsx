@@ -1,6 +1,6 @@
 import type { StandBoardRow, StandBoardState } from '@atlas/app-hooks';
 import { standCellSummary, type StandDayCell, type StandSit } from '@atlas/conditions';
-import { fmtDayLabel } from '@atlas/core';
+import { fmtDayLabel, tr } from '@atlas/core';
 import { ScrollView, StyleSheet, Text, View, type ColorValue } from 'react-native';
 import { Pressable } from './Pressable';
 
@@ -35,7 +35,7 @@ export function StandBoardButton({
 }) {
   return (
     <MapPill top={top} left={left} onPress={onPress} testID="stand-board-button">
-      My stands
+      {tr('My stands')}
     </MapPill>
   );
 }
@@ -91,8 +91,8 @@ function StandDays({
 }
 
 const SITS: { key: StandSit; label: string }[] = [
-  { key: 'morning', label: 'Morning' },
-  { key: 'evening', label: 'Evening' },
+  { key: 'morning', label: tr('Morning') },
+  { key: 'evening', label: tr('Evening') },
 ];
 
 export function StandBoardSheet({
@@ -120,14 +120,14 @@ export function StandBoardSheet({
     >
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={styles.heading}>My stands</Text>
+          <Text style={styles.heading}>{tr('My stands')}</Text>
           <Text style={styles.muted}>
-            {selectedDay === undefined ? 'saved plans' : fmtDayLabel(selectedDay)}
+            {selectedDay === undefined ? tr('saved plans') : fmtDayLabel(selectedDay)}
           </Text>
         </View>
         <Pressable
           onPress={onClose}
-          accessibilityLabel="Close"
+          accessibilityLabel={tr('Close')}
           hitSlop={16}
           testID="stand-board-close"
         >
@@ -150,7 +150,9 @@ export function StandBoardSheet({
         ))}
       </View>
 
-      {state.status === 'loading' ? <Text style={styles.note}>Reading the wind…</Text> : null}
+      {state.status === 'loading' ? (
+        <Text style={styles.note}>{tr('Reading the wind…')}</Text>
+      ) : null}
       {state.note ? <Text style={styles.note}>{state.note}</Text> : null}
 
       <ScrollView style={styles.list}>
@@ -193,9 +195,11 @@ export function StandBoardSheet({
                 ) : null}
                 {row.slopeDeg !== null && row.slopeDeg >= 3 ? (
                   <Text style={styles.reason} numberOfLines={2}>
-                    {Math.round(row.slopeDeg)}° slope
-                    {row.aspectDeg === null ? '' : ` falling ${row.aspectDeg}°`} — thermals count in
-                    a light wind.
+                    {tr('{slopeDeg}° slope', { slopeDeg: Math.round(row.slopeDeg) })}
+                    {row.aspectDeg === null
+                      ? ''
+                      : tr(' falling {aspectDeg}°', { aspectDeg: row.aspectDeg })}
+                    {tr(' — thermals count in a light wind.')}
                   </Text>
                 ) : null}
               </Pressable>
@@ -207,8 +211,9 @@ export function StandBoardSheet({
 
       {state.rows.length > 0 ? (
         <Text style={styles.note}>
-          Wind and light only — a stand is still yours to check for a safe backstop and the legal
-          season.
+          {tr(
+            'Wind and light only — a stand is still yours to check for a safe backstop and the legal season.',
+          )}
         </Text>
       ) : null}
     </BottomSheet>

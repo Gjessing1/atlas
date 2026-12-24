@@ -1,5 +1,5 @@
 import { useStandWind } from '@atlas/app-hooks';
-import { standCardModel, standRose, type LatLng, type PlaceStand } from '@atlas/core';
+import { standCardModel, standRose, type LatLng, type PlaceStand, tr } from '@atlas/core';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 
@@ -107,9 +107,9 @@ export function StandBlock({
         {wind.detail}
       </Text>
       {stand.protection === null ? (
-        <Text style={styles.warning}>Protected-area register unavailable.</Text>
+        <Text style={styles.warning}>{tr('Protected-area register unavailable.')}</Text>
       ) : stand.protection?.length === 0 ? (
-        <Text style={styles.warning}>No registered protected area at this point.</Text>
+        <Text style={styles.warning}>{tr('No registered protected area at this point.')}</Text>
       ) : (
         stand.protection?.map((area, index) => (
           <Text
@@ -120,9 +120,9 @@ export function StandBlock({
               area.regulationUrl ? () => void Linking.openURL(area.regulationUrl!) : undefined
             }
           >
-            {area.name ?? 'Protected area'}
+            {area.name ?? tr('Protected area')}
             {area.kind ? ` · ${area.kind}` : ''}
-            {area.regulationUrl ? ' · Read regulations' : ''}
+            {area.regulationUrl ? tr(' · Read regulations') : ''}
           </Text>
         ))
       )}

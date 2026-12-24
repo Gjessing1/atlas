@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import {
   useBestSpots,
   useFishingLake,
@@ -177,7 +178,7 @@ export function useFishHunt(
       pickOnMap({
         lat: spot.position.lat,
         lng: spot.position.lng,
-        name: `${spot.stand ? 'Stand' : 'Spot'} ${index + 1}`,
+        name: `${spot.stand ? tr('Stand') : tr('Spot')} ${index + 1}`,
         detail: spot.stand ? spot.reason : spot.bandLabel,
         canSave: true,
         rankedSpotId: spot.id,
@@ -201,7 +202,7 @@ export function useFishHunt(
         lat: row.position.lat,
         lng: row.position.lng,
         name: row.name,
-        detail: 'Stand',
+        detail: tr('Stand'),
         canSave: true,
       });
     },

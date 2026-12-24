@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { VEHICLE_LIMITS, type VehicleProfile } from './model.js';
 import type { TollVehicle } from './tolls.js';
 
@@ -152,11 +153,11 @@ export function registrySummary(record: VehicleRegistryRecord): string {
   const parts = [record.name ?? record.plate];
   if (record.fuelLabel) parts.push(record.fuelLabel);
   if (record.heightM !== null)
-    parts.push(`${record.heightM.toFixed(2).replace(/\.?0+$/, '')} m tall`);
-  else parts.push('height not registered');
+    parts.push(tr('{height} m tall', { height: record.heightM.toFixed(2).replace(/\.?0+$/, '') }));
+  else parts.push(tr('height not registered'));
   if (record.totalWeightKg !== null) parts.push(`${record.totalWeightKg} kg`);
   let text = parts.join(' · ');
-  if (record.deregistered) text += ' — deregistered';
+  if (record.deregistered) text += tr(' — deregistered');
   return text;
 }
 
@@ -167,15 +168,15 @@ export function registryAppliedNote(
 ): string {
   const toll =
     record.toll.size === 'large'
-      ? 'Tolls: large vehicle'
+      ? tr('Tolls: large vehicle')
       : record.toll.heavyM1
-        ? 'Tolls: small vehicle (an M1 over 3.5 t, with an AutoPASS agreement)'
-        : 'Tolls: small vehicle';
-  const fuel = record.toll.fuel === 'electric' ? ', electric.' : ', petrol/diesel.';
+        ? tr('Tolls: small vehicle (an M1 over 3.5 t, with an AutoPASS agreement)')
+        : tr('Tolls: small vehicle');
+  const fuel = record.toll.fuel === 'electric' ? tr(', electric.') : tr(', petrol/diesel.');
   const route = routing
     ? record.heightM === null
-      ? ' Routing keeps your height — the register has none for this vehicle.'
-      : ' Routing uses its height and width.'
-    : ' Routing stays an ordinary car.';
+      ? tr(' Routing keeps your height — the register has none for this vehicle.')
+      : tr(' Routing uses its height and width.')
+    : tr(' Routing stays an ordinary car.');
   return toll + fuel + route;
 }

@@ -1,4 +1,4 @@
-import { DEFAULT_CRUISE_KN, haversineM, knotsToMps, type LatLng } from '@atlas/core';
+import { DEFAULT_CRUISE_KN, haversineM, knotsToMps, type LatLng, tr } from '@atlas/core';
 import { computeTrackStats, type TrackData, type TrackPoint } from '@atlas/gpx';
 
 import { assertEngineProfile, isEngineProfile } from './model.js';
@@ -10,7 +10,7 @@ import type {
   VerbalInstruction,
 } from './model.js';
 import type { ValhallaTransport } from './provider.js';
-import { parseValhallaResponse } from './valhalla.js';
+import { directionsLanguage, parseValhallaResponse } from './valhalla.js';
 
 /**
  * Following a saved line — a recorded hike, an imported GPX, a Garmin course —
@@ -239,7 +239,7 @@ export function buildTraceRouteRequest(
     shape: shape.map((p) => ({ lat: p.lat, lon: p.lng })),
     costing,
     shape_match: 'map_snap',
-    directions_options: { units: 'kilometers', language: 'en' },
+    directions_options: { units: 'kilometers', language: directionsLanguage() },
     trace_options: { search_radius: 50, gps_accuracy: 10, turn_penalty_factor: 500 },
   };
   if (profile !== 'car' || preferences?.avoidFerries)
@@ -347,13 +347,13 @@ async function tracedTurns(
 }
 
 const FOLLOW_VERBAL: VerbalInstruction = {
-  pre: 'Follow the track.',
-  succinct: 'Follow the track.',
+  pre: tr('Follow the track.'),
+  succinct: tr('Follow the track.'),
 };
 const ARRIVE_VERBAL: VerbalInstruction = {
-  alert: 'You will arrive at the end of the track.',
-  pre: 'You will arrive at the end of the track.',
-  succinct: 'You have arrived at the end of the track.',
+  alert: tr('You will arrive at the end of the track.'),
+  pre: tr('You will arrive at the end of the track.'),
+  succinct: tr('You have arrived at the end of the track.'),
 };
 
 /**
@@ -376,7 +376,7 @@ export async function followPath(
     const previous = points[points.length - 1];
     if (!previous || previous.lat !== p.lat || previous.lng !== p.lng) points.push({ ...p });
   }
-  if (points.length < 2) throw new Error('a track needs two points to follow');
+  if (points.length < 2) throw new Error(tr('a track needs two points to follow'));
   const cum = cumulativeM(points);
   const total = cum[cum.length - 1]!;
   const speed = travelSpeedMps(profile);
@@ -398,10 +398,10 @@ export async function followPath(
   const instructions: RouteInstruction[] = [
     departure
       ? { ...departure, sign: 0, ...span(0) }
-      : { text: 'Follow the track', sign: 0, verbal: FOLLOW_VERBAL, ...span(0) },
+      : { text: tr('Follow the track'), sign: 0, verbal: FOLLOW_VERBAL, ...span(0) },
     ...traced.turns.map((turn, i) => ({ ...turn.instruction, ...span(i + 1) })),
     {
-      text: 'Arrive at the end of the track',
+      text: tr('Arrive at the end of the track'),
       sign: 4,
       interval: [last, last],
       distanceM: 0,
@@ -443,7 +443,7 @@ export function slicePath(path: RoutePath, from: number): RoutePath {
     if (start < cut) {
       const distanceM = cum[Math.min(end, last)]! - cum[cut]!;
       instructions.push({
-        text: 'Follow the track',
+        text: tr('Follow the track'),
         sign: 0,
         verbal: FOLLOW_VERBAL,
         interval: [0, end - cut],
@@ -551,12 +551,15 @@ export function directPath(from: LatLng, to: LatLng, profile: RoutingProfile): R
     straightRanges: [{ start: 0, end: 1 }],
     instructions: [
       {
-        text: 'Head straight for the track',
+        text: tr('Head straight for the track'),
         sign: 0,
         interval: [0, 1],
         distanceM,
         timeMs,
-        verbal: { pre: 'Head straight for the track.', succinct: 'Head straight for the track.' },
+        verbal: {
+          pre: tr('Head straight for the track.'),
+          succinct: tr('Head straight for the track.'),
+        },
       },
     ],
   };

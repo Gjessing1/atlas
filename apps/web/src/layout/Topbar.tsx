@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { alertsSummary } from '@atlas/app-hooks';
 import type { ReactNode } from 'react';
 
@@ -27,8 +28,8 @@ export function Topbar({
       <button
         type="button"
         className="sidebar-toggle has-tip tip-below"
-        aria-label="Explore nearby places"
-        data-tip="Explore nearby"
+        aria-label={tr('Explore nearby places')}
+        data-tip={tr('Explore nearby')}
         aria-expanded={exploreOpen}
         onClick={() => {
           if (exploreOpen) explore.clear();
@@ -44,8 +45,8 @@ export function Topbar({
       <button
         type="button"
         className="sidebar-toggle has-tip tip-below"
-        aria-label="Collections"
-        data-tip="Collections"
+        aria-label={tr('Collections')}
+        data-tip={tr('Collections')}
         aria-expanded={panel === 'collections'}
         onClick={() => panels.toggle('collections')}
       >
@@ -54,8 +55,8 @@ export function Topbar({
       <button
         type="button"
         className="sidebar-toggle has-tip tip-below"
-        aria-label="Weather"
-        data-tip="Weather"
+        aria-label={tr('Weather')}
+        data-tip={tr('Weather')}
         aria-pressed={weatherAt.target !== null}
         onClick={() => {
           // Same corner again: the forecast opens over the drawers, so it
@@ -69,8 +70,8 @@ export function Topbar({
       <button
         type="button"
         className="sidebar-toggle has-tip tip-below"
-        aria-label={alerts ? `Settings — ${alerts}` : 'Settings'}
-        data-tip={alerts ?? 'Settings'}
+        aria-label={alerts ? tr('Settings — {alerts}', { alerts }) : tr('Settings')}
+        data-tip={alerts ?? tr('Settings')}
         aria-expanded={panel === 'settings'}
         onClick={panels.toggleSettings}
         data-testid="settings-toggle"

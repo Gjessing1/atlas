@@ -11,6 +11,7 @@ import {
   trackSummary,
   userTags,
   visibleOnMap,
+  tr,
 } from '@atlas/core';
 import { trackDigestDistanceM, type TrackDigest } from '@atlas/gpx';
 import { isRoutingProfile, type RoutingProfile } from '@atlas/routing';
@@ -194,7 +195,7 @@ export function libraryTrackLine(
 ): string {
   // In a Nearby list the line leads with the fact the list is ordered by. "away" keeps it
   // from reading as the track's own length, which the same line also states.
-  const away = awayM === null ? [] : [`${fmtDistanceM(awayM)} away`];
+  const away = awayM === null ? [] : [tr('{distance} away', { distance: fmtDistanceM(awayM) })];
   const kind = libraryTrackKind(track);
   if (kind === 'track')
     return [
@@ -210,7 +211,7 @@ export function libraryTrackLine(
   if (kind === 'activity' && recorded) {
     const [year, month, day] = recorded.split('-').map(Number) as [number, number, number];
     parts.push(fmtShortDate(new Date(year, month - 1, day).getTime(), nowMs));
-  } else if (kind === 'course') parts.push('Garmin course');
+  } else if (kind === 'course') parts.push(tr('Garmin course'));
   if (sport) parts.push(sport);
   const summary =
     kind === 'activity' && recorded ? trackSummary(track.stats) : trackListLine(track.stats, nowMs);
@@ -325,7 +326,7 @@ export function libraryPlaceLine(
     Boolean,
   );
   if (from) return [fmtDistanceM(haversineM(from, place)), ...context].join(' · ');
-  return context.join(' · ') || 'Saved place';
+  return context.join(' · ') || tr('Saved place');
 }
 
 /** Folder suppression is a map state, never a disabled or faded library item. */
@@ -333,7 +334,7 @@ export function libraryVisibility(
   item: { visible: boolean; collectionId: string | null },
   folders: readonly CollectionRecord[],
 ): string {
-  if (!item.visible) return 'Hidden from map';
+  if (!item.visible) return tr('Hidden from map');
   const byId = new Map(folders.map((folder) => [folder.id, folder]));
   const seen = new Set<string>();
   let id = item.collectionId;
@@ -341,10 +342,10 @@ export function libraryVisibility(
     seen.add(id);
     const folder = byId.get(id);
     if (!folder) break;
-    if (!folder.visible) return `Hidden by ${folder.name}`;
+    if (!folder.visible) return tr('Hidden by {name}', { name: folder.name });
     id = folder.parentId;
   }
-  return 'On map';
+  return tr('On map');
 }
 
 export interface SavedRouteMetadata {
@@ -352,12 +353,12 @@ export interface SavedRouteMetadata {
   durationMs: number;
 }
 const ROUTE_SPORTS: Record<RoutingProfile, string> = {
-  car: 'Driving',
-  bike: 'Cycling',
-  foot: 'Walking',
-  hike: 'Hiking',
-  run: 'Running',
-  boat: 'Boating',
+  car: tr('Driving'),
+  bike: tr('Cycling'),
+  foot: tr('Walking'),
+  hike: tr('Hiking'),
+  run: tr('Running'),
+  boat: tr('Boating'),
 };
 export function plannedRouteMetadata(metadata?: SavedRouteMetadata): {
   tags: string[];
@@ -378,7 +379,7 @@ export function libraryPlaceName(
   place: Pick<PlaceRecord, 'name' | 'address' | 'notes'> & { category?: string },
 ): string {
   return /^[+-]?\d+(?:\.\d+)?\s*,\s*[+-]?\d+(?:\.\d+)?$/.test(place.name.trim())
-    ? place.address || place.category || place.notes.split('\n')[0] || 'Saved place'
+    ? place.address || place.category || place.notes.split('\n')[0] || tr('Saved place')
     : place.name;
 }
 

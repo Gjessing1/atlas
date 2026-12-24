@@ -1,4 +1,4 @@
-import { fmtDistanceM, type LatLng } from '@atlas/core';
+import { fmtDistanceM, type LatLng, tr } from '@atlas/core';
 import type { RouteInstruction, RouteLane } from '@atlas/routing';
 
 /** A live position fix fed into the navigation session. */
@@ -41,7 +41,7 @@ export interface TunnelState {
  * longer is this" — so it degrades to "Tunnel · 1.2 km" rather than vanishing.
  */
 export function tunnelChipLabel(tunnel: TunnelState): string {
-  return `${tunnel.name ?? 'Tunnel'} · ${fmtDistanceM(tunnel.remainingM)}`;
+  return `${tunnel.name ?? tr('Tunnel')} · ${fmtDistanceM(tunnel.remainingM)}`;
 }
 
 /** A fixed speed camera (Punkt-ATK) the route is approaching. */

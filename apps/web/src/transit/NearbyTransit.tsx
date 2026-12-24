@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { NearbyTransit, NearbyTransitRoute } from '@atlas/app-hooks';
 import {
   departureInLabel,
@@ -66,7 +67,7 @@ function NoticeText({ notice }: { notice: TransitNotice }) {
       {situation.advice && <p>{situation.advice}</p>}
       {situation.url && (
         <a href={situation.url} target="_blank" rel="noreferrer">
-          More from the operator ↗
+          {tr('More from the operator ↗')}
         </a>
       )}
     </div>
@@ -97,7 +98,7 @@ function ServiceRow({ entry, nearby }: { entry: TransitServiceEntry; nearby: Nea
               {arrow && (
                 <span
                   className="transit-heading"
-                  title={`Heads ${arrow.label}`}
+                  title={tr('Heads {label}', { label: arrow.label })}
                   data-heading={arrow.degrees}
                   style={{ transform: `rotate(${arrow.degrees}deg)` }}
                 >
@@ -112,7 +113,7 @@ function ServiceRow({ entry, nearby }: { entry: TransitServiceEntry; nearby: Nea
             {entry.next ? (
               <DepartureTime departure={entry.next} nowMs={nowMs} stale={stale} />
             ) : (
-              <span className="transit-time cancelled">Cancelled</span>
+              <span className="transit-time cancelled">{tr('Cancelled')}</span>
             )}
             {later && <small>{later}</small>}
           </span>
@@ -121,7 +122,9 @@ function ServiceRow({ entry, nearby }: { entry: TransitServiceEntry; nearby: Nea
           <button
             type="button"
             className={`transit-notice-button${notices[0]!.active ? ' active' : ''}`}
-            aria-label={`Service notice for line ${entry.line.publicCode}`}
+            aria-label={tr('Service notice for line {publicCode}', {
+              publicCode: entry.line.publicCode,
+            })}
             aria-expanded={reading}
             aria-controls={noticeId}
             onClick={() => setReading(!reading)}
@@ -183,7 +186,7 @@ function StopSection({
     >
       <h3>
         {onShow ? (
-          <button type="button" title="Show on the map" onClick={onShow}>
+          <button type="button" title={tr('Show on the map')} onClick={onShow}>
             {heading}
           </button>
         ) : (
@@ -197,7 +200,7 @@ function StopSection({
           ))}
         </ul>
       ) : (
-        <p className="transit-state">Nothing leaves here in the next three hours.</p>
+        <p className="transit-state">{tr('Nothing leaves here in the next three hours.')}</p>
       )}
     </section>
   );
@@ -209,7 +212,7 @@ function StatusLine({ nearby }: { nearby: NearbyTransit }) {
       <span>{nearbyStatusLabel(nearby.updatedMs, nearby.stale)}</span>
       {nearby.stale && (
         <button type="button" className="link-button" onClick={nearby.refresh}>
-          Try again
+          {tr('Try again')}
         </button>
       )}
     </p>
@@ -223,23 +226,28 @@ function EmptyState({ nearby }: { nearby: NearbyTransit }) {
       <p className="transit-state" role="alert">
         {nearby.error}{' '}
         <button type="button" className="link-button" onClick={nearby.refresh}>
-          Try again
+          {tr('Try again')}
         </button>
       </p>
     );
   }
-  if (nearby.groups === null) return <p className="transit-state">Looking up departures…</p>;
+  if (nearby.groups === null)
+    return <p className="transit-state">{tr('Looking up departures…')}</p>;
   if (nearby.groups.length === 0) {
-    return <p className="transit-state">No public transport stop within 1.5 km.</p>;
+    return <p className="transit-state">{tr('No public transport stop within 1.5 km.')}</p>;
   }
-  return <p className="transit-state">Nothing leaves nearby in the next three hours.</p>;
+  return <p className="transit-state">{tr('Nothing leaves nearby in the next three hours.')}</p>;
 }
 
 /** The few rows inside the place card. It has no scroller of its own. */
 export function NearbyDepartures({ nearby }: { nearby: NearbyTransit }) {
   const { compact, groups } = nearby;
   return (
-    <section className="nearby-departures" data-testid="nearby-departures" aria-label="Departures">
+    <section
+      className="nearby-departures"
+      data-testid="nearby-departures"
+      aria-label={tr('Departures')}
+    >
       {compact.length > 0 ? (
         compact.map((group) => <StopSection key={group.stop.id} group={group} nearby={nearby} />)
       ) : (
@@ -247,7 +255,7 @@ export function NearbyDepartures({ nearby }: { nearby: NearbyTransit }) {
       )}
       {groups && groups.length > 0 && (
         <button type="button" className="transit-all" onClick={nearby.showAll}>
-          View all departures
+          {tr('View all departures')}
           <Glyph name="chevron-right" size={18} />
         </button>
       )}
@@ -281,7 +289,8 @@ function AllDepartures({
       )}
       {served.length > 0 && quiet.length > 0 && (
         <p className="transit-state">
-          Nothing in the next three hours from {quiet.map(({ stop }) => stop.name).join(', ')}.
+          {tr('Nothing in the next three hours from ')}
+          {quiet.map(({ stop }) => stop.name).join(', ')}.
         </p>
       )}
       {nearby.loadMore && (
@@ -291,7 +300,7 @@ function AllDepartures({
           disabled={nearby.loading}
           onClick={nearby.loadMore}
         >
-          {nearby.loading ? 'Looking for more stops…' : 'Show more stops'}
+          {nearby.loading ? tr('Looking for more stops…') : tr('Show more stops')}
         </button>
       )}
       {nearby.groups && <StatusLine nearby={nearby} />}
@@ -319,13 +328,16 @@ function CallRow({
   }, [selected]);
   const ms = index === 0 ? call.expectedDepartureMs : call.expectedArrivalMs;
   const note = call.cancelled
-    ? 'Not served'
+    ? tr('Not served')
     : index === 0
-      ? ['Board here', call.quay.publicCode && `platform ${call.quay.publicCode}`]
+      ? [
+          tr('Board here'),
+          call.quay.publicCode && tr('platform {code}', { code: call.quay.publicCode }),
+        ]
           .filter(Boolean)
           .join(', ')
       : !call.alighting
-        ? 'Pick-up only'
+        ? tr('Pick-up only')
         : null;
   return (
     <li className={`${index === 0 ? 'first' : ''}${last ? ' last' : ''}`}>
@@ -376,23 +388,27 @@ function RouteDetail({
     ? entry.departures
     : [departure, ...entry.departures];
   const walkText = walk
-    ? `Walk ${stopWalkLabel({ ...entry.stop, distanceM: walk.distanceM })?.replace(' walk', '') ?? 'a few steps'}`
+    ? tr('Walk: {walk}', {
+        walk: stopWalkLabel({ ...entry.stop, distanceM: walk.distanceM }) ?? tr('a few steps'),
+      })
     : stopWalkLabel(entry.stop);
   const drawn = route?.shapes.some(Boolean) ?? false;
   return (
     <>
-      <div className="transit-runs" role="group" aria-label="Departures">
+      <div className="transit-runs" role="group" aria-label={tr('Departures')}>
         {runs.map((run) => (
           <button
             key={run.id}
             type="button"
             aria-pressed={run === departure}
             disabled={run.cancelled}
-            title={run.cancelled ? 'Cancelled' : undefined}
+            title={run.cancelled ? tr('Cancelled') : undefined}
             onClick={() => nearby.selectDeparture(run)}
           >
             {run.expectedDepartureMs < nowMs - 30_000 ? (
-              <span className="transit-time">Left {norwayClock(run.expectedDepartureMs)}</span>
+              <span className="transit-time">
+                {tr('Left {norwayClock}', { norwayClock: norwayClock(run.expectedDepartureMs) })}
+              </span>
             ) : (
               <DepartureTime departure={run} nowMs={nowMs} stale={stale} />
             )}
@@ -403,7 +419,7 @@ function RouteDetail({
       {notices.map((notice) => (
         <RouteNotice key={notice.key} notice={notice} />
       ))}
-      {detail.loading && <p className="transit-state">Looking up the route…</p>}
+      {detail.loading && <p className="transit-state">{tr('Looking up the route…')}</p>}
       {detail.error && (
         <p className="transit-state" role="alert">
           {detail.error}
@@ -411,7 +427,9 @@ function RouteDetail({
       )}
       {route && !drawn && (
         <p className="transit-state">
-          The operator has not published this route’s line, so only its stops are on the map.
+          {tr(
+            'The operator has not published this route’s line, so only its stops are on the map.',
+          )}
         </p>
       )}
       {route && (
@@ -421,7 +439,7 @@ function RouteDetail({
             className="transit-all"
             onClick={() => nearby.setWhole(!detail.whole)}
           >
-            {detail.whole ? 'Show where to board' : 'Show the whole route'}
+            {detail.whole ? tr('Show where to board') : tr('Show the whole route')}
           </button>
           <ol
             className="transit-calls"
@@ -529,9 +547,9 @@ function AllDeparturesSheet({
   }, [picked, setSnap]);
   return (
     <Sheet
-      title="Departures nearby"
-      subtitle={`Around ${placeName}`}
-      backLabel={`Back to ${placeName}`}
+      title={tr('Departures nearby')}
+      subtitle={tr('Around {placeName}', { placeName })}
+      backLabel={tr('Back to {placeName}', { placeName })}
       hidden={nearby.view === 'route'}
       sheet={sheet}
       shifted={shifted}
@@ -568,13 +586,16 @@ function RouteSheet({
       title={route.entry.destination}
       subtitle={[
         TRANSIT_MODE_LABEL[route.entry.mode],
-        `from ${route.entry.stop.name}`,
-        route.departure.quay.publicCode && `platform ${route.departure.quay.publicCode}`,
+        tr('from {name}', { name: route.entry.stop.name }),
+        route.departure.quay.publicCode &&
+          tr('platform {code}', { code: route.departure.quay.publicCode }),
       ]
         .filter(Boolean)
         .join(' · ')}
       badge={<LineBadge line={route.entry.line} />}
-      backLabel={nearby.allOpen ? 'Back to all departures' : `Back to ${placeName}`}
+      backLabel={
+        nearby.allOpen ? tr('Back to all departures') : tr('Back to {placeName}', { placeName })
+      }
       sheet={sheet}
       shifted={shifted}
       onBack={nearby.back}

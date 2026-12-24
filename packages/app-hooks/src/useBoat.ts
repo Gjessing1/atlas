@@ -10,6 +10,7 @@ import {
   fmtNm,
   jsonSetting,
   spokenBearing,
+  tr,
 } from '@atlas/core';
 import {
   advanceProgress,
@@ -323,10 +324,12 @@ export function useBoat(
       if (!before || !sure) return;
       const after = advanceProgress(steering, before, at);
       moveTo(after);
-      if (after.arrived && !before.arrived) platformRef.current.speak?.('Arrived.');
+      if (after.arrived && !before.arrived) platformRef.current.speak?.(tr('Arrived.'));
       else if (after.next !== before.next) {
         const bearing = boatGuidance(steering, after, at, 1).bearingDeg;
-        platformRef.current.speak?.(`Next point. Steer ${spokenBearing(bearing)}.`);
+        platformRef.current.speak?.(
+          tr('Next point. Steer {spokenBearing}.', { spokenBearing: spokenBearing(bearing) }),
+        );
       }
     },
     [clock, moveTo],
@@ -371,7 +374,9 @@ export function useBoat(
         else stopWatch = stopIt;
       })
       .catch((reason: unknown) =>
-        fail(reason instanceof Error && reason.message ? reason.message : 'No position available.'),
+        fail(
+          reason instanceof Error && reason.message ? reason.message : tr('No position available.'),
+        ),
       );
     return () => {
       ended = true;
@@ -531,7 +536,7 @@ export function useBoat(
       trip: fmtNm(tripM),
       route: route && {
         next: route.points[index]!.label,
-        position: `${index + 1} of ${route.points.length}`,
+        position: tr('{index} of {count}', { index: index + 1, count: route.points.length }),
         bearing: fmtBearing(guidance?.bearingDeg ?? null),
         distance: fmtNm(guidance?.distanceM ?? null),
         time: guidance ? fmtDuration(guidance.timeToNextMs) : DASH,
@@ -539,7 +544,7 @@ export function useBoat(
         arrival: !guidance
           ? DASH
           : guidance.arrived
-            ? 'Arrived'
+            ? tr('Arrived')
             : (guidance.arrivalAtMs - nowMs > SAME_DAY_MS ? fmtDayClock : fmtClock)(
                 guidance.arrivalAtMs,
               ),

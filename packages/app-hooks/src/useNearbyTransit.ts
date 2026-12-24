@@ -1,4 +1,4 @@
-import { haversineM, type LatLng } from '@atlas/core';
+import { haversineM, type LatLng, tr } from '@atlas/core';
 import {
   nearbyStopFeatures,
   nearbyStopsFrame,
@@ -207,7 +207,7 @@ export function useNearbyTransit(
         if (controller.signal.aborted) return;
         setFailure({
           key,
-          message: messageOf(err, 'Departures unavailable — check your connection.'),
+          message: messageOf(err, tr('Departures unavailable — check your connection.')),
         });
       }
       setLoading(false);
@@ -309,7 +309,7 @@ export function useNearbyTransit(
     if (!run || !departure) return;
     const { serviceJourneyId } = departure;
     if (!serviceJourneyId) {
-      setService({ run, route: null, error: 'This departure has no route to show.' });
+      setService({ run, route: null, error: tr('This departure has no route to show.') });
       return;
     }
     const controller = new AbortController();
@@ -329,7 +329,7 @@ export function useNearbyTransit(
         },
         (err: unknown) => {
           if (controller.signal.aborted) return;
-          const error = messageOf(err, 'Route unavailable — check your connection.');
+          const error = messageOf(err, tr('Route unavailable — check your connection.'));
           // A failed refresh leaves the route that is already drawn.
           setService((last) =>
             last?.run === run && last.route ? last : { run, route: null, error },

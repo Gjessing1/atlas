@@ -5,6 +5,8 @@
  * guidance gives context for Norway's adult buck season.
  */
 
+import { tr } from '@atlas/core';
+
 export type RoePhenologyPhase =
   | 'spring-recovery'
   | 'pre-rut'
@@ -43,66 +45,66 @@ const ROE_PHASES: readonly PhaseRow[] = [
   {
     from: [0, 1],
     phase: 'winter-concentration',
-    label: 'Winter concentration',
+    label: tr('Winter concentration'),
     calling: 0,
     middayActivity: 0.5,
-    detail: 'Calling is out of phase; feeding areas and thermal cover matter more.',
+    detail: tr('Calling is out of phase; feeding areas and thermal cover matter more.'),
   },
   {
     from: [2, 16],
     phase: 'spring-recovery',
-    label: 'Spring recovery',
+    label: tr('Spring recovery'),
     calling: 0,
     middayActivity: 0.45,
-    detail: 'Calling is out of phase; fresh browse and quiet cover matter more.',
+    detail: tr('Calling is out of phase; fresh browse and quiet cover matter more.'),
   },
   {
     from: [6, 10],
     phase: 'pre-rut',
-    label: 'Pre-rut',
+    label: tr('Pre-rut'),
     calling: 0.45,
     middayActivity: 0.6,
-    detail: 'Bucks are ranging more, but calling response is still building.',
+    detail: tr('Bucks are ranging more, but calling response is still building.'),
   },
   {
     from: [6, 28],
     phase: 'rut-peak',
-    label: 'Rut peak',
+    label: tr('Rut peak'),
     calling: 1,
     middayActivity: 0.9,
-    detail: 'Calling response and daytime searching are at their strongest.',
+    detail: tr('Calling response and daytime searching are at their strongest.'),
   },
   {
     from: [7, 8],
     phase: 'late-rut',
-    label: 'Late rut',
+    label: tr('Late rut'),
     calling: 0.85,
     middayActivity: 0.8,
-    detail: 'Some bucks are still searching, but the timing varies by place and year.',
+    detail: tr('Some bucks are still searching, but the timing varies by place and year.'),
   },
   {
     from: [7, 16],
     phase: 'post-rut',
-    label: 'Post-rut',
+    label: tr('Post-rut'),
     calling: 0.2,
     middayActivity: 0.45,
-    detail: 'Calling response falls away; return to feeding-edge movement.',
+    detail: tr('Calling response falls away; return to feeding-edge movement.'),
   },
   {
     from: [8, 16],
     phase: 'autumn-feeding',
-    label: 'Autumn feeding',
+    label: tr('Autumn feeding'),
     calling: 0,
     middayActivity: 0.4,
-    detail: 'Calling is out of phase; feeding fields, crossings and cover lead.',
+    detail: tr('Calling is out of phase; feeding fields, crossings and cover lead.'),
   },
   {
     from: [10, 16],
     phase: 'winter-concentration',
-    label: 'Winter concentration',
+    label: tr('Winter concentration'),
     calling: 0,
     middayActivity: 0.5,
-    detail: 'Calling is out of phase; feeding areas and thermal cover matter more.',
+    detail: tr('Calling is out of phase; feeding areas and thermal cover matter more.'),
   },
 ];
 
@@ -124,11 +126,11 @@ export function roePhenologyAt(date: Date): RoePhenology {
     if (month < fromMonth || (month === fromMonth && day < fromDay)) break;
     row = candidate;
   }
-  const timing = 'Typical Norwegian rut: late July to mid-August.';
+  const timing = tr('Typical Norwegian rut: late July to mid-August.');
   // This regulation applies through 31 March 2028, so 2027 is its last autumn.
   const guidance =
     year >= 2022 && year <= 2027
-      ? `${timing} Adult buck season: 10 August to 23 December where locally open.`
+      ? tr('{timing} Adult buck season: 10 August to 23 December where locally open.', { timing })
       : timing;
   return {
     phase: row.phase,

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { PotentialExplainResponse, PotentialSpot } from '@atlas/potential';
 import { useState } from 'react';
 
@@ -36,7 +37,10 @@ export function PotentialExplain({
   // quoting from the cool end of the ramp — "top 63 %" is not a recommendation.
   const headline =
     data?.standout && rank !== null && rank >= 60
-      ? `${data.bandLabel} · top ${Math.max(1, 100 - rank)} % here`
+      ? tr('{bandLabel} · top {value} % here', {
+          bandLabel: data.bandLabel,
+          value: Math.max(1, 100 - rank),
+        })
       : (data ?? spot).bandLabel;
 
   return (
@@ -65,7 +69,9 @@ export function PotentialExplain({
       )}
       {data && data.missing.length > 0 && (
         <p className="potential-explain-missing">
-          No {data.missing.map((m) => m.toLowerCase()).join(', ')} data here — unknown, not poor.
+          {tr('No ')}
+          {data.missing.map((m) => m.toLowerCase()).join(', ')}
+          {tr(' data here — unknown, not poor.')}
         </p>
       )}
       {data?.notes.map((note) => (
@@ -83,7 +89,7 @@ export function PotentialExplain({
           aria-expanded={showSources}
           onClick={() => setShowSources((open) => !open)}
         >
-          Built from {data.inputs.length} sources
+          {tr('Built from {count} sources', { count: data.inputs.length })}
         </button>
       )}
       {data && showSources && (
@@ -91,7 +97,7 @@ export function PotentialExplain({
           {data.inputs.map((input) => (
             <li key={input.id}>
               <span className={input.ok ? 'input-ok' : 'input-failed'}>{input.label}</span>
-              <span>{input.ok ? input.detail : 'did not answer'}</span>
+              <span>{input.ok ? input.detail : tr('did not answer')}</span>
             </li>
           ))}
         </ul>

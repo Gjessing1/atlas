@@ -1,4 +1,4 @@
-import { identifyPictureCredit, identifyPictureLabel, type IdentifyPicture } from '@atlas/core';
+import { identifyPictureCredit, identifyPictureLabel, type IdentifyPicture, tr } from '@atlas/core';
 import { useState } from 'react';
 import {
   FlatList,
@@ -89,7 +89,7 @@ function PictureViewer({
             <Text style={styles.title}>{picture.title}</Text>
             {pictures.length > 1 ? (
               <Text style={styles.words}>
-                {index + 1} of {pictures.length}
+                {tr('{index} of {count}', { index: index + 1, count: pictures.length })}
               </Text>
             ) : null}
           </View>
@@ -103,13 +103,13 @@ function PictureViewer({
               style={styles.original}
               onPress={() => void Linking.openURL(picture.url)}
             >
-              <Text style={styles.originalText}>Open original ↗</Text>
+              <Text style={styles.originalText}>{tr('Open original ↗')}</Text>
             </Pressable>
           </View>
         </View>
         <Pressable
           style={[styles.close, { top: insets.top + 8, right: insets.right + 12 }]}
-          accessibilityLabel="Close picture"
+          accessibilityLabel={tr('Close picture')}
           onPress={onClose}
           testID="picture-close"
         >

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { AtlasStorage, OutboxEntry, SyncChange } from '@atlas/storage';
 import type { SyncPullResponse, SyncPushRequest, SyncPushResponse } from './protocol.js';
 
@@ -238,7 +239,9 @@ export class SyncEngine {
       if (changes.length === 1 && only) {
         return {
           pushed: 0,
-          failed: [{ entity: only.entity, id: only.id, reason: 'rejected by server as too large' }],
+          failed: [
+            { entity: only.entity, id: only.id, reason: tr('rejected by server as too large') },
+          ],
         };
       }
       const mid = Math.ceil(changes.length / 2);
@@ -303,7 +306,7 @@ export class SyncEngine {
 
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const token = this.getToken();
-    if (!token) throw new SyncError('auth', 'not signed in');
+    if (!token) throw new SyncError('auth', tr('not signed in'));
     let res: Response;
     try {
       res = await this.fetchFn(`${this.baseUrl}${path}`, {
@@ -319,18 +322,21 @@ export class SyncEngine {
         signal: AbortSignal.timeout(this.requestTimeoutMs),
       });
     } catch (err) {
-      throw new SyncError('unavailable', `sync server unreachable: ${String(err)}`);
+      throw new SyncError(
+        'unavailable',
+        tr('sync server unreachable: {err}', { err: String(err) }),
+      );
     }
     if (res.status === 401 || res.status === 403) {
-      throw new SyncError('auth', 'session expired or unauthorized');
+      throw new SyncError('auth', tr('session expired or unauthorized'));
     }
     if (res.status === 413) {
-      throw new SyncError('too-large', 'push body rejected as too large');
+      throw new SyncError('too-large', tr('push body rejected as too large'));
     }
     if (!res.ok) {
       throw new SyncError(
         res.status >= 500 ? 'unavailable' : 'protocol',
-        `sync failed (${res.status})`,
+        tr('sync failed ({status})', { status: res.status }),
       );
     }
     try {

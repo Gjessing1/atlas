@@ -1,5 +1,5 @@
 import type { MeasureController } from '@atlas/app-hooks';
-import { fmtRadius, MEASURE_RADII_M, type LatLng } from '@atlas/core';
+import { fmtRadius, MEASURE_RADII_M, type LatLng, tr } from '@atlas/core';
 import type maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 
@@ -144,32 +144,37 @@ export function MeasureTool({
   }, [map, addPoint]);
 
   return (
-    <div className="measure-panel" role="dialog" aria-label="Measure">
+    <div className="measure-panel" role="dialog" aria-label={tr('Measure')}>
       <div className="measure-head">
-        <strong>Measure</strong>
-        <button type="button" onClick={onClose} aria-label="Close measure tool" title="Close">
+        <strong>{tr('Measure')}</strong>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={tr('Close measure tool')}
+          title={tr('Close')}
+        >
           ✕
         </button>
       </div>
-      <div className="measure-modes" role="group" aria-label="Measure mode">
+      <div className="measure-modes" role="group" aria-label={tr('Measure mode')}>
         <button
           type="button"
           aria-pressed={mode === 'distance'}
           onClick={() => measure.setMode('distance')}
         >
-          Distance
+          {tr('Distance')}
         </button>
         <button
           type="button"
           aria-pressed={mode === 'radius'}
           onClick={() => measure.setMode('radius')}
         >
-          Radius
+          {tr('Radius')}
         </button>
       </div>
       <div className="measure-body">
         {mode === 'radius' && (
-          <div className="measure-chips" role="group" aria-label="Ring radii">
+          <div className="measure-chips" role="group" aria-label={tr('Ring radii')}>
             {MEASURE_RADII_M.map((r) => (
               <button
                 key={r}
@@ -189,10 +194,10 @@ export function MeasureTool({
       </div>
       <div className="measure-actions">
         <button type="button" onClick={measure.undo} disabled={!hasWork}>
-          Undo
+          {tr('Undo')}
         </button>
         <button type="button" onClick={measure.clear} disabled={!hasWork}>
-          Clear
+          {tr('Clear')}
         </button>
       </div>
     </div>

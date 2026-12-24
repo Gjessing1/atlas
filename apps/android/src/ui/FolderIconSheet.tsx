@@ -1,4 +1,4 @@
-import { isLucideIconId, type LucideIconId } from '@atlas/core';
+import { isLucideIconId, type LucideIconId, tr } from '@atlas/core';
 import type { CollectionRecord } from '@atlas/storage';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -40,9 +40,9 @@ export function FolderIconSheet({
     >
       <View style={styles.header}>
         <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
-          Icon for {folder.name}
+          {tr('Icon for {name}', { name: folder.name })}
         </Text>
-        <Pressable style={styles.close} onPress={onClose} accessibilityLabel="Close">
+        <Pressable style={styles.close} onPress={onClose} accessibilityLabel={tr('Close')}>
           <Glyph name="x" size={24} color={colors.onSurfaceVariant} />
         </Pressable>
       </View>
@@ -54,7 +54,7 @@ export function FolderIconSheet({
           onPress={() => pick(null)}
           testID="folder-icon-none"
         >
-          Use the plain folder
+          {tr('Use the plain folder')}
         </Button>
       ) : null}
     </BottomSheet>

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { MapProfile } from '@atlas/core';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CheckIcon, ChevronIcon, mapProfileIcon, SlidersIcon } from '../icons.js';
@@ -82,10 +83,10 @@ export function MapProfileSwitch({
         ref={trigger}
         type="button"
         className={`profile-switch-trigger map-control has-tip${open ? ' open' : ''}`}
-        aria-label={`Map profile: ${current.label}`}
+        aria-label={tr('Map profile: {label}', { label: current.label })}
         aria-expanded={open}
         aria-haspopup="true"
-        data-tip="Change map profile"
+        data-tip={tr('Change map profile')}
         onClick={() => setOpen((value) => !value)}
       >
         <CurrentIcon size={20} />
@@ -95,9 +96,9 @@ export function MapProfileSwitch({
       {open && (
         <div ref={menu} className="profile-switch-menu map-popover">
           <div className="profile-switch-heading" id="profile-switch-heading">
-            Map profiles
+            {tr('Map profiles')}
           </div>
-          <div role="radiogroup" aria-label="Map profile" onKeyDown={onMenuKeyDown}>
+          <div role="radiogroup" aria-label={tr('Map profile')} onKeyDown={onMenuKeyDown}>
             {profiles.map((profile) => {
               const selected = profile.id === active;
               const Icon = mapProfileIcon(profile.icon);
@@ -130,7 +131,7 @@ export function MapProfileSwitch({
             }}
           >
             <SlidersIcon size={18} />
-            <span>Customise profiles</span>
+            <span>{tr('Customise profiles')}</span>
             <ChevronIcon className="profile-switch-customize-chevron" size={16} />
           </button>
         </div>

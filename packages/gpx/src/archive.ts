@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { Steps } from '@atlas/core';
 import { Inflate, Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 
@@ -23,7 +24,7 @@ const DECODE_CHUNK = 64 * 1024;
 const u16 = (b: Uint8Array, at: number): number => b[at]! | (b[at + 1]! << 8);
 const u32 = (b: Uint8Array, at: number): number => (u16(b, at) | (u16(b, at + 2) << 16)) >>> 0;
 
-const corrupt = (): Error => new Error('The archive is damaged or is not a zip file');
+const corrupt = (): Error => new Error(tr('The archive is damaged or is not a zip file'));
 
 interface DirectoryEntry {
   name: string;
@@ -43,8 +44,10 @@ function readDirectory(bytes: Uint8Array, maxEntries: number): DirectoryEntry[] 
   if (end < earliest || end < 0) throw corrupt();
   const count = u16(bytes, end + 10);
   let at = u32(bytes, end + 16);
-  if (count === 0xffff || at === 0xffffffff) throw new Error('Zip64 archives are not supported');
-  if (count > maxEntries) throw new Error(`The archive holds more than ${maxEntries} files`);
+  if (count === 0xffff || at === 0xffffffff)
+    throw new Error(tr('Zip64 archives are not supported'));
+  if (count > maxEntries)
+    throw new Error(tr('The archive holds more than {maxEntries} files', { maxEntries }));
 
   const names = new TextDecoder();
   const entries: DirectoryEntry[] = [];
@@ -79,7 +82,10 @@ export function* unzipEntrySteps(
 
   const tooLarge = (): Error =>
     new Error(
-      `“${entry.name}” expands to more than ${Math.floor(limits.entryBytes / 1024 / 1024)} MB`,
+      tr('“{name}” expands to more than {entryBytes} MB', {
+        name: entry.name,
+        entryBytes: Math.floor(limits.entryBytes / 1024 / 1024),
+      }),
     );
   if (entry.bytes > limits.entryBytes) throw tooLarge();
   const { offset } = entry;
@@ -88,7 +94,7 @@ export function* unzipEntrySteps(
   const packed = bytes.subarray(start, start + entry.compressedBytes);
   if (packed.length !== entry.compressedBytes) throw corrupt();
   if (entry.method === 0) return packed;
-  if (entry.method !== 8) throw new Error('The archive uses an unsupported compression method');
+  if (entry.method !== 8) throw new Error(tr('The archive uses an unsupported compression method'));
 
   // Sized as declared; a stream that writes past its own declaration is not a real one.
   const out = new Uint8Array(entry.bytes);

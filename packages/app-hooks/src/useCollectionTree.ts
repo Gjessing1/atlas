@@ -16,7 +16,7 @@
  */
 
 import { useMemo } from 'react';
-import { collectionIsVisible, type VisibilityFolder } from '@atlas/core';
+import { trn, collectionIsVisible, type VisibilityFolder, tr } from '@atlas/core';
 import type { CollectionRecord } from '@atlas/storage';
 
 /** The folder fields the tree needs; apps pass their full records through. */
@@ -257,13 +257,13 @@ export function folderContentsLine(node: {
   places: readonly unknown[];
   tracks: readonly unknown[];
 }): string {
-  const part = (n: number, noun: string) => (n === 0 ? null : `${n} ${noun}${n === 1 ? '' : 's'}`);
+  const { children, tracks, places } = node;
   const parts = [
-    part(node.children.length, 'folder'),
-    part(node.tracks.length, 'track'),
-    part(node.places.length, 'place'),
-  ].filter((value): value is string => value !== null);
-  return parts.length > 0 ? parts.join(' · ') : 'Empty';
+    ...(children.length > 0 ? [trn(children.length, '{n} folder', '{n} folders')] : []),
+    ...(tracks.length > 0 ? [trn(tracks.length, '{n} track', '{n} tracks')] : []),
+    ...(places.length > 0 ? [trn(places.length, '{n} place', '{n} places')] : []),
+  ];
+  return parts.length > 0 ? parts.join(' · ') : tr('Empty');
 }
 
 /** Memoized {@link buildCollectionTree} — rebuilds only when the arrays change. */

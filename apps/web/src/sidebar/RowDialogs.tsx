@@ -1,6 +1,6 @@
 import { flattenFolders, garminCourseIdOf } from '@atlas/app-hooks';
 import type { GarminState } from '@atlas/app-hooks';
-import { isLucideIconId, type LucideIconId } from '@atlas/core';
+import { isLucideIconId, type LucideIconId, tr } from '@atlas/core';
 import type { CollectionRecord, TrackRecord } from '@atlas/storage';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Glyph } from '../LucideIcon.js';
@@ -76,7 +76,7 @@ export function FolderChoices({
   );
   return (
     <div className="move-dialog-list">
-      {option(null, 'No folder', 0, null)}
+      {option(null, tr('No folder'), 0, null)}
       {flattenFolders(collections).map(({ folder, depth }) =>
         option(folder.id, folder.name, depth, <FolderGlyph icon={folder.icon} size={16} />),
       )}
@@ -102,16 +102,20 @@ export function FolderIconDialog({
     onClose();
   };
   return (
-    <RowDialog title={`Icon for “${folder.name}”`} onClose={onClose} testId="folder-icon-dialog">
+    <RowDialog
+      title={tr('Icon for “{name}”', { name: folder.name })}
+      onClose={onClose}
+      testId="folder-icon-dialog"
+    >
       <LucideIconPicker value={value} recent={recent} onPick={pick} />
       <div className="confirm-actions">
         {value && (
           <button type="button" onClick={() => pick(null)}>
-            Use the plain folder
+            {tr('Use the plain folder')}
           </button>
         )}
         <button type="button" onClick={onClose}>
-          Cancel
+          {tr('Cancel')}
         </button>
       </div>
     </RowDialog>
@@ -140,11 +144,11 @@ export function MoveDialog({
     onClose();
   };
   return (
-    <RowDialog title={`Move “${name}” to…`} onClose={onClose} testId="move-dialog">
+    <RowDialog title={tr('Move “{name}” to…', { name })} onClose={onClose} testId="move-dialog">
       <FolderChoices collections={collections} value={collectionId} onPick={pick} />
       <div className="confirm-actions">
         <button type="button" onClick={onClose}>
-          Cancel
+          {tr('Cancel')}
         </button>
       </div>
     </RowDialog>
@@ -179,13 +183,13 @@ export function GarminSendDialog({
   const done = sent && !garmin.busy && !garmin.error;
   return (
     <RowDialog
-      title={`Send “${track.name}” to Garmin`}
+      title={tr('Send “{name}” to Garmin', { name: track.name })}
       onClose={onClose}
       testId="garmin-send-dialog"
     >
       {!existing && (
         <label className="row-dialog-field">
-          Course name
+          {tr('Course name')}
           <input
             ref={nameRef}
             value={name}
@@ -196,13 +200,15 @@ export function GarminSendDialog({
       )}
       {garmin.devices.length > 0 && (
         <label className="row-dialog-field">
-          Device
+          {tr('Device')}
           <select
             value={device}
             onChange={(event) => setDevice(event.currentTarget.value)}
             data-testid="garmin-send-device"
           >
-            <option value="">{existing ? 'Choose a watch' : 'Save in Garmin Connect only'}</option>
+            <option value="">
+              {existing ? tr('Choose a watch') : tr('Save in Garmin Connect only')}
+            </option>
             {garmin.devices.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}
@@ -213,7 +219,7 @@ export function GarminSendDialog({
       )}
       {existing && garmin.devices.length === 0 && !garmin.busy && (
         <p className="confirm-body">
-          This course is already in Garmin Connect, and Garmin lists no watch to send it to.
+          {tr('This course is already in Garmin Connect, and Garmin lists no watch to send it to.')}
         </p>
       )}
       {garmin.error && (
@@ -225,17 +231,17 @@ export function GarminSendDialog({
         <p className="confirm-body" role="status">
           {device
             ? garmin.lastCourseQueued
-              ? 'Queued for your watch. It arrives on its next sync with Garmin Connect.'
-              : 'Saved in Garmin Connect, but the watch did not confirm. Send it from Connect.'
-            : 'Saved in Garmin Connect.'}{' '}
+              ? tr('Queued for your watch. It arrives on its next sync with Garmin Connect.')
+              : tr('Saved in Garmin Connect, but the watch did not confirm. Send it from Connect.')
+            : tr('Saved in Garmin Connect.')}{' '}
           <a href={garmin.lastCourseUrl} target="_blank" rel="noreferrer">
-            Open in Garmin Connect
+            {tr('Open in Garmin Connect')}
           </a>
         </p>
       )}
       <div className="confirm-actions">
         <button type="button" onClick={onClose}>
-          {done ? 'Close' : 'Cancel'}
+          {done ? tr('Close') : tr('Cancel')}
         </button>
         {!done && (
           <button
@@ -248,7 +254,7 @@ export function GarminSendDialog({
               void garmin.sendTrack(track, name.trim(), device || undefined);
             }}
           >
-            {garmin.busy && sent ? 'Sending…' : 'Send'}
+            {garmin.busy && sent ? tr('Sending…') : tr('Send')}
           </button>
         )}
       </div>

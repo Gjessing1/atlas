@@ -9,6 +9,7 @@
  * that pastes into any maps search box on earth.
  */
 
+import { tr } from './i18n/index.js';
 import { fmtCoords } from './format.js';
 import type { LatLng } from './geo.js';
 import { encodeMapHash, type RoutePlanState } from './maphash.js';
@@ -101,8 +102,8 @@ export function shareFormats(
   const formats: ShareFormat[] = [
     {
       key: 'link',
-      title: 'Atlas link',
-      subtitle: 'Opens the map here, in any browser',
+      title: tr('Atlas link'),
+      subtitle: tr('Opens the map here, in any browser'),
       action: 'send',
       // The coordinates ride along inside the message: a recipient without
       // Atlas cannot open our instance usefully, but they can paste the
@@ -111,7 +112,7 @@ export function shareFormats(
     },
     {
       key: 'coords',
-      title: 'Copy coordinates',
+      title: tr('Copy coordinates'),
       subtitle: fmtCoords(point),
       action: 'copy',
       payload: fmtCoords(point),
@@ -120,7 +121,7 @@ export function shareFormats(
   if (options?.handoff) {
     formats.push({
       key: 'geo',
-      title: 'Open in a map app',
+      title: tr('Open in a map app'),
       subtitle: 'Google Maps, Organic Maps, OsmAnd…',
       action: 'open',
       payload: geoUri(point, name),

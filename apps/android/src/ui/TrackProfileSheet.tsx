@@ -1,5 +1,5 @@
 import { libraryTrackProfile } from '@atlas/app-hooks';
-import { fmtDuration, fmtKm, fmtNm, garminActivityLabel } from '@atlas/core';
+import { fmtDuration, fmtKm, fmtNm, garminActivityLabel, tr } from '@atlas/core';
 import { computeTrackStats, type TrackData } from '@atlas/gpx';
 import type { TrackRecord } from '@atlas/storage';
 import { StyleSheet, Text, View } from 'react-native';
@@ -56,17 +56,20 @@ export function TrackProfileSheet({
         </Text>
         <Pressable
           onPress={onClose}
-          accessibilityLabel="Close"
+          accessibilityLabel={tr('Close')}
           hitSlop={16}
           testID="track-profile-close"
         >
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>
-      {activity ? <Text style={styles.muted}>Activity: {activity}</Text> : null}
+      {activity ? (
+        <Text style={styles.muted}>{tr('Activity: {activity}', { activity })}</Text>
+      ) : null}
       {track ? (
         <Text style={styles.muted} testID="track-profile-distance">
-          Total distance: {distanceM === null ? 'Unavailable' : fmtLength(distanceM)}
+          {tr('Total distance: ')}
+          {distanceM === null ? tr('Unavailable') : fmtLength(distanceM)}
         </Text>
       ) : null}
       {track && ((durationMs !== undefined && durationMs > 0) || (ascentM ?? 0) > 0) ? (
@@ -82,7 +85,7 @@ export function TrackProfileSheet({
       {boat ? null : data ? (
         <ElevationChart data={data} />
       ) : (
-        <Text style={styles.muted}>No elevation data in this track.</Text>
+        <Text style={styles.muted}>{tr('No elevation data in this track.')}</Text>
       )}
     </BottomSheet>
   );

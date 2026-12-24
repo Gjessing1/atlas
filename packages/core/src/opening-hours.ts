@@ -4,8 +4,18 @@
  * a closed pharmacy is open.
  */
 
+import { tr } from './i18n/index.js';
+
 const DAY_KEYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as const;
-const DAY_LABELS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const DAY_LABELS = [
+  tr('Monday'),
+  tr('Tuesday'),
+  tr('Wednesday'),
+  tr('Thursday'),
+  tr('Friday'),
+  tr('Saturday'),
+  tr('Sunday'),
+];
 type DayKey = (typeof DAY_KEYS)[number];
 
 interface MinutesInterval {
@@ -105,7 +115,7 @@ function parseRule(value: string): ParsedRule | null {
   const days = match ? selectorDays(match[1]!.replaceAll(/\s/g, '')) : [0, 1, 2, 3, 4, 5, 6];
   if (!days) return null;
   const state = (match ? match[2]! : value).trim();
-  if (/^(?:off|closed)$/i.test(state)) return { days, intervals: [], display: 'Closed' };
+  if (/^(?:off|closed)$/i.test(state)) return { days, intervals: [], display: tr('Closed') };
   const intervals: MinutesInterval[] = [];
   const display: string[] = [];
   for (const span of state.split(',')) {
@@ -152,13 +162,13 @@ export function parseOpeningHours(
     const now = new Date(nowMs);
     return {
       isOpen: false,
-      statusText: 'Closed',
+      statusText: tr('Closed'),
       nextOpenOrClose: null,
-      todayHours: 'Closed',
+      todayHours: tr('Closed'),
       weeklyHours: DAY_KEYS.map((day, index) => ({
         day,
         label: DAY_LABELS[index]!,
-        hours: 'Closed',
+        hours: tr('Closed'),
         today: index === mondayIndex(now),
       })),
     };
@@ -167,13 +177,13 @@ export function parseOpeningHours(
     const now = new Date(nowMs);
     return {
       isOpen: true,
-      statusText: 'Open 24 hours',
+      statusText: tr('Open 24 hours'),
       nextOpenOrClose: null,
-      todayHours: 'Open 24 hours',
+      todayHours: tr('Open 24 hours'),
       weeklyHours: DAY_KEYS.map((day, index) => ({
         day,
         label: DAY_LABELS[index]!,
-        hours: 'Open 24 hours',
+        hours: tr('Open 24 hours'),
         today: index === mondayIndex(now),
       })),
     };
@@ -195,7 +205,7 @@ export function parseOpeningHours(
 
   const schedules: { intervals: MinutesInterval[]; display: string }[] = DAY_KEYS.map(() => ({
     intervals: [],
-    display: 'Closed',
+    display: tr('Closed'),
   }));
   for (const rule of parsed) {
     for (const day of rule.days)
@@ -227,20 +237,25 @@ export function parseOpeningHours(
     let closeAt = current.end;
     for (const item of occurrences)
       if (item.start <= closeAt && item.end > closeAt) closeAt = item.end;
-    nextOpenOrClose = `Closes ${clock(new Date(closeAt).getHours() * 60 + new Date(closeAt).getMinutes())}`;
+    nextOpenOrClose = tr('Closes {clock}', {
+      clock: clock(new Date(closeAt).getHours() * 60 + new Date(closeAt).getMinutes()),
+    });
   } else {
     const next = occurrences.find((item) => item.start > nowMs);
     if (next) {
       const date = new Date(next.start);
       const offset = Math.round((startOfDay(date).getTime() - today.getTime()) / 86_400_000);
-      nextOpenOrClose = `Opens ${dayOffsetLabel(offset, date)}${clock(date.getHours() * 60 + date.getMinutes())}`;
+      nextOpenOrClose = tr('Opens {dayOffsetLabel}{clock}', {
+        dayOffsetLabel: dayOffsetLabel(offset, date),
+        clock: clock(date.getHours() * 60 + date.getMinutes()),
+      });
     }
   }
 
   const todayIndex = mondayIndex(now);
   return {
     isOpen,
-    statusText: isOpen ? 'Open' : 'Closed',
+    statusText: isOpen ? tr('Open') : tr('Closed'),
     nextOpenOrClose,
     todayHours: schedules[todayIndex]!.display,
     weeklyHours: DAY_KEYS.map((day, index) => ({

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { SaxesParser } from 'saxes';
 
 /**
@@ -144,7 +145,7 @@ export function parseRoadCameraSites(xml: string): { publishedAt: string; camera
       ) {
         cameras.push({
           id,
-          name: current.name || current.roadNumber || 'Road camera',
+          name: current.name || current.roadNumber || tr('Road camera'),
           towards: current.towards,
           roadNumber: current.roadNumber,
           position: { lat, lng },

@@ -28,6 +28,7 @@
  * and both clients render it, and neither may depend on the raster engine.
  */
 
+import { compassLetters, tr } from './i18n/index.js';
 import { destinationPoint, type LatLng } from './geo.js';
 
 /** One spoke of a stand's terrain/canopy visibility rose, as saved. */
@@ -228,7 +229,7 @@ const COMPASS8 = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 /** Nearest of the eight bearings the rose itself is traced on. */
 export function standCompass(bearingDeg: number): string {
   const index = Math.round((((bearingDeg % 360) + 360) % 360) / 45) % 8;
-  return COMPASS8[index]!;
+  return compassLetters(COMPASS8[index]!);
 }
 
 /** Signed shortest angle between two bearings, in degrees. */
@@ -338,15 +339,23 @@ export function standScentExposure(
   const detail =
     verdict === 'blown'
       ? aimHit
-        ? `Scent runs ${scentToLabel}, straight into the habitat this stand watches.`
-        : `Scent runs ${scentToLabel}, across most of the ground this stand watches.`
+        ? tr('Scent runs {scentToLabel}, straight into the habitat this stand watches.', {
+            scentToLabel,
+          })
+        : tr('Scent runs {scentToLabel}, across most of the ground this stand watches.', {
+            scentToLabel,
+          })
       : verdict === 'crosswind'
-        ? `Scent runs ${scentToLabel}, clipping ${
-            worstBearing === null
-              ? 'ground you are watching'
-              : `the ${standCompass(worstBearing)} side`
-          } — sittable, but watch that flank.`
-        : `Scent runs ${scentToLabel}, away from the ground this stand watches.`;
+        ? tr('Scent runs {scentToLabel}, clipping {value} — sittable, but watch that flank.', {
+            scentToLabel,
+            value:
+              worstBearing === null
+                ? tr('ground you are watching')
+                : tr('the {standCompass} side', { standCompass: standCompass(worstBearing) }),
+          })
+        : tr('Scent runs {scentToLabel}, away from the ground this stand watches.', {
+            scentToLabel,
+          });
 
   return {
     verdict,
@@ -387,7 +396,20 @@ export interface StandCardModel {
   readonly savedNote: string | null;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = [
+  tr('Jan'),
+  tr('Feb'),
+  tr('Mar'),
+  tr('Apr'),
+  tr('May'),
+  tr('Jun'),
+  tr('Jul'),
+  tr('Aug'),
+  tr('Sep'),
+  tr('Oct'),
+  tr('Nov'),
+  tr('Dec'),
+];
 
 /** Rounded the way the shortlist rounds: the source pixels are ~38 m wide. */
 function coverMetres(holdingCoverM: number): number {
@@ -402,13 +424,21 @@ function coverMetres(holdingCoverM: number): number {
 export function standApproachNote(
   approach: Pick<PlaceStandApproach, 'risk' | 'basis' | 'holdingCoverM'>,
 ): string {
-  const subject = approach.basis === 'direct-line' ? 'Direct off-path approach' : 'Mapped approach';
-  if (approach.risk === 'clear') return `${subject} stays outside likely holding cover.`;
+  const subject =
+    approach.basis === 'direct-line' ? tr('Direct off-path approach') : tr('Mapped approach');
+  if (approach.risk === 'clear')
+    return tr('{subject} stays outside likely holding cover.', { subject });
   const metres = coverMetres(approach.holdingCoverM);
   if (approach.risk === 'caution') {
-    return `${subject} clips about ${metres} m of likely holding cover — move quietly.`;
+    return tr('{subject} clips about {metres} m of likely holding cover — move quietly.', {
+      subject,
+      metres,
+    });
   }
-  return `${subject} crosses about ${metres} m of likely holding cover — consider another way in.`;
+  return tr(
+    '{subject} crosses about {metres} m of likely holding cover — consider another way in.',
+    { subject, metres },
+  );
 }
 
 /**
@@ -424,18 +454,27 @@ export function standCardModel(stand: PlaceStand): StandCardModel {
   const rows: StandCardRow[] = [
     {
       key: 'aim',
-      label: 'Face',
-      value: `${stand.aim.label} · habitat ${stand.aim.distanceM} m out`,
+      label: tr('Face'),
+      value: tr('{label} · habitat {distanceM} m out', {
+        label: stand.aim.label,
+        distanceM: stand.aim.distanceM,
+      }),
     },
     {
       key: 'vantage',
-      label: 'Vantage',
+      label: tr('Vantage'),
       value:
         stand.vantageM === 0
-          ? 'level with the surrounding ground'
-          : `${stand.vantageM > 0 ? '+' : ''}${stand.vantageM} m ${
-              stand.vantageM > 0 ? 'above' : 'below'
-            } the ground within ${stand.maxRangeM} m`,
+          ? tr('level with the surrounding ground')
+          : stand.vantageM > 0
+            ? tr('+{height} m above the ground within {range} m', {
+                height: stand.vantageM,
+                range: stand.maxRangeM,
+              })
+            : tr('{height} m below the ground within {range} m', {
+                height: stand.vantageM,
+                range: stand.maxRangeM,
+              }),
     },
   ];
   const open = [...stand.lanes]
@@ -443,29 +482,37 @@ export function standCardModel(stand: PlaceStand): StandCardModel {
     .sort((a, b) => b.rangeM - a.rangeM);
   rows.push({
     key: 'sight',
-    label: 'Sight lines',
+    label: tr('Sight lines'),
     value:
       open.length === 0
-        ? `terrain and canopy close this stand inside ${STAND_LANE_MIN_M} m`
+        ? tr('terrain and canopy close this stand inside {standLaneMinM} m', {
+            standLaneMinM: STAND_LANE_MIN_M,
+          })
         : open.map((lane) => `${lane.label} ${lane.rangeM} m`).join(' · '),
   });
   const walkMinutes = stand.walkMinutes ?? stand.approach?.walkMinutes;
   if (walkMinutes != null) {
     rows.push({
       key: 'walk',
-      label: 'Walk in',
-      value: `${(stand.walkApproximate ?? stand.approach?.approximate) ? '≈' : ''}${walkMinutes} min from the nearest road`,
+      label: tr('Walk in'),
+      value: tr('{value}{walkMinutes} min from the nearest road', {
+        value: (stand.walkApproximate ?? stand.approach?.approximate) ? '≈' : '',
+        walkMinutes,
+      }),
     });
   }
 
   const savedDate = new Date(stand.savedAt);
   const savedNote = Number.isFinite(stand.savedAt)
-    ? `Planned ${savedDate.getDate()} ${MONTHS[savedDate.getMonth()]} ${savedDate.getFullYear()}` +
-      ` · ${stand.bandLabel}`
+    ? tr('Planned {getDate} {months} {getFullYear}', {
+        getDate: savedDate.getDate(),
+        months: MONTHS[savedDate.getMonth()]!,
+        getFullYear: savedDate.getFullYear(),
+      }) + ` · ${stand.bandLabel}`
     : null;
 
   return {
-    title: `Stand · ${stand.target}`,
+    title: `${tr('Stand')} · ${stand.target}`,
     rows,
     rose: open,
     longestLaneM: open.length === 0 ? 0 : open[0]!.rangeM,

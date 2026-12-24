@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { PotentialTargetSelection, PotentialView } from '@atlas/app-hooks';
 import type { BBox } from '@atlas/core';
 import { useCallback, useMemo, useState } from 'react';
@@ -49,7 +50,7 @@ export function useKeepOffline(
     setArea(null);
     setBusy(true);
     void requestPotentialPack(serverOrigin, {
-      name: name.trim() || 'Offline area',
+      name: name.trim() || tr('Offline area'),
       bbox: area.bbox,
       surfaces: [{ layer: area.layer, target: area.target }],
     })
@@ -62,7 +63,7 @@ export function useKeepOffline(
       })
       .catch((error: unknown) =>
         Alert.alert(
-          'Keep this area offline',
+          tr('Keep this area offline'),
           error instanceof Error ? error.message : String(error),
         ),
       )

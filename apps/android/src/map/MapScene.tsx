@@ -29,6 +29,7 @@ import {
   type PinLabelFeature,
   type PoiResult,
   type SearchResult,
+  tr,
 } from '@atlas/core';
 import {
   Camera,
@@ -1715,7 +1716,7 @@ export function MapScene({
               minzoom={9}
               layout={{
                 'symbol-placement': 'line',
-                'text-field': ['coalesce', ['get', 'name'], 'Average speed control'],
+                'text-field': ['coalesce', ['get', 'name'], tr('Average speed control')],
                 'text-font': ['Noto Sans Bold'],
                 'text-size': 12,
                 'text-offset': [0, 1],
@@ -2713,7 +2714,10 @@ export function MapScene({
           >
             <View style={styles.wpActions}>
               <Text style={styles.wpActionsTitle}>
-                {selectedWaypoint.name ?? `Point ${selectedWaypointIndex + 1}`}
+                {selectedWaypoint.name ??
+                  tr('Point {selectedWaypointIndex}', {
+                    selectedWaypointIndex: selectedWaypointIndex + 1,
+                  })}
               </Text>
               <View style={styles.wpActionsRow}>
                 <Pressable
@@ -2724,7 +2728,7 @@ export function MapScene({
                     setSelectedWaypointId(null);
                   }}
                 >
-                  <Text style={styles.wpActionText}>Remove</Text>
+                  <Text style={styles.wpActionText}>{tr('Remove')}</Text>
                 </Pressable>
                 {selectedWaypointIndex > 0 ? (
                   <Pressable
@@ -2735,7 +2739,7 @@ export function MapScene({
                       setSelectedWaypointId(null);
                     }}
                   >
-                    <Text style={styles.wpActionText}>Make start</Text>
+                    <Text style={styles.wpActionText}>{tr('Make start')}</Text>
                   </Pressable>
                 ) : null}
                 {selectedWaypointIndex < route.waypoints.length - 1 ? (
@@ -2747,7 +2751,7 @@ export function MapScene({
                       setSelectedWaypointId(null);
                     }}
                   >
-                    <Text style={styles.wpActionText}>Make finish</Text>
+                    <Text style={styles.wpActionText}>{tr('Make finish')}</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -2764,8 +2768,8 @@ export function MapScene({
                 >
                   <Text style={styles.wpActionText}>
                     {selectedWaypoint.straightAfter
-                      ? 'Follow paths to next'
-                      : 'Straight line to next'}
+                      ? tr('Follow paths to next')
+                      : tr('Straight line to next')}
                   </Text>
                 </Pressable>
               ) : null}
@@ -2781,7 +2785,7 @@ export function MapScene({
                   }}
                 >
                   <Text style={styles.wpActionText}>
-                    {boatPlan ? 'Straight leg to next' : 'Route along paths to next'}
+                    {boatPlan ? tr('Straight leg to next') : tr('Route along paths to next')}
                   </Text>
                 </Pressable>
               ) : null}
@@ -2790,7 +2794,7 @@ export function MapScene({
                   style={styles.wpNameInput}
                   value={pointName}
                   onChangeText={setPointName}
-                  placeholder="Name it"
+                  placeholder={tr('Name it')}
                   testID="route-point-name"
                 />
                 <Pressable
@@ -2801,7 +2805,7 @@ export function MapScene({
                     setSelectedWaypointId(null);
                   }}
                 >
-                  <Text style={styles.wpActionText}>Save</Text>
+                  <Text style={styles.wpActionText}>{tr('Save')}</Text>
                 </Pressable>
               </View>
               <Pressable
@@ -2809,7 +2813,7 @@ export function MapScene({
                 testID="route-point-close"
                 onPress={() => setSelectedWaypointId(null)}
               >
-                <Text style={styles.wpActionText}>Close</Text>
+                <Text style={styles.wpActionText}>{tr('Close')}</Text>
               </Pressable>
             </View>
           </ViewAnnotation>

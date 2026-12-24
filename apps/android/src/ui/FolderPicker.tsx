@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { folderPath, type FlatFolder } from '@atlas/app-hooks';
 import { useState, type ReactNode } from 'react';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
@@ -68,8 +69,8 @@ export function FolderList({
     <View accessibilityRole="radiogroup">
       {row(
         'none',
-        'No folder',
-        'No folder',
+        tr('No folder'),
+        tr('No folder'),
         !creating && folderPath(folders, value) === null,
         () => onChange(null),
         <View style={styles.noIcon} />,
@@ -88,8 +89,8 @@ export function FolderList({
       {newFolder
         ? row(
             'new',
-            'New folder',
-            'New folder',
+            tr('New folder'),
+            tr('New folder'),
             creating,
             newFolder.onSelect,
             <FolderPlusIcon color={theme.icon} size={20} />,
@@ -107,7 +108,9 @@ export function FolderList({
 export function FolderPicker({ onChange, newFolder, ...list }: Parameters<typeof FolderList>[0]) {
   const [open, setOpen] = useState(false);
   const { folders, value, testID } = list;
-  const current = newFolder?.selected ? 'New folder' : (folderPath(folders, value) ?? 'No folder');
+  const current = newFolder?.selected
+    ? tr('New folder')
+    : (folderPath(folders, value) ?? tr('No folder'));
   const chosen = folders.find(({ folder }) => folder.id === value)?.folder;
   return (
     <View style={styles.picker}>
@@ -117,7 +120,7 @@ export function FolderPicker({ onChange, newFolder, ...list }: Parameters<typeof
           Keyboard.dismiss();
           setOpen(!open);
         }}
-        accessibilityLabel={`Folder: ${current}`}
+        accessibilityLabel={tr('Folder: {current}', { current })}
         accessibilityState={{ expanded: open }}
         testID={`${testID}-toggle`}
       >

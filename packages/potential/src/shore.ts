@@ -1,5 +1,5 @@
 import type { TideEvent } from '@atlas/conditions';
-import { fmtDayClock, type LatLng } from '@atlas/core';
+import { fmtDayClock, type LatLng, tr } from '@atlas/core';
 
 /** The national rules for sea fishing without a licence, with the closed areas. */
 export const SHORE_RULES_URL = 'https://www.fiskeridir.no/fritidsfiske';
@@ -31,5 +31,5 @@ export function nextShoreTides(tides: ShoreTides, now: number): TideEvent[] {
 }
 
 export function shoreTideLabel(event: TideEvent): string {
-  return `${event.kind === 'high' ? 'High' : 'Low'} ${fmtDayClock(event.at)} · ${Math.round(event.heightCm)} cm`;
+  return `${event.kind === 'high' ? tr('High||tide') : tr('Low||tide')} ${fmtDayClock(event.at)} · ${Math.round(event.heightCm)} cm`;
 }

@@ -4,6 +4,7 @@
  * rather than left to Intl (see fmtClock for why that is not paranoia).
  */
 
+import { languageTag, trData, tr } from './i18n/index.js';
 import type { LatLng } from './geo.js';
 import { fmtNm } from './marine.js';
 
@@ -27,7 +28,7 @@ export function fmtClock(epochMs: number): string {
  * word, not a number format); only the time is pinned.
  */
 export function fmtDayClock(epochMs: number): string {
-  const weekday = new Date(epochMs).toLocaleDateString([], { weekday: 'short' });
+  const weekday = new Date(epochMs).toLocaleDateString(languageTag(), { weekday: 'short' });
   return `${weekday} ${fmtClock(epochMs)}`;
 }
 
@@ -42,10 +43,10 @@ export function fmtDayLabel(epochMs: number, nowMs = Date.now()): string {
   const now = new Date(nowMs);
   const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const dayDiff = Math.round((startOfDay(d) - startOfDay(now)) / 86_400_000);
-  if (dayDiff === 0) return 'Today';
-  if (dayDiff === 1) return 'Tomorrow';
-  if (dayDiff === -1) return 'Yesterday';
-  const weekday = d.toLocaleDateString([], { weekday: 'short' });
+  if (dayDiff === 0) return tr('Today');
+  if (dayDiff === 1) return tr('Tomorrow');
+  if (dayDiff === -1) return tr('Yesterday');
+  const weekday = d.toLocaleDateString(languageTag(), { weekday: 'short' });
   return `${weekday} ${d.getDate()}`;
 }
 
@@ -55,7 +56,7 @@ export function fmtDayLabel(epochMs: number, nowMs = Date.now()): string {
  */
 export function fmtShortDate(epochMs: number, nowMs = Date.now()): string {
   const d = new Date(epochMs);
-  const month = d.toLocaleDateString([], { month: 'short' });
+  const month = d.toLocaleDateString(languageTag(), { month: 'short' });
   const year = d.getFullYear() === new Date(nowMs).getFullYear() ? '' : ` ${d.getFullYear()}`;
   return `${d.getDate()} ${month}${year}`;
 }
@@ -104,7 +105,12 @@ export function fmtKm(m: number): string {
  */
 export function fmtDuration(ms: number): string {
   const minutes = Math.round(ms / 60_000);
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  return minutes < 60
+    ? `${minutes} min`
+    : tr('{minutes} h {minutes2} min', {
+        minutes: Math.floor(minutes / 60),
+        minutes2: minutes % 60,
+      });
 }
 
 /** A route-mode chip duration, compact enough to compare across a six-mode row. */
@@ -139,7 +145,7 @@ export function trackSummary(stats: Record<string, number>, nautical = false): s
   const ascentM = stats['ascentM'];
   if (!nautical && typeof ascentM === 'number' && ascentM > 0)
     parts.push(`↗ ${Math.round(ascentM)} m`);
-  return parts.join(' · ') || 'no stats';
+  return parts.join(' · ') || tr('no stats');
 }
 
 /**
@@ -177,8 +183,8 @@ const GARMIN_TYPE_NAMES: Record<string, string> = {
   skate_skiing_ws: 'Skate skiing',
 };
 
-/** Human-readable name for a Garmin `typeKey` (`trail_running` → "Trail running"). */
-export function garminTypeLabel(typeKey: string): string {
+/** The English name, which is also what the sport folders are stored under. */
+function garminTypeName(typeKey: string): string {
   const key = typeKey.replace(/_v\d+$/, ''); // a revised type (`kayaking_v2`) is the same sport
   return (
     GARMIN_TYPE_NAMES[key] ??
@@ -187,6 +193,11 @@ export function garminTypeLabel(typeKey: string): string {
       .replace(/[_-]+/g, ' ')
       .replace(/^\w/, (letter) => letter.toUpperCase())
   );
+}
+
+/** Human-readable name for a Garmin `typeKey` (`trail_running` → "Trail running"). */
+export function garminTypeLabel(typeKey: string): string {
+  return trData(garminTypeName(typeKey));
 }
 
 /**
@@ -233,7 +244,7 @@ const GARMIN_SPORT_FAMILIES: readonly (readonly [RegExp, string])[] = [
 export function garminSportFolder(typeKey: string | null | undefined): string {
   if (!typeKey) return 'Other';
   for (const [pattern, folder] of GARMIN_SPORT_FAMILIES) if (pattern.test(typeKey)) return folder;
-  return garminTypeLabel(typeKey);
+  return garminTypeName(typeKey);
 }
 
 /**

@@ -35,7 +35,7 @@ import {
   type TideEvent,
   type WeatherForecast,
 } from '@atlas/conditions';
-import { standScentExposure, type LngLatBbox, type StandScentVerdict } from '@atlas/core';
+import { standScentExposure, type LngLatBbox, type StandScentVerdict, tr } from '@atlas/core';
 import {
   CELL_ZOOM,
   fishSpecies,
@@ -139,7 +139,7 @@ const IDLE: BestSpotsState = {
 
 /** What the shortlist holds, per surface vocabulary. */
 const SPOTS_NOUN: Record<SurfaceVocabulary, string> = {
-  fishing: 'fishing spots',
+  fishing: tr('fishing spots'),
   hunt: 'stands',
   habitat: 'habitat',
 };
@@ -476,22 +476,27 @@ export function useBestSpots(
             note: tomorrow.window
               ? null
               : tomorrow.hasForecast
-                ? 'No standout bite window tomorrow.'
-                : 'Tomorrow’s forecast is unavailable.',
+                ? tr('No standout bite window tomorrow.')
+                : tr('Tomorrow’s forecast is unavailable.'),
           }
         : null,
       huntPhase: huntProfile === 'roe-rut' ? roePhenologyAt(new Date()) : null,
       windowNote: !timed
         ? null
         : saved
-          ? `Connect for current ${vocabulary === 'hunt' ? 'wind' : 'fishing conditions'}.`
+          ? vocabulary === 'hunt'
+            ? tr('Connect for current wind.')
+            : tr('Connect for current fishing conditions.')
           : forecasts && !window
             ? vocabulary === 'hunt'
-              ? 'No standout window left today.'
-              : 'No standout bite window left today.'
+              ? tr('No standout window left today.')
+              : tr('No standout bite window left today.')
             : null,
       note: saved
-        ? [`Saved ${SPOTS_NOUN[vocabulary]} · connect to refresh.`, response?.note]
+        ? [
+            tr('Saved {spotsNoun} · connect to refresh.', { spotsNoun: SPOTS_NOUN[vocabulary] }),
+            response?.note,
+          ]
             .filter(Boolean)
             .join(' ')
         : (response?.note ?? null),
@@ -507,9 +512,11 @@ export function useBestSpots(
         status: 'error',
         note: unreachable
           ? vocabulary === 'hunt'
-            ? 'Connect to Atlas to plan stands in this view.'
-            : `Connect to Atlas to find ${SPOTS_NOUN[vocabulary]} in this view.`
-          : 'Could not read this area.',
+            ? tr('Connect to Atlas to plan stands in this view.')
+            : tr('Connect to Atlas to find {spotsNoun} in this view.', {
+                spotsNoun: SPOTS_NOUN[vocabulary],
+              })
+          : tr('Could not read this area.'),
       };
     }
     if (!response || (loading && !saved && response.spots.length === 0)) {
@@ -550,10 +557,15 @@ export function spotWalkLabel(spot: Pick<PotentialSpot, 'access'>): string | nul
   if (!spot.access) return null;
   const minutes = Math.max(1, Math.round(spot.access.durationS / 60));
   const time =
-    minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
+    minutes >= 60
+      ? tr('{minutes} h {minutes2} min', {
+          minutes: Math.floor(minutes / 60),
+          minutes2: minutes % 60,
+        })
+      : `${minutes} min`;
   // The tilde is not decoration: it marks a walk the router could not actually
   // follow, computed straight-line over ground that may be a bog.
-  return `${spot.access.approximate ? '≈' : ''}${time} from the road`;
+  return tr('{value}{time} from the road', { value: spot.access.approximate ? '≈' : '', time });
 }
 
 /** Local `HH:MM–HH:MM` for a window, on both platforms' clock rules. */

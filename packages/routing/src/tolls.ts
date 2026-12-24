@@ -1,3 +1,4 @@
+import { trn, tr } from '@atlas/core';
 import type { LatLng } from '@atlas/core';
 
 import { cumulative, routeBearingAt, wrapDeg } from './cameras.js';
@@ -266,6 +267,7 @@ function inWindow(time: string, from: string, to: string): boolean {
   return from <= to ? time >= from && time <= to : time >= from || time <= to;
 }
 
+/** The weekday codes `osloClock` returns, never shown and so never translated. */
 const WORKDAYS = new Set(['Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
 
 function isRush(station: TollStation, atMs: number): boolean {
@@ -399,8 +401,8 @@ export function estimateTolls(
 export function tollSummaryLabel(estimate: TollEstimate | null): string | null {
   if (!estimate || estimate.charges.length === 0) return null;
   const n = estimate.charges.filter((c) => !c.unpriced).length;
-  const stations = `${n} toll station${n === 1 ? '' : 's'}`;
-  return `Tolls ≈ ${estimate.totalNok} kr · ${stations}`;
+  const stations = trn(n, '{n} toll station', '{n} toll stations');
+  return tr('Tolls ≈ {totalNok} kr · {stations}', { totalNok: estimate.totalNok, stations });
 }
 
 /**
@@ -411,26 +413,31 @@ export function tollSummaryLabel(estimate: TollEstimate | null): string | null {
 export function tollAssumptionsLabel(estimate: TollEstimate): string {
   const v = estimate.vehicle;
   const parts: string[] = [];
-  const kind = estimate.size === 'large' ? 'Large vehicle (over 3.5 t)' : 'Small vehicle';
-  parts.push(v.fuel === 'electric' ? `${kind}, electric` : `${kind}, petrol/diesel`);
+  const kind = estimate.size === 'large' ? tr('Large vehicle (over 3.5 t)') : tr('Small vehicle');
+  parts.push(
+    v.fuel === 'electric'
+      ? tr('{kind}, electric', { kind })
+      : tr('{kind}, petrol/diesel', { kind }),
+  );
   parts.push(
     v.autopass
       ? estimate.size === 'small'
-        ? 'AutoPASS agreement −20 %'
-        : 'AutoPASS agreement'
-      : 'no AutoPASS agreement',
+        ? tr('AutoPASS agreement −20 %')
+        : tr('AutoPASS agreement')
+      : tr('no AutoPASS agreement'),
   );
   // The clock matters: the same trip half an hour earlier can be rush hour.
-  const leaving = `leaving ${osloClock(estimate.departAtMs).time}`;
-  parts.push(estimate.rush ? `${leaving}, rush-hour rates` : leaving);
+  const leaving = tr('leaving {time}', { time: osloClock(estimate.departAtMs).time });
+  parts.push(estimate.rush ? tr('{leaving}, rush-hour rates', { leaving }) : leaving);
   let text = parts.join(' · ');
   if (estimate.evRateMissing > 0) {
-    text +=
-      `. No EV rate is published for ${estimate.evRateMissing} of these stations, so the` +
-      ' petrol rate is shown there — an EV usually pays less';
+    text += tr(
+      '. No EV rate is published for {count} of these stations, so the petrol rate is shown there — an EV usually pays less',
+      { count: estimate.evRateMissing },
+    );
   }
   if (estimate.unpriced > 0) {
-    text += `. ${estimate.unpriced} station${estimate.unpriced === 1 ? ' has' : 's have'} no published rate`;
+    text += `. ${trn(estimate.unpriced, '{n} station has no published rate', '{n} stations have no published rate')}`;
   }
   return `${text}.`;
 }
@@ -440,8 +447,9 @@ export function tollAssumptionsLabel(estimate: TollEstimate): string {
  * hour", "+8 kr · within the hour", "no rate published".
  */
 export function tollChargeLabel(charge: TollCharge): string {
-  if (charge.unpriced) return 'no rate published';
+  if (charge.unpriced) return tr('no rate published');
   const nok = Math.round(charge.nok);
-  if (charge.hourRule) return nok === 0 ? 'free · within the hour' : `+${nok} kr · within the hour`;
-  return charge.rush ? `${nok} kr · rush hour` : `${nok} kr`;
+  if (charge.hourRule)
+    return nok === 0 ? tr('free · within the hour') : tr('+{nok} kr · within the hour', { nok });
+  return charge.rush ? tr('{nok} kr · rush hour', { nok }) : `${nok} kr`;
 }

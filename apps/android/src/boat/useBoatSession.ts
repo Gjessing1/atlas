@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import {
   useBoat,
   useBoatSea,
@@ -14,7 +15,7 @@ import type { UserData } from '../useUserData';
 import { oldFixGuard } from './oldFixes';
 import { seaStore } from './seaStore';
 
-const LOCATION_OFF = 'Location is switched off on this phone.';
+const LOCATION_OFF = tr('Location is switched off on this phone.');
 /** No position for this long: ask the phone whether the user turned location off. */
 const QUIET_MS = 10_000;
 
@@ -33,7 +34,7 @@ const PLATFORM: BoatPlatform = {
     // "allow all the time" opens would be a detour at the helm for nothing.
     const permission = await Location.requestForegroundPermissionsAsync();
     if (!permission.granted) {
-      throw new Error('Atlas may not use your position. Allow it in the phone’s settings.');
+      throw new Error(tr('Atlas may not use your position. Allow it in the phone’s settings.'));
     }
     if (!(await Location.hasServicesEnabledAsync())) throw new Error(LOCATION_OFF);
     const use = oldFixGuard();
@@ -45,7 +46,7 @@ const PLATFORM: BoatPlatform = {
       heardAtMs = nowMs;
       onFix(fix, at);
     }, 'boat').catch(() => {
-      throw new Error('The phone gives no positions.');
+      throw new Error(tr('The phone gives no positions.'));
     });
     // The streams restart themselves, and stay silent when there is nothing to
     // restart: a switch turned off mid-trip has to be said by somebody.

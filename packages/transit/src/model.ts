@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { LatLng } from '@atlas/core';
 
 import type { TransitWeekday } from './clock.js';
@@ -733,22 +734,22 @@ export interface TransitResult {
 export function transitProblemMessage(problems: readonly TransitProblem[]): string | null {
   const codes = new Set(problems.map((p) => p.code));
   if (codes.has('outsideBounds') || codes.has('locationNotFound')) {
-    return 'One of the stops is outside the area the Norwegian journey planner covers.';
+    return tr('One of the stops is outside the area the Norwegian journey planner covers.');
   }
   if (codes.has('noStopsInRange')) {
-    return 'No stops within walking distance of one of the ends. Try a nearby street or town.';
+    return tr('No stops within walking distance of one of the ends. Try a nearby street or town.');
   }
   if (codes.has('outsideServicePeriod')) {
-    return 'The timetable does not reach that date yet. Try a date closer to today.';
+    return tr('The timetable does not reach that date yet. Try a date closer to today.');
   }
   if (codes.has('noTransitConnectionInSearchWindow')) {
-    return 'Nothing runs at that time, though the route is served at others. Try another time.';
+    return tr('Nothing runs at that time, though the route is served at others. Try another time.');
   }
   if (codes.has('noTransitConnection')) {
-    return 'No public transport connects these two places.';
+    return tr('No public transport connects these two places.');
   }
   if (codes.has('walkingBetterThanTransit')) {
-    return 'Walking is faster than any departure here.';
+    return tr('Walking is faster than any departure here.');
   }
   return null;
 }

@@ -32,6 +32,7 @@
  *    whose clock is UTC.
  */
 
+import { trn, tr } from '@atlas/core';
 import { norwayClock, norwayDateLabel, norwayDayNote, type TransitWeekday } from './clock.js';
 import {
   DELAY_THRESHOLD_MS,
@@ -71,12 +72,12 @@ export type CommuteServiceState = TransitWidgetRowState | 'replacement';
 
 /** The word for a state, so two clients cannot label the same colour differently. */
 export const COMMUTE_STATE_LABEL: Record<CommuteServiceState, string> = {
-  cancelled: 'Cancelled',
-  replacement: 'Replacement service',
-  delayed: 'Delayed',
-  early: 'Early',
-  live: 'On time',
-  scheduled: 'Timetable',
+  cancelled: tr('Cancelled'),
+  replacement: tr('Replacement service'),
+  delayed: tr('Delayed'),
+  early: tr('Early'),
+  live: tr('On time'),
+  scheduled: tr('Timetable'),
 };
 
 /**
@@ -156,11 +157,11 @@ export type CommuteDisruptionKind =
   'cancellation' | 'replacement' | 'delay' | 'planned' | 'incident';
 
 export const COMMUTE_DISRUPTION_LABEL: Record<CommuteDisruptionKind, string> = {
-  cancellation: 'Cancelled',
-  replacement: 'Replacement service',
-  delay: 'Delayed',
-  planned: 'Planned disruption',
-  incident: 'Disruption',
+  cancellation: tr('Cancelled'),
+  replacement: tr('Replacement service'),
+  delay: tr('Delayed'),
+  planned: tr('Planned disruption'),
+  incident: tr('Disruption'),
 };
 
 /**
@@ -448,7 +449,7 @@ export interface CommuteWalk {
  */
 function changeWalkLabel(walkM: number): string | null {
   const distance = walkDistanceLabel(walkM);
-  return distance ? `${distance} walk` : null;
+  return distance ? tr('{distance} walk', { distance }) : null;
 }
 
 /** `"300 m"` / `"1.2 km"`, or null under twenty metres — see {@link changeWalkLabel}. */
@@ -467,7 +468,7 @@ function commuteWalk(legs: readonly TransitLeg[]): CommuteWalk | null {
   const distance = walkDistanceLabel(legs.reduce((total, leg) => total + leg.distanceM, 0));
   return {
     aimed: norwayClock(first.aimedStartMs),
-    label: `${minutes} min walk${distance ? ` · ${distance}` : ''}`,
+    label: tr('{minutes} min walk{value}', { minutes, value: distance ? ` · ${distance}` : '' }),
   };
 }
 
@@ -558,7 +559,7 @@ function walkLabel(trip: TransitTrip): string | null {
     .filter((leg) => !isRideMode(leg.mode))
     .reduce((total, leg) => total + leg.durationMs, 0);
   const minutes = Math.round(ms / 60_000);
-  return minutes >= 1 ? `${minutes} min walk` : null;
+  return minutes >= 1 ? tr('{minutes} min walk', { minutes }) : null;
 }
 
 /**
@@ -596,7 +597,7 @@ export function commuteDurationLabel(ms: number): string {
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+  return rest === 0 ? tr('{hours} h', { hours }) : tr('{hours} h {rest} min', { hours, rest });
 }
 
 const departureParts = (leg: TransitLeg): LegTimeParts =>
@@ -652,7 +653,7 @@ export function commuteJourney(trip: TransitTrip, nowMs: number, index = 0): Com
       departure,
       arrival,
       window: `${departure.aimed} → ${arrival.aimed}`,
-      ride: `${stops} ${stops === 1 ? 'stop' : 'stops'} · ${commuteDurationLabel(leg.durationMs)}`,
+      ride: `${trn(stops, '{n} stop', '{n} stops')} · ${commuteDurationLabel(leg.durationMs)}`,
       durationMs: leg.durationMs,
       startMs: leg.aimedStartMs,
       endMs: leg.aimedEndMs,
@@ -710,14 +711,18 @@ export function commuteJourney(trip: TransitTrip, nowMs: number, index = 0): Com
         .filter(Boolean)
         .join(' · ');
     const details = [
-      timed('Arrive', arriving.arrival, arriving.toQuay),
-      timed('Leave', ride.departure, ride.fromQuay),
-      walk ? `${walk}${walkMin >= 1 ? `, about ${walkMin} min` : ''}` : null,
-      liveMoved ? `Live: ${commuteDurationLabel(liveWaitMs!)} to change` : null,
+      timed(tr('Arrive'), arriving.arrival, arriving.toQuay),
+      timed(tr('Leave'), ride.departure, ride.fromQuay),
+      walk ? `${walk}${walkMin >= 1 ? tr(', about {walkMin} min', { walkMin }) : ''}` : null,
+      liveMoved
+        ? tr('Live: {commuteDurationLabel} to change', {
+            commuteDurationLabel: commuteDurationLabel(liveWaitMs!),
+          })
+        : null,
       tight
-        ? 'Short connection — little slack if the first vehicle runs late'
+        ? tr('Short connection — little slack if the first vehicle runs late')
         : uncertain
-          ? 'Live times put this connection in doubt'
+          ? tr('Live times put this connection in doubt')
           : null,
     ].filter((line): line is string => Boolean(line));
 
@@ -730,9 +735,9 @@ export function commuteJourney(trip: TransitTrip, nowMs: number, index = 0): Com
       label,
       walkM: Math.round(walkM),
       walk,
-      chip: `${label} at ${at}`,
+      chip: tr('{label} at {place}', { label, place: at }),
       brief: `${at} · ${label}`,
-      summary: [`${label} connection`, walk].filter(Boolean).join(' · '),
+      summary: [tr('{label} connection', { label }), walk].filter(Boolean).join(' · '),
       liveWaitMs,
       liveLabel,
       tight,
@@ -980,7 +985,11 @@ export type CommuteMode = 'outbound' | 'interchange' | 'inbound';
 
 /** `Outbound` / `Interchange` / `Return` — what the mode tab says. */
 export function commuteModeChip(mode: CommuteMode): string {
-  return mode === 'outbound' ? 'Outbound' : mode === 'inbound' ? 'Return' : 'Interchange';
+  return mode === 'outbound'
+    ? tr('Outbound')
+    : mode === 'inbound'
+      ? tr('Return')
+      : tr('Interchange');
 }
 
 /**
@@ -1031,7 +1040,7 @@ export function commuteListing(
     key: mode,
     direction: mode,
     label: `${stops[0]!.name} → ${stops[stops.length - 1]!.name}`,
-    leadLabel: 'If I leave now',
+    leadLabel: tr('If I leave now'),
   };
 }
 
@@ -1083,7 +1092,7 @@ export function commuteModeTitle(query: TransitCommuteQuery, mode: CommuteMode):
   const listing = commuteListing(query, mode);
   if (listing) return listing.label;
   const hop = commuteInterchangeHops(query, 'outbound')[0];
-  return hop ? `From ${hop.from.name}` : 'Commute';
+  return hop ? tr('From {name}', { name: hop.from.name }) : tr('Commute');
 }
 
 /**
@@ -1168,8 +1177,8 @@ export interface CommuteBoardRow {
 /** `"in 6 min"` / `"now"` / `"in 1 h 5 min"` — what a commuter actually reads. */
 export function commuteCountdown(whenMs: number, nowMs: number): string {
   const minutes = Math.round((whenMs - nowMs) / 60_000);
-  if (minutes <= 0) return 'now';
-  return `in ${commuteDurationLabel(minutes * 60_000)}`;
+  if (minutes <= 0) return tr('now');
+  return tr('in {span}', { span: commuteDurationLabel(minutes * 60_000) });
 }
 
 /**
@@ -1184,7 +1193,9 @@ export function commuteEstimateLabel(parts: LegTimeParts, cancelled: boolean): s
   if (cancelled) return COMMUTE_STATE_LABEL.cancelled;
   if (parts.confidence === 'timetable') return COMMUTE_STATE_LABEL.scheduled;
   if (parts.delay) return expectedTimeLabel(parts.expected);
-  return parts.confidence === 'uncertain' ? 'Live estimate uncertain' : COMMUTE_STATE_LABEL.live;
+  return parts.confidence === 'uncertain'
+    ? tr('Live estimate uncertain')
+    : COMMUTE_STATE_LABEL.live;
 }
 
 /**
@@ -1373,11 +1384,12 @@ export function commuteFreshnessLabel(state: {
   /** The last refresh failed; what is shown is the answer before it. */
   failed: boolean;
 }): string {
-  if (state.updatedMs === null) return state.loading ? 'Checking live times…' : 'No live times yet';
-  const checked = `checked ${norwayClock(state.updatedMs)}`;
-  if (state.loading) return `Updating · last ${checked}`;
-  if (state.failed) return `Couldn’t update · last ${checked}`;
-  return `Live times ${checked}`;
+  if (state.updatedMs === null)
+    return state.loading ? tr('Checking live times…') : tr('No live times yet');
+  const checked = tr('checked {age}', { age: norwayClock(state.updatedMs) });
+  if (state.loading) return tr('Updating · last {checked}', { checked });
+  if (state.failed) return tr('Couldn’t update · last {checked}', { checked });
+  return tr('Live times {checked}', { checked });
 }
 
 // ---------------------------------------------------------------- header ---
@@ -1399,7 +1411,7 @@ export function commuteOffDayNote(
   weekday: TransitWeekday,
 ): string | null {
   if (days.length === 0 || days.includes(weekday)) return null;
-  return 'This commute is not saved for today — showing the next departures anyway.';
+  return tr('This commute is not saved for today — showing the next departures anyway.');
 }
 
 // ---------------------------------------------------------------- ribbon ---

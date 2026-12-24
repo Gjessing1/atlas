@@ -9,6 +9,7 @@
  * no tiles: it works offline and can be played forward to any instant.
  */
 
+import { tr } from '@atlas/core';
 import { subsolarPoint } from './sun.js';
 
 const RAD = Math.PI / 180;
@@ -29,10 +30,10 @@ export interface DaylightBand {
  * sun's radius plus refraction, the same edge every sunrise table uses.
  */
 export const DAYLIGHT_BANDS: readonly DaylightBand[] = [
-  { id: 'sunset', altitude: -0.833, label: 'Civil twilight' },
-  { id: 'civil', altitude: -6, label: 'Nautical twilight' },
-  { id: 'nautical', altitude: -12, label: 'Astronomical twilight' },
-  { id: 'astronomical', altitude: -18, label: 'Night' },
+  { id: 'sunset', altitude: -0.833, label: tr('Civil twilight') },
+  { id: 'civil', altitude: -6, label: tr('Nautical twilight') },
+  { id: 'nautical', altitude: -12, label: tr('Astronomical twilight') },
+  { id: 'astronomical', altitude: -18, label: tr('Night') },
 ];
 
 type Position = [number, number];
@@ -190,9 +191,9 @@ export function daylightFrameTimes(nowMs: number): number[] {
 /** The timeline's caption: "Now", "in 45 min", "in 6 h 15 min". */
 export function daylightCaption(timeMs: number, nowMs: number): string {
   const minutes = Math.round((timeMs - nowMs) / 60_000);
-  if (minutes < 1) return 'Now';
-  if (minutes < 60) return `in ${minutes} min`;
+  if (minutes < 1) return tr('Now');
+  if (minutes < 60) return tr('in {minutes} min', { minutes });
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return m === 0 ? `in ${h} h` : `in ${h} h ${m} min`;
+  return m === 0 ? tr('in {h} h', { h }) : tr('in {h} h {m} min', { h, m });
 }

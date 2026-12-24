@@ -6,6 +6,7 @@ import {
   fmtDuration,
   fmtNm,
   fmtSetKnots,
+  tr,
 } from '@atlas/core';
 import type { BoatLeg } from '@atlas/navigation';
 import { useState } from 'react';
@@ -37,7 +38,13 @@ export function BoatLegs({
           key={i}
           accessible
           accessibilityLabel={[
-            `Leg ${i + 1} to ${leg.to}: ${spokenReading(leg.bearing)}, ${spokenReading(leg.distance)}, ${fmtDuration(leg.timeMs)}`,
+            tr('Leg {i} to {to}: {spokenReading}, {spokenReading2}, {duration}', {
+              i: i + 1,
+              to: leg.to,
+              spokenReading: spokenReading(leg.bearing),
+              spokenReading2: spokenReading(leg.distance),
+              duration: fmtDuration(leg.timeMs),
+            }),
             sea[i],
           ]
             .filter(Boolean)
@@ -90,19 +97,21 @@ export function SeaOnTheWay({ sea }: { sea: SeaRouteBrief }) {
   const shown = all ? items : items.slice(0, SHOWN);
   return (
     <View style={styles.sea} testID="boat-sea">
-      <Text style={styles.detail}>On the way</Text>
+      <Text style={styles.detail}>{tr('On the way')}</Text>
       <Text style={styles.headline} accessibilityLiveRegion="polite" testID="boat-sea-headline">
-        {headline ?? (loading ? 'Reading the forecast and the warnings…' : 'No forecast')}
+        {headline ?? (loading ? tr('Reading the forecast and the warnings…') : tr('No forecast'))}
       </Text>
       {shown.map((item) => (
         <SeaItem key={item.id} item={item} />
       ))}
       {shown.length < items.length ? (
         <Button kind="tonal" onPress={() => setAll(true)} testID="boat-sea-more">
-          {`Show ${items.length - shown.length} more`}
+          {tr('Show {count} more', { count: items.length - shown.length })}
         </Button>
       ) : null}
-      {clear ? <Text style={styles.detail}>No warnings or notices found along it.</Text> : null}
+      {clear ? (
+        <Text style={styles.detail}>{tr('No warnings or notices found along it.')}</Text>
+      ) : null}
       {gaps.map((gap) => (
         <Text key={gap} style={styles.gap} testID="boat-sea-gap">
           {gap}
@@ -130,7 +139,10 @@ export function BoatTotals({
         {fmtDuration(timeMs)} · {fmtNm(distanceM)}
       </Text>
       <Text style={styles.detail}>
-        Leave now, arrive {arrival} · at {fmtSetKnots(cruiseKn)}
+        {tr('Leave now, arrive {arrival} · at {setKnots}', {
+          arrival,
+          setKnots: fmtSetKnots(cruiseKn),
+        })}
       </Text>
     </>
   );
@@ -145,7 +157,7 @@ export function CruiseSpeed({ cruise }: { cruise: BoatCruise }) {
       onPress={() => setKn(stepCruiseKn(kn, by))}
       disabled={kn === limit}
       accessibilityRole="button"
-      accessibilityLabel={by > 0 ? 'Faster' : 'Slower'}
+      accessibilityLabel={by > 0 ? tr('Faster') : tr('Slower')}
       testID={by > 0 ? 'boat-cruise-up' : 'boat-cruise-down'}
     >
       <Text style={styles.stepText}>{by > 0 ? '+' : '−'}</Text>
@@ -153,7 +165,7 @@ export function CruiseSpeed({ cruise }: { cruise: BoatCruise }) {
   );
   return (
     <View style={styles.cruise}>
-      <Text style={styles.cruiseLabel}>Cruising speed</Text>
+      <Text style={styles.cruiseLabel}>{tr('Cruising speed')}</Text>
       {step(-1, CRUISE_KN_LIMITS.min)}
       <Text
         style={styles.cruiseValue}
@@ -180,12 +192,12 @@ export function BoatPlanNote({
   return (
     <View style={styles.note} testID="boat-plan-note">
       <Text style={styles.noteText}>
-        Legs are straight and go exactly where you put the points.
-        {depthsChecked ? '' : ' Atlas does not check them for land or shallow water.'}
+        {tr('Legs are straight and go exactly where you put the points.')}
+        {depthsChecked ? '' : tr(' Atlas does not check them for land or shallow water.')}
       </Text>
       {onShowChart ? (
         <Button kind="tonal" onPress={onShowChart} testID="boat-show-chart">
-          Show the nautical chart
+          {tr('Show the nautical chart')}
         </Button>
       ) : null}
     </View>

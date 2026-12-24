@@ -50,6 +50,7 @@ import {
   type FlatFolder,
 } from '@atlas/app-hooks';
 import {
+  trn,
   fmtShortDate,
   insetBbox,
   folderHasPinLabels,
@@ -59,6 +60,7 @@ import {
   type CollectionRevealTarget,
   type LatLng,
   type LngLatBbox,
+  tr,
 } from '@atlas/core';
 import type {
   CollectionRecord,
@@ -130,7 +132,7 @@ const PLACE_PAGE = 40;
 /** The sheet's lowest position, and the share of the screen its opening one takes (BottomSheet). */
 const PEEK_HEIGHT = 168;
 const HALF_SHARE = 0.56;
-/** The folder a Garmin Explore waypoint export is filed into. */
+/** The folder a Garmin Explore waypoint export is filed into: a stored name, so not translated. */
 const GARMIN_LOCATIONS = 'Garmin locations';
 
 /**
@@ -140,10 +142,10 @@ const GARMIN_LOCATIONS = 'Garmin locations';
 type CollectionsView = LibraryView;
 
 const VIEW_LABELS: Record<CollectionsView, string> = {
-  folders: 'Folders',
-  places: 'Places',
-  courses: 'Routes',
-  activities: 'Activities',
+  folders: tr('Folders'),
+  places: tr('Places'),
+  courses: tr('Routes'),
+  activities: tr('Activities'),
 };
 
 /** "14:05" today, otherwise "3 Oct". */
@@ -230,7 +232,7 @@ function PinLabelToggle({
       onPress={onToggle}
       accessibilityRole="switch"
       accessibilityState={{ checked: on }}
-      accessibilityLabel={`Names of ${what} on the map`}
+      accessibilityLabel={tr('Names of {what} on the map', { what })}
       testID={testID}
     >
       <PinLabelIcon color={on ? theme.accent : '#b0bac4'} />
@@ -263,7 +265,7 @@ function TagChips({
           key={tag}
           style={styles.tagChip}
           onPress={() => onPick(tagQuery(labelOf(tag)))}
-          accessibilityLabel={`Filter by ${labelOf(tag)}`}
+          accessibilityLabel={tr('Filter by {labelOf}', { labelOf: labelOf(tag) })}
           testID={`tag-chip-${tag}`}
         >
           <Text style={styles.tagChipText}>{labelOf(tag)}</Text>
@@ -322,16 +324,20 @@ function ImportControls({
   const summarize = (result: ImportResult): string => {
     if (result.cancelled) return cancelledImportMessage(result);
     const bits: string[] = [];
-    if (result.tracks.length) bits.push(`${result.tracks.length} track(s)`);
-    if (result.places.length) bits.push(`${result.places.length} place(s)`);
+    if (result.tracks.length) bits.push(tr('{count} track(s)', { count: result.tracks.length }));
+    if (result.places.length) bits.push(tr('{count} place(s)', { count: result.places.length }));
     // A restored backup merges by id, so it adds nothing to tracks/places —
     // without this a successful restore would report "nothing importable".
     const restored = result.restored;
     if (restored) {
       const n = importedCount(restored);
-      bits.push(n > 0 ? `${n} record(s) from backup` : 'a backup (already up to date)');
+      bits.push(
+        n > 0 ? tr('{n} record(s) from backup', { n }) : tr('a backup (already up to date)'),
+      );
     }
-    let text = bits.length ? `Imported ${bits.join(', ')}.` : 'Nothing importable found.';
+    let text = bits.length
+      ? tr('Imported {parts}.', { parts: bits.join(', ') })
+      : tr('Nothing importable found.');
     if (result.errors.length) text = `${text} ${result.errors[0]}`.trim();
     return text;
   };
@@ -369,7 +375,7 @@ function ImportControls({
   return (
     <View style={styles.importBlock}>
       {/* Destination for GPX/KML/KMZ imports; backups keep their own folders. */}
-      <Text style={styles.fieldLabel}>Import into</Text>
+      <Text style={styles.fieldLabel}>{tr('Import into')}</Text>
       <FolderPicker
         folders={folders}
         value={target === 'root' || target === 'new' ? null : target}
@@ -382,9 +388,9 @@ function ImportControls({
           style={styles.textField}
           value={newFolder}
           onChangeText={setNewFolder}
-          placeholder="New folder name"
+          placeholder={tr('New folder name')}
           returnKeyType="done"
-          accessibilityLabel="New import folder name"
+          accessibilityLabel={tr('New import folder name')}
           testID="import-folder-name"
         />
       ) : null}
@@ -394,38 +400,39 @@ function ImportControls({
         onPress={() => void runImport()}
         testID="tracks-import"
       >
-        Choose files
+        {tr('Choose files')}
       </Button>
       <Text style={styles.muted}>
-        GPX, KML and KMZ tracks or waypoints use this folder. Atlas backups keep their original
-        folders.
+        {tr(
+          'GPX, KML and KMZ tracks or waypoints use this folder. Atlas backups keep their original folders.',
+        )}
       </Text>
       {/* iNatur permit → boundary: paste an offer link/id and save its exact
           area into the folder chosen above, as a track. */}
-      <Text style={styles.fieldLabel}>iNatur permit</Text>
+      <Text style={styles.fieldLabel}>{tr('iNatur permit')}</Text>
       <View style={styles.inaturRow}>
         <TextInput
           style={[styles.textField, styles.inaturInput]}
           value={inaturInput}
           onChangeText={setInaturInput}
-          placeholder="Offer link or id"
+          placeholder={tr('Offer link or id')}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="go"
           onSubmitEditing={() => {
             if (!inaturDisabled) void runInatur();
           }}
-          accessibilityLabel="iNatur offer link or id"
+          accessibilityLabel={tr('iNatur offer link or id')}
           testID="inatur-input"
         />
         <Button
           busy={inaturBusy}
           disabled={inaturDisabled}
           onPress={() => void runInatur()}
-          accessibilityLabel="Add area"
+          accessibilityLabel={tr('Add area')}
           testID="inatur-add"
         >
-          Add area
+          {tr('Add area')}
         </Button>
       </View>
       {message ? <Text style={styles.muted}>{message}</Text> : null}
@@ -953,9 +960,9 @@ export function FavoritesSheet({
    */
   const moveMenu = (name: string, current: string | null, move: (id: string | null) => void) =>
     setMenu({
-      title: `Move “${name}” to…`,
+      title: tr('Move “{name}” to…', { name }),
       actions: [
-        { folder: { id: null as string | null, name: 'No folder' }, depth: 0 },
+        { folder: { id: null as string | null, name: tr('No folder') }, depth: 0 },
         ...flatFolders,
       ].map(({ folder, depth }) => ({
         label: `${'   '.repeat(depth)}${folder.id === current ? '✓ ' : ''}${folder.name}`,
@@ -986,8 +993,8 @@ export function FavoritesSheet({
       edit: () => setEditingKey(`place:${place.id}`),
       delete: () =>
         confirmDelete(
-          `Delete “${libraryPlaceName(place)}”?`,
-          'You can undo this right after.',
+          tr('Delete “{libraryPlaceName}”?', { libraryPlaceName: libraryPlaceName(place) }),
+          tr('You can undo this right after.'),
           () => onDelete(place.id),
         ),
     };
@@ -1025,7 +1032,7 @@ export function FavoritesSheet({
             onLongPress={
               reordering ? () => {} : () => setMenu({ title: name, actions: placeActions(place) })
             }
-            accessibilityHint="Shows it on the map. Long-press for more actions."
+            accessibilityHint={tr('Shows it on the map. Long-press for more actions.')}
             testID={`favorite-${place.id}`}
           >
             <PlaceBadge icon={place.icon} color={place.color} size={34} />
@@ -1047,11 +1054,11 @@ export function FavoritesSheet({
             style={styles.eyeButton}
             onPress={() => onPatch(place.id, { visible: !place.visible })}
             accessibilityRole="button"
-            accessibilityLabel={`${place.visible ? 'Hide' : 'Show'} ${place.name} on map. ${mapState}`}
+            accessibilityLabel={`${place.visible ? tr('Hide {name} from map', { name: place.name }) : tr('Show {name} on map', { name: place.name })}. ${mapState}`}
             accessibilityState={{ selected: place.visible }}
             testID={`favorite-visible-${place.id}`}
           >
-            <EyeIcon off={mapState !== 'On map'} />
+            <EyeIcon off={mapState !== tr('On map')} />
           </Pressable>
         </View>
       </View>
@@ -1082,8 +1089,10 @@ export function FavoritesSheet({
       'export-kml': () => onExportTrack(track.id, 'kml'),
       edit: () => setEditingKey(`track:${track.id}`),
       delete: () =>
-        confirmDelete(`Delete “${track.name}”?`, 'You can undo this right after.', () =>
-          onDeleteTrack(track.id),
+        confirmDelete(
+          tr('Delete “{name}”?', { name: track.name }),
+          tr('You can undo this right after.'),
+          () => onDeleteTrack(track.id),
         ),
     };
     return libraryTrackActions(track, { garmin: garmin.connected === true }).map((action) => ({
@@ -1115,7 +1124,7 @@ export function FavoritesSheet({
               onClose();
             }}
             onLongPress={() => setMenu({ title: track.name, actions: trackActions(track) })}
-            accessibilityHint="Shows it on the map. Long-press for more actions."
+            accessibilityHint={tr('Shows it on the map. Long-press for more actions.')}
             testID={`track-${track.id}`}
           >
             <TrackThumb digest={trackDigests.get(track.id)} testID={`track-thumb-${track.id}`} />
@@ -1147,11 +1156,11 @@ export function FavoritesSheet({
             style={styles.eyeButton}
             onPress={() => onPatchTrack(track.id, { visible: !track.visible })}
             accessibilityRole="button"
-            accessibilityLabel={`${track.visible ? 'Hide' : 'Show'} ${track.name} on map. ${mapState}`}
+            accessibilityLabel={`${track.visible ? tr('Hide {name} from map', { name: track.name }) : tr('Show {name} on map', { name: track.name })}. ${mapState}`}
             accessibilityState={{ selected: track.visible }}
             testID={`track-visible-${track.id}`}
           >
-            <EyeIcon off={mapState !== 'On map'} />
+            <EyeIcon off={mapState !== tr('On map')} />
           </Pressable>
         </View>
       </View>
@@ -1173,7 +1182,7 @@ export function FavoritesSheet({
             onPress={() => setTrackLimit((limit) => limit + TRACK_PAGE)}
             testID="collections-more-tracks"
           >
-            Show {Math.min(rest, TRACK_PAGE)} more of {rest}
+            {tr('Show {rest} more of {rest2}', { rest: Math.min(rest, TRACK_PAGE), rest2: rest })}
           </Button>
         ) : null}
       </View>
@@ -1215,7 +1224,7 @@ export function FavoritesSheet({
             onPress={() => setPlaceLimit((limit) => limit + PLACE_PAGE)}
             testID="collections-more-places"
           >
-            Show {Math.min(rest, PLACE_PAGE)} more of {rest}
+            {tr('Show {rest} more of {rest2}', { rest: Math.min(rest, PLACE_PAGE), rest2: rest })}
           </Button>
         ) : null}
       </View>
@@ -1251,7 +1260,7 @@ export function FavoritesSheet({
             openFolder(folder.id);
           }}
           accessibilityRole="button"
-          accessibilityLabel={`Open ${folder.name}`}
+          accessibilityLabel={tr('Open {name}', { name: folder.name })}
           onLongPress={() => {}}
           testID={`folder-open-${folder.id}`}
         >
@@ -1275,7 +1284,7 @@ export function FavoritesSheet({
           onPress={() => onSetFolderVisible(folder.id, !folder.visible)}
           accessibilityRole="button"
           accessibilityState={{ selected: folder.visible }}
-          accessibilityLabel={`${folder.visible ? 'Hide' : 'Show'} ${folder.name} on the map. ${libraryVisibility({ visible: folder.visible, collectionId: folder.parentId }, collections)}`}
+          accessibilityLabel={`${folder.visible ? tr('Hide {name} from map', { name: folder.name }) : tr('Show {name} on map', { name: folder.name })}. ${libraryVisibility({ visible: folder.visible, collectionId: folder.parentId }, collections)}`}
           testID={`folder-visible-${folder.id}`}
         >
           <EyeIcon off={!node?.visible} />
@@ -1323,7 +1332,9 @@ export function FavoritesSheet({
               )
             }
             hitSlop={8}
-            accessibilityLabel={`Back to ${above.at(-1)?.name ?? 'Collections'}`}
+            accessibilityLabel={tr('Back to {name}', {
+              name: above.at(-1)?.name ?? tr('Collections'),
+            })}
             testID="collections-back"
           >
             <Text style={styles.backText}>‹</Text>
@@ -1345,12 +1356,12 @@ export function FavoritesSheet({
               setRenaming(false);
             }}
             returnKeyType="done"
-            accessibilityLabel={`Rename ${folder.name}`}
+            accessibilityLabel={tr('Rename {name}', { name: folder.name })}
             testID={`folder-rename-${folder.id}`}
           />
         ) : (
           <Text style={styles.muted} testID="collections-folder-title">
-            {above.length ? above.map((item) => item.name).join(' › ') : 'Places'}
+            {above.length ? above.map((item) => item.name).join(' › ') : tr('Places')}
           </Text>
         )}
       </View>
@@ -1365,45 +1376,53 @@ export function FavoritesSheet({
         testID={`folder-more-${folder.id}`}
         actions={[
           {
-            label: `${folder.visible ? '✓ ' : ''}Show on map`,
+            label: `${folder.visible ? '✓ ' : ''}${tr('Show on map')}`,
             onPress: () => onSetFolderVisible(folder.id, !folder.visible),
             testID: 'collections-folder-visible',
             selected: folder.visible,
           },
           {
-            label: `${folderHasPinLabels(pinLabels.prefs, folder.id) ? '✓ ' : ''}Show labels`,
+            label: `${folderHasPinLabels(pinLabels.prefs, folder.id) ? '✓ ' : ''}${tr('Show labels')}`,
             onPress: () => void pinLabels.toggleFolder(folder.id),
             testID: `folder-labels-${folder.id}`,
             selected: folderHasPinLabels(pinLabels.prefs, folder.id),
           },
-          { label: 'New subfolder', onPress: () => setAddingFolder(true), testID: 'folder-new' },
           {
-            label: reordering ? 'Done reordering' : 'Reorder',
+            label: tr('New subfolder'),
+            onPress: () => setAddingFolder(true),
+            testID: 'folder-new',
+          },
+          {
+            label: reordering ? tr('Done reordering') : tr('Reorder'),
             onPress: () => setReordering((value) => !value),
             testID: 'collections-reorder',
           },
-          { label: 'Rename', onPress: () => setRenaming(true), testID: `folder-name-${folder.id}` },
           {
-            label: 'Change icon',
+            label: tr('Rename'),
+            onPress: () => setRenaming(true),
+            testID: `folder-name-${folder.id}`,
+          },
+          {
+            label: tr('Change icon'),
             onPress: () => setIconFolderId(folder.id),
             testID: `folder-icon-${folder.id}`,
           },
           ...(folder.parentId !== null
             ? [
                 {
-                  label: 'Move up one level',
+                  label: tr('Move up one level'),
                   onPress: () => onMoveFolder(folder.id, promoteParentId(collections, folder)),
                   testID: `folder-up-${folder.id}`,
                 },
               ]
             : []),
           {
-            label: 'Delete folder…',
+            label: tr('Delete folder…'),
             danger: true,
             onPress: () =>
               confirmDelete(
-                `Delete folder “${folder.name}”?`,
-                'Places, tracks and subfolders inside it move up one level.',
+                tr('Delete folder “{name}”?', { name: folder.name }),
+                tr('Places, tracks and subfolders inside it move up one level.'),
                 () => {
                   openFolder(
                     folder.parentId !== null && allTree.byId.has(folder.parentId)
@@ -1432,7 +1451,7 @@ export function FavoritesSheet({
     return (
       <View testID="quick-access">
         <View style={styles.sectionHead}>
-          <Text style={styles.sectionTitle}>Quick access</Text>
+          <Text style={styles.sectionTitle}>{tr('Quick access')}</Text>
           {shown.length > 0 ? (
             <Pressable
               onPress={() => setQuickEditing((value) => !value)}
@@ -1440,13 +1459,13 @@ export function FavoritesSheet({
               accessibilityRole="button"
               testID="quick-edit"
             >
-              <Text style={styles.link}>{editing ? 'Done' : 'Edit'}</Text>
+              <Text style={styles.link}>{editing ? tr('Done') : tr('Edit')}</Text>
             </Pressable>
           ) : null}
         </View>
         {shown.length === 0 ? (
           <Text style={styles.muted}>
-            Long-press a saved place and pin it here for one-tap access.
+            {tr('Long-press a saved place and pin it here for one-tap access.')}
           </Text>
         ) : (
           <View style={styles.tileGrid}>
@@ -1462,7 +1481,7 @@ export function FavoritesSheet({
                       onClose();
                     }}
                     onLongPress={() => setQuickEditing(true)}
-                    accessibilityLabel={`Show ${name} on the map`}
+                    accessibilityLabel={tr('Show {name} on the map', { name })}
                     testID={`quick-place-${place.id}`}
                   >
                     <PlaceBadge icon={place.icon} color={place.color} size={32} />
@@ -1475,7 +1494,7 @@ export function FavoritesSheet({
                       style={styles.tileCorner}
                       onPress={() => onPatch(place.id, { tags: quickAccessTags(place) })}
                       hitSlop={6}
-                      accessibilityLabel={`Remove ${name} from Quick access`}
+                      accessibilityLabel={tr('Remove {name} from Quick access', { name })}
                       testID={`quick-remove-${place.id}`}
                     >
                       <Text style={styles.tileRemove}>✕</Text>
@@ -1488,13 +1507,13 @@ export function FavoritesSheet({
               <Pressable
                 style={[styles.tile, styles.tileMain]}
                 onPress={() => setQuickExpanded(true)}
-                accessibilityLabel={`Show ${more} more shortcuts`}
+                accessibilityLabel={tr('Show {more} more shortcuts', { more })}
                 testID="quick-more"
               >
                 <View style={[styles.tileBadge, styles.tileBadgeMore]}>
                   <Text style={styles.tileMoreIcon}>⋯</Text>
                 </View>
-                <Text style={styles.tileName}>{more} more</Text>
+                <Text style={styles.tileName}>{tr('{more} more', { more })}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -1511,14 +1530,18 @@ export function FavoritesSheet({
           style={[styles.folderName, styles.newFolderInput]}
           value={newFolder}
           onChangeText={setNewFolder}
-          placeholder={current ? `New folder in ${current.folder.name}` : 'New folder name'}
+          placeholder={
+            current
+              ? tr('New folder in {name}', { name: current.folder.name })
+              : tr('New folder name')
+          }
           autoFocus
           returnKeyType="done"
           onSubmitEditing={addFolder}
           testID="folder-new-name"
         />
         <Button disabled={!newFolder.trim()} onPress={addFolder} testID="folder-add">
-          Add
+          {tr('Add')}
         </Button>
       </View>
     ) : null;
@@ -1538,7 +1561,7 @@ export function FavoritesSheet({
           {renderFolders(subfolders)}
           {newFolderField()}
           {current.children.length + levelPlaces.length + levelTracks.length === 0 ? (
-            <Text style={styles.muted}>This folder is empty.</Text>
+            <Text style={styles.muted}>{tr('This folder is empty.')}</Text>
           ) : null}
           {renderPlaces(levelPlaces)}
           {renderTracks(levelTracks)}
@@ -1550,13 +1573,13 @@ export function FavoritesSheet({
       <>
         {quickAccess()}
         <View style={styles.sectionHead}>
-          <Text style={styles.sectionTitle}>Folders</Text>
+          <Text style={styles.sectionTitle}>{tr('Folders')}</Text>
           <Pressable
             style={styles.headIcon}
             onPress={() => setAddingFolder(true)}
             hitSlop={6}
             accessibilityRole="button"
-            accessibilityLabel="New folder"
+            accessibilityLabel={tr('New folder')}
             testID="folder-new"
           >
             <FolderPlusIcon color={theme.icon} />
@@ -1566,8 +1589,9 @@ export function FavoritesSheet({
         {newFolderField()}
         {nothingSaved ? (
           <Text style={styles.muted}>
-            Nothing saved yet. Long-press the map to save a pin, import a GPX/KML/KMZ file — or sign
-            in to sync what you saved on your other devices.
+            {tr(
+              'Nothing saved yet. Long-press the map to save a pin, import a GPX/KML/KMZ file — or sign in to sync what you saved on your other devices.',
+            )}
           </Text>
         ) : null}
         <Pressable
@@ -1580,15 +1604,13 @@ export function FavoritesSheet({
             <MapPinIcon color={theme.icon} />
           </View>
           <View style={styles.rowMain}>
-            <Text style={styles.rowText}>All places</Text>
-            <Text style={styles.muted}>
-              {places.length} {places.length === 1 ? 'place' : 'places'}
-            </Text>
+            <Text style={styles.rowText}>{tr('All places')}</Text>
+            <Text style={styles.muted}>{trn(places.length, '{n} place', '{n} places')}</Text>
           </View>
           <Text style={styles.chevronText}>›</Text>
         </Pressable>
         {levelPlaces.length + levelTracks.length > 0 ? (
-          <Text style={styles.sectionLabel}>Not in a folder</Text>
+          <Text style={styles.sectionLabel}>{tr('Not in a folder')}</Text>
         ) : null}
         {renderPlaces(levelPlaces)}
         {renderTracks(levelTracks)}
@@ -1618,7 +1640,7 @@ export function FavoritesSheet({
       <>
         {namedFolders.length > 0 ? (
           <>
-            <Text style={styles.sectionLabel}>Folders</Text>
+            <Text style={styles.sectionLabel}>{tr('Folders')}</Text>
             {namedFolders.map((folder) => (
               <View key={folder.id}>{folderRow(folder, null)}</View>
             ))}
@@ -1628,7 +1650,7 @@ export function FavoritesSheet({
           <View key={group.id ?? 'root'}>
             <Text style={styles.sectionLabel} numberOfLines={2}>
               {group.id === null
-                ? 'Not in a folder'
+                ? tr('Not in a folder')
                 : pathOf(group.id)
                     .map((folder) => folder.name)
                     .join(' › ')}
@@ -1643,8 +1665,8 @@ export function FavoritesSheet({
 
   const inViewToggle = (): ReactNode => (
     <FilterToggle
-      label="In view"
-      hint="Lists only what the map shows above this sheet"
+      label={tr('In view')}
+      hint={tr('Lists only what the map shows above this sheet')}
       on={inViewOnly}
       onChange={setInViewOnly}
       testID="library-in-view"
@@ -1657,7 +1679,7 @@ export function FavoritesSheet({
    * running a map layer.
    */
   const libraryFilters = (): ReactNode => {
-    const noun = view === 'activities' ? 'activities' : 'routes';
+    const noun = view === 'activities' ? tr('activities') : tr('routes');
     if (viewSource.length === 0) return null;
     const ids = viewTracks.map((track) => track.id);
     const count = viewTracks.length;
@@ -1667,8 +1689,8 @@ export function FavoritesSheet({
           {inViewToggle()}
           {sports.length > 1 ? (
             <FilterMenu
-              label="Sport"
-              allLabel="All sports"
+              label={tr('Sport')}
+              allLabel={tr('All sports')}
               value={sport}
               options={sports.map((item) => ({
                 key: item.sport,
@@ -1684,8 +1706,8 @@ export function FavoritesSheet({
           ) : null}
           {view === 'activities' && years.length > 1 ? (
             <FilterMenu
-              label="Year"
-              allLabel="All years"
+              label={tr('Year')}
+              allLabel={tr('All years')}
               value={year}
               options={years.map((item) => ({
                 key: item.year,
@@ -1700,14 +1722,14 @@ export function FavoritesSheet({
             />
           ) : null}
           <FilterMenu
-            label="Newest first"
-            allLabel="Newest first"
+            label={tr('Newest first')}
+            allLabel={tr('Newest first')}
             value={trackSort === 'newest' ? null : trackSort}
             options={[
-              { key: 'oldest', label: 'Oldest first' },
-              { key: 'name', label: 'Name' },
-              { key: 'distance', label: 'Longest first' },
-              { key: 'nearby', label: 'Nearest first' },
+              { key: 'oldest', label: tr('Oldest first') },
+              { key: 'name', label: tr('Name') },
+              { key: 'distance', label: tr('Longest first') },
+              { key: 'nearby', label: tr('Nearest first') },
             ]}
             onChange={(value) => {
               setTrackSort(value ?? 'newest');
@@ -1720,26 +1742,27 @@ export function FavoritesSheet({
         <View style={[styles.summaryRow, styles.onMapRow]}>
           <LayersIcon color={theme.icon} size={20} />
           <Text style={styles.onMapText} numberOfLines={1} testID="library-on-map">
-            On map · {onMap} of {count}
+            {tr('On map · {onMap} of {count}', { onMap, count })}
           </Text>
           {count > 0 ? (
             <Pressable
               onPress={() =>
                 setMenu({
-                  title: view === 'activities' ? 'Activities on the map' : 'Routes on the map',
+                  title:
+                    view === 'activities' ? tr('Activities on the map') : tr('Routes on the map'),
                   actions: [
                     {
-                      label: `Show all ${count} on map`,
+                      label: tr('Show all {count} on map', { count }),
                       onPress: () => onSetTracksVisible(ids, true),
                       testID: 'library-show-all',
                     },
                     {
-                      label: `Hide all ${count} from map`,
+                      label: tr('Hide all {count} from map', { count }),
                       onPress: () => onSetTracksVisible(ids, false),
                       testID: 'library-hide-all',
                     },
                     {
-                      label: `Show only these ${count}, hide other tracks`,
+                      label: tr('Show only these {count}, hide other tracks', { count }),
                       onPress: () => onShowOnlyTracks(ids),
                       testID: 'library-show-only-matches',
                     },
@@ -1748,10 +1771,10 @@ export function FavoritesSheet({
               }
               hitSlop={10}
               accessibilityRole="button"
-              accessibilityLabel={`Manage which ${noun} are on the map`}
+              accessibilityLabel={tr('Manage which {noun} are on the map', { noun })}
               testID="library-manage"
             >
-              <Text style={styles.link}>Manage</Text>
+              <Text style={styles.link}>{tr('Manage')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -1764,44 +1787,48 @@ export function FavoritesSheet({
     if (inViewBbox && (view === 'places' ? filtered.places : listedTracks).length > 0) {
       return (
         <Text style={styles.muted}>
-          Nothing here is in view. Move the map, or turn off In view.
+          {tr('Nothing here is in view. Move the map, or turn off In view.')}
         </Text>
       );
     }
     if (view === 'places') {
       return filtered.active ? (
-        <Text style={styles.muted}>No saved places match “{filter.trim()}”.</Text>
+        <Text style={styles.muted}>
+          {tr('No saved places match “{filter}”.', { filter: filter.trim() })}
+        </Text>
       ) : (
         <Text style={styles.muted}>
-          No saved places yet. Long-press the map to save one, or import a GPX/KML file.
+          {tr('No saved places yet. Long-press the map to save one, or import a GPX/KML file.')}
         </Text>
       );
     }
     if (viewSource.length > 0) {
-      return <Text style={styles.muted}>Nothing matches these filters.</Text>;
+      return <Text style={styles.muted}>{tr('Nothing matches these filters.')}</Text>;
     }
     const garminHint = garmin.connected
-      ? 'Tap ↻ above to import them from Garmin.'
-      : 'Connect Garmin in Settings → Garmin to bring them in, or import GPX files.';
+      ? tr('Tap ↻ above to import them from Garmin.')
+      : tr('Connect Garmin in Settings → Garmin to bring them in, or import GPX files.');
     return (
       <View style={styles.emptyBlock}>
         <Text style={styles.muted}>
           {view === 'activities'
-            ? `No activities yet. ${garminHint}`
+            ? tr('No activities yet. {garminHint}', { garminHint })
             : garmin.connected
-              ? 'No routes in Atlas yet. Save one from the route planner or import a GPX file; your Garmin courses are below.'
-              : 'No routes yet. Save one from the route planner or import a GPX file.'}
+              ? tr(
+                  'No routes in Atlas yet. Save one from the route planner or import a GPX file; your Garmin courses are below.',
+                )
+              : tr('No routes yet. Save one from the route planner or import a GPX file.')}
         </Text>
         <Pressable
           style={styles.buttonQuiet}
           onPress={() => setImportOpen(true)}
           testID="library-empty-import"
         >
-          <Text style={styles.link}>Import GPX / KML</Text>
+          <Text style={styles.link}>{tr('Import GPX / KML')}</Text>
         </Pressable>
         {view === 'courses' ? (
           <Pressable style={styles.buttonQuiet} onPress={onClose}>
-            <Text style={styles.link}>Back to map to plan a route</Text>
+            <Text style={styles.link}>{tr('Back to map to plan a route')}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -1821,20 +1848,24 @@ export function FavoritesSheet({
           <Text style={styles.muted} numberOfLines={2}>
             Garmin ·{' '}
             {activities.length > 0
-              ? `${activities.length} imported${newest ? `, newest ${recordedLabel(newest)}` : ''}`
-              : 'tap ↻ to import'}
-            {garmin.lastActivityCheck ? ` · checked ${fmtCheckTime(garmin.lastActivityCheck)}` : ''}
+              ? `${tr('{count} imported', { count: activities.length })}${newest ? tr(', newest {recordedLabel}', { recordedLabel: recordedLabel(newest) }) : ''}`
+              : tr('tap ↻ to import')}
+            {garmin.lastActivityCheck
+              ? tr(' · checked {checkTime}', { checkTime: fmtCheckTime(garmin.lastActivityCheck) })
+              : ''}
             {activities.length > 0 && !garmin.historyComplete
-              ? ' · older history still coming'
+              ? tr(' · older history still coming')
               : ''}
           </Text>
           {last ? (
             <Text style={styles.muted} testID="garmin-import-result">
               {last.imported > 0
-                ? `Added ${last.imported} ${last.imported === 1 ? 'activity' : 'activities'}`
-                : 'Nothing new'}
-              {last.errors > 0 ? ` · ${last.errors} failed` : ''}
-              {last.sorted > 0 ? ` · filed ${last.sorted} into sport folders` : ''}
+                ? trn(last.imported, 'Added {n} activity', 'Added {n} activities')
+                : tr('Nothing new')}
+              {last.errors > 0 ? tr(' · {errors} failed', { errors: last.errors }) : ''}
+              {last.sorted > 0
+                ? tr(' · filed {sorted} into sport folders', { sorted: last.sorted })
+                : ''}
             </Text>
           ) : null}
           {garmin.error ? <Text style={styles.error}>{garmin.error}</Text> : null}
@@ -1844,7 +1875,7 @@ export function FavoritesSheet({
           disabled={garmin.busy}
           onPress={() => void garmin.checkNewActivities()}
           hitSlop={8}
-          accessibilityLabel="Check Garmin for new activities"
+          accessibilityLabel={tr('Check Garmin for new activities')}
           testID="garmin-check-newest"
         >
           {garmin.busy ? (
@@ -1865,7 +1896,7 @@ export function FavoritesSheet({
     return (
       <View style={styles.card}>
         <View style={styles.cardHead}>
-          <Text style={styles.cardTitle}>Garmin saved locations</Text>
+          <Text style={styles.cardTitle}>{tr('Garmin saved locations')}</Text>
           {garminLocations ? (
             <Pressable
               onPress={() => {
@@ -1875,14 +1906,20 @@ export function FavoritesSheet({
               hitSlop={10}
               testID="garmin-locations-open"
             >
-              <Text style={styles.link}>Open folder ›</Text>
+              <Text style={styles.link}>{tr('Open folder ›')}</Text>
             </Pressable>
           ) : null}
         </View>
         <Text style={styles.muted}>
-          {locationPlaces.length > 0 ? `${locationPlaces.length} in ${GARMIN_LOCATIONS}. ` : ''}
-          Atlas can’t read watch locations from Garmin yet. Export them as GPX from Garmin Explore
-          and import the file here.
+          {locationPlaces.length > 0
+            ? tr('{count} in {garminLocations}. ', {
+                count: locationPlaces.length,
+                garminLocations: GARMIN_LOCATIONS,
+              })
+            : ''}
+          {tr(
+            'Atlas can’t read watch locations from Garmin yet. Export them as GPX from Garmin Explore and import the file here.',
+          )}
         </Text>
         <View style={styles.buttonRow}>
           <Button
@@ -1897,7 +1934,7 @@ export function FavoritesSheet({
             }
             testID="garmin-locations-import"
           >
-            Import GPX
+            {tr('Import GPX')}
           </Button>
         </View>
       </View>
@@ -1917,19 +1954,19 @@ export function FavoritesSheet({
       testID="favorites-sheet"
     >
       <View style={styles.headerRow}>
-        <Text style={styles.heading}>Collections</Text>
+        <Text style={styles.heading}>{tr('Collections')}</Text>
         <View style={styles.headerActions}>
           <ActionMenu
-            title="Collections"
+            title={tr('Collections')}
             testID="collections-more"
             actions={[
               {
-                label: 'Import · Export',
+                label: tr('Import · Export'),
                 onPress: () => setImportOpen((open) => !open),
                 testID: 'favorites-import',
               },
               {
-                label: reordering ? 'Done reordering' : 'Reorder',
+                label: reordering ? tr('Done reordering') : tr('Reorder'),
                 onPress: () => {
                   setView('folders');
                   setReordering((value) => !value);
@@ -1937,7 +1974,7 @@ export function FavoritesSheet({
                 testID: 'collections-reorder',
               },
               {
-                label: allShown ? 'Hide everything from map' : 'Show everything on map',
+                label: allShown ? tr('Hide everything from map') : tr('Show everything on map'),
                 onPress: () => onSetAllVisible(!allShown),
                 testID: 'toggle-all-visible',
               },
@@ -1947,7 +1984,7 @@ export function FavoritesSheet({
             style={styles.headerIcon}
             onPress={onClose}
             hitSlop={8}
-            accessibilityLabel="Close Collections"
+            accessibilityLabel={tr('Close Collections')}
             testID="favorites-close"
           >
             <Text style={styles.close}>✕</Text>
@@ -1973,7 +2010,7 @@ export function FavoritesSheet({
             onPress={onExportAll}
             testID="favorites-export-all"
           >
-            Export everything (backup file)
+            {tr('Export everything (backup file)')}
           </Button>
         </View>
       ) : null}
@@ -1995,7 +2032,7 @@ export function FavoritesSheet({
               testID={`collections-view-${item}`}
             >
               <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1}>
-                {item === 'folders' ? 'Places' : VIEW_LABELS[item]}
+                {item === 'folders' ? tr('Places') : VIEW_LABELS[item]}
               </Text>
             </Pressable>
           );
@@ -2012,12 +2049,14 @@ export function FavoritesSheet({
               setPlaceLimit(PLACE_PAGE);
             }}
             placeholder={
-              placesTab ? 'Search saved places' : `Search ${VIEW_LABELS[view].toLocaleLowerCase()}`
+              placesTab
+                ? tr('Search saved places')
+                : tr('Search {viewLabels}', { viewLabels: VIEW_LABELS[view].toLocaleLowerCase() })
             }
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="search"
-            accessibilityLabel="Filter collections"
+            accessibilityLabel={tr('Filter collections')}
             testID="collections-filter"
           />
           {filterTag !== null ? (
@@ -2032,7 +2071,7 @@ export function FavoritesSheet({
             <Button
               kind="tonal"
               onPress={() => setFilter('')}
-              accessibilityLabel="Clear filter"
+              accessibilityLabel={tr('Clear filter')}
               testID="collections-filter-clear"
             >
               ✕
@@ -2043,10 +2082,10 @@ export function FavoritesSheet({
       {reordering ? (
         <View style={styles.summaryRow}>
           <Text style={[styles.muted, styles.rowMain]}>
-            Hold a row and drag it to reorder, or onto a folder to move it there.
+            {tr('Hold a row and drag it to reorder, or onto a folder to move it there.')}
           </Text>
           <Pressable onPress={() => setReordering(false)} testID="collections-reorder-done">
-            <Text style={styles.link}>Done</Text>
+            <Text style={styles.link}>{tr('Done')}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -2058,21 +2097,21 @@ export function FavoritesSheet({
             style={styles.backButton}
             onPress={() => showView('folders')}
             hitSlop={8}
-            accessibilityLabel="Back to Places"
+            accessibilityLabel={tr('Back to Places')}
             testID="collections-places-back"
           >
             <Text style={styles.backText}>‹</Text>
           </Pressable>
-          <Text style={[styles.rowText, styles.rowMain]}>All places</Text>
+          <Text style={[styles.rowText, styles.rowMain]}>{tr('All places')}</Text>
           {inViewToggle()}
           <FilterMenu
-            label="Name"
-            allLabel="Name"
+            label={tr('Name')}
+            allLabel={tr('Name')}
             value={placeSort === 'name' ? null : placeSort}
             options={[
-              { key: 'recent', label: 'Recently added' },
-              { key: 'folder', label: 'Folder' },
-              { key: 'nearby', label: 'Nearest the map centre' },
+              { key: 'recent', label: tr('Recently added') },
+              { key: 'folder', label: tr('Folder') },
+              { key: 'nearby', label: tr('Nearest the map centre') },
             ]}
             onChange={(value) => {
               setPlaceSort(value ?? 'name');
@@ -2099,7 +2138,9 @@ export function FavoritesSheet({
             "nothing saved yet" to someone whose pins are all still there reads
             as data loss. */}
         {placesTab && filtered.active && filtered.empty ? (
-          <Text style={styles.muted}>Nothing here matches “{filter.trim()}”.</Text>
+          <Text style={styles.muted}>
+            {tr('Nothing here matches “{filter}”.', { filter: filter.trim() })}
+          </Text>
         ) : null}
         {view === 'activities' && garmin.connected ? garminActivitiesCard() : null}
         {placesTab
@@ -2115,7 +2156,11 @@ export function FavoritesSheet({
             : libraryEmpty()}
         {unmeasured > 0 ? (
           <Text style={styles.muted}>
-            Still measuring {unmeasured} {unmeasured === 1 ? 'track' : 'tracks'}; more may appear.
+            {trn(
+              unmeasured,
+              'Still measuring {n} track; more may appear.',
+              'Still measuring {n} tracks; more may appear.',
+            )}
           </Text>
         ) : null}
         {view === 'places' && garmin.connected ? garminLocationsCard() : null}

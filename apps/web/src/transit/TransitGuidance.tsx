@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { transitAlightAlarms, transitGuidanceAt, type TransitTrip } from '@atlas/transit';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -34,22 +35,27 @@ export function TransitGuidance({ trip, onStop }: { trip: TransitTrip; onStop: (
   return (
     <aside
       className={`transit-guidance ${snapshot.alightSoon ? 'alight' : ''}`}
-      aria-label="Transit guidance"
+      aria-label={tr('Transit guidance')}
       role={snapshot.alightSoon ? 'alert' : undefined}
     >
       <div className="transit-guidance-head">
         <span>
-          Leg {snapshot.legIndex + 1} of {trip.legs.length}
+          {tr('Leg {legIndex} of {count}', {
+            legIndex: snapshot.legIndex + 1,
+            count: trip.legs.length,
+          })}
         </span>
         <button type="button" onClick={onStop}>
-          End
+          {tr('End')}
         </button>
       </div>
       <strong>{snapshot.headline}</strong>
       {snapshot.countdown && <b className="transit-guidance-countdown">{snapshot.countdown}</b>}
       <span>{snapshot.detail}</span>
       <small>
-        Timetable snapshot — guidance continues offline; live changes need a new journey lookup.
+        {tr(
+          'Timetable snapshot — guidance continues offline; live changes need a new journey lookup.',
+        )}
       </small>
     </aside>
   );

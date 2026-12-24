@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 
@@ -45,50 +46,50 @@ export function MainMenuSheet({
     ...(onPlanBoatRoute
       ? [
           {
-            label: 'Plan a boat route',
-            detail: 'Straight legs between points you place',
+            label: tr('Plan a boat route'),
+            detail: tr('Straight legs between points you place'),
             testID: 'open-boat-route',
             onPress: onPlanBoatRoute,
           },
         ]
       : []),
     {
-      label: 'Explore',
-      detail: 'Nearby places by category',
+      label: tr('Explore'),
+      detail: tr('Nearby places by category'),
       testID: 'open-explore',
       onPress: onOpenExplore,
     },
     {
-      label: 'Collections',
+      label: tr('Collections'),
       // What the user is looking for, not how the surface is built: everything
       // they have saved or brought in, in one place. There used to be a second
       // entry here ("Tracks — Import and profiles") over the same records, and
       // the pair of them was a question rather than a destination.
-      detail: 'Everything you have saved or imported',
+      detail: tr('Everything you have saved or imported'),
       testID: 'open-favorites',
       onPress: onOpenFavorites,
     },
     {
-      label: 'Layers',
-      detail: 'Map overlays and sources',
+      label: tr('Layers'),
+      detail: tr('Map overlays and sources'),
       testID: 'open-layers',
       onPress: onOpenLayers,
     },
     {
-      label: 'Weather',
-      detail: 'Forecast for the map centre',
+      label: tr('Weather'),
+      detail: tr('Forecast for the map centre'),
       testID: 'open-weather',
       onPress: onOpenWeather,
     },
     {
-      label: 'Measure',
-      detail: 'Distance and range rings',
+      label: tr('Measure'),
+      detail: tr('Distance and range rings'),
       testID: 'open-measure',
       onPress: onOpenMeasure,
     },
     {
-      label: 'Settings',
-      detail: alertSummary ?? 'Account, regions and app',
+      label: tr('Settings'),
+      detail: alertSummary ?? tr('Account, regions and app'),
       attention: Boolean(alertSummary),
       testID: 'open-settings',
       onPress: onOpenSettings,
@@ -107,7 +108,12 @@ export function MainMenuSheet({
     >
       <View style={styles.header}>
         <Text style={styles.heading}>Atlas</Text>
-        <Pressable onPress={onClose} accessibilityLabel="Close" hitSlop={16} testID="menu-close">
+        <Pressable
+          onPress={onClose}
+          accessibilityLabel={tr('Close')}
+          hitSlop={16}
+          testID="menu-close"
+        >
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>

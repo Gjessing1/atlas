@@ -19,6 +19,7 @@ import {
   type PlaceStand,
   type PoiCategoryId,
   type LatLng,
+  tr,
 } from '@atlas/core';
 import { transitCoversPoint } from '@atlas/transit';
 import type { PotentialExplainResponse, PotentialSpot } from '@atlas/potential';
@@ -117,13 +118,13 @@ function DaylightRows({
   const muted = { color: colors.onSurfaceVariant };
   return (
     <View>
-      <CardRow glyph="sun" label="Daylight" value={light.value} />
+      <CardRow glyph="sun" label={tr('Daylight')} value={light.value} />
       {light.sunrise && light.sunset ? (
         <View style={styles.sunTimes}>
           {(
             [
-              ['sunrise', 'Sunrise', light.sunrise],
-              ['sunset', 'Sunset', light.sunset],
+              ['sunrise', tr('Sunrise'), light.sunrise],
+              ['sunset', tr('Sunset'), light.sunset],
             ] as const
           ).map(([glyph, label, time]) => (
             <View key={glyph} style={styles.sunTime} accessible>
@@ -345,7 +346,7 @@ export function DestinationCard({
     <View style={styles.actions}>
       <CardAction
         glyph="navigation"
-        label="Directions"
+        label={tr('Directions')}
         primary
         onPress={once(onDirections)}
         testID="destination-navigate"
@@ -353,7 +354,7 @@ export function DestinationCard({
       {transitCoversPoint(at) ? (
         <CardAction
           glyph="train-front"
-          label="Departures"
+          label={tr('Departures')}
           expanded={transit.open}
           onPress={() => {
             if (!transit.open) sheet.current?.snapTo('full');
@@ -366,7 +367,7 @@ export function DestinationCard({
       {target.canSave && onSave ? (
         <CardAction
           glyph="bookmark"
-          label="Save"
+          label={tr('Save')}
           onPress={once(onSave)}
           testID="destination-save"
         />
@@ -374,20 +375,27 @@ export function DestinationCard({
       {onEdit ? (
         <CardAction
           glyph="pencil"
-          label="Edit saved place"
+          label={tr('Edit saved place')}
           onPress={once(onEdit)}
           testID="destination-edit"
         />
       ) : null}
-      <CardAction glyph="share-2" label="Share" onPress={onShare} testID="destination-share" />
+      <CardAction
+        glyph="share-2"
+        label={tr('Share')}
+        onPress={onShare}
+        testID="destination-share"
+      />
     </View>
   );
 
-  const addressRow = address ? <CardRow glyph="map-pin" label="Address" value={address} /> : null;
+  const addressRow = address ? (
+    <CardRow glyph="map-pin" label={tr('Address')} value={address} />
+  ) : null;
   const hoursSection =
     opening || hoursComment ? (
       <CardSection
-        title="Opening hours"
+        title={tr('Opening hours')}
         value={opening?.todayHours ?? hoursComment ?? undefined}
         open={hoursOpen}
         hidden={snap === 'peek'}
@@ -399,7 +407,7 @@ export function DestinationCard({
             {opening.weeklyHours.map((day) => (
               <View key={day.day} style={styles.dayRow}>
                 <Text style={[styles.day, day.today && styles.today]}>
-                  {day.today ? 'Today' : day.label}
+                  {day.today ? tr('Today') : day.label}
                 </Text>
                 <Text style={[styles.day, day.today && styles.today]}>{day.hours}</Text>
               </View>
@@ -412,13 +420,13 @@ export function DestinationCard({
   // one more fact about the location.
   const contactSection =
     websiteUrl || target.phone || (addressRow && !factsLead) ? (
-      <CardSection title="Contact">
+      <CardSection title={tr('Contact')}>
         <CardGroup>
           {factsLead ? null : addressRow}
           {websiteUrl ? (
             <CardRow
               glyph="globe"
-              label="Website"
+              label={tr('Website')}
               value={`${websiteLabel} ↗`}
               onPress={() => void Linking.openURL(websiteUrl)}
             />
@@ -426,7 +434,7 @@ export function DestinationCard({
           {target.phone ? (
             <CardRow
               glyph="phone"
-              label="Phone"
+              label={tr('Phone')}
               value={target.phone}
               onPress={() => void Linking.openURL(`tel:${target.phone}`)}
             />
@@ -436,7 +444,7 @@ export function DestinationCard({
     ) : null;
   const locationSection = (
     <CardSection
-      title="Location information"
+      title={tr('Location information')}
       open={moreOpen}
       hidden={snap === 'peek'}
       onToggle={toggle(moreOpen, setMoreOpen)}
@@ -446,14 +454,14 @@ export function DestinationCard({
         {factsLead ? addressRow : null}
         {/* Beside the category when there is one: see the header. */}
         {distance && !target.detail ? (
-          <CardRow glyph="ruler" label="Distance" value={distance} />
+          <CardRow glyph="ruler" label={tr('Distance')} value={distance} />
         ) : null}
-        <CardRow glyph="mountain" label="Elevation" value={elevationText(facts.elevation)} />
+        <CardRow glyph="mountain" label={tr('Elevation')} value={elevationText(facts.elevation)} />
         {facts.light ? <DaylightRows light={facts.light} /> : null}
         {target.osmUrl ? (
           <CardRow
             glyph="map"
-            label="Source"
+            label={tr('Source')}
             value="OpenStreetMap ↗"
             onPress={() => void Linking.openURL(target.osmUrl!)}
           />
@@ -490,7 +498,7 @@ export function DestinationCard({
       <Pressable
         style={styles.close}
         onPress={onCancel}
-        accessibilityLabel="Close place"
+        accessibilityLabel={tr('Close place')}
         testID="destination-cancel"
       >
         <Glyph name="x" color={colors.onSurfaceVariant} size={24} />
@@ -553,11 +561,11 @@ export function DestinationCard({
             {[
               {
                 id: 'list',
-                label: rankedSpotPager.spot.stand ? 'All stands' : 'All spots',
+                label: rankedSpotPager.spot.stand ? tr('All stands') : tr('All spots'),
                 onPress: rankedSpotPager.onList,
               },
-              { id: 'previous', label: 'Previous', onPress: rankedSpotPager.onPrevious },
-              { id: 'next', label: 'Next', onPress: rankedSpotPager.onNext },
+              { id: 'previous', label: tr('Previous'), onPress: rankedSpotPager.onPrevious },
+              { id: 'next', label: tr('Next'), onPress: rankedSpotPager.onNext },
             ].map(({ id, label, onPress }) => (
               <Pressable
                 key={id}
@@ -577,7 +585,9 @@ export function DestinationCard({
         {potentialNote || rankedSpotPager?.saved ? (
           <Text style={[styles.detail, muted]}>
             {potentialNote ??
-              (rankedSpotPager?.spot.stand ? 'Saved stand shortlist' : 'Saved fishing spot')}
+              (rankedSpotPager?.spot.stand
+                ? tr('Saved stand shortlist')
+                : tr('Saved fishing spot'))}
           </Text>
         ) : null}
         {/* Above the surface's own reading when this pin *is* a stand: the ground
@@ -668,7 +678,9 @@ export function DestinationCard({
                   })}
                   {group.note ? <Text style={styles.identifyNote}>{group.note}</Text> : null}
                   {group.source ? (
-                    <Text style={styles.identifyNote}>Source: {group.source}</Text>
+                    <Text style={styles.identifyNote}>
+                      {tr('Source: {source}', { source: group.source })}
+                    </Text>
                   ) : null}
                 </View>
               ))}
@@ -708,12 +720,12 @@ export function DestinationCard({
 
         {/* Peers of one another, and outside the fold above: what is around a place
         is a different question from what the place is. Nothing loads until asked. */}
-        <CardSection title="Explore nearby">
+        <CardSection title={tr('Explore nearby')}>
           <View style={styles.chips}>
             <CardChip
               glyph="camera"
-              text="Photos"
-              label="Photos nearby"
+              text={tr('Photos')}
+              label={tr('Photos nearby')}
               expanded={photosOpen}
               onPress={toggleNearby(photosOpen, setPhotosOpen)}
               testID="destination-photos-toggle"
@@ -721,15 +733,15 @@ export function DestinationCard({
             <CardChip
               glyph="book-open"
               text="Wikipedia"
-              label="Nearby places"
+              label={tr('Nearby places')}
               expanded={nearbyOpen}
               onPress={toggleNearby(nearbyOpen, setNearbyOpen)}
               testID="destination-nearby-toggle"
             />
             <CardChip
               glyph="cloud-sun"
-              text="Weather"
-              label="Weather"
+              text={tr('Weather')}
+              label={tr('Weather')}
               onPress={onWeather}
               testID="destination-weather"
             />
@@ -737,9 +749,9 @@ export function DestinationCard({
         </CardSection>
         {photosOpen ? (
           photos.status === 'loading' && !content.content.some((article) => article.image) ? (
-            <Text style={[styles.contentLoading, muted]}>Looking for photos…</Text>
+            <Text style={[styles.contentLoading, muted]}>{tr('Looking for photos…')}</Text>
           ) : photos.photos.length === 0 && !content.content.some((article) => article.image) ? (
-            <Text style={[styles.contentLoading, muted]}>No nearby photos found.</Text>
+            <Text style={[styles.contentLoading, muted]}>{tr('No nearby photos found.')}</Text>
           ) : (
             <View style={styles.photos} testID="destination-photos">
               <Text style={[styles.sectionLabel, muted]}>Wikimedia Commons</Text>
@@ -762,7 +774,7 @@ export function DestinationCard({
                         style={styles.photo}
                         resizeMode="cover"
                       />
-                      <Text style={styles.photoDistance}>Article</Text>
+                      <Text style={styles.photoDistance}>{tr('Article')}</Text>
                     </Pressable>
                   ))}
                 {photos.photos.map((photo) => (
@@ -791,10 +803,10 @@ export function DestinationCard({
           answer, since most POIs have no article of their own. */}
         {nearbyOpen ? (
           nearby.status === 'loading' ? (
-            <Text style={[styles.contentLoading, muted]}>Looking around…</Text>
+            <Text style={[styles.contentLoading, muted]}>{tr('Looking around…')}</Text>
           ) : nearby.places.length === 0 ? (
             <Text style={[styles.contentLoading, muted]}>
-              Nothing described within a couple of kilometres.
+              {tr('Nothing described within a couple of kilometres.')}
             </Text>
           ) : (
             <View style={styles.nearbyList} testID="destination-nearby">
@@ -825,7 +837,10 @@ export function DestinationCard({
                       </Text>
                     </View>
                     <Text style={[styles.nearbyExtract, muted]} numberOfLines={2}>
-                      {fmtDistanceM(place.distanceM)} away · {place.extract}
+                      {tr('{distanceM} away · {extract}', {
+                        distanceM: fmtDistanceM(place.distanceM),
+                        extract: place.extract,
+                      })}
                     </Text>
                   </View>
                 </Pressable>
@@ -838,7 +853,7 @@ export function DestinationCard({
         network — so it goes last, where its arrival moves nothing under the
         user's thumb. */}
         {content.status === 'loading' ? (
-          <Text style={[styles.contentLoading, muted]}>Looking up local guide…</Text>
+          <Text style={[styles.contentLoading, muted]}>{tr('Looking up local guide…')}</Text>
         ) : null}
         {content.content.length > 0 ? (
           <View style={styles.content} testID="destination-content">

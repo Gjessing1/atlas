@@ -5,6 +5,7 @@ import {
   type RegionPackFile,
   type RegionPackManifest,
   type RegionsResponse,
+  tr,
 } from '@atlas/core';
 import * as FileSystem from 'expo-file-system/legacy';
 import { unzip } from 'react-native-zip-archive';
@@ -193,7 +194,7 @@ async function downloadFile(
   const done = await FileSystem.getInfoAsync(target);
   if (!done.exists || done.size !== expectedBytes) {
     await FileSystem.deleteAsync(target, { idempotent: true });
-    throw new Error('download incomplete — tap again to retry');
+    throw new Error(tr('download incomplete — tap again to retry'));
   }
 }
 
@@ -234,7 +235,7 @@ async function verifyDigest(target: string, file: RegionPackFile): Promise<void>
   const actual = await hashFile(target, file.bytes);
   if (actual.toLowerCase() !== file.sha256.toLowerCase()) {
     await FileSystem.deleteAsync(target, { idempotent: true });
-    throw new Error('checksum mismatch — the download was corrupt, tap again to retry');
+    throw new Error(tr('checksum mismatch — the download was corrupt, tap again to retry'));
   }
 }
 

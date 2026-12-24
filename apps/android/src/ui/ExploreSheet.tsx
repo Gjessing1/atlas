@@ -14,6 +14,7 @@ import {
   fmtDistanceM,
   type LatLng,
   type SearchResult,
+  tr,
 } from '@atlas/core';
 import { useCallback, useEffect, useState } from 'react';
 import { Dimensions, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -101,7 +102,7 @@ export function ExploreSheet({
           <Text style={styles.heading}>{EXPLORE_TITLE}</Text>
           <Text style={styles.muted}>{explore.subtitle}</Text>
         </View>
-        <Pressable onPress={onClose} accessibilityLabel="Close" hitSlop={16}>
+        <Pressable onPress={onClose} accessibilityLabel={tr('Close')} hitSlop={16}>
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>
@@ -125,20 +126,20 @@ export function ExploreSheet({
           accessibilityState={{ expanded: moreOpen }}
           testID="explore-more"
         >
-          <Text style={styles.categoryText}>More…</Text>
+          <Text style={styles.categoryText}>{tr('More…')}</Text>
         </Pressable>
       </View>
       {moreOpen ? (
         <View style={styles.more}>
           <View style={styles.moreHead}>
-            <Text style={styles.categoryText}>All categories</Text>
+            <Text style={styles.categoryText}>{tr('All categories')}</Text>
             <Pressable
               onPress={reset}
               disabled={!editable}
               accessibilityRole="button"
               testID="explore-reset-shortcuts"
             >
-              <Text style={styles.refresh}>Reset shortcuts</Text>
+              <Text style={styles.refresh}>{tr('Reset shortcuts')}</Text>
             </Pressable>
           </View>
           <ScrollView style={styles.moreList} nestedScrollEnabled>
@@ -163,7 +164,11 @@ export function ExploreSheet({
                   onPress={() => setPinned(item.id, !shortcuts.includes(item.id))}
                   disabled={!editable}
                   accessibilityRole="button"
-                  accessibilityLabel={`${shortcuts.includes(item.id) ? 'Remove' : 'Add'} ${item.label} ${shortcuts.includes(item.id) ? 'from' : 'to'} shortcuts`}
+                  accessibilityLabel={
+                    shortcuts.includes(item.id)
+                      ? tr('Remove {label} from shortcuts', { label: item.label })
+                      : tr('Add {label} to shortcuts', { label: item.label })
+                  }
                   testID={`explore-pin-${item.id}`}
                 >
                   <Text style={styles.pin}>{shortcuts.includes(item.id) ? '★' : '☆'}</Text>

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { useNearbyTransit as useShared, type NearbyTransitSeams } from '@atlas/app-hooks';
 import type { PlaceTarget } from '@atlas/core';
 import { fetchRoute } from '@atlas/routing';
@@ -10,7 +11,7 @@ const seams: NearbyTransitSeams = {
   walk: async (from, to, signal) => {
     const { paths } = await fetchRoute({ points: [from, to], profile: 'foot' }, { signal });
     const path = paths[0];
-    if (!path) throw new Error('no walk there');
+    if (!path) throw new Error(tr('no walk there'));
     return { points: path.points, distanceM: path.distanceM, timeMs: path.timeMs };
   },
   visible: () => !document.hidden,

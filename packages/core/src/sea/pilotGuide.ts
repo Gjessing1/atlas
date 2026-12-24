@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import type { LatLng } from '../geo.js';
 import type { OverlayIdentifyGroup } from '../layers.js';
 import { decodeEntities, htmlText } from './geometry.js';
@@ -47,7 +48,7 @@ const plain = (v: unknown): string =>
 /** What the English text mentions, in the order a skipper asks. */
 const SERVICES: readonly (readonly [string, RegExp])[] = [
   [
-    'guest berths',
+    tr('guest berths'),
     /\bguest (?:\S+ )?(?:berth|harbou?r|jett|pontoon|quay|marina|moor|dock|pier|place|boat)|\bvisitors?['’]? (?:berth|harbou?r|pontoon)|\bberths? for (?:guest|visit)/i,
   ],
   ['fuel', /\b(?:diesel|gasoline|petrol|fuel(?:ling|ing)?|bunkering)\b/i],

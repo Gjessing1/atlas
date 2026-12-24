@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { AnchorStatus, BoatRoute } from '@atlas/navigation';
 import { anchorWords } from '@atlas/navigation';
 
@@ -9,13 +10,13 @@ export function splitUnit(text: string): { value: string; unit: string } {
 
 /** A reading in words a screen reader says right: "kn" is otherwise spelled out. */
 export function spokenReading(text: string): string {
-  if (text === '–' || text === '') return 'not known';
+  if (text === '–' || text === '') return tr('not known');
   return text
-    .replace(/ kn\b/g, ' knots')
-    .replace(/ nm\b/g, ' nautical miles')
-    .replace(/ m\b/g, ' metres')
-    .replace(/ min\b/g, ' minutes')
-    .replace(/°/g, ' degrees');
+    .replace(/ kn\b/g, tr(' knots'))
+    .replace(/ nm\b/g, tr(' nautical miles'))
+    .replace(/ m\b/g, tr(' metres'))
+    .replace(/ min\b/g, tr(' minutes'))
+    .replace(/°/g, tr(' degrees'));
 }
 
 /** What a route left behind is called when it is offered back. */
@@ -26,8 +27,11 @@ export function boatRouteTitle(route: BoatRoute): string {
 /** The anchor watch in one line, for the map (docs/BOAT.md B18). */
 export function anchorChipText(status: AnchorStatus, nowMs: number): string {
   if (status.endedBySystem || status.alarm !== 'none') return anchorWords(status, nowMs).title;
-  if (status.distanceM === null) return 'Anchor watch · waiting for position';
-  return `Anchor watch · ${Math.round(status.distanceM)} m of ${status.radiusM} m`;
+  if (status.distanceM === null) return tr('Anchor watch · waiting for position');
+  return tr('Anchor watch · {distanceM} m of {radiusM} m', {
+    distanceM: Math.round(status.distanceM),
+    radiusM: status.radiusM,
+  });
 }
 
 /**

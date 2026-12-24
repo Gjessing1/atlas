@@ -14,6 +14,8 @@
  * difference rather than drift.
  */
 
+import { tr } from './i18n/index.js';
+
 export type SettingsSectionId =
   'appearance' | 'layers' | 'tiles' | 'profiles' | 'navigation' | 'offline' | 'account' | 'system';
 
@@ -28,23 +30,32 @@ export interface SettingsSection {
 
 /** Every settings section, in the order both clients present them. */
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
-  { id: 'appearance', label: 'Appearance', hint: 'Theme, map colours and label sizes' },
-  { id: 'layers', label: 'Map layers', hint: 'Overlays drawn on top of the map' },
-  { id: 'tiles', label: 'Map tiles', hint: 'Streaming vs. downloaded basemap', androidOnly: true },
-  { id: 'profiles', label: 'Activity profiles', hint: 'Switcher activities and their layers' },
+  { id: 'appearance', label: tr('Appearance'), hint: tr('Theme, map colours and label sizes') },
+  { id: 'layers', label: tr('Map layers'), hint: tr('Overlays drawn on top of the map') },
+  {
+    id: 'tiles',
+    label: tr('Map tiles'),
+    hint: tr('Streaming vs. downloaded basemap'),
+    androidOnly: true,
+  },
+  {
+    id: 'profiles',
+    label: tr('Activity profiles'),
+    hint: tr('Switcher activities and their layers'),
+  },
   {
     id: 'navigation',
-    label: 'Navigation',
-    hint: 'Public transport, vehicle and guidance readouts',
+    label: tr('Navigation'),
+    hint: tr('Public transport, vehicle and guidance readouts'),
   },
   {
     id: 'offline',
-    label: 'Offline regions',
-    hint: 'Download maps for offline use',
+    label: tr('Offline regions'),
+    hint: tr('Download maps for offline use'),
     androidOnly: true,
   },
-  { id: 'account', label: 'Account & data', hint: 'Sign in, sync and export' },
-  { id: 'system', label: 'System', hint: 'Server, status and app updates' },
+  { id: 'account', label: tr('Account & data'), hint: tr('Sign in, sync and export') },
+  { id: 'system', label: tr('System'), hint: tr('Server, status and app updates') },
 ];
 
 /** The sections a given client shows, in order. */

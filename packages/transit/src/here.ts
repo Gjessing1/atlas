@@ -26,6 +26,7 @@
  * the operator's record before the clock.
  */
 
+import { tr } from '@atlas/core';
 import {
   commuteDurationLabel,
   commuteEstimateLabel,
@@ -156,12 +157,16 @@ function leadLine(phase: CommuteJourneyPhase, ride: CommuteRide): string {
   const quay = ride.fromQuay ? ` · ${ride.fromQuay}` : '';
   switch (phase) {
     case 'riding':
-      return `Arrives ${ride.to} ${ride.arrival.aimed}`;
+      return tr('Arrives {to} {aimed}', { to: ride.to, aimed: ride.arrival.aimed });
     case 'arrived':
-      return `Arrived ${ride.to} ${ride.arrival.aimed}`;
+      return tr('Arrived {to} {aimed}', { to: ride.to, aimed: ride.arrival.aimed });
     default:
       // upcoming, boarding and interchange are all "get on this one, there".
-      return `Leaves ${ride.from} ${ride.departure.aimed}${quay}`;
+      return tr('Leaves {from} {aimed}{quay}', {
+        from: ride.from,
+        aimed: ride.departure.aimed,
+        quay,
+      });
   }
 }
 
@@ -205,8 +210,10 @@ function connectionsAhead(
       badge: next.badge,
       towards: next.towards,
       note: missed
-        ? `missed by ${commuteDurationLabel(broken?.shortfallMs ?? 0)}`
-        : `${change.label} change`,
+        ? tr('missed by {commuteDurationLabel}', {
+            commuteDurationLabel: commuteDurationLabel(broken?.shortfallMs ?? 0),
+          })
+        : tr('{span} change', { span: change.label }),
       booked: true,
       missed,
     },
@@ -228,7 +235,7 @@ function connectionsAhead(
       // now, which is a different number from the wait on the platform — and
       // two adjacent rows answering two different questions is how a fallback
       // stops being comparable with the thing it is a fallback for.
-      note: `${commuteDurationLabel(row.whenMs - previous.endMs)} change`,
+      note: tr('{span} change', { span: commuteDurationLabel(row.whenMs - previous.endMs) }),
       booked: false,
       missed: false,
     });
@@ -257,12 +264,12 @@ export function commuteHere(
   return {
     phase: progress.phase,
     phaseLabel: COMMUTE_PHASE_LABEL[progress.phase],
-    heading: progress.phase === 'upcoming' ? 'Tracking' : 'You are here',
+    heading: progress.phase === 'upcoming' ? tr('Tracking') : tr('You are here'),
     source: progress.source,
     ride,
     rideIndex: progress.rideIndex,
     connectionRideIndex: nextConnectionIndex(journey, progress.phase, progress.rideIndex),
-    title: ride.towards ? `${ride.line} to ${ride.towards}` : `${ride.line} to ${ride.to}`,
+    title: tr('{line} to {place}', { line: ride.line, place: ride.towards ?? ride.to }),
     lead: leadLine(progress.phase, ride),
     leadEstimate: leadEstimateLabel(progress.phase, ride),
     // Past the last alighting there is no connection to make, and a card that

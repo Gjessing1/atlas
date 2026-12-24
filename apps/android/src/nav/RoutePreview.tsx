@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { NavController } from '@atlas/app-hooks';
 import { pathViaLabels, ENGINE_PROFILES } from '@atlas/routing';
 import { useMemo } from 'react';
@@ -17,13 +18,13 @@ function formatDuration(ms: number): string {
   const min = Math.round(ms / 60000);
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);
-  return `${h} h ${min % 60} min`;
+  return tr('{hours} h {minutes} min', { hours: h, minutes: min % 60 });
 }
 
 /** Extra minutes over the fastest choice, e.g. "+4 min" ("+<1 min" when tiny). */
 function formatExtra(ms: number, fastestMs: number): string {
   const min = Math.round((ms - fastestMs) / 60000);
-  return min < 1 ? '+<1 min' : `+${min} min`;
+  return min < 1 ? tr('+<1 min') : tr('+{min} min', { min });
 }
 
 /**
@@ -88,7 +89,9 @@ export function RoutePreview({ nav, bottomInset }: { nav: NavController; bottomI
         })}
       </View>
       {nav.previewError ? (
-        <Text style={styles.previewError}>No route for that profile — kept the current one</Text>
+        <Text style={styles.previewError}>
+          {tr('No route for that profile — kept the current one')}
+        </Text>
       ) : null}
       <ScrollView
         style={[styles.choices, nav.previewLoading && styles.choicesLoading]}
@@ -113,12 +116,19 @@ export function RoutePreview({ nav, bottomInset }: { nav: NavController; bottomI
                 </Text>
                 <Text style={styles.choiceDetail}>
                   {formatDistance(path.distanceM)}
-                  {vias[i] ? ` · via ${vias[i]}` : i === 0 ? ' · fastest' : ''}
+                  {vias[i]
+                    ? tr(' · via {vias}', { vias: vias[i] })
+                    : i === 0
+                      ? tr(' · fastest')
+                      : ''}
                 </Text>
                 {path.roadWeather?.warnings[0] ? (
                   <Text style={styles.weatherWarning}>
-                    ⚠ {path.roadWeather.warnings[0].risk === 'high' ? 'Ice risk' : 'Possible ice'}{' '}
-                    on this route
+                    ⚠{' '}
+                    {path.roadWeather.warnings[0].risk === 'high'
+                      ? tr('Ice risk')
+                      : tr('Possible ice')}
+                    {tr(' on this route')}
                   </Text>
                 ) : null}
               </View>
@@ -129,7 +139,7 @@ export function RoutePreview({ nav, bottomInset }: { nav: NavController; bottomI
       </ScrollView>
       <View style={styles.actions}>
         <Pressable style={styles.cancel} onPress={nav.stop} testID="preview-cancel">
-          <Text style={styles.cancelText}>Cancel</Text>
+          <Text style={styles.cancelText}>{tr('Cancel')}</Text>
         </Pressable>
         <Pressable
           style={[styles.go, nav.previewLoading && styles.goDisabled]}
@@ -137,7 +147,9 @@ export function RoutePreview({ nav, bottomInset }: { nav: NavController; bottomI
           disabled={nav.previewLoading}
           testID="preview-go"
         >
-          <Text style={styles.goText}>{nav.previewLoading ? 'Finding routes…' : 'Start'}</Text>
+          <Text style={styles.goText}>
+            {nav.previewLoading ? tr('Finding routes…') : tr('Start')}
+          </Text>
         </Pressable>
       </View>
     </BottomSheet>

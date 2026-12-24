@@ -18,6 +18,7 @@
  *   supplied by the model from real priors (lake register, productivity), never
  *   inferred from the surface's own shape.
  */
+import { tr } from '@atlas/core';
 import type { Grid, LocalMax } from './raster.js';
 import { gridHistogram, gridStats, localMaxima, percentileRank, quantile } from './raster.js';
 
@@ -60,22 +61,22 @@ export type SurfaceVocabulary = 'fishing' | 'hunt' | 'habitat';
 /** Legend words. The score is never shown as a fake-absolute "78/100". */
 export const BAND_LABELS: Record<SurfaceVocabulary, Record<SurfaceBandKey, string>> = {
   fishing: {
-    quiet: 'Quiet',
-    'worth-a-look': 'Worth a cast',
-    promising: 'Promising water',
-    prime: 'Prime',
+    quiet: tr('Quiet'),
+    'worth-a-look': tr('Worth a cast'),
+    promising: tr('Promising water'),
+    prime: tr('Prime'),
   },
   hunt: {
-    quiet: 'Quiet',
-    'worth-a-look': 'Worth a look',
-    promising: 'Promising ground',
-    prime: 'Prime',
+    quiet: tr('Quiet'),
+    'worth-a-look': tr('Worth a look'),
+    promising: tr('Promising ground'),
+    prime: tr('Prime'),
   },
   habitat: {
-    quiet: 'Less suited',
-    'worth-a-look': 'Possible habitat',
-    promising: 'Good habitat',
-    prime: 'Best habitat here',
+    quiet: tr('Less suited'),
+    'worth-a-look': tr('Possible habitat'),
+    promising: tr('Good habitat'),
+    prime: tr('Best habitat here'),
   },
 };
 
@@ -166,8 +167,8 @@ export function contrastGate(score: Grid, opts: ContrastOptions = {}): ContrastR
       spread: 0,
       reason:
         stats.count === 0
-          ? 'No data for this area yet.'
-          : 'Too little of this area is covered to rank anything.',
+          ? tr('No data for this area yet.')
+          : tr('Too little of this area is covered to rank anything.'),
     };
   }
 
@@ -184,8 +185,8 @@ export function contrastGate(score: Grid, opts: ContrastOptions = {}): ContrastR
     hotThreshold,
     spread,
     reason: standout
-      ? `The best ${hotPercent} % stands clear of the rest of this area.`
-      : 'No standout structure here — this area reads much the same throughout.',
+      ? tr('The best {hotPercent} % stands clear of the rest of this area.', { hotPercent })
+      : tr('No standout structure here — this area reads much the same throughout.'),
   };
 }
 
@@ -193,10 +194,10 @@ export function contrastGate(score: Grid, opts: ContrastOptions = {}): ContrastR
 export type QualityTier = 'poor' | 'fair' | 'good' | 'excellent';
 
 export const QUALITY_TIER_LABELS: Record<QualityTier, string> = {
-  poor: 'Marginal',
-  fair: 'Ordinary',
-  good: 'Good',
-  excellent: 'Excellent',
+  poor: tr('Marginal'),
+  fair: tr('Ordinary'),
+  good: tr('Good'),
+  excellent: tr('Excellent'),
 };
 
 /** Tier for an absolute 0..1 quality score supplied by the model's priors. */

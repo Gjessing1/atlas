@@ -1,4 +1,4 @@
-import { identifyPictureCredit, identifyPictureLabel, type IdentifyPicture } from '@atlas/core';
+import { identifyPictureCredit, identifyPictureLabel, type IdentifyPicture, tr } from '@atlas/core';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Glyph } from '../LucideIcon.js';
@@ -40,7 +40,7 @@ export function PictureViewer({
       className="picture-viewer"
       role="dialog"
       aria-modal="true"
-      aria-label="Picture"
+      aria-label={tr('Picture')}
       data-testid="picture-viewer"
     >
       <div className="picture-viewer-stage" onClick={onClose}>
@@ -62,7 +62,7 @@ export function PictureViewer({
           <p>
             {credit ? `${credit} · ` : ''}
             <a href={picture.url} target="_blank" rel="noreferrer">
-              Open original ↗
+              {tr('Open original ↗')}
             </a>
           </p>
         </div>
@@ -70,18 +70,16 @@ export function PictureViewer({
           <div className="picture-viewer-steps">
             <button
               type="button"
-              aria-label="Previous picture"
+              aria-label={tr('Previous picture')}
               disabled={index === 0}
               onClick={() => onIndex(index - 1)}
             >
               <Glyph name="chevron-left" size={24} />
             </button>
-            <span>
-              {index + 1} of {count}
-            </span>
+            <span>{tr('{index} of {count}', { index: index + 1, count })}</span>
             <button
               type="button"
-              aria-label="Next picture"
+              aria-label={tr('Next picture')}
               disabled={index === count - 1}
               onClick={() => onIndex(index + 1)}
             >
@@ -93,7 +91,7 @@ export function PictureViewer({
       <button
         type="button"
         className="picture-viewer-close"
-        aria-label="Close picture"
+        aria-label={tr('Close picture')}
         onClick={onClose}
       >
         ✕

@@ -1,3 +1,4 @@
+import { languageTag, tr } from '@atlas/core';
 import {
   ELEMENT_STALE_DAYS,
   elementAgeDays,
@@ -45,7 +46,7 @@ const compass = (degrees: number) =>
 const passTime = (pass: SatellitePass) => {
   const start = new Date(pass.start);
   const end = new Date(pass.end);
-  return `${start.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} ${start.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}–${end.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
+  return `${start.toLocaleDateString(languageTag(), { weekday: 'short', day: 'numeric', month: 'short' })} ${start.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}–${end.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
 };
 
 export function SatellitePassSheet({
@@ -127,11 +128,13 @@ export function SatellitePassSheet({
   const ageDays = elementAgeDays(element, nowMs);
   const age =
     ageDays < 1 ? `${Math.max(1, Math.round(ageDays * 24))} h` : `${ageDays.toFixed(1)} d`;
-  let empty = `This orbit does not climb above ${minElevationDeg}° here in the next 3 days.`;
+  let empty = tr('This orbit does not climb above {minElevationDeg}° here in the next 3 days.', {
+    minElevationDeg,
+  });
   if (visibleOnly && prediction.hasAnyPass) {
     empty = prediction.getsDark
-      ? 'It passes overhead, but is not sunlit against a dark sky in the next 3 days.'
-      : 'The sky does not get dark enough here in the next 3 days.';
+      ? tr('It passes overhead, but is not sunlit against a dark sky in the next 3 days.')
+      : tr('The sky does not get dark enough here in the next 3 days.');
   }
 
   return (
@@ -148,14 +151,14 @@ export function SatellitePassSheet({
           <Text style={styles.heading}>{element.OBJECT_NAME}</Text>
           <Text style={styles.muted}>
             {element.ATLAS_GROUP === 'stations'
-              ? 'Space station'
+              ? tr('Space station')
               : layerId === 'starlink'
-                ? 'Starlink satellite'
-                : 'Naked-eye catalog'}{' '}
+                ? tr('Starlink satellite')
+                : tr('Naked-eye catalog')}{' '}
             · NORAD {element.NORAD_CAT_ID}
           </Text>
         </View>
-        <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close">
+        <Pressable onPress={onClose} hitSlop={10} accessibilityLabel={tr('Close')}>
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>
@@ -166,8 +169,14 @@ export function SatellitePassSheet({
       {train ? (
         <View style={[styles.train, dark ? styles.trainDark : styles.trainLight]}>
           <Text style={[styles.trainText, dark ? styles.trainTextDark : styles.trainTextLight]}>
-            Flying as a train — {train.noradIds.length} objects from launch {train.launchId}, one
-            every {Math.round(train.spacingSeconds)} s
+            {tr(
+              'Flying as a train — {count} objects from launch {launchId}, one every {spacingSeconds} s',
+              {
+                count: train.noradIds.length,
+                launchId: train.launchId,
+                spacingSeconds: Math.round(train.spacingSeconds),
+              },
+            )}
           </Text>
         </View>
       ) : null}
@@ -175,12 +184,19 @@ export function SatellitePassSheet({
       <View style={styles.facts}>
         <Text style={styles.fact}>
           {fix
-            ? `${Math.round(fix.altitudeKm)} km · ${Math.round(fix.speedKmS * 3600).toLocaleString()} km/h · ${fix.sunlit ? 'sunlit' : 'in shadow'}`
-            : 'Current position unavailable'}
+            ? tr('{altitude} km · {speed} km/h · {light}', {
+                altitude: Math.round(fix.altitudeKm),
+                speed: Math.round(fix.speedKmS * 3600).toLocaleString(),
+                light: fix.sunlit ? tr('sunlit') : tr('in shadow'),
+              })
+            : tr('Current position unavailable')}
         </Text>
         <Text style={[styles.muted, ageDays >= ELEMENT_STALE_DAYS ? styles.stale : null]}>
-          {Math.round(orbitalPeriodMinutes(element))} min orbit · elements {age} old
-          {ageDays >= ELEMENT_STALE_DAYS ? ' · predictions may drift' : ''}
+          {tr('{orbitalPeriodMinutes} min orbit · elements {age} old', {
+            orbitalPeriodMinutes: Math.round(orbitalPeriodMinutes(element)),
+            age,
+          })}
+          {ageDays >= ELEMENT_STALE_DAYS ? tr(' · predictions may drift') : ''}
         </Text>
       </View>
 
@@ -197,7 +213,8 @@ export function SatellitePassSheet({
 
       <View style={styles.observer}>
         <Text style={styles.observerTitle}>
-          Passes over {observerSource === 'location' ? 'my location' : 'map centre'}
+          {tr('Passes over ')}
+          {observerSource === 'location' ? tr('my location') : tr('map centre')}
         </Text>
         <Text style={styles.muted}>
           {observer.lat.toFixed(4)}, {observer.lng.toFixed(4)}
@@ -205,34 +222,36 @@ export function SatellitePassSheet({
         {overhead !== null ? (
           <Text style={overhead ? styles.overheadOn : styles.muted}>
             {overhead
-              ? `Above your horizon now — over ${minElevationDeg}° up`
-              : 'Below your horizon — outside the circle on the map'}
+              ? tr('Above your horizon now — over {minElevationDeg}° up', { minElevationDeg })
+              : tr('Below your horizon — outside the circle on the map')}
           </Text>
         ) : null}
         <View style={styles.chips}>
           <Chip selected={observerSource === 'map'} onPress={onUseMapCenter}>
-            Map centre
+            {tr('Map centre')}
           </Chip>
           <Chip
             selected={observerSource === 'location'}
             onPress={onUseMyLocation}
             disabled={locating}
           >
-            {locating ? 'Locating…' : 'My location'}
+            {locating ? tr('Locating…') : tr('My location')}
           </Chip>
         </View>
         {locationError ? (
-          <Text style={styles.muted}>Location was unavailable. The forecast is unchanged.</Text>
+          <Text style={styles.muted}>
+            {tr('Location was unavailable. The forecast is unchanged.')}
+          </Text>
         ) : null}
       </View>
 
       <View style={styles.controls}>
         <View style={styles.chips}>
           <Chip selected={visibleOnly} onPress={() => setVisibleOnly(true)}>
-            Visible
+            {tr('Visible')}
           </Chip>
           <Chip selected={!visibleOnly} onPress={() => setVisibleOnly(false)}>
-            All
+            {tr('All')}
           </Chip>
         </View>
         <View style={styles.chips}>
@@ -249,8 +268,10 @@ export function SatellitePassSheet({
       </View>
 
       <View style={styles.listHeading}>
-        <Text style={styles.listTitle}>{visibleOnly ? 'Visible passes' : 'All passes'}</Text>
-        <Text style={styles.muted}>next 3 days</Text>
+        <Text style={styles.listTitle}>
+          {visibleOnly ? tr('Visible passes') : tr('All passes')}
+        </Text>
+        <Text style={styles.muted}>{tr('next 3 days')}</Text>
       </View>
       <ScrollView style={styles.list}>
         {prediction.passes.length ? (
@@ -258,15 +279,20 @@ export function SatellitePassSheet({
             <View style={styles.pass} key={`${pass.noradId}/${pass.start}`}>
               <Text style={styles.passTime}>{passTime(pass)}</Text>
               <Text style={styles.fact}>
-                {compass(pass.startAzimuth)} → {compass(pass.endAzimuth)} · peaks{' '}
-                {Math.round(pass.maxElevationDeg)}° ·{' '}
-                {Math.max(1, Math.round(pass.durationSeconds / 60))} min
+                {tr('{compass} → {compass2} · peaks {maxElevationDeg}° · {value} min', {
+                  compass: compass(pass.startAzimuth),
+                  compass2: compass(pass.endAzimuth),
+                  maxElevationDeg: Math.round(pass.maxElevationDeg),
+                  value: Math.max(1, Math.round(pass.durationSeconds / 60)),
+                })}
               </Text>
               <Text style={styles.muted}>
-                {pass.magnitude !== undefined ? `${pass.magnitude.toFixed(1)} mag · ` : ''}
+                {pass.magnitude !== undefined
+                  ? tr('{magnitude} mag · ', { magnitude: pass.magnitude.toFixed(1) })
+                  : ''}
                 {visibleOnly
-                  ? 'sunlit after dark'
-                  : `${pass.sunlit ? 'sunlit' : 'in shadow'} · ${pass.darkSky ? 'dark sky' : 'daylight'}`}
+                  ? tr('sunlit after dark')
+                  : `${pass.sunlit ? tr('sunlit') : tr('in shadow')} · ${pass.darkSky ? tr('dark sky') : tr('daylight')}`}
               </Text>
             </View>
           ))
@@ -274,8 +300,9 @@ export function SatellitePassSheet({
           <Text style={styles.empty}>{empty}</Text>
         )}
         <Text style={styles.note}>
-          “Visible” means sunlit against a sky darker than civil twilight. Clouds and local
-          obstructions are not included.
+          {tr(
+            '“Visible” means sunlit against a sky darker than civil twilight. Clouds and local obstructions are not included.',
+          )}
         </Text>
       </ScrollView>
     </BottomSheet>

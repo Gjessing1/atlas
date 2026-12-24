@@ -1,3 +1,4 @@
+import { languageTag, tr } from '@atlas/core';
 import {
   ELEMENT_STALE_DAYS,
   elementAgeDays,
@@ -17,11 +18,11 @@ import { useSatelliteContent } from './useSatelliteContent.js';
 const SEARCH_HOURS = 72;
 const PASS_LIMIT = 8;
 
-const timeOnly = new Intl.DateTimeFormat(undefined, {
+const timeOnly = new Intl.DateTimeFormat(languageTag(), {
   hour: '2-digit',
   minute: '2-digit',
 });
-const dayAndTime = new Intl.DateTimeFormat(undefined, {
+const dayAndTime = new Intl.DateTimeFormat(languageTag(), {
   weekday: 'short',
   day: 'numeric',
   month: 'short',
@@ -62,16 +63,16 @@ function passTime(pass: SatellitePass): string {
 }
 
 function groupLabel(element: SatelliteOmm, layerId: string): string {
-  if (element.ATLAS_GROUP === 'stations') return 'Space station';
-  if (layerId === 'starlink') return 'Starlink satellite';
-  return 'Naked-eye catalog';
+  if (element.ATLAS_GROUP === 'stations') return tr('Space station');
+  if (layerId === 'starlink') return tr('Starlink satellite');
+  return tr('Naked-eye catalog');
 }
 
 function elementAgeLabel(ageDays: number): string {
   if (!Number.isFinite(ageDays)) return 'unknown';
-  if (ageDays < 1 / 24) return 'less than an hour';
+  if (ageDays < 1 / 24) return tr('less than an hour');
   if (ageDays < 1) return `${Math.max(1, Math.round(ageDays * 24))} h`;
-  return `${ageDays.toFixed(ageDays < 10 ? 1 : 0)} days`;
+  return tr('{days} days', { days: ageDays.toFixed(ageDays < 10 ? 1 : 0) });
 }
 
 export interface SatellitePassCardProps {
@@ -166,18 +167,21 @@ export function SatellitePassCard({
   const ageDays = elementAgeDays(element, nowMs);
   const stale = ageDays >= ELEMENT_STALE_DAYS;
 
-  let emptyMessage = `This orbit does not climb above ${minElevationDeg}° here in the next 3 days.`;
+  let emptyMessage = tr(
+    'This orbit does not climb above {minElevationDeg}° here in the next 3 days.',
+    { minElevationDeg },
+  );
   if (visibleOnly && prediction.hasAnyPass) {
     emptyMessage = prediction.getsDark
-      ? 'It passes overhead, but is not sunlit against a dark sky in the next 3 days.'
-      : 'The sky does not get dark enough here in the next 3 days.';
+      ? tr('It passes overhead, but is not sunlit against a dark sky in the next 3 days.')
+      : tr('The sky does not get dark enough here in the next 3 days.');
   }
 
   return (
     <div
       className={`place-card satellite-card${shifted ? ' place-card-shifted' : ''}`}
       role="dialog"
-      aria-label={`${element.OBJECT_NAME} passes`}
+      aria-label={tr('{name} passes', { name: element.OBJECT_NAME })}
       data-testid="satellite-pass-card"
     >
       <div className="place-card-head">
@@ -187,7 +191,7 @@ export function SatellitePassCard({
             {groupLabel(element, layerId)} · NORAD {element.NORAD_CAT_ID}
           </span>
         </div>
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
+        <button type="button" className="icon-button" onClick={onClose} aria-label={tr('Close')}>
           ✕
         </button>
       </div>
@@ -198,32 +202,46 @@ export function SatellitePassCard({
         one crosses. Always under a minute, by the definition of a train. */}
       {train && (
         <p className="satellite-train">
-          Flying as a train — {train.noradIds.length} objects from launch {train.launchId}, one
-          every {Math.round(train.spacingSeconds)} s
+          {tr(
+            'Flying as a train — {count} objects from launch {launchId}, one every {spacingSeconds} s',
+            {
+              count: train.noradIds.length,
+              launchId: train.launchId,
+              spacingSeconds: Math.round(train.spacingSeconds),
+            },
+          )}
         </p>
       )}
 
       <dl className="satellite-facts">
         <div>
-          <dt>Now</dt>
+          <dt>{tr('Now')}</dt>
           <dd>
             {fix
-              ? `${Math.round(fix.altitudeKm)} km · ${Math.round(fix.speedKmS * 3600).toLocaleString()} km/h`
-              : 'position unavailable'}
+              ? tr('{altitudeKm} km · {speedKmS} km/h', {
+                  altitudeKm: Math.round(fix.altitudeKm),
+                  speedKmS: Math.round(fix.speedKmS * 3600).toLocaleString(),
+                })
+              : tr('position unavailable')}
           </dd>
         </div>
         <div>
-          <dt>Light</dt>
-          <dd>{fix ? (fix.sunlit ? 'Sunlit' : 'In Earth’s shadow') : 'unavailable'}</dd>
+          <dt>{tr('Light')}</dt>
+          <dd>{fix ? (fix.sunlit ? tr('Sunlit') : tr('In Earth’s shadow')) : tr('unavailable')}</dd>
         </div>
         <div>
-          <dt>Orbit</dt>
-          <dd>{Math.round(orbitalPeriodMinutes(element))} min</dd>
+          <dt>{tr('Orbit')}</dt>
+          <dd>
+            {tr('{orbitalPeriodMinutes} min', {
+              orbitalPeriodMinutes: Math.round(orbitalPeriodMinutes(element)),
+            })}
+          </dd>
         </div>
         <div>
-          <dt>Elements</dt>
+          <dt>{tr('Elements')}</dt>
           <dd className={stale ? 'satellite-stale' : undefined}>
-            {elementAgeLabel(ageDays)} old{stale ? ' · predictions may drift' : ''}
+            {tr('{elementAgeLabel} old', { elementAgeLabel: elementAgeLabel(ageDays) })}
+            {stale ? tr(' · predictions may drift') : ''}
           </dd>
         </div>
       </dl>
@@ -235,10 +253,11 @@ export function SatellitePassCard({
         <PlaceArticle key={item.url} article={item} />
       ))}
 
-      <section className="satellite-observer" aria-label="Observer location">
+      <section className="satellite-observer" aria-label={tr('Observer location')}>
         <div>
           <strong>
-            Passes over {observerSource === 'location' ? 'my location' : 'map centre'}
+            {tr('Passes over ')}
+            {observerSource === 'location' ? tr('my location') : tr('map centre')}
           </strong>
           <code>
             {observer.lat.toFixed(4)}, {observer.lng.toFixed(4)}
@@ -246,33 +265,35 @@ export function SatellitePassCard({
           {overhead !== null && (
             <p className={overhead ? 'satellite-overhead on' : 'satellite-overhead'} role="status">
               {overhead
-                ? `Above your horizon now — over ${minElevationDeg}° up`
-                : `Below your horizon — outside the circle on the map`}
+                ? tr('Above your horizon now — over {minElevationDeg}° up', { minElevationDeg })
+                : tr('Below your horizon — outside the circle on the map')}
             </p>
           )}
         </div>
         <div className="satellite-observer-actions">
           <button type="button" onClick={onUseMapCenter}>
-            Map centre
+            {tr('Map centre')}
           </button>
           <button type="button" onClick={onUseMyLocation} disabled={locating}>
-            {locating ? 'Locating…' : 'My location'}
+            {locating ? tr('Locating…') : tr('My location')}
           </button>
         </div>
         {locationError && (
-          <p role="status">Location was unavailable. The map-centre forecast is unchanged.</p>
+          <p role="status">
+            {tr('Location was unavailable. The map-centre forecast is unchanged.')}
+          </p>
         )}
       </section>
 
       <div className="satellite-pass-controls">
-        <div role="group" aria-label="Pass visibility">
+        <div role="group" aria-label={tr('Pass visibility')}>
           <button
             type="button"
             className={visibleOnly ? 'on' : ''}
             aria-pressed={visibleOnly}
             onClick={() => setVisibleOnly(true)}
           >
-            Visible
+            {tr('Visible')}
           </button>
           <button
             type="button"
@@ -280,10 +301,10 @@ export function SatellitePassCard({
             aria-pressed={!visibleOnly}
             onClick={() => setVisibleOnly(false)}
           >
-            All
+            {tr('All')}
           </button>
         </div>
-        <div role="group" aria-label="Minimum elevation">
+        <div role="group" aria-label={tr('Minimum elevation')}>
           {[10, 30].map((elevation) => (
             <button
               type="button"
@@ -299,8 +320,8 @@ export function SatellitePassCard({
       </div>
 
       <div className="satellite-pass-heading">
-        <strong>{visibleOnly ? 'Visible passes' : 'All passes'}</strong>
-        <span>next 3 days</span>
+        <strong>{visibleOnly ? tr('Visible passes') : tr('All passes')}</strong>
+        <span>{tr('next 3 days')}</span>
       </div>
       {prediction.passes.length > 0 ? (
         <ol className="satellite-pass-list">
@@ -308,14 +329,20 @@ export function SatellitePassCard({
             <li key={`${pass.noradId}/${pass.start}`}>
               <time dateTime={pass.start}>{passTime(pass)}</time>
               <span>
-                {compass(pass.startAzimuth)} → {compass(pass.endAzimuth)} · peaks{' '}
-                {Math.round(pass.maxElevationDeg)}° · {duration(pass.durationSeconds)}
+                {tr('{compass} → {compass2} · peaks {maxElevationDeg}° · {duration}', {
+                  compass: compass(pass.startAzimuth),
+                  compass2: compass(pass.endAzimuth),
+                  maxElevationDeg: Math.round(pass.maxElevationDeg),
+                  duration: duration(pass.durationSeconds),
+                })}
               </span>
               <small>
-                {pass.magnitude !== undefined ? `${pass.magnitude.toFixed(1)} mag · ` : ''}
+                {pass.magnitude !== undefined
+                  ? tr('{magnitude} mag · ', { magnitude: pass.magnitude.toFixed(1) })
+                  : ''}
                 {visibleOnly
-                  ? 'sunlit after dark'
-                  : `${pass.sunlit ? 'sunlit' : 'in shadow'} · ${pass.darkSky ? 'dark sky' : 'daylight'}`}
+                  ? tr('sunlit after dark')
+                  : `${pass.sunlit ? tr('sunlit') : tr('in shadow')} · ${pass.darkSky ? tr('dark sky') : tr('daylight')}`}
               </small>
             </li>
           ))}
@@ -324,8 +351,9 @@ export function SatellitePassCard({
         <p className="satellite-pass-empty">{emptyMessage}</p>
       )}
       <p className="satellite-pass-note">
-        “Visible” means the satellite is sunlit while your sky is darker than civil twilight. Clouds
-        and local obstructions are not included.
+        {tr(
+          '“Visible” means the satellite is sunlit while your sky is darker than civil twilight. Clouds and local obstructions are not included.',
+        )}
       </p>
     </div>
   );

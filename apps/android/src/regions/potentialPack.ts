@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { BBox, RegionPackManifest } from '@atlas/core';
 import type { LngLatBbox } from '@atlas/core';
 
@@ -37,7 +38,7 @@ export async function requestPotentialPack(
       body: JSON.stringify(request),
     });
   } catch {
-    throw new Error('Server unreachable — nothing was kept offline.');
+    throw new Error(tr('Server unreachable — nothing was kept offline.'));
   }
   const body = (await response.json().catch(() => ({}))) as Partial<RegionPackManifest> & {
     error?: string;
@@ -45,7 +46,9 @@ export async function requestPotentialPack(
   if (!response.ok || typeof body.id !== 'string') {
     // The server's own sentence, when it has one: "let the map finish preparing
     // this area" is advice, and rewording it here would lose that.
-    throw new Error(body.error ?? `Could not keep this area offline (${response.status}).`);
+    throw new Error(
+      body.error ?? tr('Could not keep this area offline ({status}).', { status: response.status }),
+    );
   }
   return body as RegionPackManifest;
 }

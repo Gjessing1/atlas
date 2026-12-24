@@ -6,6 +6,7 @@
  */
 
 import type { LatLng } from './geo.js';
+import { tr } from './i18n/index.js';
 
 /** Metres in a nautical mile, by definition. */
 export const NM_M = 1852;
@@ -57,7 +58,18 @@ export function fmtBearing(deg: number | null | undefined): string {
   return `${String(whole).padStart(3, '0')}°`;
 }
 
-const DIGITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const DIGITS = [
+  tr('zero'),
+  tr('one||digit'),
+  tr('two'),
+  tr('three'),
+  tr('four'),
+  tr('five'),
+  tr('six'),
+  tr('seven'),
+  tr('eight'),
+  tr('nine'),
+];
 
 /**
  * A bearing for the voice: digit by digit, as it is said at sea. Left as "047",

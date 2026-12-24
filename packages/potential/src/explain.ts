@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 /**
  * Per-point explanation — D4 of docs/FISH-HUNT-ENGINE.md: **nothing scores
  * without saying why.**
@@ -104,7 +105,7 @@ export function explainPoint(
     ? ` No ${missing.map((m) => m.toLowerCase()).join(', ')} data here.`
     : '';
   const summary = !derived
-    ? 'Nothing is derived for this point.'
+    ? tr('Nothing is derived for this point.')
     : top
       ? `${bandLabel}. ${cap(top.detail.replace(/\.\s*$/, ''))}.${missingNote}`
       : `${bandLabel}.${missingNote}`;

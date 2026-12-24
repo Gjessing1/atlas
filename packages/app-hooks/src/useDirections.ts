@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { LatLng } from '@atlas/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -71,7 +72,7 @@ export function useDirections(route: RoutePlanner, getMyLocation: GetLocationFn)
             onlyStop.pos.lat === dest.lat &&
             onlyStop.pos.lng === dest.lng
           ) {
-            current.insertWaypoint(0, origin, 'My location');
+            current.insertWaypoint(0, origin, tr('My location'));
           }
         })
         .finally(() => {

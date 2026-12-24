@@ -26,7 +26,8 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 - **This file is committed to git** (the rest of `docs/` is local), so its history is the record
   of what was planned, shipped or dropped.
 - New ideas land in **Inbox** as one-liners; triage each into a batch (with outcome and scope)
-  before starting work on it. Other docs: [README.md](./README.md).
+  before starting work on it. Something only a trip outdoors can settle goes in `docs/TESTING.md`
+  (local), not here. Other docs: [README.md](./README.md).
 
 ## Inbox — untriaged
 
@@ -39,11 +40,6 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
   the other window closed (`persistence.spec.ts` "a BFCache page hands storage over", 2026-12-22,
   one failure in about 40 runs of v0.301.1, none in 8 of v0.301.0). Not reproduced; save the page
   snapshot when it recurs.
-- Check the skarv surface in the field, in season: note where birds sit and pass against the ranked
-  skerries. Its weights are theory; too few precise records lie at the waterline to test them.
-- Check the shore fishing weights in the field: a few evenings with catches and blanks noted against
-  the ranked spots, for sjøørret and lyr first. Notes in
-  [shore-fishing-saltwater.md](./notes/shore-fishing-saltwater.md).
 
 ---
 
@@ -64,7 +60,8 @@ Not in a batch until the blocker clears; when it does, triage the item into one.
 - [ ] **Live traffic from NPRA's successor travel-time service.** v0.256.0 removed the Traffic
       flow layer and the "+N min traffic" ETA correction because `TravelTimeData` and
       `PredefinedTravelTimeLocations` are phased out from November 2026 (DATA-SOURCES.md →
-      *Corridor travel times*). When Statens vegvesen publishes the replacement, probe its
+      *Corridor travel times*). Checked 2026-12-24: no successor is named or listed, and the old
+      feed still answers. When Statens vegvesen publishes the replacement, probe its
       coverage and shape, then decide whether either feature comes back; the old implementation
       is in git history.
 
@@ -78,5 +75,10 @@ Not in a batch until the blocker clears; when it does, triage the item into one.
 
 ## Later
 
-- [ ] i18n (English + Norwegian). DATEX message texts may not be translated under NLOD, so some
-      strings remain Norwegian; see [DATA-SOURCES.md](./DATA-SOURCES.md).
+- [ ] **Norwegian for what the server and the phone's own code write.** The apps speak Norwegian
+      since v0.316.0. Still English: the reasons and notes in Fish & Hunt (`packages/potential`),
+      composed sentences on tapped map layers beyond tides, sea marks and road surfaces
+      (`serverSentences.ts`), the detail column under Settings → System, and the commute widget's
+      board. Send the parts and let the app word them, as `docs/ARCHITECTURE.md` describes.
+      Native Android texts (widget frame, picture-in-picture, the trip, transit and anchor
+      notifications) need Android string resources and therefore an APK.

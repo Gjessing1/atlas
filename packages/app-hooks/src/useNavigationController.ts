@@ -13,6 +13,7 @@
  * versus expo-keep-awake, and a gyro that only Android has.
  */
 
+import { trn, tr } from '@atlas/core';
 import type { LatLng } from '@atlas/core';
 import {
   compactMatchTrace,
@@ -848,7 +849,7 @@ export function useNavigationController(platform: NavPlatform): NavController {
           ...(preferences ? { preferences } : {}),
           ...(typeof headingDeg === 'number' ? { headingDeg } : {}),
         });
-        if (result.paths.length === 0) throw new Error('no route found');
+        if (result.paths.length === 0) throw new Error(tr('no route found'));
         const sorted = sortRouteChoices(result.paths);
         logRouteResult(reason, sorted, startedAtMs);
         return sorted;
@@ -1110,7 +1111,7 @@ export function useNavigationController(platform: NavPlatform): NavController {
             : undefined,
         );
         const path = choices[0];
-        if (!path) throw new Error('no route found');
+        if (!path) throw new Error(tr('no route found'));
         // End, arrival or a whole new trip may have happened during the fetch;
         // applying now would resurrect a dead nav UI with a fresh session.
         const live = lifecycleRef.current;
@@ -1362,22 +1363,26 @@ export function useNavigationController(platform: NavPlatform): NavController {
             offer: { path: candidate, vias, savesMs, savesM, reason, atMs: Date.now() },
           });
           if (reason === 'closure') {
-            speak('Road closure ahead. Another route is available.', {
+            speak(tr('Road closure ahead. Another route is available.'), {
               kind: 'alert',
               cause: 'closure',
             });
           } else if (reason === 'time') {
             const minutes = Math.round(savesMs / 60_000);
             speak(
-              `A faster route is available — it saves ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`,
+              trn(
+                minutes,
+                'A faster route is available — it saves {n} minute.',
+                'A faster route is available — it saves {n} minutes.',
+              ),
               { kind: 'alert', cause: 'faster-route', savesMs },
             );
           } else {
             const distance =
               savesM < 1000
-                ? `${Math.round(savesM / 10) * 10} metres`
-                : `${(savesM / 1000).toFixed(savesM < 10_000 ? 1 : 0)} kilometres`;
-            speak(`A shorter route is available — it saves ${distance}.`, {
+                ? tr('{metres} metres', { metres: Math.round(savesM / 10) * 10 })
+                : tr('{km} kilometres', { km: (savesM / 1000).toFixed(savesM < 10_000 ? 1 : 0) });
+            speak(tr('A shorter route is available — it saves {distance}.', { distance }), {
               kind: 'alert',
               cause: 'faster-route',
               savesMs,
@@ -1578,7 +1583,7 @@ export function useNavigationController(platform: NavPlatform): NavController {
             void reroute(fix, 'off-route');
           } else if (!offRouteSpokenRef.current) {
             offRouteSpokenRef.current = true;
-            speak('You are off the route', { kind: 'alert', cause: 'off-route' });
+            speak(tr('You are off the route'), { kind: 'alert', cause: 'off-route' });
           }
         } else {
           // Back on the line: any lingering "can't reroute" notice is stale.
@@ -1635,7 +1640,7 @@ export function useNavigationController(platform: NavPlatform): NavController {
       onFix(origin.fix, origin.atMs);
       diag({ event: 'navigation-phase', from: 'paused', to: 'navigating' });
       if (lifecycleRef.current.stage.kind !== 'arrived') {
-        speak('Navigation resumed', { kind: 'alert', cause: 'continued' });
+        speak(tr('Navigation resumed'), { kind: 'alert', cause: 'continued' });
       }
     } catch (err) {
       // A failed restart leaves the route safely paused and retryable. It does
@@ -1999,7 +2004,7 @@ export function useNavigationController(platform: NavPlatform): NavController {
           follow ? { line: follow, remainingM: remainingM ?? Number.POSITIVE_INFINITY } : undefined,
         );
         const path = choices[0];
-        if (!path) throw new Error('no route found');
+        if (!path) throw new Error(tr('no route found'));
         if (lifecycleRef.current.op !== op) return;
         await facingReady?.catch(() => undefined);
         await beginGuidance(path, origin, progress, choices);
@@ -2065,7 +2070,10 @@ export function useNavigationController(platform: NavPlatform): NavController {
     ) {
       spokenWeatherRef.current = roadWeatherWarning.id;
       speak(
-        `${roadWeatherWarning.risk === 'high' ? 'Ice risk' : 'Possible ice'} ahead near ${roadWeatherWarning.stationName}.`,
+        tr('{value} ahead near {stationName}.', {
+          value: roadWeatherWarning.risk === 'high' ? tr('Ice risk') : tr('Possible ice'),
+          stationName: roadWeatherWarning.stationName,
+        }),
         { kind: 'alert', cause: 'road-weather' },
       );
     }

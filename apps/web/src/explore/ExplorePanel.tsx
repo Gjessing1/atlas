@@ -8,7 +8,7 @@ import {
   type ExploreQuery,
   type ExploreShortcutSettings,
 } from '@atlas/app-hooks';
-import { EXPLORE_CATEGORIES, fmtDistanceM, type SearchResult } from '@atlas/core';
+import { EXPLORE_CATEGORIES, fmtDistanceM, type SearchResult, tr } from '@atlas/core';
 import { useEffect, useState } from 'react';
 
 export type { ExploreArea };
@@ -62,18 +62,23 @@ export function ExplorePanel({
   useEffect(() => onResultsChange(explore.results), [explore.results, onResultsChange]);
 
   return (
-    <aside className="explore-panel" aria-label="Explore nearby places">
+    <aside className="explore-panel" aria-label={tr('Explore nearby places')}>
       <div className="explore-head">
         <div>
           <strong>{EXPLORE_TITLE}</strong>
           <span>{explore.subtitle}</span>
         </div>
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Close explore">
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onClose}
+          aria-label={tr('Close explore')}
+        >
           ✕
         </button>
       </div>
       <div className="explore-categories">
-        <div className="explore-category-tabs" role="tablist" aria-label="Place category">
+        <div className="explore-category-tabs" role="tablist" aria-label={tr('Place category')}>
           {categories.map((item) => (
             <button
               type="button"
@@ -88,15 +93,15 @@ export function ExplorePanel({
           ))}
         </div>
         <button type="button" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>
-          More…
+          {tr('More…')}
         </button>
       </div>
       {moreOpen ? (
-        <div className="explore-more" aria-label="Choose Explore shortcuts">
+        <div className="explore-more" aria-label={tr('Choose Explore shortcuts')}>
           <div className="explore-more-head">
-            <strong>All categories</strong>
+            <strong>{tr('All categories')}</strong>
             <button type="button" className="link-button" onClick={reset} disabled={!editable}>
-              Reset shortcuts
+              {tr('Reset shortcuts')}
             </button>
           </div>
           {EXPLORE_CATEGORIES.map((item) => (
@@ -113,7 +118,11 @@ export function ExplorePanel({
                 onClick={() => setPinned(item.id, !shortcuts.includes(item.id))}
                 disabled={!editable}
                 aria-pressed={shortcuts.includes(item.id)}
-                aria-label={`${shortcuts.includes(item.id) ? 'Remove' : 'Add'} ${item.label} ${shortcuts.includes(item.id) ? 'from' : 'to'} shortcuts`}
+                aria-label={
+                  shortcuts.includes(item.id)
+                    ? tr('Remove {label} from shortcuts', { label: item.label })
+                    : tr('Add {label} to shortcuts', { label: item.label })
+                }
               >
                 {shortcuts.includes(item.id) ? '★' : '☆'}
               </button>

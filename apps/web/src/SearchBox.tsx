@@ -17,6 +17,7 @@ import {
   type MainSearchResult,
   type SearchableFolder,
   type SearchResult,
+  tr,
 } from '@atlas/core';
 import { PlaceIcon } from './PlaceIcon.js';
 import type { PlaceRecord, TrackRecord } from '@atlas/storage';
@@ -205,7 +206,7 @@ export function SearchBox({
     if (entry.kind === 'quick') {
       key = `quick/${entry.place.id}`;
       name = libraryPlaceName(entry.place);
-      label = entry.place.address || 'Saved place';
+      label = entry.place.address || tr('Saved place');
     } else {
       const { result } = entry;
       key = isCollectionSearchResult(result)
@@ -283,7 +284,7 @@ export function SearchBox({
         aria-controls={expanded ? listId : undefined}
         aria-autocomplete="list"
         aria-activedescendant={activeId}
-        placeholder="Search places, tracks, folders or coordinates…"
+        placeholder={tr('Search places, tracks, folders or coordinates…')}
         value={search.query}
         onChange={(e) => {
           search.setQuery(e.target.value);
@@ -292,7 +293,7 @@ export function SearchBox({
         }}
         onKeyDown={onKeyDown}
         onFocus={() => (shown.length > 0 || showFilters || showShortcuts) && setOpen(true)}
-        aria-label="Search places"
+        aria-label={tr('Search places')}
       />
       {expanded && (
         <div className="searchbox-dropdown">
@@ -313,16 +314,20 @@ export function SearchBox({
             />
           )}
           {showFilters && (
-            <div className="searchbox-filters" aria-label="Saved results filters" role="group">
+            <div
+              className="searchbox-filters"
+              aria-label={tr('Saved results filters')}
+              role="group"
+            >
               <select
-                aria-label="Saved item kind"
+                aria-label={tr('Saved item kind')}
                 value={search.kind ?? ''}
                 onChange={(event) => {
                   search.setKind((event.currentTarget.value || null) as SavedSearchKind | null);
                   setHighlighted(0);
                 }}
               >
-                <option value="">All kinds</option>
+                <option value="">{tr('All kinds')}</option>
                 {SAVED_SEARCH_KINDS.map(({ key, label }) => (
                   <option key={key} value={key}>
                     {label}
@@ -331,14 +336,14 @@ export function SearchBox({
               </select>
               {search.sports.length > 0 && (
                 <select
-                  aria-label="Saved item sport"
+                  aria-label={tr('Saved item sport')}
                   value={search.sport ?? ''}
                   onChange={(event) => {
                     search.setSport(event.currentTarget.value || null);
                     setHighlighted(0);
                   }}
                 >
-                  <option value="">All sports</option>
+                  <option value="">{tr('All sports')}</option>
                   {search.sports.map((sport) => (
                     <option key={sport}>{sport}</option>
                   ))}
@@ -346,16 +351,21 @@ export function SearchBox({
               )}
             </div>
           )}
-          <ul className="searchbox-results" role="listbox" id={listId} aria-label="Search results">
+          <ul
+            className="searchbox-results"
+            role="listbox"
+            id={listId}
+            aria-label={tr('Search results')}
+          >
             {quick.length > 0 && (
               <li className="searchbox-tag" role="presentation">
-                <span>Quick access</span>
+                <span>{tr('Quick access')}</span>
               </li>
             )}
             {quick.map((entry, i) => renderEntry(entry, i))}
             {showingRecent && freshRecent.length > 0 && (
               <li className="searchbox-tag" role="presentation">
-                <span>Recent</span>
+                <span>{tr('Recent')}</span>
               </li>
             )}
             {!showingRecent && search.statusText && (
@@ -379,7 +389,7 @@ export function SearchBox({
                     setAllRecent(true);
                   }}
                 >
-                  Show more
+                  {tr('Show more')}
                 </button>
               )}
               <button
@@ -387,7 +397,7 @@ export function SearchBox({
                 onMouseDown={(e) => e.preventDefault()} // keep input focus
                 onClick={clearRecent}
               >
-                Clear recent
+                {tr('Clear recent')}
               </button>
             </div>
           )}

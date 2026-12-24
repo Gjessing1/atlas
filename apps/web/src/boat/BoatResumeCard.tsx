@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { BoatController } from '@atlas/app-hooks';
 
 /** Offers back a route that was being steered when the app went away. */
@@ -12,16 +13,16 @@ export function BoatResumeCard({
   return (
     <div className="nav-resume boat-resume" data-testid="boat-resume-card">
       <div className="nav-resume-text">
-        <div className="nav-resume-title">Resume boat route?</div>
-        <div className="nav-resume-detail">{route.name ?? `To ${last}`}</div>
+        <div className="nav-resume-title">{tr('Resume boat route?')}</div>
+        <div className="nav-resume-detail">{route.name ?? tr('To {last}', { last })}</div>
       </div>
       <button type="button" className="nav-resume-go" onClick={resume}>
-        Resume
+        {tr('Resume')}
       </button>
       <button
         type="button"
         className="nav-resume-dismiss"
-        aria-label="Dismiss"
+        aria-label={tr('Dismiss')}
         onClick={dismissResume}
       >
         ✕

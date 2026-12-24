@@ -11,6 +11,7 @@
  * parser both the client and the route use.
  */
 
+import { tr } from './i18n/index.js';
 import type { LatLng } from './geo.js';
 
 /** Pull a 24-hex iNatur offer id out of a raw id or a pasted offer URL. */
@@ -51,9 +52,9 @@ export function inaturResolveUrl(origin: string, offer: string): string {
 }
 
 /** The three ways a resolve can fail, phrased for the person who pasted a link. */
-export const INATUR_BAD_INPUT = 'Paste an iNatur offer link or its 24-character id.';
-export const INATUR_NO_BOUNDARY = 'No boundary is published for that offer.';
-export const INATUR_UNAVAILABLE = 'iNatur is unavailable right now. Try again later.';
+export const INATUR_BAD_INPUT = tr('Paste an iNatur offer link or its 24-character id.');
+export const INATUR_NO_BOUNDARY = tr('No boundary is published for that offer.');
+export const INATUR_UNAVAILABLE = tr('iNatur is unavailable right now. Try again later.');
 
 /**
  * Resolve an offer link/id to its boundary, throwing one of the messages above.
@@ -91,7 +92,9 @@ export async function resolveInaturOffer(
 
 /** Track name for a saved permit: its sub-area name, else the offer's tail. */
 export function inaturTrackName(area: InaturArea): string {
-  return area.name ? `iNatur – ${area.name}` : `iNatur permit ${area.offerId.slice(-6)}`;
+  return area.name
+    ? `iNatur – ${area.name}`
+    : tr('iNatur permit {offerId}', { offerId: area.offerId.slice(-6) });
 }
 
 /** The boundary as track segments — one closed loop per ring, holes included. */

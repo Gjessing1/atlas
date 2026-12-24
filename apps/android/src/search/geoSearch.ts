@@ -3,6 +3,7 @@ import {
   parseCoordinateQuery,
   type LatLng,
   type SearchResult,
+  tr,
 } from '@atlas/core';
 import { fetchTransitStops, mergeTransitSearchResults } from '@atlas/transit';
 
@@ -74,7 +75,7 @@ export async function geoSearch(
       general(),
     ]);
     if (stops.status === 'rejected' && addresses.status === 'rejected') {
-      throw new Error('online search unavailable');
+      throw new Error(tr('online search unavailable'));
     }
     return {
       results: mergeTransitSearchResults(

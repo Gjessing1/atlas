@@ -1,4 +1,4 @@
-import { fmtKm } from '@atlas/core';
+import { fmtKm, tr } from '@atlas/core';
 import { buildElevationProfile, type TrackData } from '@atlas/gpx';
 import { routeSurfaceAt, routeSurfaceBreakdown, type RouteEnrichment } from '@atlas/routing';
 import { useMemo, useState } from 'react';
@@ -58,7 +58,7 @@ export function ElevationChart({
   }, [profile]);
 
   if (!chart) {
-    return <Text style={styles.empty}>No elevation data.</Text>;
+    return <Text style={styles.empty}>{tr('No elevation data.')}</Text>;
   }
 
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
@@ -94,7 +94,7 @@ export function ElevationChart({
             {scrubbedSurface ? ` · ${scrubbedSurface}` : ''}
           </Text>
         ) : (
-          <Text style={styles.readoutHint}>touch the chart to inspect</Text>
+          <Text style={styles.readoutHint}>{tr('touch the chart to inspect')}</Text>
         )}
       </View>
       <View
@@ -135,7 +135,7 @@ export function ElevationChart({
       </View>
       {surfaces.length > 0 ? (
         <View style={styles.surfaceRow}>
-          <Text style={styles.surfaceTitle}>Surface</Text>
+          <Text style={styles.surfaceTitle}>{tr('Surface')}</Text>
           {surfaces.map((surface) => (
             <Text key={surface.label} style={styles.axisLabel}>
               {surface.label} {surface.percent}%

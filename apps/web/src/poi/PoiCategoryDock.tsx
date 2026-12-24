@@ -1,4 +1,4 @@
-import { POI_CATEGORIES, type PoiCategoryId } from '@atlas/core';
+import { POI_CATEGORIES, type PoiCategoryId, tr } from '@atlas/core';
 
 /** The unchanged text-only POI selector, reusable by the dock and phone sheet. */
 export function PoiCategoryDock({
@@ -16,13 +16,13 @@ export function PoiCategoryDock({
     <div
       className={`weather-timeline poi-control ${className}`.trim()}
       role="group"
-      aria-label="POI categories"
+      aria-label={tr('POI categories')}
     >
-      <strong className="poi-control-title">POIs</strong>
+      <strong className="poi-control-title">{tr('POIs')}</strong>
       <div className="poi-category-scroll">
         <div className="weather-timeline-switch">
           <button type="button" aria-pressed={categories.length === 0} onClick={onShowAll}>
-            All
+            {tr('All')}
           </button>
           {POI_CATEGORIES.map((category) => (
             <button

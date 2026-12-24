@@ -1,3 +1,4 @@
+import { tr } from './i18n/index.js';
 import { ATLAS_IMAGES } from './map-images.js';
 import type { PoiCategoryId } from './poi.js';
 import { baseProfileId, canonicalProfileId } from './profiles.js';
@@ -1891,6 +1892,6 @@ export function applyMapAppearance(template: string, appearance: MapAppearance):
     for (const layer of style.layers) applyCustomStyle(layer, custom);
   }
 
-  style.name = `Atlas ${dark ? 'Dark' : 'Light'} · ${profile}${terrainTiles ? ' · 3D' : ''}`;
+  style.name = `Atlas ${dark ? tr('Dark') : tr('Light')} · ${profile}${terrainTiles ? ' · 3D' : ''}`;
   return JSON.stringify(style);
 }

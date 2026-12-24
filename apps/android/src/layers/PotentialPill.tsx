@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { PotentialPrep } from '@atlas/app-hooks';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../ui/Pressable';
@@ -45,12 +46,12 @@ export function PotentialPill({
       </Text>
       {working ? (
         <Pressable onPress={prep.pause} hitSlop={8} testID="potential-pause">
-          <Text style={styles.action}>Stop</Text>
+          <Text style={styles.action}>{tr('Stop')}</Text>
         </Pressable>
       ) : null}
       {prep.status === 'paused' || prep.status === 'connection' ? (
         <Pressable onPress={prep.resume} hitSlop={8} testID="potential-resume">
-          <Text style={styles.action}>{prep.status === 'paused' ? 'Resume' : 'Retry'}</Text>
+          <Text style={styles.action}>{prep.status === 'paused' ? tr('Resume') : tr('Retry')}</Text>
         </Pressable>
       ) : null}
     </View>

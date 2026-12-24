@@ -1,4 +1,4 @@
-import { overlayFeaturesUrl } from '@atlas/core';
+import { overlayFeaturesUrl, tr } from '@atlas/core';
 import type maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import type { ActiveOverlay } from './useOverlayLayers.js';
@@ -98,7 +98,7 @@ export function useSpeedCameraLayer(map: maplibregl.Map | null, overlays: Active
           minzoom: 9,
           layout: {
             'symbol-placement': 'line',
-            'text-field': ['coalesce', ['get', 'name'], 'Average speed control'],
+            'text-field': ['coalesce', ['get', 'name'], tr('Average speed control')],
             'text-font': ['Noto Sans Bold'],
             'text-size': 12,
             'text-offset': [0, 1],

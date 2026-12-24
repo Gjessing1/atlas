@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { garminCourseIdOf, type GarminState } from '@atlas/app-hooks';
 import type { TrackRecord } from '@atlas/storage';
 import { useEffect, useState } from 'react';
@@ -44,11 +45,11 @@ export function GarminSendSheet({
       >
         <View style={styles.card} testID="garmin-send-sheet">
           <Text style={styles.title} numberOfLines={2}>
-            Send “{track?.name}” to Garmin
+            {tr('Send “{name}” to Garmin', { name: track?.name })}
           </Text>
           {existing ? null : (
             <View style={styles.field}>
-              <Text style={styles.label}>Course name</Text>
+              <Text style={styles.label}>{tr('Course name')}</Text>
               <TextInput
                 style={styles.input}
                 value={name}
@@ -59,7 +60,7 @@ export function GarminSendSheet({
           )}
           {garmin.devices.length > 0 ? (
             <View style={styles.field}>
-              <Text style={styles.label}>Device</Text>
+              <Text style={styles.label}>{tr('Device')}</Text>
               <View style={styles.chips}>
                 {existing ? null : (
                   <Chip
@@ -67,7 +68,7 @@ export function GarminSendSheet({
                     onPress={() => setDevice('')}
                     testID="garmin-send-connect-only"
                   >
-                    Garmin Connect only
+                    {tr('Garmin Connect only')}
                   </Chip>
                 )}
                 {garmin.devices.map((item) => (
@@ -85,7 +86,9 @@ export function GarminSendSheet({
           ) : null}
           {existing && garmin.devices.length === 0 && !garmin.busy ? (
             <Text style={styles.muted}>
-              This course is already in Garmin Connect, and Garmin lists no watch to send it to.
+              {tr(
+                'This course is already in Garmin Connect, and Garmin lists no watch to send it to.',
+              )}
             </Text>
           ) : null}
           {garmin.error ? <Text style={styles.error}>{garmin.error}</Text> : null}
@@ -93,20 +96,22 @@ export function GarminSendSheet({
             <Text style={styles.muted} testID="garmin-send-result">
               {device
                 ? garmin.lastCourseQueued
-                  ? 'Queued for your watch. It arrives on its next sync with Garmin Connect.'
-                  : 'Saved in Garmin Connect, but the watch did not confirm. Send it from Connect.'
-                : 'Saved in Garmin Connect.'}{' '}
+                  ? tr('Queued for your watch. It arrives on its next sync with Garmin Connect.')
+                  : tr(
+                      'Saved in Garmin Connect, but the watch did not confirm. Send it from Connect.',
+                    )
+                : tr('Saved in Garmin Connect.')}{' '}
               <Text
                 style={styles.link}
                 onPress={() => void Linking.openURL(garmin.lastCourseUrl ?? '')}
               >
-                Open in Garmin Connect
+                {tr('Open in Garmin Connect')}
               </Text>
             </Text>
           ) : null}
           <View style={styles.buttonRow}>
             <Button kind="tonal" onPress={onClose}>
-              {done ? 'Close' : 'Cancel'}
+              {done ? tr('Close') : tr('Cancel')}
             </Button>
             {done ? null : (
               <Button
@@ -118,7 +123,7 @@ export function GarminSendSheet({
                 }}
                 testID="garmin-send-submit"
               >
-                {garmin.busy && sent ? 'Sending…' : 'Send'}
+                {garmin.busy && sent ? tr('Sending…') : tr('Send')}
               </Button>
             )}
           </View>

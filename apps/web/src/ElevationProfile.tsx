@@ -1,4 +1,4 @@
-import { fmtDuration, fmtKm, fmtNm, type LatLng } from '@atlas/core';
+import { fmtDuration, fmtKm, fmtNm, type LatLng, tr } from '@atlas/core';
 import { buildElevationProfile, computeTrackStats } from '@atlas/gpx';
 import type { TrackData } from '@atlas/gpx';
 import { routeSurfaceAt, routeSurfaceBreakdown, type RouteEnrichment } from '@atlas/routing';
@@ -169,13 +169,21 @@ export function ElevationProfile({
     <div className="elevation-panel" ref={containerRef}>
       <div className="elevation-header">
         <strong>{title}</strong>
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Close profile">
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onClose}
+          aria-label={tr('Close profile')}
+        >
           ✕
         </button>
       </div>
       <div className="elevation-stats">
-        {activity && <span>Activity: {activity}</span>}
-        <span>Total distance: {nautical ? fmtNm(distanceM) : fmtKm(distanceM)}</span>
+        {activity && <span>{tr('Activity: {activity}', { activity })}</span>}
+        <span>
+          {tr('Total distance: ')}
+          {nautical ? fmtNm(distanceM) : fmtKm(distanceM)}
+        </span>
         {statParts.map((part) => (
           <span key={part}>{part}</span>
         ))}
@@ -186,7 +194,7 @@ export function ElevationProfile({
             width={width}
             height={HEIGHT}
             role="img"
-            aria-label={`Elevation profile of ${title}`}
+            aria-label={tr('Elevation profile of {title}', { title })}
             tabIndex={0}
             onPointerMove={onPointerMove}
             onPointerLeave={() => setHover(null)}
@@ -252,13 +260,17 @@ export function ElevationProfile({
             >
               <strong>{Math.round(hovered.ele)} m</strong>
               <span>{fmtKm(hovered.distM)}</span>
-              {hoveredGrade !== null && <span>{hoveredGrade.toFixed(1)}% grade</span>}
+              {hoveredGrade !== null && (
+                <span>
+                  {tr('{hoveredGrade}% grade', { hoveredGrade: hoveredGrade.toFixed(1) })}
+                </span>
+              )}
               {hoveredSurface && <span>{hoveredSurface}</span>}
             </div>
           )}
           {surfaces.length > 0 && (
-            <div className="surface-breakdown" aria-label="Route surfaces">
-              <strong>Surface</strong>
+            <div className="surface-breakdown" aria-label={tr('Route surfaces')}>
+              <strong>{tr('Surface')}</strong>
               {surfaces.map((surface) => (
                 <span key={surface.label}>
                   {surface.label} {surface.percent}%
@@ -268,7 +280,7 @@ export function ElevationProfile({
           )}
         </div>
       ) : nautical ? null : (
-        <div className="elevation-empty">No elevation data in this track.</div>
+        <div className="elevation-empty">{tr('No elevation data in this track.')}</div>
       )}
     </div>
   );

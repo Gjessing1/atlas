@@ -11,7 +11,7 @@ import {
   type ForecastPeriodCell,
   type PlannerHour,
 } from '@atlas/conditions';
-import { fmtClock, fmtDayClock, fmtDayLabel, type LatLng } from '@atlas/core';
+import { fmtClock, fmtDayClock, fmtDayLabel, type LatLng, tr } from '@atlas/core';
 import { useEffect, useMemo, useState } from 'react';
 import type { WeatherState } from './useWeather.js';
 
@@ -64,26 +64,37 @@ function WeatherFacts({ row }: { row: PlannerHour }) {
         <span className="weather-emoji">{symbolEmoji(p.symbol)}</span>
         <span className="weather-temp">{Math.round(p.temp)}°C</span>
         <span className="weather-wind">
-          Wind {Math.round(p.windSpeed)}
-          {gust} m/s {compass16(p.windFromDir)}
+          {tr('Wind {windSpeed}{gust} m/s {compass16}', {
+            windSpeed: Math.round(p.windSpeed),
+            gust,
+            compass16: compass16(p.windFromDir),
+          })}
         </span>
       </div>
       <div className="weather-details">
-        <span>Cloud {Math.round(p.cloud)}%</span>
-        <span>Humidity {Math.round(p.humidity)}%</span>
+        <span>{tr('Cloud {cloud}%', { cloud: Math.round(p.cloud) })}</span>
+        <span>{tr('Humidity {humidity}%', { humidity: Math.round(p.humidity) })}</span>
         <span>
-          Precip {precip}
-          {p.precipProb != null ? ` · ${Math.round(p.precipProb)}% chance` : ''}
+          {tr('Precip {precip}', { precip })}
+          {p.precipProb != null
+            ? tr(' · {precipProb}% chance', { precipProb: Math.round(p.precipProb) })
+            : ''}
         </span>
         {p.apparentTemp != null && Math.abs(p.apparentTemp - p.temp) >= 1 && (
-          <span>Feels {Math.round(p.apparentTemp)}°C</span>
+          <span>{tr('Feels {apparentTemp}°C', { apparentTemp: Math.round(p.apparentTemp) })}</span>
         )}
-        {p.dewPoint != null && <span>Dew {Math.round(p.dewPoint)}°C</span>}
-        {p.uvIndex != null && p.uvIndex >= 1 && <span>UV {p.uvIndex.toFixed(1)}</span>}
+        {p.dewPoint != null && (
+          <span>{tr('Dew {dewPoint}°C', { dewPoint: Math.round(p.dewPoint) })}</span>
+        )}
+        {p.uvIndex != null && p.uvIndex >= 1 && (
+          <span>{tr('UV {uvIndex}', { uvIndex: p.uvIndex.toFixed(1) })}</span>
+        )}
         {p.thunderProb != null && p.thunderProb >= 10 && (
           <span>⚡ {Math.round(p.thunderProb)}%</span>
         )}
-        {p.fog != null && p.fog >= 10 && <span>Fog {Math.round(p.fog)}%</span>}
+        {p.fog != null && p.fog >= 10 && (
+          <span>{tr('Fog {fog}%', { fog: Math.round(p.fog) })}</span>
+        )}
         {p.pressure != null && (
           <span>
             {Math.round(p.pressure)} hPa{trend}
@@ -112,7 +123,10 @@ function WindCell({
   return (
     <span
       className="wx-wind"
-      title={`${Math.round(speed)}${gust != null ? ` (${Math.round(gust)})` : ''} m/s from ${compass16(fromDir)}`}
+      title={tr('{speed} m/s from {direction}', {
+        speed: Math.round(speed) + (gust != null ? ` (${Math.round(gust)})` : ''),
+        direction: compass16(fromDir),
+      })}
     >
       <span className="wx-arrow" aria-hidden="true">
         {windArrow(fromDir)}
@@ -330,22 +344,27 @@ export function WeatherPanel({
   };
 
   return (
-    <aside className="weather-panel" aria-label="Weather and conditions">
+    <aside className="weather-panel" aria-label={tr('Weather and conditions')}>
       <div className="weather-header">
-        <strong>Weather</strong>
+        <strong>{tr('Weather')}</strong>
         <span className="weather-coords">
           {target.lat.toFixed(3)}, {target.lng.toFixed(3)}
         </span>
         <button
           type="button"
           className="icon-button"
-          title="Forecast for the current map centre"
-          aria-label="Use map centre"
+          title={tr('Forecast for the current map centre')}
+          aria-label={tr('Use map centre')}
           onClick={onRetarget}
         >
           ⌖
         </button>
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Close weather">
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onClose}
+          aria-label={tr('Close weather')}
+        >
           ✕
         </button>
       </div>
@@ -360,7 +379,7 @@ export function WeatherPanel({
             aria-pressed={mode === m}
             onClick={() => pickMode(m)}
           >
-            {m === 'weather' ? 'Forecast' : m === 'fishing' ? 'Fishing' : 'Hunting'}
+            {m === 'weather' ? tr('Forecast') : m === 'fishing' ? tr('Fishing') : tr('Hunting')}
           </button>
         ))}
       </div>
@@ -380,10 +399,10 @@ export function WeatherPanel({
       )}
 
       {weather.status === 'error' && (
-        <p className="weather-note">Forecast unavailable right now — try again in a bit.</p>
+        <p className="weather-note">{tr('Forecast unavailable right now — try again in a bit.')}</p>
       )}
       {weather.status === 'loading' && rows.length === 0 && (
-        <p className="weather-note">Loading forecast…</p>
+        <p className="weather-note">{tr('Loading forecast…')}</p>
       )}
 
       {row && (
@@ -399,7 +418,7 @@ export function WeatherPanel({
               max={rows.length - 1}
               value={Math.min(selected, rows.length - 1)}
               onChange={(e) => setSelected(Number(e.target.value))}
-              aria-label="Forecast time"
+              aria-label={tr('Forecast time')}
             />
             {sunEvents.map((event) => (
               <button
@@ -407,8 +426,8 @@ export function WeatherPanel({
                 type="button"
                 className={`weather-sun-marker weather-sun-${event.kind}`}
                 style={{ '--at': event.at } as React.CSSProperties}
-                title={`${event.kind === 'sunrise' ? 'Sunrise' : 'Sunset'} ${fmtTime(event.timeMs)}`}
-                aria-label={`${event.kind === 'sunrise' ? 'Sunrise' : 'Sunset'} ${fmtTime(event.timeMs)}`}
+                title={`${event.kind === 'sunrise' ? tr('Sunrise') : tr('Sunset')} ${fmtTime(event.timeMs)}`}
+                aria-label={`${event.kind === 'sunrise' ? tr('Sunrise') : tr('Sunset')} ${fmtTime(event.timeMs)}`}
                 onClick={() => setSelected(event.index)}
               >
                 ☀
@@ -417,20 +436,20 @@ export function WeatherPanel({
           </div>
           <div className="weather-time-actions">
             <button type="button" onClick={() => setSelected(Math.max(0, selected - 1))}>
-              ‹ Earlier
+              {tr('‹ Earlier')}
             </button>
             <button type="button" onClick={goToNow}>
-              Now
+              {tr('Now')}
             </button>
             <button
               type="button"
               onClick={() => setSelected(Math.min(rows.length - 1, selected + 1))}
             >
-              Later ›
+              {tr('Later ›')}
             </button>
             {mode !== 'weather' && windows.length > 0 && (
               <button type="button" className="next-best" onClick={goToNextBest}>
-                Next best
+                {tr('Next best')}
               </button>
             )}
           </div>
@@ -464,13 +483,13 @@ export function WeatherPanel({
               </div>
               {windows.length > 0 && (
                 <div className="weather-windows">
-                  <span className="weather-windows-label">Best windows:</span>
+                  <span className="weather-windows-label">{tr('Best windows:')}</span>
                   {windows.map((w) => (
                     <button
                       key={w.startIdx}
                       type="button"
                       onClick={() => setSelected(w.peakIdx)}
-                      title={`Peak score ${w.peakScore}`}
+                      title={tr('Peak score {peakScore}', { peakScore: w.peakScore })}
                     >
                       {fmtStep(rows[w.startIdx]!.timeMs)}–
                       {fmtTime(rows[w.endIdx]!.timeMs + 3600_000)} · {w.peakScore}
@@ -496,8 +515,9 @@ export function WeatherPanel({
 
           {weather.forecast && (
             <p className="weather-attribution">
-              Forecast: MET Norway (met.no), updated{' '}
-              {fmtTime(new Date(weather.forecast.updatedAt).getTime())}
+              {tr('Forecast: MET Norway (met.no), updated {time}', {
+                time: fmtTime(new Date(weather.forecast.updatedAt).getTime()),
+              })}
             </p>
           )}
         </>

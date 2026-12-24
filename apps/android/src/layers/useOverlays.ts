@@ -11,6 +11,7 @@ import {
   WEATHER_WARNINGS_ID,
 } from '@atlas/conditions';
 import {
+  localizeCatalog,
   DAYLIGHT_ID,
   jsonSetting,
   layerOptionSignature,
@@ -179,7 +180,10 @@ export function useOverlays(
   // (useSpeedCameras), each a GeoJSON overlay MapScene paints. The *stored*
   // catalog cache stays raw, so widening this set needs no migration.
   const renderableLayers = useMemo(
-    () => allLayers.filter((meta) => !meta.vector || RENDERABLE_VECTOR_IDS.has(meta.id)),
+    () =>
+      localizeCatalog(
+        allLayers.filter((meta) => !meta.vector || RENDERABLE_VECTOR_IDS.has(meta.id)),
+      ),
     [allLayers],
   );
 

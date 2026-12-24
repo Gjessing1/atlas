@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { Position } from '@atlas/navigation';
 import type * as Location from 'expo-location';
 
@@ -220,7 +221,7 @@ export class LocationWatchCoordinator {
         this.activeToken = null;
         this.setHandler(null);
       }
-      throw new Error('Could not start either Android location stream');
+      throw new Error(tr('Could not start either Android location stream'));
     }
 
     const pollInbox = () => {

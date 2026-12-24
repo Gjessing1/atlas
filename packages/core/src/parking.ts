@@ -1,3 +1,4 @@
+import { trn, tr } from './i18n/index.js';
 import { haversineM, type LatLng } from './geo.js';
 
 /**
@@ -106,7 +107,7 @@ export function parkingAreaFeatureCollection(list: unknown): ParkingAreaFeatureC
       },
       properties: {
         id,
-        name: text(record['navn']) ?? text(record['adresse']) ?? 'Parking',
+        name: text(record['navn']) ?? text(record['adresse']) ?? tr('Parking'),
         ...(address ? { address } : {}),
         ...(operator ? { operator } : {}),
       },
@@ -117,9 +118,9 @@ export function parkingAreaFeatureCollection(list: unknown): ParkingAreaFeatureC
 
 /** The register's three kinds of area, in the words a driver uses. */
 const AREA_KIND: Record<string, string> = {
-  PARKERINGSHUS: 'Parking garage',
-  AVGRENSET_OMRADE: 'Car park',
-  LANGS_KJOREBANE: 'On-street',
+  PARKERINGSHUS: tr('Parking garage'),
+  AVGRENSET_OMRADE: tr('Car park'),
+  LANGS_KJOREBANE: tr('On-street'),
 };
 
 /**
@@ -148,18 +149,18 @@ export function parkingAreaRows(
     const free = count(version['antallAvgiftsfriePlasser']);
     if (paid !== undefined || free !== undefined) {
       rows['Spaces'] = [
-        paid !== undefined ? `${paid} paid` : undefined,
-        free !== undefined ? `${free} free` : undefined,
+        paid !== undefined ? tr('{paid} paid', { paid }) : undefined,
+        free !== undefined ? tr('{free} free', { free }) : undefined,
       ]
         .filter(Boolean)
         .join(', ');
     }
     const ev = count(version['antallLadeplasser']);
-    const spaces = (n: number) => `${n} space${n === 1 ? '' : 's'}`;
+    const spaces = (n: number) => trn(n, '{n} space', '{n} spaces');
     if (ev) rows['EV charging'] = spaces(ev);
     const accessible = count(version['antallForflytningshemmede']);
     if (accessible) rows['Accessible'] = spaces(accessible);
-    if (version['innfartsparkering'] === 'JA') rows['Park & ride'] = 'Yes';
+    if (version['innfartsparkering'] === 'JA') rows['Park & ride'] = tr('Yes');
   }
   if (area.operator) rows['Operator'] = area.operator;
   return rows;

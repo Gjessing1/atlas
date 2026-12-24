@@ -1,4 +1,4 @@
-import { decodePolyline, haversineM, type LatLng } from '@atlas/core';
+import { getLanguage, decodePolyline, haversineM, type LatLng, tr } from '@atlas/core';
 import type { TrackPoint } from '@atlas/gpx';
 import { assertEngineProfile, defaultRoutePreferences, normalizeVehicle } from './model.js';
 import type {
@@ -320,7 +320,7 @@ export function buildValhallaRequest(query: RouteQuery): Record<string, unknown>
   const body: Record<string, unknown> = {
     locations,
     costing: costingFor(query.profile),
-    directions_options: { units: 'kilometers', language: 'en' },
+    directions_options: { units: 'kilometers', language: directionsLanguage() },
   };
   // Maneuvers are on by default in Valhalla; skip them unless asked for
   // (navigation asks, plain route planning doesn't) to keep responses lean.
@@ -560,11 +560,36 @@ function parseLanes(lanes: unknown): RouteLane[] | undefined {
   return parsed.some((lane) => lane.state !== 'invalid') ? parsed : undefined;
 }
 
+/** The router writes its own sentences, on screen and aloud, so it is told the language. */
+export function directionsLanguage(): 'en' | 'nb-NO' {
+  return getLanguage() === 'nb' ? 'nb-NO' : 'en';
+}
+
+/** English words Valhalla's Norwegian leaves in for ways without a name. */
+const LEFT_IN_ENGLISH: readonly (readonly [RegExp, string])[] = [
+  [/\bthe crosswalk\b/g, 'gangfeltet'],
+  [/\bthe stairs\b/g, 'trappen'],
+  [/\bthe bridge\b/g, 'broen'],
+  [/\bthe tunnel\b/g, 'tunnelen'],
+];
+
+function ownWords(text: string): string {
+  if (getLanguage() !== 'nb') return text;
+  return (
+    LEFT_IN_ENGLISH.reduce((out, [english, norwegian]) => out.replace(english, norwegian), text)
+      // "Deretter Kjør inn" → "Deretter kjør inn": the second sentence was pasted in whole.
+      .replace(
+        /(Deretter(?:, om [^,]+,)? )(\p{Lu})(?=\p{Ll})/gu,
+        (_, then: string, first: string) => then + first.toLowerCase(),
+      )
+  );
+}
+
 /** Preserve the non-empty spoken variants Valhalla authored for a maneuver. */
 function parseVerbal(maneuver: ValhallaManeuver): VerbalInstruction | undefined {
   const verbal: VerbalInstruction = {};
   const add = (key: 'succinct' | 'alert' | 'pre' | 'post', value: unknown): void => {
-    if (typeof value === 'string' && value.trim().length > 0) verbal[key] = value;
+    if (typeof value === 'string' && value.trim().length > 0) verbal[key] = ownWords(value);
   };
   add('succinct', maneuver.verbal_succinct_transition_instruction);
   add('alert', maneuver.verbal_transition_alert_instruction);
@@ -656,7 +681,7 @@ function parseTrip(trip: ValhallaTrip): RoutePath | null {
       const end = m.end_shape_index;
       if (typeof begin !== 'number' || typeof end !== 'number') continue;
       const instruction: RouteInstruction = {
-        text: m.instruction ?? '',
+        text: ownWords(m.instruction ?? ''),
         distanceM: (m.length ?? 0) * unit,
         timeMs: (m.time ?? 0) * 1000,
         sign: SIGN_BY_TYPE[m.type ?? 0] ?? 0,
@@ -677,11 +702,11 @@ function parseTrip(trip: ValhallaTrip): RoutePath | null {
       // "you have arrived" at every stop along the way.
       if (legIndex < legs.length - 1 && (m.type === 4 || m.type === 5 || m.type === 6)) {
         instruction.sign = 5;
-        instruction.text = 'Arrive at via point';
+        instruction.text = tr('Arrive at via point');
         instruction.verbal = {
-          alert: 'You will arrive at your via point',
-          pre: 'You will arrive at your via point',
-          succinct: 'You have arrived at your via point',
+          alert: tr('You will arrive at your via point'),
+          pre: tr('You will arrive at your via point'),
+          succinct: tr('You have arrived at your via point'),
         };
       }
       const lanes = parseLanes(m.lanes);

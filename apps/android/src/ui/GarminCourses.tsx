@@ -5,10 +5,12 @@ import {
   type GarminState,
 } from '@atlas/app-hooks';
 import {
+  trData,
   GARMIN_COURSE_SPORTS,
   garminSportFolder,
   garminTypeLabel,
   type CollectionRevealTarget,
+  tr,
 } from '@atlas/core';
 import { useEffect, useState } from 'react';
 import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -69,7 +71,10 @@ export function GarminCourses({
   return (
     <View testID="garmin-courses">
       <View style={styles.head}>
-        <Text style={styles.subheading}>Courses{courses ? ` · ${courses.length}` : ''}</Text>
+        <Text style={styles.subheading}>
+          {tr('Courses')}
+          {courses ? ` · ${courses.length}` : ''}
+        </Text>
         <Pressable
           onPress={() => void loadCourses()}
           disabled={garmin.busy}
@@ -77,19 +82,19 @@ export function GarminCourses({
           testID="garmin-courses-refresh"
         >
           <Text style={styles.link}>
-            {garmin.busy && courses === null ? 'Loading…' : 'Refresh'}
+            {garmin.busy && courses === null ? tr('Loading…') : tr('Refresh')}
           </Text>
         </Pressable>
       </View>
       {sports.length > 1 ? (
         <View style={styles.filterRow}>
           <FilterMenu
-            label="Sport"
-            allLabel="All sports"
+            label={tr('Sport')}
+            allLabel={tr('All sports')}
             value={sport}
             options={sports.map((item) => ({
               key: item.sport,
-              label: item.sport,
+              label: trData(item.sport),
               count: item.count,
             }))}
             onChange={setSport}
@@ -99,8 +104,9 @@ export function GarminCourses({
       ) : null}
       {courses && courses.length === 0 ? (
         <Text style={styles.muted}>
-          No courses in Garmin Connect yet. Plan a walking, running, hiking or cycling route and
-          choose Send to Garmin.
+          {tr(
+            'No courses in Garmin Connect yet. Plan a walking, running, hiking or cycling route and choose Send to Garmin.',
+          )}
         </Text>
       ) : null}
       {garmin.replacement ? <GarminReplaceConfirm garmin={garmin} /> : null}
@@ -124,7 +130,9 @@ export function GarminCourses({
                   <Text style={styles.name} numberOfLines={1}>
                     {course.name}
                   </Text>
-                  <Text style={styles.badge}>{savedTrack ? 'In Atlas' : 'Garmin only'}</Text>
+                  <Text style={styles.badge}>
+                    {savedTrack ? tr('In Atlas') : tr('Garmin only')}
+                  </Text>
                 </View>
                 <Text style={styles.line}>{garminCourseLine(course)}</Text>
                 {/* Only a send says something; "never sent" on every row was noise. */}
@@ -152,7 +160,7 @@ export function GarminCourses({
                       }}
                       testID="garmin-course-show"
                     >
-                      {savedTrack ? 'Show on map' : 'Save & show on map'}
+                      {savedTrack ? tr('Show on map') : tr('Save & show on map')}
                     </Button>
                     {savedTrack ? (
                       <Button
@@ -161,7 +169,7 @@ export function GarminCourses({
                         onPress={() => void garmin.setCourseVisible(course.id, false)}
                         testID="garmin-course-hide"
                       >
-                        Hide from map
+                        {tr('Hide from map')}
                       </Button>
                     ) : null}
                     {savedTrack ? (
@@ -170,7 +178,7 @@ export function GarminCourses({
                         onPress={() => onReveal({ kind: 'track', id: savedTrack })}
                         testID="garmin-course-reveal"
                       >
-                        In Collections
+                        {tr('In Collections')}
                       </Button>
                     ) : null}
                     <Button
@@ -179,7 +187,7 @@ export function GarminCourses({
                       onPress={() => onEditRoute(course.id)}
                       testID="garmin-course-edit-route"
                     >
-                      Edit route
+                      {tr('Edit route')}
                     </Button>
                     {garmin.devices.length > 0 ? (
                       <Button
@@ -188,7 +196,8 @@ export function GarminCourses({
                         onPress={() => void garmin.sendCourse(course.id, device)}
                         testID="garmin-course-send"
                       >
-                        Send to {garmin.devices.find((item) => item.id === device)?.name ?? 'watch'}
+                        {tr('Send to ')}
+                        {garmin.devices.find((item) => item.id === device)?.name ?? 'watch'}
                       </Button>
                     ) : null}
                   </View>
@@ -207,7 +216,7 @@ export function GarminCourses({
                       ))}
                     </View>
                   ) : null}
-                  <Text style={styles.label}>Name</Text>
+                  <Text style={styles.label}>{tr('Name')}</Text>
                   <View style={styles.actionRow}>
                     <TextInput
                       style={styles.input}
@@ -223,10 +232,10 @@ export function GarminCourses({
                       onPress={() => void garmin.renameCourse(course.id, name)}
                       testID="garmin-course-rename"
                     >
-                      Rename
+                      {tr('Rename')}
                     </Button>
                   </View>
-                  <Text style={styles.label}>Sport</Text>
+                  <Text style={styles.label}>{tr('Sport')}</Text>
                   <View style={styles.chips}>
                     {GARMIN_COURSE_SPORTS.map((key) => {
                       const on = course.type === key;
@@ -247,9 +256,13 @@ export function GarminCourses({
                   {confirmDelete ? (
                     <View style={styles.confirm}>
                       <Text style={styles.confirmText}>
-                        Delete “{course.name}” from Garmin Connect? This can’t be undone.
-                        {savedTrack ? ' Your copy in Atlas stays.' : ''} A copy already on your
-                        watch may stay there after sync. Remove it on the watch too.
+                        {tr('Delete “{name}” from Garmin Connect? This can’t be undone.', {
+                          name: course.name,
+                        })}
+                        {savedTrack ? tr(' Your copy in Atlas stays.') : ''}
+                        {tr(
+                          ' A copy already on your watch may stay there after sync. Remove it on the watch too.',
+                        )}
                       </Text>
                       <View style={styles.actionRow}>
                         <Button
@@ -265,10 +278,10 @@ export function GarminCourses({
                           }
                           testID="garmin-course-delete-confirm"
                         >
-                          {pending ? 'Deleting…' : 'Delete'}
+                          {pending ? tr('Deleting…') : tr('Delete')}
                         </Button>
                         <Button kind="tonal" onPress={() => setConfirmDelete(false)}>
-                          Keep
+                          {tr('Keep')}
                         </Button>
                       </View>
                     </View>
@@ -282,7 +295,7 @@ export function GarminCourses({
                           )
                         }
                       >
-                        <Text style={styles.link}>Open in Garmin Connect</Text>
+                        <Text style={styles.link}>{tr('Open in Garmin Connect')}</Text>
                       </Pressable>
                       <Pressable
                         hitSlop={12}
@@ -290,11 +303,13 @@ export function GarminCourses({
                         onPress={() => setConfirmDelete(true)}
                         testID="garmin-course-delete"
                       >
-                        <Text style={styles.dangerLink}>Delete…</Text>
+                        <Text style={styles.dangerLink}>{tr('Delete…')}</Text>
                       </Pressable>
                     </View>
                   )}
-                  {pending && !confirmDelete ? <Text style={styles.muted}>Working…</Text> : null}
+                  {pending && !confirmDelete ? (
+                    <Text style={styles.muted}>{tr('Working…')}</Text>
+                  ) : null}
                   {!pending && garmin.courseNotice ? (
                     <Text style={styles.muted}>{garmin.courseNotice}</Text>
                   ) : null}

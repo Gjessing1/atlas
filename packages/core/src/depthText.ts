@@ -1,6 +1,9 @@
 /** "2.5 m", "12 m", "Dries 1.1 m": a charted depth in words. Cut, never rounded deeper. */
+
+import { tr } from './i18n/index.js';
 export function chartDepthText(metres: number): string {
-  if (metres < 0) return `Dries ${trim(Math.ceil(-metres * 10 - 1e-9) / 10)} m`;
+  if (metres < 0)
+    return tr('Dries {metres} m', { metres: trim(Math.ceil(-metres * 10 - 1e-9) / 10) });
   const cut = metres < 10 ? Math.floor(metres * 10 + 1e-9) / 10 : Math.floor(metres + 1e-9);
   return `${trim(cut)} m`;
 }

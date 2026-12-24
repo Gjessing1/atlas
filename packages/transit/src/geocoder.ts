@@ -1,4 +1,4 @@
-import { haversineM, type LatLng, type SearchResult } from '@atlas/core';
+import { haversineM, type LatLng, type SearchResult, tr } from '@atlas/core';
 
 /**
  * The Pelias-shaped subset returned by Entur's Geocoder. Atlas deliberately
@@ -22,19 +22,19 @@ interface EnturGeocoderFeature {
 const STOP_ID = /^[A-Z0-9_-]+:StopPlace:[A-Za-z0-9_-]+$/;
 const LINE_ID = /^[A-Z0-9_-]+:Line:[A-Za-z0-9_.:-]+$/;
 const CATEGORY_LABEL: Record<string, string> = {
-  onstreetBus: 'Bus',
-  busStation: 'Bus',
-  coachStation: 'Coach',
-  onstreetTram: 'Tram',
-  tramStation: 'Tram',
-  railStation: 'Train',
-  metroStation: 'Metro',
-  harbourPort: 'Ferry',
-  ferryPort: 'Ferry',
-  ferryStop: 'Ferry',
-  airport: 'Airport',
-  liftStation: 'Lift',
-  vehicleRailInterchange: 'Interchange',
+  onstreetBus: tr('Bus'),
+  busStation: tr('Bus'),
+  coachStation: tr('Coach'),
+  onstreetTram: tr('Tram'),
+  tramStation: tr('Tram'),
+  railStation: tr('Train'),
+  metroStation: tr('Metro'),
+  harbourPort: tr('Ferry'),
+  ferryPort: tr('Ferry'),
+  ferryStop: tr('Ferry'),
+  airport: tr('Airport'),
+  liftStation: tr('Lift'),
+  vehicleRailInterchange: tr('Interchange'),
 };
 
 /** Whether a string is a bounded, syntactically valid NSR-style StopPlace id. */
@@ -72,7 +72,7 @@ function resultLabel(properties: NonNullable<EnturGeocoderFeature['properties']>
         typeof value === 'string' && CATEGORY_LABEL[value] ? [CATEGORY_LABEL[value]] : [],
       )
     : [];
-  return [...new Set(modes), ...(place ? [place] : [])].join(' · ') || 'Public transport stop';
+  return [...new Set(modes), ...(place ? [place] : [])].join(' · ') || tr('Public transport stop');
 }
 
 /**

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { PotentialTargetSwitch as TargetSwitch } from '@atlas/app-hooks';
 import { useRef, useState } from 'react';
 import { FishHuntIcon } from '../icons.js';
@@ -35,7 +36,11 @@ export function PotentialTargetSwitch({ targets }: { targets: TargetSwitch }) {
   return (
     <div className="quarry-switch" ref={rootRef}>
       {open && (
-        <div className="quarry-switch-menu map-popover" role="group" aria-label="Fish &amp; game">
+        <div
+          className="quarry-switch-menu map-popover"
+          role="group"
+          aria-label={tr('Fish &amp; game')}
+        >
           {targets.groups.map((group) => (
             <div key={group.layer} className="quarry-switch-group">
               <div className="quarry-switch-group-title">{group.title}</div>
@@ -84,7 +89,7 @@ export function PotentialTargetSwitch({ targets }: { targets: TargetSwitch }) {
               }}
             >
               <span className="quarry-switch-check" aria-hidden="true" />
-              <span className="quarry-switch-label">Turn the surface off</span>
+              <span className="quarry-switch-label">{tr('Turn the surface off')}</span>
             </button>
           )}
         </div>
@@ -94,14 +99,19 @@ export function PotentialTargetSwitch({ targets }: { targets: TargetSwitch }) {
         className={`quarry-switch-toggle map-control has-tip${active ? ' quarry-switch-toggle-on' : ''}${open ? ' open' : ''}`}
         aria-expanded={open}
         aria-label={
-          active ? `Fish & game: ${active.label}, ${active.layerTitle}` : 'Fish & game potential'
+          active
+            ? tr('Fish & game: {label}, {layerTitle}', {
+                label: active.label,
+                layerTitle: active.layerTitle,
+              })
+            : tr('Fish & game potential')
         }
-        data-tip={active ? (active.caption ?? active.layerTitle) : 'Pick what you are after'}
+        data-tip={active ? (active.caption ?? active.layerTitle) : tr('Pick what you are after')}
         onClick={() => setOpen((v) => !v)}
       >
         <FishHuntIcon size={19} />
         <span className="quarry-switch-toggle-label">
-          {active ? active.label : 'What to look for'}
+          {active ? active.label : tr('What to look for')}
         </span>
       </button>
     </div>

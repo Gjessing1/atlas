@@ -1,4 +1,4 @@
-import { GARMIN_COURSE_TAG, garminTypeTag, type LatLng } from '@atlas/core';
+import { GARMIN_COURSE_TAG, garminTypeTag, type LatLng, tr } from '@atlas/core';
 import { computeTrackDigest, type TrackData, type TrackDigest } from '@atlas/gpx';
 import { isRoutingProfile, type RoutingProfile } from '@atlas/routing';
 import type { PlaceRecord, TrackRecord } from '@atlas/storage';
@@ -32,7 +32,7 @@ export interface LibraryAction<V extends string> {
   danger?: boolean;
 }
 
-export const FOLLOW_TRACK_LABEL = 'Follow track';
+export const FOLLOW_TRACK_LABEL = tr('Follow track');
 
 export function canFollowTrack(track: TrackRecord): boolean {
   return !isAreaTrack(track);
@@ -42,15 +42,15 @@ export function libraryPlaceActions(
   place: Pick<PlaceRecord, 'tags'>,
 ): LibraryAction<LibraryPlaceVerb>[] {
   return [
-    { verb: 'navigate', label: 'Navigate to' },
-    { verb: 'move', label: 'Move to folder…' },
-    { verb: 'share', label: 'Share…' },
+    { verb: 'navigate', label: tr('Navigate to') },
+    { verb: 'move', label: tr('Move to folder…') },
+    { verb: 'share', label: tr('Share…') },
     {
       verb: 'quick-access',
-      label: isQuickAccess(place) ? 'Remove from Quick access' : 'Pin to Quick access',
+      label: isQuickAccess(place) ? tr('Remove from Quick access') : tr('Pin to Quick access'),
     },
-    { verb: 'edit', label: 'Edit place' },
-    { verb: 'delete', label: 'Delete place…', danger: true },
+    { verb: 'edit', label: tr('Edit place') },
+    { verb: 'delete', label: tr('Delete place…'), danger: true },
   ];
 }
 
@@ -72,17 +72,18 @@ export function libraryTrackActions(
     actions.push({ verb: 'follow', label: FOLLOW_TRACK_LABEL });
     // A line at sea has no road to its start, and following it from the boat
     // screen begins by steering there.
-    if (profile !== 'boat') actions.push({ verb: 'navigate-start', label: 'Navigate to start' });
-    actions.push({ verb: 'plan', label: 'Edit in planner' });
+    if (profile !== 'boat')
+      actions.push({ verb: 'navigate-start', label: tr('Navigate to start') });
+    actions.push({ verb: 'plan', label: tr('Edit in planner') });
     if (can.garmin && (profile === null || isCourseProfile(profile)))
-      actions.push({ verb: 'garmin', label: 'Send to Garmin…' });
+      actions.push({ verb: 'garmin', label: tr('Send to Garmin…') });
   }
   actions.push(
-    { verb: 'move', label: 'Move to folder…' },
-    { verb: 'export-gpx', label: 'Export GPX' },
-    { verb: 'export-kml', label: 'Export KML' },
-    { verb: 'edit', label: 'Edit details' },
-    { verb: 'delete', label: 'Delete track…', danger: true },
+    { verb: 'move', label: tr('Move to folder…') },
+    { verb: 'export-gpx', label: tr('Export GPX') },
+    { verb: 'export-kml', label: tr('Export KML') },
+    { verb: 'edit', label: tr('Edit details') },
+    { verb: 'delete', label: tr('Delete track…'), danger: true },
   );
   return actions;
 }

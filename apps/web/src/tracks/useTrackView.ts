@@ -6,7 +6,7 @@ import {
   type GarminState,
   type NavController,
 } from '@atlas/app-hooks';
-import { visibleOnMap, type LatLng } from '@atlas/core';
+import { tr, visibleOnMap, type LatLng } from '@atlas/core';
 import { trackBounds, type TrackData } from '@atlas/gpx';
 import type { TrackRecord } from '@atlas/storage';
 import maplibregl from 'maplibre-gl';
@@ -143,7 +143,7 @@ export function useTrackView(input: TrackViewInput) {
       const start = await libraryTrackStart(track.id, trackDigests, getTrackData);
       if (!start) return;
       closePanels();
-      directionsTo(start, `${track.name} start`);
+      directionsTo(start, tr('{name} start', { name: track.name }));
     },
     [closePanels, getTrackData, directionsTo, trackDigests],
   );

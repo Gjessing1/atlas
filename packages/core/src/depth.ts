@@ -1,3 +1,4 @@
+import { languageTag, tr } from './i18n/index.js';
 import { chartDepthText, depthRangeText } from './depthText.js';
 import type { LayerMeta } from './layers.js';
 import { ATLAS_IMAGES } from './map-images.js';
@@ -40,7 +41,7 @@ export function parseDepthDates(metadata: unknown): DepthDates | null {
 
 /** "21 Dec 2026" */
 export function depthDateLabel(date: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
+  return new Intl.DateTimeFormat(languageTag(), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -50,9 +51,12 @@ export function depthDateLabel(date: string): string {
 
 /** "Depths from 21 Dec 2026, wrecks from 15 May 2026" */
 export function depthDatesLabel({ dataDate, wreckDate }: DepthDates): string {
-  const depths = `Depths from ${depthDateLabel(dataDate)}`;
+  const depths = tr('Depths from {depthDateLabel}', { depthDateLabel: depthDateLabel(dataDate) });
   return wreckDate && wreckDate !== dataDate
-    ? `${depths}, wrecks from ${depthDateLabel(wreckDate)}`
+    ? tr('{depths}, wrecks from {depthDateLabel}', {
+        depths,
+        depthDateLabel: depthDateLabel(wreckDate),
+      })
     : depths;
 }
 
@@ -110,26 +114,28 @@ export function depthClass(shallowestM: number, safeM: number): DepthClass {
   return shallowestM < safeM + CAUTION_BAND_M ? 'caution' : 'deep';
 }
 
-export const DRAFT_MISSING_TEXT = 'Set your boat’s draft to shade what is too shallow.';
+export const DRAFT_MISSING_TEXT = tr('Set your boat’s draft to shade what is too shallow.');
 /** Beside every depth shown: what it is measured from, and what it leaves out. */
-export const DEPTH_DATUM_TEXT =
-  'Depths are from chart datum, near the lowest tide. The tide is not included, and high air pressure can put the water lower still.';
-export const DRAFT_MISSING_WARNINGS_TEXT =
-  'Set your boat’s draft to be warned of shallow water. Nothing is being checked.';
+export const DEPTH_DATUM_TEXT = tr(
+  'Depths are from chart datum, near the lowest tide. The tide is not included, and high air pressure can put the water lower still.',
+);
+export const DRAFT_MISSING_WARNINGS_TEXT = tr(
+  'Set your boat’s draft to be warned of shallow water. Nothing is being checked.',
+);
 
 /** The chart standard's zones of confidence, in what they mean on the water. */
 export type SurveyZone = 'A1' | 'A2' | 'B' | 'C' | 'D' | 'U';
 
 const SURVEY_ZONES: Record<SurveyZone, { text: string; rank: number }> = {
-  A1: { text: 'Modern survey, whole seabed covered', rank: 0 },
-  A2: { text: 'Modern survey, whole seabed covered', rank: 1 },
+  A1: { text: tr('Modern survey, whole seabed covered'), rank: 0 },
+  A2: { text: tr('Modern survey, whole seabed covered'), rank: 1 },
   B: {
-    text: 'Surveyed with gaps between the lines; an unfound shoal cannot be ruled out',
+    text: tr('Surveyed with gaps between the lines; an unfound shoal cannot be ruled out'),
     rank: 2,
   },
-  C: { text: 'Old survey, mostly before 1950; expect depths to differ', rank: 3 },
-  D: { text: 'Sparse depths of unknown origin; expect large differences', rank: 4 },
-  U: { text: 'Survey quality not assessed', rank: 5 },
+  C: { text: tr('Old survey, mostly before 1950; expect depths to differ'), rank: 3 },
+  D: { text: tr('Sparse depths of unknown origin; expect large differences'), rank: 4 },
+  U: { text: tr('Survey quality not assessed'), rank: 5 },
 };
 
 export function isSurveyZone(value: unknown): value is SurveyZone {
@@ -137,7 +143,7 @@ export function isSurveyZone(value: unknown): value is SurveyZone {
 }
 
 export function surveyZoneText(zone: SurveyZone): string {
-  return `${SURVEY_ZONES[zone].text} (zone ${zone})`;
+  return tr('{text} (zone {zone})', { text: SURVEY_ZONES[zone].text, zone });
 }
 
 /** The less trustworthy of two zones; null means none was found. */
@@ -184,7 +190,7 @@ export interface DepthLegendEntry {
 export function depthLegend(safeM: number | null): DepthLegendEntry[] {
   const unknown = {
     key: 'unknown',
-    label: 'Not surveyed or no data',
+    label: tr('Not surveyed or no data'),
     color: DEPTH_COLORS.unknown,
     hatched: true,
   };
@@ -194,7 +200,7 @@ export function depthLegend(safeM: number | null): DepthLegendEntry[] {
         const to = PLAIN_DEPTHS[index + 1]?.[0];
         return {
           key: `from-${from}`,
-          label: to === undefined ? `${from} m and deeper` : `${from}–${to} m`,
+          label: to === undefined ? tr('{from} m and deeper', { from }) : `${from}–${to} m`,
           color,
         };
       }),
@@ -204,7 +210,7 @@ export function depthLegend(safeM: number | null): DepthLegendEntry[] {
   return [
     {
       key: 'shallow',
-      label: `Can be under ${chartDepthText(safeM)}`,
+      label: tr('Can be under {chartDepthText}', { chartDepthText: chartDepthText(safeM) }),
       color: DEPTH_COLORS.shallow,
       hatched: true,
     },
@@ -215,7 +221,9 @@ export function depthLegend(safeM: number | null): DepthLegendEntry[] {
     },
     {
       key: 'deep',
-      label: `${chartDepthText(safeM + CAUTION_BAND_M)} and deeper`,
+      label: tr('{chartDepthText} and deeper', {
+        chartDepthText: chartDepthText(safeM + CAUTION_BAND_M),
+      }),
       color: DEPTH_COLORS.deep,
     },
     unknown,

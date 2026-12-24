@@ -339,6 +339,10 @@ before that destination. Also:
   only from the bottom control rows disappeared behind the keyboard—including the button needed to
   close that search. Use `window.height - keyboard.endCoordinates.screenY` as an overlap (zero on
   devices that already resized) and lift the menu above the larger boundary (v0.234.0).
+- **At half height one swipe can carry a settings row straight past the sheet.** Raise the sheet to full
+  before scrolling to a row, as the `language` scenario does.
+- **The screenshot tour finds some controls by their English text.** Run in Norwegian, it reports failures
+  for the planner, navigation and layer steps that say nothing about the app: read the pictures.
 - **A sheet handle only ever expands.** `cycleSnap` runs peek → half → full → half, so tapping
   `…-sheet-handle` can never put a sheet back at peek; only a downward drag does. The POI list is
   reached by one tap on `poi-list-sheet-handle`, and the regression gets the map controls back by

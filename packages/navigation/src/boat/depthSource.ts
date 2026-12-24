@@ -1,4 +1,4 @@
-import { DEPTH_MAXZOOM, depthTilesUrl, type BBox, type LayerMeta } from '@atlas/core';
+import { DEPTH_MAXZOOM, depthTilesUrl, type BBox, type LayerMeta, tr } from '@atlas/core';
 import { decodeDepthTile, worldBox, type DepthFeatures } from './depthFeatures.js';
 
 /**
@@ -16,7 +16,7 @@ export interface DepthSource {
 
 /** The depth data could not be read: no connection and no kept copy here. */
 export class DepthUnavailableError extends Error {
-  constructor(message = 'depth data could not be read', options?: ErrorOptions) {
+  constructor(message = tr('depth data could not be read'), options?: ErrorOptions) {
     super(message, options);
     this.name = 'DepthUnavailableError';
   }
@@ -91,7 +91,7 @@ export function tileDepthSource(
       const clamp = (value: number) => Math.min(side - 1, Math.max(0, Math.floor(value * side)));
       const [minX, minY, maxX, maxY] = [clamp(west), clamp(north), clamp(east), clamp(south)];
       if ((maxX - minX + 1) * (maxY - minY + 1) > MAX_TILES) {
-        throw new RangeError('that is too large an area to read depths for at once');
+        throw new RangeError(tr('that is too large an area to read depths for at once'));
       }
       const wanted: Promise<DepthFeatures | null>[] = [];
       for (let x = minX; x <= maxX; x++) for (let y = minY; y <= maxY; y++) wanted.push(load(x, y));

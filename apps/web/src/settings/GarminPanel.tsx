@@ -1,3 +1,4 @@
+import { trn, tr } from '@atlas/core';
 import type { GarminAutoImport, GarminState } from '@atlas/app-hooks';
 import { useState } from 'react';
 
@@ -10,19 +11,21 @@ export function GarminPanel({ garmin }: { garmin: GarminState }) {
     <div className="settings-section">
       <h3>Garmin Connect</h3>
       <p className="settings-note">
-        Connect your Garmin account here. Browse courses, import activities and view saved copies in
-        Collections → Garmin.
+        {tr(
+          'Connect your Garmin account here. Browse courses, import activities and view saved copies in Collections → Garmin.',
+        )}
       </p>
       <p className="settings-note">
-        Watch saved locations can be imported from a Garmin Explore GPX file in Collections →
-        Garmin.
+        {tr(
+          'Watch saved locations can be imported from a Garmin Explore GPX file in Collections → Garmin.',
+        )}
       </p>
       {garmin.connected ? (
         <>
-          <p>Connected to Garmin Connect.</p>
-          <h4>Import new activities</h4>
+          <p>{tr('Connected to Garmin Connect.')}</p>
+          <h4>{tr('Import new activities')}</h4>
           <label>
-            Check Garmin for new activities
+            {tr('Check Garmin for new activities')}
             <select
               value={garmin.autoImport}
               onChange={(event) =>
@@ -30,23 +33,24 @@ export function GarminPanel({ garmin }: { garmin: GarminState }) {
               }
               data-testid="garmin-auto-import"
             >
-              <option value="off">Off</option>
-              <option value="sixHours">Every 6 hours</option>
-              <option value="daily">Daily</option>
+              <option value="off">{tr('Off')}</option>
+              <option value="sixHours">{tr('Every 6 hours')}</option>
+              <option value="daily">{tr('Daily')}</option>
             </select>
           </label>
           <p className="settings-note">
-            In this browser, while Atlas is open or the next time it opens. Each check also fills in
-            older history until all of it is imported. Turn this on for one device only, so two
-            don’t import the same activity at once.
+            {tr(
+              'In this browser, while Atlas is open or the next time it opens. Each check also fills in older history until all of it is imported. Turn this on for one device only, so two don’t import the same activity at once.',
+            )}
           </p>
-          <h4>Connection</h4>
+          <h4>{tr('Connection')}</h4>
           <button type="button" disabled={garmin.busy} onClick={() => void garmin.disconnect()}>
-            Disconnect Garmin
+            {tr('Disconnect Garmin')}
           </button>
           <p className="settings-note">
-            Disconnect removes Atlas’s stored sign-in. Revoke access from your Garmin account if
-            needed.
+            {tr(
+              'Disconnect removes Atlas’s stored sign-in. Revoke access from your Garmin account if needed.',
+            )}
           </p>
         </>
       ) : garmin.mfaRequired ? (
@@ -58,7 +62,7 @@ export function GarminPanel({ garmin }: { garmin: GarminState }) {
           }}
         >
           <label>
-            Garmin verification code
+            {tr('Garmin verification code')}
             <input
               value={code}
               onChange={(event) => setCode(event.currentTarget.value)}
@@ -66,7 +70,7 @@ export function GarminPanel({ garmin }: { garmin: GarminState }) {
             />
           </label>
           <button type="submit" disabled={garmin.busy || !code.trim()}>
-            Verify
+            {tr('Verify')}
           </button>
         </form>
       ) : (
@@ -78,7 +82,7 @@ export function GarminPanel({ garmin }: { garmin: GarminState }) {
           }}
         >
           <label>
-            Garmin email
+            {tr('Garmin email')}
             <input
               type="email"
               value={email}
@@ -87,7 +91,7 @@ export function GarminPanel({ garmin }: { garmin: GarminState }) {
             />
           </label>
           <label>
-            Garmin password
+            {tr('Garmin password')}
             <input
               type="password"
               value={password}
@@ -96,7 +100,7 @@ export function GarminPanel({ garmin }: { garmin: GarminState }) {
             />
           </label>
           <button type="submit" disabled={garmin.busy || !email.trim() || !password}>
-            Connect Garmin
+            {tr('Connect Garmin')}
           </button>
         </form>
       )}
@@ -107,13 +111,18 @@ export function GarminPanel({ garmin }: { garmin: GarminState }) {
       )}
       {garmin.lastImport && (
         <p className="settings-note" role="status">
-          Imported {garmin.lastImport.imported}; skipped {garmin.lastImport.skipped};{' '}
-          {garmin.lastImport.errors} failed.
+          {tr('Imported {imported}; skipped {skipped}; {errors} failed.', {
+            imported: garmin.lastImport.imported,
+            skipped: garmin.lastImport.skipped,
+            errors: garmin.lastImport.errors,
+          })}
           {garmin.lastImport.sorted > 0 &&
-            ` Filed ${garmin.lastImport.sorted} earlier ${garmin.lastImport.sorted === 1 ? 'import' : 'imports'} into sport folders.`}
+            ` ${trn(garmin.lastImport.sorted, 'Filed {n} earlier import into sport folders.', 'Filed {n} earlier imports into sport folders.')}`}
           {garmin.nextActivityOffset > 0
-            ? ` Next batch starts at activity ${garmin.nextActivityOffset + 1}.`
-            : ' All available activity pages checked.'}
+            ? tr(' Next batch starts at activity {nextActivityOffset}.', {
+                nextActivityOffset: garmin.nextActivityOffset + 1,
+              })
+            : tr(' All available activity pages checked.')}
         </p>
       )}
     </div>

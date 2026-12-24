@@ -21,6 +21,10 @@ import {
 } from '@atlas/app-hooks';
 import { TransferProgress } from '../TransferProgress.js';
 import {
+  getLanguage,
+  resolveLanguage,
+  LANGUAGE_CHOICES,
+  LANGUAGE_NAMES,
   layersForProfile,
   mapProfile,
   MAP_PROFILE_ICONS,
@@ -34,6 +38,7 @@ import {
   type SettingsSectionId,
   type SystemStatus,
   type UpstreamStatus,
+  tr,
 } from '@atlas/core';
 import {
   lookupVehicleRegistry,
@@ -49,6 +54,7 @@ import type { LayerCatalog } from '../layers/useLayerCatalog.js';
 import { AccountPanel } from '../sync/AccountPanel.js';
 import { GarminPanel } from './GarminPanel.js';
 import type { SyncState } from '../sync/useSync.js';
+import { savedLanguageChoice, saveLanguageChoice } from '../language.js';
 
 interface SettingsPanelProps {
   /**
@@ -91,11 +97,46 @@ interface SettingsPanelProps {
 const TABS = settingsSectionsFor('web');
 
 const STYLE_COLORS = [
-  ['landColor', 'Land', '#f5f3ee'],
-  ['waterColor', 'Water', '#abc9dc'],
-  ['roadColor', 'Roads', '#d49b5f'],
-  ['pathColor', 'Paths & tracks', '#a94f4b'],
+  ['landColor', tr('Land'), '#f5f3ee'],
+  ['waterColor', tr('Water'), '#abc9dc'],
+  ['roadColor', tr('Roads'), '#d49b5f'],
+  ['pathColor', tr('Paths & tracks'), '#a94f4b'],
 ] as const;
+
+const THEME_NAMES = { system: tr('System'), light: tr('Light||theme'), dark: tr('Dark') } as const;
+
+/** Kept in this browser only. The language is read once at startup, so a new one asks for a reload. */
+function LanguageSection() {
+  const [choice, setChoice] = useState(savedLanguageChoice);
+  return (
+    <section className="settings-group">
+      <h3>{tr('Language')}</h3>
+      <div className="theme-options" role="radiogroup" aria-label={tr('Language')}>
+        {LANGUAGE_CHOICES.map((option) => (
+          <button
+            type="button"
+            role="radio"
+            aria-checked={choice === option}
+            className={choice === option ? 'theme-option theme-option-on' : 'theme-option'}
+            onClick={() => {
+              saveLanguageChoice(option);
+              setChoice(option);
+            }}
+            key={option}
+          >
+            {option === 'system' ? tr('System') : LANGUAGE_NAMES[option]}
+          </button>
+        ))}
+      </div>
+      {resolveLanguage(choice, navigator.language) !== getLanguage() && (
+        <button type="button" className="theme-option" onClick={() => window.location.reload()}>
+          {tr('Reload Atlas to change language')}
+        </button>
+      )}
+      <p className="settings-note">{tr('Spoken directions follow the language too.')}</p>
+    </section>
+  );
+}
 
 function MapStyleSection({ editor }: { editor: MapStyleEditorController }) {
   return (
@@ -110,7 +151,7 @@ function MapStyleSection({ editor }: { editor: MapStyleEditorController }) {
                 type="color"
                 value={custom ?? fallback}
                 onChange={(event) => editor.setColor(key, event.target.value)}
-                aria-label={`${label} color`}
+                aria-label={tr('{label} color', { label })}
               />
               {custom && (
                 <button
@@ -118,7 +159,7 @@ function MapStyleSection({ editor }: { editor: MapStyleEditorController }) {
                   className="link-button"
                   onClick={() => editor.setColor(key, null)}
                 >
-                  Default
+                  {tr('Default')}
                 </button>
               )}
             </label>
@@ -126,7 +167,7 @@ function MapStyleSection({ editor }: { editor: MapStyleEditorController }) {
         })}
       </div>
       <label className="style-range">
-        <span>Label size</span>
+        <span>{tr('Label size')}</span>
         <input
           type="range"
           min={75}
@@ -138,7 +179,7 @@ function MapStyleSection({ editor }: { editor: MapStyleEditorController }) {
         <output>{Math.round(editor.value.labelScale * 100)}%</output>
       </label>
       <label className="style-range">
-        <span>Points of interest</span>
+        <span>{tr('Points of interest')}</span>
         <input
           type="range"
           min={50}
@@ -150,10 +191,10 @@ function MapStyleSection({ editor }: { editor: MapStyleEditorController }) {
         <output>{Math.round(editor.value.poiScale * 100)}%</output>
       </label>
       <button type="button" className="link-button" onClick={editor.reset}>
-        Reset map style
+        {tr('Reset map style')}
       </button>
       <p className="settings-note">
-        Style edits stay on this device and apply to every activity profile.
+        {tr('Style edits stay on this device and apply to every activity profile.')}
       </p>
     </div>
   );
@@ -168,7 +209,7 @@ function ProfileIconPicker({
   onChange: (icon: MapProfileIcon) => void;
 }) {
   return (
-    <div className="profile-icon-picker" role="group" aria-label="Icon">
+    <div className="profile-icon-picker" role="group" aria-label={tr('Icon')}>
       {MAP_PROFILE_ICONS.map((icon) => {
         const Icon = mapProfileIcon(icon);
         return (
@@ -177,7 +218,7 @@ function ProfileIconPicker({
             type="button"
             className={`profile-icon-choice${icon === value ? ' on' : ''}`}
             aria-pressed={icon === value}
-            aria-label={`Icon: ${icon}`}
+            aria-label={tr('Icon: {icon}', { icon })}
             onClick={() => onChange(icon)}
           >
             <Icon size={20} />
@@ -218,18 +259,18 @@ function ProfileIdentityForm({
       }}
     >
       <label className="profile-identity-field">
-        <span>Name</span>
+        <span>{tr('Name')}</span>
         <input
           type="text"
           value={label}
           maxLength={MAX_PROFILE_LABEL}
           onChange={(event) => setLabel(event.target.value)}
-          placeholder="e.g. Trail run"
+          placeholder={tr('e.g. Trail run')}
         />
       </label>
       {base !== undefined && onBaseChange && (
         <label className="profile-identity-field">
-          <span>Works like</span>
+          <span>{tr('Works like')}</span>
           <select
             value={base}
             onChange={(event) => {
@@ -256,7 +297,7 @@ function ProfileIdentityForm({
         </button>
         {onCancel && (
           <button type="button" className="link-button" onClick={onCancel}>
-            Cancel
+            {tr('Cancel')}
           </button>
         )}
       </div>
@@ -292,9 +333,9 @@ function ProfileSettings({
   return (
     <>
       <p className="settings-note settings-note-leading">
-        Order the map switcher, hide the activities you never use, make profiles of your own and
-        choose the layers each one starts with. Profile layouts sync with your account; quick layer
-        changes stay on this device.
+        {tr(
+          'Order the map switcher, hide the activities you never use, make profiles of your own and choose the layers each one starts with. Profile layouts sync with your account; quick layer changes stay on this device.',
+        )}
       </p>
       <div className="profile-settings-list">
         {all.map((profile, index) => {
@@ -315,14 +356,16 @@ function ProfileSettings({
                   <Icon size={20} />
                   <strong>{profile.label}</strong>
                   {profile.custom && (
-                    <span className="profile-settings-base">Like {base.label}</span>
+                    <span className="profile-settings-base">
+                      {tr('Like {label}', { label: base.label })}
+                    </span>
                   )}
                 </span>
                 <span className="profile-settings-order">
                   <button
                     type="button"
                     className="icon-button"
-                    aria-label={`Move ${profile.label} up`}
+                    aria-label={tr('Move {label} up', { label: profile.label })}
                     disabled={index === 0}
                     onClick={() => preferences.move(profile.id, -1)}
                   >
@@ -331,7 +374,7 @@ function ProfileSettings({
                   <button
                     type="button"
                     className="icon-button"
-                    aria-label={`Move ${profile.label} down`}
+                    aria-label={tr('Move {label} down', { label: profile.label })}
                     disabled={index === all.length - 1}
                     onClick={() => preferences.move(profile.id, 1)}
                   >
@@ -345,14 +388,14 @@ function ProfileSettings({
                     disabled={onlyVisible}
                     onChange={(event) => preferences.setVisible(profile.id, event.target.checked)}
                   />
-                  Quick switcher
+                  {tr('Quick switcher')}
                 </label>
               </div>
               {editing === profile.id && profile.custom ? (
                 <ProfileIdentityForm
                   initialLabel={profile.label}
                   initialIcon={profile.icon}
-                  submitLabel="Save"
+                  submitLabel={tr('Save')}
                   onSubmit={(label, icon) => {
                     preferences.updateCustom(profile.id, { label, icon });
                     setEditing(null);
@@ -385,7 +428,9 @@ function ProfileSettings({
                   })}
                 </div>
               ) : (
-                <p className="settings-note">No overlay layers are available from this server.</p>
+                <p className="settings-note">
+                  {tr('No overlay layers are available from this server.')}
+                </p>
               )}
               <div className="profile-settings-actions">
                 <button
@@ -394,15 +439,15 @@ function ProfileSettings({
                   disabled={!preferences.customizedLayers(profile.id)}
                   title={
                     profile.custom
-                      ? `Start with ${base.label}’s default layers again`
-                      : 'Start with Atlas’s default layers again'
+                      ? tr('Start with {label}’s default layers again', { label: base.label })
+                      : tr('Start with Atlas’s default layers again')
                   }
                   onClick={() => {
                     applyDefaults(profile.id);
                     preferences.resetProfile(profile.id);
                   }}
                 >
-                  Reset to defaults
+                  {tr('Reset to defaults')}
                 </button>
                 {profile.custom && (
                   <>
@@ -411,18 +456,23 @@ function ProfileSettings({
                       className="link-button"
                       onClick={() => setEditing(editing === profile.id ? null : profile.id)}
                     >
-                      Rename or change icon
+                      {tr('Rename or change icon')}
                     </button>
                     <button
                       type="button"
                       className="link-button link-danger"
                       onClick={() => {
-                        if (!window.confirm(`Delete the profile “${profile.label}”?`)) return;
+                        if (
+                          !window.confirm(
+                            tr('Delete the profile “{label}”?', { label: profile.label }),
+                          )
+                        )
+                          return;
                         if (activeProfileId === profile.id) onPickProfile(profile.base);
                         preferences.deleteCustom(profile.id);
                       }}
                     >
-                      Delete
+                      {tr('Delete')}
                     </button>
                   </>
                 )}
@@ -432,18 +482,22 @@ function ProfileSettings({
         })}
       </div>
       {creating ? (
-        <section className="profile-settings-card profile-settings-new" aria-label="New profile">
-          <strong>New profile</strong>
+        <section
+          className="profile-settings-card profile-settings-new"
+          aria-label={tr('New profile')}
+        >
+          <strong>{tr('New profile')}</strong>
           <p className="settings-note">
-            A profile of your own borrows the map, layers and travel mode of the one it works like;
-            you choose its name, icon and starting layers.
+            {tr(
+              'A profile of your own borrows the map, layers and travel mode of the one it works like; you choose its name, icon and starting layers.',
+            )}
           </p>
           <ProfileIdentityForm
             initialLabel=""
             initialIcon={mapProfile(newBase).icon}
             base={newBase}
             onBaseChange={setNewBase}
-            submitLabel="Create profile"
+            submitLabel={tr('Create profile')}
             onSubmit={(label, icon) => {
               preferences.createCustom({ label, icon, base: newBase });
               setCreating(false);
@@ -458,7 +512,7 @@ function ProfileSettings({
           disabled={preferences.value.custom.length >= MAX_CUSTOM_PROFILES}
           onClick={() => setCreating(true)}
         >
-          New profile
+          {tr('New profile')}
         </button>
       )}
       <button
@@ -467,7 +521,7 @@ function ProfileSettings({
         onClick={() => {
           if (
             preferences.value.custom.length > 0 &&
-            !window.confirm('Reset every profile? Your own profiles will be deleted.')
+            !window.confirm(tr('Reset every profile? Your own profiles will be deleted.'))
           )
             return;
           for (const profile of all) applyDefaults(profile.id);
@@ -477,7 +531,7 @@ function ProfileSettings({
           preferences.reset();
         }}
       >
-        Reset all profiles
+        {tr('Reset all profiles')}
       </button>
     </>
   );
@@ -505,8 +559,8 @@ function StatusSection({ data, status }: { data: SystemStatus; status: StatusSta
       <div className="status-overall">
         <span className={`status-dot status-${data.overall}`} aria-hidden="true" />
         <span>{overallSummary(data)}</span>
-        <span className="status-sha" title="Backend build">
-          {data.gitSha === 'dev' ? 'dev build' : data.gitSha.slice(0, 8)}
+        <span className="status-sha" title={tr('Backend build')}>
+          {data.gitSha === 'dev' ? tr('dev build') : data.gitSha.slice(0, 8)}
         </span>
       </div>
       {alerts.length > 0 && (
@@ -543,7 +597,7 @@ function StatusSection({ data, status }: { data: SystemStatus; status: StatusSta
         disabled={status.checking}
         onClick={status.check}
       >
-        {status.checking ? 'Checking upstreams…' : 'Re-check every upstream now'}
+        {status.checking ? tr('Checking upstreams…') : tr('Re-check every upstream now')}
       </button>
     </>
   );
@@ -590,7 +644,7 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
   const runLookup = async () => {
     const clean = normalizePlate(plate);
     if (!clean) {
-      setLookup({ state: 'failed', text: 'That isn’t a Norwegian registration number.' });
+      setLookup({ state: 'failed', text: tr('That isn’t a Norwegian registration number.') });
       return;
     }
     setLookup({ state: 'busy' });
@@ -636,7 +690,7 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
 
   return (
     <>
-      <h3>Vehicle</h3>
+      <h3>{tr('Vehicle')}</h3>
       <form
         className="vehicle-lookup"
         onSubmit={(e) => {
@@ -645,7 +699,7 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
         }}
       >
         <label className="vehicle-field">
-          <span>Registration number (Norway)</span>
+          <span>{tr('Registration number (Norway)')}</span>
           <input
             value={plate}
             onChange={(e) => setPlate(e.target.value)}
@@ -662,7 +716,7 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
           disabled={lookup?.state === 'busy' || !plate.trim()}
           data-testid="vehicle-lookup"
         >
-          {lookup?.state === 'busy' ? 'Looking up…' : 'Look up'}
+          {lookup?.state === 'busy' ? tr('Looking up…') : tr('Look up')}
         </button>
       </form>
       {lookup?.state === 'done' && (
@@ -678,10 +732,10 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
         </p>
       )}
       {radio(
-        'Vehicle type',
+        tr('Vehicle type'),
         [
-          [false, 'Ordinary car'],
-          [true, 'Taller or slower'],
+          [false, tr('Ordinary car')],
+          [true, tr('Taller or slower')],
         ] as const,
         Boolean(current),
         (described) => {
@@ -693,9 +747,9 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
         <div className="vehicle-fields">
           {(
             [
-              ['heightM', 'Height (m)', 2.8, 0.05],
-              ['widthM', 'Width (m)', 2.2, 0.05],
-              ['topSpeedKph', 'Cruising speed (km/h)', 80, 5],
+              ['heightM', tr('Height (m)'), 2.8, 0.05],
+              ['widthM', tr('Width (m)'), 2.2, 0.05],
+              ['topSpeedKph', tr('Cruising speed (km/h)'), 80, 5],
             ] as const
           ).map(([key, label, fallback, step]) => (
             <label className="vehicle-field" key={key}>
@@ -726,28 +780,28 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
       )}
       <p className="settings-note">
         {current
-          ? 'Routes avoid the height restrictions in the map data and are timed at your cruising' +
-            ' speed — which can change the road chosen, not just the arrival time. Measure the' +
-            ' height including roof fittings, and treat this as help avoiding low bridges rather' +
-            ' than a guarantee that every one on the route has been checked. The Height' +
-            ' restrictions layer in Drive shows the clearances the road authority records.'
-          : 'Set a height and cruising speed if you drive something taller or slower than a car.'}
+          ? tr(
+              'Routes avoid the height restrictions in the map data and are timed at your cruising speed — which can change the road chosen, not just the arrival time. Measure the height including roof fittings, and treat this as help avoiding low bridges rather than a guarantee that every one on the route has been checked. The Height restrictions layer in Drive shows the clearances the road authority records.',
+            )
+          : tr(
+              'Set a height and cruising speed if you drive something taller or slower than a car.',
+            )}
       </p>
-      <h4>Tolls</h4>
+      <h4>{tr('Tolls')}</h4>
       {radio(
-        'Toll class',
+        tr('Toll class'),
         [
-          ['small', 'Up to 3.5 t'],
-          ['large', 'Over 3.5 t'],
+          ['small', tr('Up to 3.5 t')],
+          ['large', tr('Over 3.5 t')],
         ] as const,
         toll.size,
         (size) => vehicle.setTollVehicle({ ...toll, size, heavyM1: false }),
       )}
       {radio(
-        'Fuel',
+        tr('Fuel'),
         [
-          ['fossil', 'Petrol / diesel / hybrid'],
-          ['electric', 'Electric / hydrogen'],
+          ['fossil', tr('Petrol / diesel / hybrid')],
+          ['electric', tr('Electric / hydrogen')],
         ] as const,
         toll.fuel,
         (fuel) => vehicle.setTollVehicle({ ...toll, fuel }),
@@ -758,16 +812,14 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
           checked={toll.autopass}
           onChange={(e) => vehicle.setTollVehicle({ ...toll, autopass: e.target.checked })}
         />
-        AutoPASS agreement and tag
+        {tr('AutoPASS agreement and tag')}
       </label>
       <p className="settings-note">
-        Driving routes show an estimated toll total from the road authority’s published rates, timed
-        for leaving now. With an agreement a small vehicle pays 20 % less; electric cars usually pay
-        less again, but most schemes do not publish that rate, so the estimate says when it used the
-        petrol price instead.
+        {tr(
+          'Driving routes show an estimated toll total from the road authority’s published rates, timed for leaving now. With an agreement a small vehicle pays 20 % less; electric cars usually pay less again, but most schemes do not publish that rate, so the estimate says when it used the petrol price instead.',
+        )}
         {toll.heavyM1 &&
-          ' This vehicle is over 3.5 t but registered as a passenger car (M1), which pays the' +
-            ' small-vehicle rate only with an agreement.'}
+          ` ${tr('This vehicle is over 3.5 t but registered as a passenger car (M1), which pays the small-vehicle rate only with an agreement.')}`}
       </p>
     </>
   );
@@ -802,10 +854,15 @@ export function SettingsPanel({
   const current = TABS.find((item) => item.id === tab) ?? TABS[0]!;
 
   return (
-    <aside className="settings-panel" aria-label="Settings">
+    <aside className="settings-panel" aria-label={tr('Settings')}>
       <div className="settings-header">
-        <strong>Settings</strong>
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Close panel">
+        <strong>{tr('Settings')}</strong>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onClose}
+          aria-label={tr('Close panel')}
+        >
           ✕
         </button>
       </div>
@@ -815,7 +872,7 @@ export function SettingsPanel({
         <div
           className="settings-tabs"
           role="tablist"
-          aria-label="Settings areas"
+          aria-label={tr('Settings areas')}
           aria-orientation="vertical"
         >
           {TABS.map((item) => (
@@ -831,7 +888,10 @@ export function SettingsPanel({
             >
               {item.label}
               {item.id === 'system' && alertCount > 0 && (
-                <span className="status-alert-dot" aria-label={`${alertCount} need attention`} />
+                <span
+                  className="status-alert-dot"
+                  aria-label={tr('{alertCount} need attention', { alertCount })}
+                />
               )}
             </button>
           ))}
@@ -850,8 +910,8 @@ export function SettingsPanel({
           {tab === 'appearance' && (
             <>
               <section className="settings-group">
-                <h3>Theme</h3>
-                <div className="theme-options" role="radiogroup" aria-label="Theme">
+                <h3>{tr('Theme')}</h3>
+                <div className="theme-options" role="radiogroup" aria-label={tr('Theme')}>
                   {(['system', 'light', 'dark'] as const).map((mode) => (
                     <button
                       type="button"
@@ -863,14 +923,17 @@ export function SettingsPanel({
                       onClick={() => appearance.setMode(mode)}
                       key={mode}
                     >
-                      {mode[0]!.toUpperCase() + mode.slice(1)}
+                      {THEME_NAMES[mode]}
                     </button>
                   ))}
                 </div>
-                <p className="settings-note">System follows this device’s light or dark setting.</p>
+                <p className="settings-note">
+                  {tr('System follows this device’s light or dark setting.')}
+                </p>
               </section>
+              <LanguageSection />
               <section className="settings-group">
-                <h3>Map colours &amp; labels</h3>
+                <h3>{tr('Map colours & labels')}</h3>
                 <MapStyleSection editor={mapStyle} />
               </section>
             </>
@@ -896,20 +959,20 @@ export function SettingsPanel({
           {tab === 'navigation' && (
             <>
               <section className="settings-group">
-                <h3>Public transport</h3>
+                <h3>{tr('Public transport')}</h3>
                 <p className="settings-note">
-                  How to reach stops and how cautious connections should be.
+                  {tr('How to reach stops and how cautious connections should be.')}
                 </p>
                 <div
                   className="theme-options"
                   role="radiogroup"
-                  aria-label="Access to public transport"
+                  aria-label={tr('Access to public transport')}
                 >
                   {(
                     [
-                      ['foot', 'Walk'],
-                      ['bicycle', 'Own bike'],
-                      ['bike_rental', 'City bike'],
+                      ['foot', tr('Walk')],
+                      ['bicycle', tr('Own bike')],
+                      ['bike_rental', tr('City bike')],
                     ] as const
                   ).map(([mode, label]) => (
                     <button
@@ -929,7 +992,7 @@ export function SettingsPanel({
                   ))}
                 </div>
                 <label className="style-range">
-                  <span>Walking pace</span>
+                  <span>{tr('Walking pace')}</span>
                   <input
                     type="range"
                     min={0.8}
@@ -943,7 +1006,7 @@ export function SettingsPanel({
                   <output>{transitPreferences.value.walkSpeedMps.toFixed(1)} m/s</output>
                 </label>
                 <label className="style-range">
-                  <span>Transfer buffer</span>
+                  <span>{tr('Transfer buffer')}</span>
                   <input
                     type="range"
                     min={0}
@@ -957,11 +1020,15 @@ export function SettingsPanel({
                     }
                   />
                   <output>
-                    {Math.round(transitPreferences.value.transferSlackSeconds / 60)} min
+                    {tr('{transferSlackSeconds} min', {
+                      transferSlackSeconds: Math.round(
+                        transitPreferences.value.transferSlackSeconds / 60,
+                      ),
+                    })}
                   </output>
                 </label>
                 <label className="style-range">
-                  <span>Walking tolerance</span>
+                  <span>{tr('Walking tolerance')}</span>
                   <input
                     type="range"
                     min={1}
@@ -974,14 +1041,14 @@ export function SettingsPanel({
                   />
                   <output>
                     {transitPreferences.value.walkReluctance <= 2
-                      ? 'Flexible'
+                      ? tr('Flexible')
                       : transitPreferences.value.walkReluctance <= 5
-                        ? 'Less walking'
-                        : 'Minimal'}
+                        ? tr('Less walking')
+                        : tr('Minimal')}
                   </output>
                 </label>
                 <label className="style-range">
-                  <span>Maximum transfers</span>
+                  <span>{tr('Maximum transfers')}</span>
                   <input
                     type="range"
                     min={0}
@@ -998,17 +1065,17 @@ export function SettingsPanel({
                 </label>
                 {transitPreferences.value.accessMode !== 'foot' && (
                   <>
-                    <h3>Bicycle route to stops</h3>
+                    <h3>{tr('Bicycle route to stops')}</h3>
                     <div
                       className="theme-options"
                       role="radiogroup"
-                      aria-label="Bicycle route preference"
+                      aria-label={tr('Bicycle route preference')}
                     >
                       {(
                         [
-                          ['quick', 'Quick'],
-                          ['safe', 'Safer'],
-                          ['flat', 'Flatter'],
+                          ['quick', tr('Quick')],
+                          ['safe', tr('Safer')],
+                          ['flat', tr('Flatter')],
                         ] as const
                       ).map(([mode, label]) => (
                         <button
@@ -1034,17 +1101,17 @@ export function SettingsPanel({
                 <VehicleSection vehicle={vehicle} />
               </section>
               <section className="settings-group">
-                <h3>Direction arrow</h3>
+                <h3>{tr('Direction arrow')}</h3>
                 <div
                   className="theme-options"
                   role="radiogroup"
-                  aria-label="Direction arrow source"
+                  aria-label={tr('Direction arrow source')}
                 >
                   {(
                     [
-                      ['auto', 'Auto'],
-                      ['compass', 'Compass'],
-                      ['gps', 'GPS course'],
+                      ['auto', tr('Auto')],
+                      ['compass', tr('Compass')],
+                      ['gps', tr('GPS course')],
                     ] as const
                   ).map(([source, label]) => (
                     <button
@@ -1064,13 +1131,15 @@ export function SettingsPanel({
                   ))}
                 </div>
                 <p className="settings-note">
-                  Auto uses the compass while still and the steadier travel course once moving.
+                  {tr(
+                    'Auto uses the compass while still and the steadier travel course once moving.',
+                  )}
                 </p>
-                <h3>Navigation widgets</h3>
+                <h3>{tr('Navigation widgets')}</h3>
                 <div
                   className="theme-options nav-widget-options"
                   role="group"
-                  aria-label="Navigation widgets"
+                  aria-label={tr('Navigation widgets')}
                 >
                   {NAV_WIDGETS.map((widget) => {
                     const selected = navPrefs.widgets.includes(widget.id);
@@ -1089,7 +1158,9 @@ export function SettingsPanel({
                     );
                   })}
                 </div>
-                <p className="settings-note">Choose up to three readouts for active guidance.</p>
+                <p className="settings-note">
+                  {tr('Choose up to three readouts for active guidance.')}
+                </p>
               </section>
             </>
           )}
@@ -1097,7 +1168,7 @@ export function SettingsPanel({
           {tab === 'account' && (
             <>
               <section className="settings-group">
-                <h3>Account &amp; sync</h3>
+                <h3>{tr('Account & sync')}</h3>
                 <AccountPanel sync={sync} storage={storage} />
               </section>
               {sync.email && (
@@ -1109,16 +1180,16 @@ export function SettingsPanel({
                 {/* Also on the Collections header. Two homes on purpose: Android
                 keeps it here, and a user who learned it there should find it
                 here too (rule 5 is about the data, not one route to it). */}
-                <h3>Your data</h3>
+                <h3>{tr('Your data')}</h3>
                 <p className="settings-note">
-                  Export everything — places, folders, tracks and settings — as a file.
+                  {tr('Export everything — places, folders, tracks and settings — as a file.')}
                 </p>
                 <button
                   type="button"
                   onClick={onExportAll}
                   disabled={transferring || storage.status !== 'ready'}
                 >
-                  Export all data
+                  {tr('Export all data')}
                 </button>
                 <TransferProgress transfer={transfer} />
               </section>
@@ -1128,25 +1199,27 @@ export function SettingsPanel({
           {tab === 'system' && (
             <section className="settings-group">
               <div className="settings-section-head">
-                <h3>Data sources</h3>
+                <h3>{tr('Data sources')}</h3>
                 <button
                   type="button"
                   className="link-button"
                   onClick={status.refresh}
                   disabled={status.loading}
                 >
-                  {status.loading ? 'Checking…' : 'Refresh'}
+                  {status.loading ? tr('Checking…') : tr('Refresh')}
                 </button>
               </div>
               {status.error && !status.data && (
-                <p className="settings-note settings-error">Status unavailable — {status.error}.</p>
+                <p className="settings-note settings-error">
+                  {tr('Status unavailable — {error}.', { error: status.error })}
+                </p>
               )}
-              {!status.data && !status.error && <p className="settings-note">Loading…</p>}
+              {!status.data && !status.error && <p className="settings-note">{tr('Loading…')}</p>}
               {status.data && <StatusSection data={status.data} status={status} />}
               <p className="settings-note">
-                The server checks every data source by itself a few times a day, and also learns
-                from what the app actually uses. A source stays “not checked” until one of the two
-                has reached it.
+                {tr(
+                  'The server checks every data source by itself a few times a day, and also learns from what the app actually uses. A source stays “not checked” until one of the two has reached it.',
+                )}
               </p>
             </section>
           )}

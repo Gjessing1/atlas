@@ -1,5 +1,5 @@
 import { useStandWind } from '@atlas/app-hooks';
-import { standCardModel, standRose, type LatLng, type PlaceStand } from '@atlas/core';
+import { standCardModel, standRose, type LatLng, type PlaceStand, tr } from '@atlas/core';
 
 /**
  * The rose, drawn.
@@ -17,7 +17,7 @@ import { standCardModel, standRose, type LatLng, type PlaceStand } from '@atlas/
 function Rose({ stand }: { stand: PlaceStand }) {
   const rose = standRose(stand);
   return (
-    <svg className="stand-rose" viewBox="0 0 100 100" role="img" aria-label="Visibility rose">
+    <svg className="stand-rose" viewBox="0 0 100 100" role="img" aria-label={tr('Visibility rose')}>
       <circle cx="50" cy="50" r="44" className="stand-rose-ring" />
       <circle cx="50" cy="50" r="22" className="stand-rose-ring" />
       {rose.spokes.map((spoke) => (
@@ -82,20 +82,20 @@ export function StandBlock({
         {wind.detail}
       </p>
       {stand.protection === null ? (
-        <p className="stand-block-warning">Protected-area register unavailable.</p>
+        <p className="stand-block-warning">{tr('Protected-area register unavailable.')}</p>
       ) : stand.protection?.length === 0 ? (
-        <p className="stand-block-warning">No registered protected area at this point.</p>
+        <p className="stand-block-warning">{tr('No registered protected area at this point.')}</p>
       ) : (
         stand.protection?.map((area, index) => (
           <p className="stand-block-warning" key={index}>
-            {area.name ?? 'Protected area'}
+            {area.name ?? tr('Protected area')}
             {area.kind ? ` · ${area.kind}` : ''}
             {area.regulationUrl && (
               <>
                 {' '}
                 ·{' '}
                 <a href={area.regulationUrl} target="_blank" rel="noreferrer">
-                  Read regulations
+                  {tr('Read regulations')}
                 </a>
               </>
             )}

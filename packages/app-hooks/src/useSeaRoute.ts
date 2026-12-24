@@ -17,6 +17,7 @@ import {
   SEA_NOTICE_LABELS,
   seaNoticesGap,
   type LatLng,
+  tr,
 } from '@atlas/core';
 import { noticesAlongRoute } from '@atlas/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -89,9 +90,19 @@ function missing(
   what: 'wind' | 'wave',
 ): string[] {
   if (!asked || !found.includes(null)) return [];
-  if (asked.every((answer) => answer === null)) return [`The ${what} forecast could not be read`];
+  if (asked.every((answer) => answer === null))
+    return [
+      what === 'wind'
+        ? tr('The wind forecast could not be read')
+        : tr('The wave forecast could not be read'),
+    ];
+  const all = found.every((v) => v === null);
+  if (what === 'wind')
+    return [
+      all ? tr('No wind forecast for this route') : tr('No wind forecast for part of the route'),
+    ];
   return [
-    `No ${what} forecast for ${found.every((v) => v === null) ? 'this' : 'part of the'} route`,
+    all ? tr('No wave forecast for this route') : tr('No wave forecast for part of the route'),
   ];
 }
 
@@ -164,7 +175,7 @@ export function useSeaRoute(
     const now = plan.departAt;
     const about = (at: number) => (at - now > SAME_DAY_MS ? fmtDayClock : fmtClock)(at);
     const passed = (distanceM: number, at: number | undefined) =>
-      distanceM < 100 ? 'At the start' : `${fmtNm(distanceM)} out${at ? `, about ${about(at)}` : ''}`; // prettier-ignore
+      distanceM < 100 ? tr('At the start') : at ? tr('{distance} out, about {time}', { distance: fmtNm(distanceM), time: about(at) }) : tr('{distance} out', { distance: fmtNm(distanceM) }); // prettier-ignore
     const waves = known ? dangerousWavesOnRoute(plan, weather) : [];
     const items: SeaRouteItem[] = [
       ...waves.map(({ area, forecast, title, reason, at, distanceM }): SeaRouteItem => ({
@@ -173,7 +184,7 @@ export function useSeaRoute(
         title,
         where: passed(distanceM, at),
         reason,
-        detail: `${area.text}\n\nKartverket, dangerous waves`,
+        detail: tr('{text}\n\nKartverket, dangerous waves', { text: area.text }),
       })),
       ...(notices ? noticesAlongRoute(plan.points, notices.notices, plan) : []).map(
         ({ notice, distanceM, offM, at }): SeaRouteItem => ({
@@ -182,7 +193,7 @@ export function useSeaRoute(
           title: notice.title,
           where: [
             passed(distanceM, at),
-            offM < 50 ? 'on the line' : `${fmtNm(offM)} off the line`,
+            offM < 50 ? tr('on the line') : tr('{nm} off the line', { nm: fmtNm(offM) }),
           ].join(' · '),
           detail: [
             [SEA_NOTICE_LABELS[notice.kind], noticePeriodWords(notice, now)]
@@ -218,11 +229,15 @@ export function useSeaRoute(
           weather.map((w) => w.waves),
           'wave',
         ),
-        ...(notices === null && failed ? ['Notices and warnings could not be read'] : []),
+        ...(notices === null && failed ? [tr('Notices and warnings could not be read')] : []),
         ...(noticesGap ? [noticesGap] : []),
         ...(unplaced.length > QUOTED_UNPLACED
-          ? [`${unplaced.length} warnings in force name no position, so they are not listed`]
-          : unplaced.map((text) => `A warning in force names no position: “${text}”`)),
+          ? [
+              tr('{count} warnings in force name no position, so they are not listed', {
+                count: unplaced.length,
+              }),
+            ]
+          : unplaced.map((text) => tr('A warning in force names no position: “{text}”', { text }))),
       ],
     };
   }, [plan, key, answers, notices, failed]);

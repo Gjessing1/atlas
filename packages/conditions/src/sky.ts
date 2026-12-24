@@ -1,4 +1,4 @@
-import { fmtClock, fmtDayLabel, type LngLatBbox, type OverlayIdentifyGroup } from '@atlas/core';
+import { fmtClock, fmtDayLabel, type LngLatBbox, type OverlayIdentifyGroup, tr } from '@atlas/core';
 
 import {
   decodeClouds,
@@ -14,9 +14,9 @@ export const AURORA_FORECAST_ID = 'aurora-forecast';
 export const LIGHT_POLLUTION_ID = 'light-pollution';
 
 export const LIGHTNING_WINDOWS = [
-  { id: '1h', label: '1 hour', minutes: 60, frostDuration: 'PT1H' },
-  { id: '12h', label: '12 hours', minutes: 12 * 60, frostDuration: 'PT12H' },
-  { id: '24h', label: '24 hours', minutes: 24 * 60, frostDuration: 'PT24H' },
+  { id: '1h', label: tr('1 hour'), minutes: 60, frostDuration: 'PT1H' },
+  { id: '12h', label: tr('12 hours'), minutes: 12 * 60, frostDuration: 'PT12H' },
+  { id: '24h', label: tr('24 hours'), minutes: 24 * 60, frostDuration: 'PT24H' },
 ] as const;
 export type LightningWindow = (typeof LIGHTNING_WINDOWS)[number]['id'];
 
@@ -77,7 +77,7 @@ export const LIGHTNING_AGE_BANDS: readonly LightningAgeBand[] = [
   {
     age: 'flash',
     maxMinutes: 1,
-    label: '1 min',
+    label: tr('1 min'),
     color: '#ff7a00',
     radius: 5.5,
     opacity: 1,
@@ -86,7 +86,7 @@ export const LIGHTNING_AGE_BANDS: readonly LightningAgeBand[] = [
   {
     age: 'fresh',
     maxMinutes: 15,
-    label: '15 min',
+    label: tr('15 min'),
     color: '#d61fd0',
     radius: 4.5,
     opacity: 1,
@@ -284,11 +284,11 @@ export function parseUalf(
 /** "Less than a minute", "12 min", "3 h 5 min". */
 function strikeAge(ageMs: number): string {
   const minutes = Math.floor(Math.max(0, ageMs) / MINUTE_MS);
-  if (minutes < 1) return 'Less than a minute';
+  if (minutes < 1) return tr('Less than a minute');
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+  return rest === 0 ? tr('{hours} h', { hours }) : tr('{hours} h {rest} min', { hours, rest });
 }
 
 /** Display-ready card for a strike already hit-tested on either client. */
@@ -308,8 +308,9 @@ export function lightningIdentify(
     Age: strikeAge(nowMs - time),
   };
   if (Number.isFinite(current)) rows['Peak current'] = `${Math.abs(Math.round(current))} kA`;
-  if (polarity === 'positive' || polarity === 'negative') rows['Polarity'] = polarity;
-  return { title: 'Lightning strike', properties: rows };
+  if (polarity === 'positive' || polarity === 'negative')
+    rows['Polarity'] = polarity === 'positive' ? tr('positive') : tr('negative');
+  return { title: tr('Lightning strike'), properties: rows };
 }
 
 export interface OvationGrid {

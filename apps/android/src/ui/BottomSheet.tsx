@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import {
   forwardRef,
   useCallback,
@@ -311,11 +312,11 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
           // any control of its own still wins the touch.
           hitSlop={{ bottom: 20, left: 24, right: 24 }}
           accessibilityRole="button"
-          accessibilityLabel="Resize sheet"
+          accessibilityLabel={tr('Resize sheet')}
           accessibilityHint={
             compact
-              ? 'Tap to expand or swipe down to collapse'
-              : 'Tap to expand; swipe down from the lowest position to close'
+              ? tr('Tap to expand or swipe down to collapse')
+              : tr('Tap to expand; swipe down from the lowest position to close')
           }
           testID={testID ? `${testID}-handle` : undefined}
         >
@@ -374,7 +375,7 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
           style={StyleSheet.absoluteFill}
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel="Close sheet"
+          accessibilityLabel={tr('Close sheet')}
         />
         {navFill}
         {surface}

@@ -1,6 +1,6 @@
 /** The words for what the depth data says about a course or a plan. Both clients draw them as they are. */
 
-import { chartDepthText, fmtNm, type LatLng } from '@atlas/core';
+import { chartDepthText, fmtNm, type LatLng, tr } from '@atlas/core';
 
 import { BOAT_MOVING_MPS } from './fix.js';
 import type { BoatNotice } from './notice.js';
@@ -22,18 +22,25 @@ const ASIDE_M = 10;
 export type DepthAnswer = DepthCheckResult | 'unavailable';
 
 function ahead(hazard: DepthHazard, speedMps: number | null): string {
-  if (hazard.distanceM < 1) return 'Here';
+  if (hazard.distanceM < 1) return tr('Here');
   const minutes =
     speedMps !== null && speedMps >= BOAT_MOVING_MPS
       ? Math.round(hazard.distanceM / speedMps / 60)
       : null;
-  const time = minutes === null ? '' : minutes < 1 ? ', under a minute' : `, about ${minutes} min`;
+  const time =
+    minutes === null
+      ? ''
+      : minutes < 1
+        ? tr(', under a minute')
+        : tr(', about {minutes} min', { minutes });
   const side = hazard.offsetM ?? 0;
   const aside =
     Math.abs(side) < ASIDE_M
       ? ''
-      : `, ${Math.round(Math.abs(side))} m to the ${side > 0 ? 'right' : 'left'}`;
-  return `${fmtNm(hazard.distanceM)} ahead${time}${aside}`;
+      : side > 0
+        ? tr(', {metres} m to the right', { metres: Math.round(side) })
+        : tr(', {metres} m to the left', { metres: Math.round(-side) });
+  return tr('{distance} ahead', { distance: fmtNm(hazard.distanceM) }) + time + aside;
 }
 
 const isNow = (hazard: DepthHazard, speedMps: number | null) =>
@@ -68,7 +75,7 @@ export interface DepthWatchView {
   urgent: DepthHazard | null;
 }
 
-const NO_WARNINGS = 'No warnings of shallow water here';
+const NO_WARNINGS = tr('No warnings of shallow water here');
 
 /** The boat screen's answer. `lookM` is 0 for a boat at rest, where only its own place is checked. */
 export function depthWatchView(
@@ -82,21 +89,24 @@ export function depthWatchView(
   if (answer === 'unavailable') {
     return {
       notices: unknown('depth-unavailable', DEPTH_CHECK_TEXT.unavailable),
-      line: 'Not watching the depths',
+      line: tr('Not watching the depths'),
       caveat: null,
       urgent: null,
     };
   }
-  const where = lookM > 0 ? `${fmtNm(lookM)} ahead` : 'where you are';
+  const where =
+    lookM > 0 ? tr('{distance} ahead', { distance: fmtNm(lookM) }) : tr('where you are');
   const caveat = surveyCaveat(answer.survey);
-  const sought = `less than ${chartDepthText(safeM)}, rocks and wrecks`;
+  const sought = tr('less than {chartDepthText}, rocks and wrecks', {
+    chartDepthText: chartDepthText(safeM),
+  });
   if (answer.status === 'nothing-found') {
     const line = answer.startsOnLand
-      ? 'Your position is on land in this data'
-      : `Looked ${where} for ${sought}: nothing found in this data`;
+      ? tr('Your position is on land in this data')
+      : tr('Looked {where} for {sought}: nothing found in this data', { where, sought });
     return { notices: [], line, caveat, urgent: null };
   }
-  const line = `Looking ${where} for ${sought}`;
+  const line = tr('Looking {where} for {sought}', { where, sought });
   if (answer.status === 'no-data') {
     const notices = unknown('depth-unsurveyed', DEPTH_CHECK_TEXT['no-data']);
     return { notices, line, caveat, urgent: null };
@@ -119,11 +129,11 @@ export function depthWatchView(
 }
 
 const SPOKEN: Record<DepthHazard['kind'], string> = {
-  shallow: 'Shallow water',
-  rock: 'Rock',
-  wreck: 'Wreck',
-  land: 'Land',
-  unsurveyed: 'Unknown depth',
+  shallow: tr('Shallow water'),
+  rock: tr('Rock'),
+  wreck: tr('Wreck'),
+  land: tr('Land'),
+  unsurveyed: tr('Unknown depth'),
 };
 
 /** "Shallow water ahead." */
@@ -160,7 +170,7 @@ export function routeDepthReport(
       state: 'unavailable',
       title: DEPTH_CHECK_TEXT.unavailable,
       lines: [],
-      notes: ['This route has not been checked for shallow water.'],
+      notes: [tr('This route has not been checked for shallow water.')],
     };
   }
   if (answer.status === 'no-data') {
@@ -168,16 +178,21 @@ export function routeDepthReport(
       state: 'no-data',
       title: DEPTH_CHECK_TEXT['no-data'],
       lines: [],
-      notes: ['This route could not be checked for shallow water.'],
+      notes: [tr('This route could not be checked for shallow water.')],
     };
   }
   const notes = [
-    `Looked for less than ${chartDepthText(safeM)}, rocks and wrecks within ${halfWidthM} m of the ` +
-      'line. The tide is not included.',
+    tr('Looked for less than {chartDepthText}, rocks and wrecks within {halfWidthM} m of the ', {
+      chartDepthText: chartDepthText(safeM),
+      halfWidthM,
+    }) + tr('line. The tide is not included.'),
   ];
   if (answer.checkedM - answer.coveredM > 0.01 * answer.checkedM) {
     notes.push(
-      `The data covers ${fmtNm(answer.coveredM)} of ${fmtNm(answer.checkedM)}; the rest is unknown.`,
+      tr('The data covers {nm} of {nm2}; the rest is unknown.', {
+        nm: fmtNm(answer.coveredM),
+        nm2: fmtNm(answer.checkedM),
+      }),
     );
   }
   const caveat = surveyCaveat(answer.survey);
@@ -191,15 +206,24 @@ export function routeDepthReport(
     return leg < 0 ? legsM.length : leg + 1;
   };
   const lines = answer.hazards.map((hazard, i): RouteDepthLine => {
-    const along = hazard.distanceM < 1 ? 'at the start' : `${fmtNm(hazard.distanceM)} in`;
+    const along =
+      hazard.distanceM < 1
+        ? tr('at the start')
+        : tr('{distance} in', { distance: fmtNm(hazard.distanceM) });
     return {
       key: `${i}-${hazard.kind}`,
       at: hazard.at,
       text: hazard.text,
-      where: legsM.length > 1 ? `Leg ${legOf(hazard.distanceM)}, ${along}` : along,
+      where:
+        legsM.length > 1
+          ? tr('Leg {legOf}, {along}', { legOf: legOf(hazard.distanceM), along })
+          : along,
       level: hazard.kind === 'unsurveyed' ? 'unknown' : 'danger',
     };
   });
-  const title = lines.length === 1 ? '1 place to look at' : `${lines.length} places to look at`;
+  const title =
+    lines.length === 1
+      ? tr('1 place to look at')
+      : tr('{count} places to look at', { count: lines.length });
   return { state: 'found', title, lines, notes };
 }

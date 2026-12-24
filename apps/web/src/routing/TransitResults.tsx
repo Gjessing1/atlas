@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { useTransitBoard } from '@atlas/app-hooks';
 import {
   bookingHowLabel,
@@ -127,7 +128,7 @@ function SituationNotice({ situation }: { situation: TransitSituation }) {
         {open && detail && <p className="transit-notice-detail">{detail}</p>}
         {open && situation.url && (
           <a href={situation.url} target="_blank" rel="noreferrer noopener">
-            Operator&rsquo;s notice ↗
+            {tr('Operator’s notice ↗')}
           </a>
         )}
       </div>
@@ -152,7 +153,7 @@ function BookingNotice({ booking }: { booking: TransitBooking }) {
         {booking.note && <p className="transit-notice-detail">{booking.note}</p>}
         {booking.url && (
           <a href={booking.url} target="_blank" rel="noreferrer noopener">
-            Booking page ↗
+            {tr('Booking page ↗')}
           </a>
         )}
       </div>
@@ -262,8 +263,12 @@ function TripCard({
           {summary.departure && (
             <span className={`transit-summary-departure ${summary.departure.confidence}`}>
               {summary.departure.delay
-                ? `Departs ${summary.departure.expected}, planned ${summary.departure.aimed} · ${summary.departure.confidenceLabel}`
-                : `${summary.departure.confidenceLabel} departure`}
+                ? tr('Departs {expected}, planned {aimed} · {confidenceLabel}', {
+                    expected: summary.departure.expected,
+                    aimed: summary.departure.aimed,
+                    confidenceLabel: summary.departure.confidenceLabel,
+                  })
+                : tr('Departure: {confidence}', { confidence: summary.departure.confidenceLabel })}
             </span>
           )}
           {summary.severity && (
@@ -271,7 +276,9 @@ function TripCard({
               ! {summary.severityLabel}
             </span>
           )}
-          {summary.needsBooking && <span className="transit-trip-flag warning">☎ Book ahead</span>}
+          {summary.needsBooking && (
+            <span className="transit-trip-flag warning">{tr('☎ Book ahead')}</span>
+          )}
         </span>
         <span className="transit-trip-lines">
           {trip.legs.map((leg, i) =>
@@ -292,11 +299,13 @@ function TripCard({
       {/* The screen-reader summary of a collapsed card is the line list, which
           reads as digits without this. */}
       <span className="sr-only">
-        {summary.lineCodes.length > 0 ? `Lines ${summary.lineCodes.join(', ')}` : 'Walking only'}
+        {summary.lineCodes.length > 0
+          ? tr('Lines {lines}', { lines: summary.lineCodes.join(', ') })
+          : tr('Walking only')}
       </span>
       {expanded && (
         <button type="button" className="transit-start" onClick={onStartGuidance}>
-          Start journey
+          {tr('Start journey')}
         </button>
       )}
       {expanded && (
@@ -340,15 +349,19 @@ export function TransitResults({
         <select
           value={board.timing}
           onChange={(e) => board.chooseTiming(e.target.value as typeof board.timing)}
-          aria-label="When to travel"
+          aria-label={tr('When to travel')}
         >
-          <option value="now">Leave now</option>
-          <option value="depart">Depart at</option>
-          <option value="arrive">Arrive by</option>
+          <option value="now">{tr('Leave now')}</option>
+          <option value="depart">{tr('Depart at')}</option>
+          <option value="arrive">{tr('Arrive by')}</option>
         </select>
         {board.timing === 'now' ? (
-          <button type="button" onClick={transit.refresh} title="Look up the next departures again">
-            ↻ Refresh
+          <button
+            type="button"
+            onClick={transit.refresh}
+            title={tr('Look up the next departures again')}
+          >
+            {tr('↻ Refresh')}
           </button>
         ) : (
           <input
@@ -356,21 +369,22 @@ export function TransitResults({
             // Norwegian time, like the departures the board answers with.
             value={norwayDateTimeInput(transit.timeMs ?? Date.now())}
             onChange={(e) => transit.setTimeMs(parseNorwayDateTimeInput(e.target.value))}
-            aria-label={board.timing === 'arrive' ? 'Arrival time' : 'Departure time'}
+            aria-label={board.timing === 'arrive' ? tr('Arrival time') : tr('Departure time')}
           />
         )}
         <button
           type="button"
           aria-pressed={showFilters}
           onClick={() => setShowFilters((v) => !v)}
-          title="Choose which modes of transport to use"
+          title={tr('Choose which modes of transport to use')}
         >
-          Modes{board.filtered ? ` (${transit.modes.length})` : ''}
+          {tr('Modes')}
+          {board.filtered ? ` (${transit.modes.length})` : ''}
         </button>
       </div>
 
       {showFilters && (
-        <div className="transit-modes" role="group" aria-label="Modes of transport">
+        <div className="transit-modes" role="group" aria-label={tr('Modes of transport')}>
           {RIDE_MODES.map((mode) => (
             <label key={mode}>
               <input
@@ -382,12 +396,12 @@ export function TransitResults({
             </label>
           ))}
           <p className="route-hint">
-            Walking to and between stops is always included.
+            {tr('Walking to and between stops is always included.')}
             {board.filtered && (
               <>
                 {' '}
                 <button type="button" className="transit-link" onClick={transit.clearModes}>
-                  Use all modes
+                  {tr('Use all modes')}
                 </button>
               </>
             )}
@@ -399,9 +413,9 @@ export function TransitResults({
           mode discoverable), so the board has to say what it is still missing
           rather than sitting blank. */}
       {!transit.covered && (
-        <p className="route-hint">Add a start and a destination to see journeys.</p>
+        <p className="route-hint">{tr('Add a start and a destination to see journeys.')}</p>
       )}
-      {transit.loading && <p className="route-hint">Looking up departures…</p>}
+      {transit.loading && <p className="route-hint">{tr('Looking up departures…')}</p>}
       {transit.error && <div className="route-error">{transit.error}</div>}
       {board.emptyMessage && (
         <p className="route-hint">
@@ -410,7 +424,7 @@ export function TransitResults({
             <>
               {' '}
               <button type="button" className="transit-link" onClick={transit.clearModes}>
-                Use all modes
+                {tr('Use all modes')}
               </button>
             </>
           )}
@@ -422,7 +436,7 @@ export function TransitResults({
               first departure of the service day there genuinely is no earlier. */}
           {board.showEarlier && (
             <button type="button" className="transit-page" onClick={board.showEarlier}>
-              ↑ Earlier
+              {tr('↑ Earlier')}
             </button>
           )}
           <ol className="transit-trips">
@@ -438,7 +452,7 @@ export function TransitResults({
           </ol>
           {board.showLater && (
             <button type="button" className="transit-page" onClick={board.showLater}>
-              ↓ Later
+              {tr('↓ Later')}
             </button>
           )}
         </>

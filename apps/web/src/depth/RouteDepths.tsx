@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { BoatDepth, RouteDepths as RouteDepthState } from '@atlas/app-hooks';
 import type { LatLng } from '@atlas/core';
 import { useState } from 'react';
@@ -27,7 +28,7 @@ export function RouteDepths({
   return (
     <section
       className="route-depths"
-      aria-label="Depths along the route"
+      aria-label={tr('Depths along the route')}
       data-state={
         !report || report.state === 'nothing-found'
           ? 'quiet'
@@ -38,16 +39,16 @@ export function RouteDepths({
     >
       <h3 aria-live="polite">
         {depths.state === 'no-draft'
-          ? 'Not checked for shallow water: set your boat’s draft'
+          ? tr('Not checked for shallow water: set your boat’s draft')
           : report
             ? report.title
-            : 'Checking the depths…'}
+            : tr('Checking the depths…')}
       </h3>
       {lines.length > 0 && (
         <ol>
           {shown.map(({ key, at, text, where }) => (
             <li key={key}>
-              <button type="button" title="Show on the map" onClick={() => onShowPlace(at)}>
+              <button type="button" title={tr('Show on the map')} onClick={() => onShowPlace(at)}>
                 <strong>{text}</strong>
                 <span>{where}</span>
               </button>
@@ -57,7 +58,7 @@ export function RouteDepths({
       )}
       {lines.length > SHOWN && (
         <button type="button" className="route-depths-more" onClick={() => setAll(!all)}>
-          {all ? 'Show fewer' : `Show all ${lines.length}`}
+          {all ? tr('Show fewer') : tr('Show all {count}', { count: lines.length })}
         </button>
       )}
       {report?.notes.map((note) => (
@@ -68,7 +69,7 @@ export function RouteDepths({
       {fields && <DraftFields depth={depth} />}
       {depths.state !== 'no-draft' && (
         <button type="button" className="route-depths-more" onClick={() => setEditing(!editing)}>
-          {editing ? 'Done' : 'Change draft or margin'}
+          {editing ? tr('Done') : tr('Change draft or margin')}
         </button>
       )}
     </section>

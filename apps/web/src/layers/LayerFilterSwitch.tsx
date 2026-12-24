@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { LayerFilterSwitch as FilterSwitch } from '@atlas/app-hooks';
 import { useRef, useState } from 'react';
 import { FilterIcon } from '../icons.js';
@@ -38,7 +39,11 @@ export function LayerFilterSwitch({ filters }: { filters: FilterSwitch }) {
   return (
     <div className="layer-filters" ref={rootRef}>
       {open && (
-        <div className="layer-filters-menu map-popover" role="group" aria-label="Layer filters">
+        <div
+          className="layer-filters-menu map-popover"
+          role="group"
+          aria-label={tr('Layer filters')}
+        >
           {filters.groups.map((group) => (
             <div key={group.layer} className="layer-filters-group">
               <div className="layer-filters-layer">{group.title}</div>
@@ -80,13 +85,15 @@ export function LayerFilterSwitch({ filters }: { filters: FilterSwitch }) {
         className={`layer-filters-toggle map-control has-tip${open ? ' layer-filters-toggle-open open' : ''}`}
         aria-expanded={open}
         aria-label={
-          filters.summary ? `Layer filters: ${filters.summary}` : 'Filter the layers on the map'
+          filters.summary
+            ? tr('Layer filters: {summary}', { summary: filters.summary })
+            : tr('Filter the layers on the map')
         }
-        data-tip={filters.summary ?? 'Filter the layers on the map'}
+        data-tip={filters.summary ?? tr('Filter the layers on the map')}
         onClick={() => setOpen((v) => !v)}
       >
         <FilterIcon size={18} />
-        <span className="layer-filters-toggle-label">{filters.summary ?? 'Filters'}</span>
+        <span className="layer-filters-toggle-label">{filters.summary ?? tr('Filters')}</span>
       </button>
     </div>
   );

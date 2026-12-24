@@ -1,3 +1,4 @@
+import { getLanguage, tr } from '@atlas/core';
 import {
   useNavigationController,
   type NavController,
@@ -100,9 +101,14 @@ export function speak(text: string): void {
     if (utterances === 0) focus(false);
   };
   try {
-    // Instructions are English; without a pinned language a Norwegian device
-    // voice garbles them.
-    Speech.speak(text, { language: 'en', onDone: release, onStopped: release, onError: release });
+    // Pinned, or a voice of another language garbles them. The bare code, because expo-speech
+    // builds its Locale from the whole string and would not find a voice for "nb-NO".
+    Speech.speak(text, {
+      language: getLanguage(),
+      onDone: release,
+      onStopped: release,
+      onError: release,
+    });
   } catch (err) {
     release();
     throw err;
@@ -111,7 +117,7 @@ export function speak(text: string): void {
 
 async function currentFix(timeoutMs: number): Promise<NavOriginFix> {
   const fg = await Location.requestForegroundPermissionsAsync();
-  if (!fg.granted) throw new Error('Location permission is required to navigate');
+  if (!fg.granted) throw new Error(tr('Location permission is required to navigate'));
   // Background permission is best-effort: navigation still works while the
   // app is foregrounded even if the user declines "allow all the time".
   await Location.requestBackgroundPermissionsAsync().catch(() => undefined);
@@ -125,7 +131,7 @@ async function currentFix(timeoutMs: number): Promise<NavOriginFix> {
     new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs)),
   ]);
   const pos = cur ?? (await Location.getLastKnownPositionAsync({ maxAge: LAST_KNOWN_MAX_AGE_MS }));
-  if (!pos) throw new Error('Could not get a GPS fix — is location on?');
+  if (!pos) throw new Error(tr('Could not get a GPS fix — is location on?'));
   void logNavigationDiagnostic({
     event: 'gps-origin-fix',
     measuredAtMs: pos.timestamp,
@@ -137,9 +143,12 @@ async function currentFix(timeoutMs: number): Promise<NavOriginFix> {
 
 /** What the foreground service's notification says it is there for. */
 const NOTIFICATIONS = {
-  guidance: { title: 'Atlas navigation', body: 'Guiding you to your destination' },
-  explorer: { title: 'Atlas Explorer', body: 'Following your position without a destination' },
-  boat: { title: 'Atlas boat', body: 'Showing your speed, course and position' },
+  guidance: { title: tr('Atlas navigation'), body: tr('Guiding you to your destination') },
+  explorer: {
+    title: tr('Atlas Explorer'),
+    body: tr('Following your position without a destination'),
+  },
+  boat: { title: tr('Atlas boat'), body: tr('Showing your speed, course and position') },
 } as const;
 
 /**

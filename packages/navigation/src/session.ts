@@ -1,4 +1,4 @@
-import { haversineM, type LatLng } from '@atlas/core';
+import { trn, haversineM, type LatLng, tr } from '@atlas/core';
 import {
   speedLimitKphAt,
   tunnelAt,
@@ -107,14 +107,14 @@ function leadDistanceM(fallbackM: number, leadTimeS: number, speedMps: number | 
 /** Human speech for the live distance at which a cue actually fired. */
 function voiceDistance(distanceM: number): string {
   const d = Math.max(0, distanceM);
-  if (d < 100) return `${Math.max(10, Math.round(d / 10) * 10)} meters`;
-  if (d < 1000) return `${Math.round(d / 50) * 50} meters`;
+  if (d < 100) return tr('{metres} meters', { metres: Math.max(10, Math.round(d / 10) * 10) });
+  if (d < 1000) return tr('{metres} meters', { metres: Math.round(d / 50) * 50 });
   if (d < 10_000) {
     const km = Math.round(d / 100) / 10;
-    return `${km} ${km === 1 ? 'kilometer' : 'kilometers'}`;
+    return trn(km, '{n} kilometer', '{n} kilometers');
   }
   const km = Math.round(d / 1000);
-  return `${km} ${km === 1 ? 'kilometer' : 'kilometers'}`;
+  return trn(km, '{n} kilometer', '{n} kilometers');
 }
 
 /**
@@ -427,7 +427,7 @@ export class NavigationSession {
       if (d <= leadM) {
         this.firedPrompts.add(key);
         prompts.push({
-          text: `Speed camera in ${voiceDistance(d)}`,
+          text: tr('Speed camera in {voiceDistance}', { voiceDistance: voiceDistance(d) }),
           kind: 'alert',
           maneuverIndex: -1,
           thresholdM: leadM,
@@ -446,7 +446,9 @@ export class NavigationSession {
           // Entered without an approach cue (cameras attached mid-stretch).
           this.firedPrompts.add(enterKey);
           prompts.push({
-            text: `Average speed check for the next ${voiceDistance(s.endM - alongM)}`,
+            text: tr('Average speed check for the next {voiceDistance}', {
+              voiceDistance: voiceDistance(s.endM - alongM),
+            }),
             kind: 'alert',
             maneuverIndex: -1,
             thresholdM: 0,
@@ -454,7 +456,9 @@ export class NavigationSession {
         } else if (s.startM - alongM <= leadM) {
           this.firedPrompts.add(enterKey);
           prompts.push({
-            text: `Average speed check ahead, for the next ${voiceDistance(s.endM - s.startM)}`,
+            text: tr('Average speed check ahead, for the next {voiceDistance}', {
+              voiceDistance: voiceDistance(s.endM - s.startM),
+            }),
             kind: 'alert',
             maneuverIndex: -1,
             thresholdM: leadM,
@@ -463,7 +467,7 @@ export class NavigationSession {
       } else if (!this.firedPrompts.has(doneKey) && alongM > s.endM) {
         this.firedPrompts.add(doneKey);
         prompts.push({
-          text: 'Average speed check complete',
+          text: tr('Average speed check complete'),
           kind: 'alert',
           maneuverIndex: -1,
           thresholdM: 0,
@@ -1095,7 +1099,7 @@ export class NavigationSession {
     if (this.wrongBranch && !this.wrongBranchAnnounced) {
       this.wrongBranchAnnounced = true;
       prompts.push({
-        text: 'Check your route — you may have taken a different turn.',
+        text: tr('Check your route — you may have taken a different turn.'),
         kind: 'alert',
         maneuverIndex: -1,
         thresholdM: 0,
@@ -1173,7 +1177,7 @@ export class NavigationSession {
     const last = this.maneuvers[this.maneuvers.length - 1];
     return last && last.instruction.sign === 4 && last.instruction.text
       ? (last.instruction.verbal?.pre ?? last.instruction.text)
-      : 'You have arrived';
+      : tr('You have arrived');
   }
 
   /**
@@ -1443,7 +1447,11 @@ export class NavigationSession {
     if (!cur || !next?.instruction.text) return text;
     if (next.alongStartM - cur.alongStartM > this.opts.chainManeuverM) return text;
     const n = next.instruction.text;
-    return `${text.replace(/\.\s*$/, '')}, then ${n.charAt(0).toLowerCase()}${n.slice(1)}`;
+    return tr('{text}, then {n}{n2}', {
+      text: text.replace(/\.\s*$/, ''),
+      n: n.charAt(0).toLowerCase(),
+      n2: n.slice(1),
+    });
   }
 
   /** Router-authored wording for one cue, with the old display-text synthesis as fallback. */
@@ -1538,7 +1546,10 @@ export class NavigationSession {
       this.firedPrompts.add(key);
       return [
         {
-          text: `In ${voiceDistance(d)}, ${this.cueText(idx, 'pre')}`,
+          text: tr('In {voiceDistance}, {cueText}', {
+            voiceDistance: voiceDistance(d),
+            cueText: this.cueText(idx, 'pre'),
+          }),
           kind: 'approach',
           maneuverIndex: idx,
           thresholdM: preThresholdM,
@@ -1552,7 +1563,10 @@ export class NavigationSession {
       this.firedPrompts.add(key);
       return [
         {
-          text: `In ${voiceDistance(d)}, ${this.cueText(idx, 'alert')}`,
+          text: tr('In {voiceDistance}, {cueText}', {
+            voiceDistance: voiceDistance(d),
+            cueText: this.cueText(idx, 'alert'),
+          }),
           kind: 'approach',
           maneuverIndex: idx,
           thresholdM: alertThresholdM,

@@ -1,5 +1,5 @@
 import type { NavController } from '@atlas/app-hooks';
-import { fmtDuration, fmtEta, fmtKm } from '@atlas/core';
+import { fmtDuration, fmtEta, fmtKm, tr } from '@atlas/core';
 import { pathViaLabels, ENGINE_PROFILES, type RoutePath } from '@atlas/routing';
 import { useMemo } from 'react';
 import { ROUTING_ICON } from '../icons.js';
@@ -7,7 +7,7 @@ import { ROUTING_ICON } from '../icons.js';
 /** Extra minutes over the fastest choice, e.g. "+4 min" ("+<1 min" when tiny). */
 function fmtExtra(timeMs: number, fastestMs: number): string {
   const min = Math.round((timeMs - fastestMs) / 60_000);
-  return min < 1 ? '+<1 min' : `+${min} min`;
+  return min < 1 ? tr('+<1 min') : tr('+{min} min', { min });
 }
 
 /**
@@ -23,7 +23,7 @@ export function RoutePreview({ nav }: { nav: NavController }) {
   const fastestMs = paths[0]!.timeMs;
 
   return (
-    <div className="nav-preview" role="dialog" aria-label="Route choices">
+    <div className="nav-preview" role="dialog" aria-label={tr('Route choices')}>
       {/* A walk to the car ferry is a different trip: switch the profile here
           and the choices refetch for the same origin/destination. */}
       <div className="route-profiles">
@@ -45,7 +45,9 @@ export function RoutePreview({ nav }: { nav: NavController }) {
         })}
       </div>
       {nav.previewError && (
-        <p className="nav-preview-error">No route for that profile — kept the current one</p>
+        <p className="nav-preview-error">
+          {tr('No route for that profile — kept the current one')}
+        </p>
       )}
       <ul className={`nav-preview-choices${nav.previewLoading ? ' loading' : ''}`}>
         {paths.map((path, i) => {
@@ -67,12 +69,19 @@ export function RoutePreview({ nav }: { nav: NavController }) {
                 </span>
                 <span className="nav-preview-detail">
                   {fmtKm(path.distanceM)} · {fmtEta(path.timeMs)}
-                  {vias[i] ? ` · via ${vias[i]}` : i === 0 ? ' · fastest' : ''}
+                  {vias[i]
+                    ? tr(' · via {vias}', { vias: vias[i] })
+                    : i === 0
+                      ? tr(' · fastest')
+                      : ''}
                 </span>
                 {path.roadWeather?.warnings[0] ? (
                   <span className="nav-preview-weather">
-                    ⚠ {path.roadWeather.warnings[0].risk === 'high' ? 'Ice risk' : 'Possible ice'}{' '}
-                    on this route
+                    ⚠{' '}
+                    {path.roadWeather.warnings[0].risk === 'high'
+                      ? tr('Ice risk')
+                      : tr('Possible ice')}
+                    {tr(' on this route')}
                   </span>
                 ) : null}
               </button>
@@ -82,7 +91,7 @@ export function RoutePreview({ nav }: { nav: NavController }) {
       </ul>
       <div className="nav-preview-actions">
         <button type="button" className="nav-preview-cancel" onClick={nav.stop}>
-          Cancel
+          {tr('Cancel')}
         </button>
         <button
           type="button"
@@ -90,7 +99,7 @@ export function RoutePreview({ nav }: { nav: NavController }) {
           disabled={nav.previewLoading}
           onClick={() => void nav.go()}
         >
-          {nav.previewLoading ? 'Finding routes…' : 'Start'}
+          {nav.previewLoading ? tr('Finding routes…') : tr('Start')}
         </button>
       </div>
     </div>

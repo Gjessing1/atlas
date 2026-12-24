@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { StorageAvailability } from '@atlas/app-hooks';
 import { describeStorageUnavailable } from '@atlas/storage';
 import { useState } from 'react';
@@ -22,17 +23,21 @@ export function StorageBanner({ storage }: { storage: StorageAvailability }) {
   return (
     <div className="storage-banner" role="alert">
       <div className="storage-banner-text">
-        <strong>{busy ? 'Atlas is open in another window' : 'Saved data unavailable'}</strong>
+        <strong>
+          {busy ? tr('Atlas is open in another window') : tr('Saved data unavailable')}
+        </strong>
         <span>
           {busy
-            ? 'That window is holding your saved places and tracks — only one can have them at a time. Close it and this one picks them up.'
+            ? tr(
+                'That window is holding your saved places and tracks — only one can have them at a time. Close it and this one picks them up.',
+              )
             : describeStorageUnavailable(errorReason ?? 'failed')}
         </span>
       </div>
       <button type="button" className="storage-banner-retry" onClick={storage.retry}>
-        Try again
+        {tr('Try again')}
       </button>
-      <button type="button" onClick={() => setDismissed(true)} aria-label="Dismiss">
+      <button type="button" onClick={() => setDismissed(true)} aria-label={tr('Dismiss')}>
         ✕
       </button>
     </div>

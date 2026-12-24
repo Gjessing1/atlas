@@ -9,6 +9,7 @@ import {
   numberSetting,
   safeDepthM,
   type LatLng,
+  tr,
 } from '@atlas/core';
 import {
   checkDepths,
@@ -246,11 +247,11 @@ export function useDepthWatch({
   if (safeM === null)
     return { notices: NO_NOTICES, line: DRAFT_MISSING_WARNINGS_TEXT, caveat: null };
   if (!live) {
-    return { notices: NO_NOTICES, line: 'Depths ahead: waiting for a position', caveat: null };
+    return { notices: NO_NOTICES, line: tr('Depths ahead: waiting for a position'), caveat: null };
   }
   return {
     notices,
-    line: view?.line ?? 'Reading the depths…',
+    line: view?.line ?? tr('Reading the depths…'),
     caveat: view?.caveat ?? null,
   };
 }

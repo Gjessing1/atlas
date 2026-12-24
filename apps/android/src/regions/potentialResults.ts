@@ -1,5 +1,5 @@
 import type { PotentialCache, PotentialSpotsQuery } from '@atlas/app-hooks';
-import { packLayerFile, packUnzipDir } from '@atlas/core';
+import { packLayerFile, packUnzipDir, tr } from '@atlas/core';
 import {
   cellAt,
   cellId,
@@ -138,8 +138,11 @@ export function createPotentialResults(packs: readonly LocalPack[]): {
         });
         const partial = surfaces.length < cells.length;
         const coverage = partial
-          ? `Download covers ${surfaces.length} of ${cells.length} areas in view.`
-          : 'Ranked from your area download.';
+          ? tr('Download covers {count} of {count2} areas in view.', {
+              count: surfaces.length,
+              count2: cells.length,
+            })
+          : tr('Ranked from your area download.');
         const protection = new Map(
           surfaces.map((surface) => [surface.manifest.cell, surface.protection]),
         );

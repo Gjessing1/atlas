@@ -1,10 +1,12 @@
 import { POI_LIST_REFRESH, type PoiListState } from '@atlas/app-hooks';
 import {
+  trn,
   fmtDistanceM,
   parseOpeningHours,
   poiCategory,
   type PoiCategoryId,
   type PoiResult,
+  tr,
 } from '@atlas/core';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -60,20 +62,21 @@ export function PoiViewportPanel({
     if (scrollRef.current) scrollRef.current.scrollTop = offsetRef.current;
   }, [list.results]);
 
-  const noun = categories.length === 1 ? poiCategory(categories[0]!).label.toLowerCase() : 'places';
+  const noun =
+    categories.length === 1 ? poiCategory(categories[0]!).label.toLowerCase() : tr('places');
   const status = tooWide
-    ? 'Zoom in to search a smaller area'
+    ? tr('Zoom in to search a smaller area')
     : loading && list.results.length === 0
-      ? 'Finding places…'
+      ? tr('Finding places…')
       : error && list.results.length === 0
-        ? 'Places are unavailable'
-        : `${list.results.length} ${list.results.length === 1 ? 'place' : 'places'} in this area`;
+        ? tr('Places are unavailable')
+        : trn(list.results.length, '{n} place in this area', '{n} places in this area');
 
   return (
     <aside
       ref={sheet.sheetRef}
       className={`poi-results-panel${reading ? ' open' : ''}${list.stale ? ' stale' : ''}`}
-      aria-label="POIs in map view"
+      aria-label={tr('POIs in map view')}
     >
       <div className="sheet-grabber poi-results-grabber" {...sheet.grabberProps}>
         <div className="sheet-grabber-pill" />
@@ -94,7 +97,7 @@ export function PoiViewportPanel({
         aria-expanded={reading}
       >
         <span>
-          <strong>Places in view</strong>
+          <strong>{tr('Places in view')}</strong>
           <small>{status}</small>
         </span>
         <span aria-hidden="true">{reading ? '▾' : '▸'}</span>
@@ -115,11 +118,11 @@ export function PoiViewportPanel({
               className="link-button poi-results-refresh"
               onClick={list.refresh}
             >
-              Try again
+              {tr('Try again')}
             </button>
           ) : null}
           {!loading && !error && !tooWide && list.results.length === 0 ? (
-            <p>No {noun} in this area. Zoom out for a larger search.</p>
+            <p>{tr('No {noun} in this area. Zoom out for a larger search.', { noun })}</p>
           ) : null}
           <ol
             ref={scrollRef}

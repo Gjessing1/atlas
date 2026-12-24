@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { StyleSheet, View } from 'react-native';
 
 import { Glyph } from '../ui/LucideIcon';
@@ -20,16 +21,16 @@ export function AnchorSetup({ anchor, draft }: { anchor: AnchorWatchView; draft:
   return (
     <>
       <BoatText bold size={22}>
-        {draft.adjusting ? 'Adjust anchor watch' : 'Anchor watch'}
+        {draft.adjusting ? tr('Adjust anchor watch') : tr('Anchor watch')}
       </BoatText>
       <BoatText quiet testID="anchor-where">
         {draft.at
-          ? 'Tap the map where the anchor lies.'
-          : 'Waiting for a position. Or tap the map where the anchor lies.'}
+          ? tr('Tap the map where the anchor lies.')
+          : tr('Waiting for a position. Or tap the map where the anchor lies.')}
       </BoatText>
       <View style={styles.row}>
         <BoatIconButton
-          label="Smaller circle"
+          label={tr('Smaller circle')}
           onPress={() => anchor.stepRadius(-1)}
           testID="anchor-radius-down"
         >
@@ -37,14 +38,14 @@ export function AnchorSetup({ anchor, draft }: { anchor: AnchorWatchView; draft:
         </BoatIconButton>
         <View style={styles.radius}>
           <Reading
-            label="Alarm outside"
+            label={tr('Alarm outside')}
             value={`${draft.radiusM} m`}
             size={40}
             testID="anchor-radius"
           />
         </View>
         <BoatIconButton
-          label="Wider circle"
+          label={tr('Wider circle')}
           onPress={() => anchor.stepRadius(1)}
           testID="anchor-radius-up"
         >
@@ -52,7 +53,7 @@ export function AnchorSetup({ anchor, draft }: { anchor: AnchorWatchView; draft:
         </BoatIconButton>
       </View>
       <BoatText quiet size={15}>
-        Count the line you let out and the length of the boat.
+        {tr('Count the line you let out and the length of the boat.')}
       </BoatText>
       {anchor.error ? (
         <Strip level="danger" testID="anchor-error">
@@ -65,10 +66,10 @@ export function AnchorSetup({ anchor, draft }: { anchor: AnchorWatchView; draft:
       <BoatButton
         onPress={anchor.testAlarm}
         disabled={anchor.testing}
-        label="Test alarm. Sounds the real alarm for three seconds."
+        label={tr('Test alarm. Sounds the real alarm for three seconds.')}
         testID="anchor-test"
       >
-        {anchor.testing ? 'Sounding…' : 'Test alarm'}
+        {anchor.testing ? tr('Sounding…') : tr('Test alarm')}
       </BoatButton>
     </>
   );
@@ -118,13 +119,13 @@ export function AnchorRunning({ anchor }: { anchor: AnchorWatchView }) {
       {!status.endedBySystem ? (
         <View style={READINGS}>
           <Reading
-            label="From the anchor"
+            label={tr('From the anchor')}
             value={status.distanceM === null ? '–' : `${Math.round(status.distanceM)} m`}
             size={56}
             dim={status.alarm === 'lost' || status.alarm === 'coarse'}
             testID="anchor-distance"
           />
-          <Reading label="Alarm outside" value={`${status.radiusM} m`} size={32} />
+          <Reading label={tr('Alarm outside')} value={`${status.radiusM} m`} size={32} />
         </View>
       ) : null}
       {words.level !== 'ok' ? <BoatText testID="anchor-detail">{words.detail}</BoatText> : null}
@@ -145,7 +146,7 @@ export function AnchorRunning({ anchor }: { anchor: AnchorWatchView }) {
           disabled={anchor.busy}
           testID="anchor-silence"
         >
-          Silence for 5 min
+          {tr('Silence for 5 min')}
         </BoatButton>
       ) : null}
     </>
@@ -155,11 +156,11 @@ export function AnchorRunning({ anchor }: { anchor: AnchorWatchView }) {
 export function AnchorStopAsk({ onKeep, onStop }: { onKeep: () => void; onStop: () => void }) {
   return (
     <Ask
-      title="Stop the anchor watch?"
-      detail="No alarm will sound if the boat drifts."
+      title={tr('Stop the anchor watch?')}
+      detail={tr('No alarm will sound if the boat drifts.')}
       actions={[
-        { label: 'Keep watching', kind: 'accent', onPress: onKeep, testID: 'anchor-stop-no' },
-        { label: 'Stop the watch', kind: 'danger', onPress: onStop, testID: 'anchor-stop-yes' },
+        { label: tr('Keep watching'), kind: 'accent', onPress: onKeep, testID: 'anchor-stop-no' },
+        { label: tr('Stop the watch'), kind: 'danger', onPress: onStop, testID: 'anchor-stop-yes' },
       ]}
     />
   );
@@ -178,7 +179,7 @@ export function AnchorFooter({
     return (
       <>
         <BoatButton grow onPress={anchor.cancel} testID="anchor-cancel">
-          Cancel
+          {tr('Cancel')}
         </BoatButton>
         <BoatButton
           grow
@@ -187,7 +188,7 @@ export function AnchorFooter({
           disabled={busy || !draft.at}
           testID="anchor-start"
         >
-          {busy ? 'Starting…' : draft.adjusting ? 'Save' : 'Start'}
+          {busy ? tr('Starting…') : draft.adjusting ? tr('Save') : tr('Start')}
         </BoatButton>
       </>
     );
@@ -196,10 +197,10 @@ export function AnchorFooter({
     return (
       <>
         <BoatButton grow onPress={anchor.acknowledge} disabled={busy} testID="anchor-acknowledge">
-          OK
+          {tr('OK')}
         </BoatButton>
         <BoatButton grow kind="accent" onPress={anchor.setAgain} testID="anchor-again">
-          Set it again
+          {tr('Set it again')}
         </BoatButton>
       </>
     );
@@ -207,18 +208,18 @@ export function AnchorFooter({
   return (
     <>
       <BoatButton grow onPress={onAskStop} disabled={busy} testID="anchor-stop">
-        Stop
+        {tr('Stop')}
       </BoatButton>
       <BoatButton grow onPress={anchor.adjust} disabled={busy} testID="anchor-adjust">
-        Adjust
+        {tr('Adjust')}
       </BoatButton>
       <BoatButton
         grow
         onPress={anchor.hide}
-        label="Close. The watch goes on."
+        label={tr('Close. The watch goes on.')}
         testID="anchor-close"
       >
-        Close
+        {tr('Close')}
       </BoatButton>
     </>
   );

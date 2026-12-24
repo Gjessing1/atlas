@@ -1,4 +1,10 @@
-import { destinationPoint, type LatLng, type LngLatBbox, type StandProtection } from '@atlas/core';
+import {
+  destinationPoint,
+  type LatLng,
+  type LngLatBbox,
+  type StandProtection,
+  tr,
+} from '@atlas/core';
 import {
   cellId,
   type Cell,
@@ -170,11 +176,11 @@ function castSentence(
   if (!bearing || !Number.isFinite(depth)) return null;
   const deep =
     depth >= shore.maxDepthM * 0.99
-      ? `${shore.maxDepthM} m or deeper`
+      ? tr('{depth} m or deeper', { depth: shore.maxDepthM })
       : depth < 1
-        ? 'under 1 m deep'
-        : `about ${Math.round(depth)} m deep`;
-  return `Cast ${bearing}: ${deep} within ${shore.castM} m.`;
+        ? tr('under 1 m deep')
+        : tr('about {depth} m deep', { depth: Math.round(depth) });
+  return tr('Cast {bearing}: {deep} within {castM} m.', { bearing, deep, castM: shore.castM });
 }
 
 /** Why this point carries no score, when the model left it out on purpose. */
@@ -197,7 +203,10 @@ function expiredNote(manifests: readonly PotentialCellManifest[]): string | null
   const expired = manifests.filter((m) => m.validUntil !== undefined && m.validUntil < Date.now());
   if (expired.length === 0) return null;
   const built = Math.min(...expired.map((m) => m.derivedAt));
-  return `Closed areas were last checked ${new Date(built).toISOString().slice(0, 10)} and may have changed. Check the rules before you go.`;
+  return tr(
+    'Closed areas were last checked {toISOString} and may have changed. Check the rules before you go.',
+    { toISOString: new Date(built).toISOString().slice(0, 10) },
+  );
 }
 
 /** A tap and its cell context, read from the same planes as the map and shortlist. */
@@ -332,9 +341,9 @@ function planeIndex(manifest: PotentialCellManifest, name: string): number {
 
 function laneSummary(lanes: PotentialStandPlan['lanes']): string {
   const open = lanes.filter((lane) => lane.rangeM >= 80);
-  if (open.length === 0) return 'No long lane';
+  if (open.length === 0) return tr('No long lane');
   const best = Math.max(...open.map((lane) => lane.rangeM));
-  return `Open ${open.map((lane) => lane.label).join('–')} to ${best} m`;
+  return tr('Open {open} to {best} m', { open: open.map((lane) => lane.label).join('–'), best });
 }
 
 /** Filter stands and their paired habitat before ranking, then find separated maxima. */
@@ -437,8 +446,9 @@ function standCandidates(
             distanceM: paired.distanceM,
             position: paired.aim,
           },
-          warning:
+          warning: tr(
             'Estimated from terrain and mapped canopy. Check sight lines, shooting direction and backstop on site.',
+          ),
         },
       },
     ];
@@ -466,14 +476,18 @@ function describeCandidate(
     cellRank: candidate.cellRank,
     score: Math.round(candidate.rank * 100),
     band,
-    bandLabel: candidate.stand ? 'Calling stand' : BAND_LABELS[manifest.vocabulary][band],
+    bandLabel: candidate.stand ? tr('Calling stand') : BAND_LABELS[manifest.vocabulary][band],
     // The strongest factor's own sentence. `explainPoint` sorts by weighted
     // contribution, so this is the reason the point is hot, not the first term
     // the model happened to declare. Capitalised here because the model writes
     // these to be *embedded* ("Prime. The bank is strongly steep…") and a list
     // row is a sentence of its own.
     reason: candidate.stand
-      ? `${laneSummary(candidate.stand.lanes)}; habitat ${candidate.stand.aim.distanceM} m ${candidate.stand.aim.label}.`
+      ? tr('{laneSummary}; habitat {distanceM} m {label}.', {
+          laneSummary: laneSummary(candidate.stand.lanes),
+          distanceM: candidate.stand.aim.distanceM,
+          label: candidate.stand.aim.label,
+        })
       : // Where to cast first: a list row has room for two lines and cuts the rest.
         [
           castSentence(manifest, blob, candidate.sx, candidate.sy),
@@ -514,24 +528,26 @@ function spotsNote(counts: {
   const what = counts.hunt ? 'ground' : 'water';
   const areas = counts.pending === 1 ? 'area' : 'areas';
   if (counts.spots > 0) {
-    return counts.pending > 0 ? `Still reading ${counts.pending} more ${areas}.` : null;
+    return counts.pending > 0
+      ? tr('Still reading {pending} more {areas}.', { pending: counts.pending, areas })
+      : null;
   }
   // Norway-only, stated as an absence rather than an error (the Norway-only rule).
-  if (counts.cells === 0) return 'Derived surfaces cover Norway only.';
+  if (counts.cells === 0) return tr('Derived surfaces cover Norway only.');
   if (counts.lake) {
     return counts.pending > 0
-      ? `Still reading ${counts.lake.name}.`
-      : `No standout fishing spots on ${counts.lake.name}.`;
+      ? tr('Still reading {name}.', { name: counts.lake.name })
+      : tr('No standout fishing spots on {name}.', { name: counts.lake.name });
   }
   if (counts.derived === 0) {
     return counts.pending > 0
-      ? `Still reading the ${what} in view.`
-      : `Nothing derived for this view yet.`;
+      ? tr('Still reading the {what} in view.', { what })
+      : tr('Nothing derived for this view yet.');
   }
   if (counts.flat === counts.derived) {
-    return `No standout ${what} in view — this area reads much the same throughout.`;
+    return tr('No standout {what} in view — this area reads much the same throughout.', { what });
   }
-  return `Nothing stands out in view. Try panning to more ${what}.`;
+  return tr('Nothing stands out in view. Try panning to more {what}.', { what });
 }
 
 export interface SurfaceRead {
@@ -589,7 +605,9 @@ export function readShortlist(opts: {
     lake,
   });
   const areaNote = contains.length
-    ? `Ranked inside saved areas: ${areas.map((area) => area.name).join(', ')}.`
+    ? tr('Ranked inside saved areas: {areas}.', {
+        areas: areas.map((area) => area.name).join(', '),
+      })
     : null;
   return {
     layer,

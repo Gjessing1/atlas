@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import type { LatLng } from '../geo.js';
 import type { OverlayIdentifyGroup } from '../layers.js';
 import { htmlText, lngLat, wedgeRing, type LngLat } from './geometry.js';
@@ -23,11 +24,11 @@ export type SeaNoticeKind =
   'warning' | 'firing' | 'temporary' | 'preliminary' | 'correction';
 
 export const SEA_NOTICE_LABELS: Readonly<Record<SeaNoticeKind, string>> = {
-  warning: 'Navigational warning',
-  firing: 'Firing exercise',
-  temporary: 'Temporary notice',
-  preliminary: 'Planned change',
-  correction: 'Chart correction',
+  warning: tr('Navigational warning'),
+  firing: tr('Firing exercise'),
+  temporary: tr('Temporary notice'),
+  preliminary: tr('Planned change'),
+  correction: tr('Chart correction'),
 };
 
 export type SeaNoticeGeometry =
@@ -160,16 +161,16 @@ const englishOf = (cell: string): string =>
 
 /** The mark types some tables leave in Norwegian. */
 const MARK_WORDS: Readonly<Record<string, string>> = {
-  Stang: 'Iron pole',
-  Jernstang: 'Iron pole',
-  Stake: 'Spar buoy',
-  HIB: 'Light with floodlit mark',
-  Lanterne: 'Light',
-  Fyrlykt: 'Sector light',
-  Lysbøye: 'Light buoy',
-  Varde: 'Cairn',
-  Fjernes: 'To be removed',
-  Ny: 'New',
+  Stang: tr('Iron pole'),
+  Jernstang: tr('Iron pole'),
+  Stake: tr('Spar buoy'),
+  HIB: tr('Light with floodlit mark'),
+  Lanterne: tr('Light'),
+  Fyrlykt: tr('Sector light'),
+  Lysbøye: tr('Light buoy'),
+  Varde: tr('Cairn'),
+  Fjernes: tr('To be removed'),
+  Ny: tr('New'),
 };
 
 /** Without the lines that only repeat positions the map already draws. */
@@ -214,7 +215,7 @@ function alterationText(html: string): string | null {
       .slice(at + 1)
       .map(englishOf)
       .filter(Boolean);
-    return `${name || inCell || 'Unnamed'}: ${rest.join(', ')}`;
+    return `${name || inCell || tr('Unnamed')}: ${rest.join(', ')}`;
   });
   return [...labelled('Project'), ...labelled('Period'), ...marks].join('\n');
 }
@@ -335,7 +336,7 @@ export function efsNotice(collection: string, feature: EfsFeature): SeaNotice | 
     kind,
     title,
     text: withoutPositions(body),
-    ref: `Efs notice ${id}`,
+    ref: tr('Efs notice {id}', { id }),
     publishedAt,
     ...noticePeriod(body),
     ...(/^https:\/\//.test(url) ? { url } : {}),
@@ -420,8 +421,8 @@ export function noticeEnded(n: Pick<SeaNotice, 'endsAt'>, now: number): boolean 
 /** Lights that a warning in force, or a temporary notice, says do not shine as charted. */
 export function reportsLightFault(n: SeaNotice, now: number): string | null {
   if ((n.kind !== 'warning' && n.kind !== 'temporary') || noticeEnded(n, now)) return null;
-  if (/\bunlit\b|\bextinguished\b|\bout of order\b/i.test(n.text)) return 'Unlit';
-  return /\bunreliable\b|\birregular\b/i.test(n.text) ? 'Unreliable' : null;
+  if (/\bunlit\b|\bextinguished\b|\bout of order\b/i.test(n.text)) return tr('Unlit');
+  return /\bunreliable\b|\birregular\b/i.test(n.text) ? tr('Unreliable') : null;
 }
 
 export interface SeaNoticeFeature {
@@ -464,11 +465,15 @@ export function noticePeriodWords(
   n: Pick<SeaNotice, 'startsAt' | 'endsAt'>,
   now: number,
 ): string | null {
-  if (noticeEnded(n, now)) return `Its period ended ${seaDate(n.endsAt!)}, not withdrawn yet`;
+  if (noticeEnded(n, now))
+    return tr('Its period ended {seaDate}, not withdrawn yet', { seaDate: seaDate(n.endsAt!) });
   if (n.startsAt !== undefined && n.startsAt > now) {
-    return `From ${seaDate(n.startsAt)}${n.endsAt ? ` to ${seaDate(n.endsAt)}` : ''}`;
+    return tr('From {seaDate}{value}', {
+      seaDate: seaDate(n.startsAt),
+      value: n.endsAt ? tr(' to {date}', { date: seaDate(n.endsAt) }) : '',
+    });
   }
-  return n.endsAt !== undefined ? `Until ${seaDate(n.endsAt)}` : null;
+  return n.endsAt !== undefined ? tr('Until {seaDate}', { seaDate: seaDate(n.endsAt) }) : null;
 }
 
 /** Tapped notices, one group each: several share a spot more often than not. */
@@ -502,9 +507,9 @@ export function seaNoticesIdentify(
       );
       const body = String(p['text'] ?? '').trim();
       return {
-        title: String(p['title'] ?? SEA_NOTICE_LABELS[kind] ?? 'Notice'),
+        title: String(p['title'] ?? SEA_NOTICE_LABELS[kind] ?? tr('Notice')),
         properties: {
-          What: SEA_NOTICE_LABELS[kind] ?? 'Notice',
+          What: SEA_NOTICE_LABELS[kind] ?? tr('Notice'),
           ...(period ? { Period: period } : {}),
           ...(body ? { Details: body } : {}),
           Source: `${String(p['ref'])}, ${seaDate(Number(p['publishedAt']))}`,
@@ -538,11 +543,17 @@ const SOURCE_STALE_MS = 12 * 60 * 60_000;
  */
 export function seaNoticesGap(sources: readonly SeaNoticeSource[], now: number): string | null {
   const parts = sources.flatMap((s) => {
-    if (s.asOf === null) return [`${s.name} did not answer`];
+    if (s.asOf === null) return [tr('{name} did not answer', { name: s.name })];
     const hours = Math.round((now - s.asOf) / 3_600_000);
     return now - s.asOf > SOURCE_STALE_MS && !/corrections/.test(s.name)
       ? [
-          `${s.name} last read ${hours < 48 ? `${hours} hours` : `${Math.round(hours / 24)} days`} ago`,
+          tr('{name} last read {value} ago', {
+            name: s.name,
+            value:
+              hours < 48
+                ? tr('{hours} hours', { hours })
+                : tr('{days} days', { days: Math.round(hours / 24) }),
+          }),
         ]
       : [];
   });

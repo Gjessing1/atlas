@@ -12,7 +12,7 @@ import {
   type WeatherLegendRow,
   type WeatherMapLegend,
 } from '@atlas/conditions';
-import { type PoiCategoryId } from '@atlas/core';
+import { type PoiCategoryId, tr } from '@atlas/core';
 import { useEffect, useState } from 'react';
 
 import { PauseIcon, PlayIcon } from '../icons.js';
@@ -42,11 +42,15 @@ function WeatherLegend({
   onToggle: () => void;
 }) {
   return (
-    <div className="weather-legend" aria-label={`${title} colour scale in ${legend.unit}`}>
+    <div
+      className="weather-legend"
+      aria-label={tr('{title} colour scale in {unit}', { title, unit: legend.unit })}
+    >
       <button type="button" className="weather-legend-head" aria-expanded={open} onClick={onToggle}>
         <strong>{title}</strong>
         <span>
-          {legend.unit} · Legend {open ? '⌃' : '⌄'}
+          {tr('{unit} · Legend ', { unit: legend.unit })}
+          {open ? '⌃' : '⌄'}
         </span>
       </button>
       {open &&
@@ -161,8 +165,8 @@ export function WeatherDock({
       <div className={className}>
         <div role="status" className="weather-timeline weather-timeline-status">
           {maps.status === 'error'
-            ? `${title}: weather maps are unavailable right now.`
-            : `Loading ${title.toLowerCase()}…`}
+            ? tr('{title}: weather maps are unavailable right now.', { title })
+            : tr('Loading {title}…', { title: title.toLowerCase() })}
         </div>
       </div>
     );
@@ -174,18 +178,22 @@ export function WeatherDock({
     named: Math.abs(mark.at - nowAt) > 0.1 && mark.at < 0.86,
   }));
   const weatherTimeline = frame ? (
-    <div className="weather-timeline" role="group" aria-label={`${title} timeline`}>
+    <div className="weather-timeline" role="group" aria-label={tr('{title} timeline', { title })}>
       <button
         type="button"
         className="weather-play"
         onClick={maps.togglePlaying}
-        aria-label={maps.playing ? 'Pause' : 'Play'}
-        title={maps.playing ? 'Pause' : 'Play'}
+        aria-label={maps.playing ? tr('Pause') : tr('Play')}
+        title={maps.playing ? tr('Pause') : tr('Play')}
       >
         {maps.playing ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
       </button>
       {maps.timelineIds.length > 1 && (
-        <div className="weather-timeline-switch" role="group" aria-label="Precipitation source">
+        <div
+          className="weather-timeline-switch"
+          role="group"
+          aria-label={tr('Precipitation source')}
+        >
           {maps.timelineIds.map((id) => (
             <button
               key={id}
@@ -194,11 +202,11 @@ export function WeatherDock({
               onClick={() => maps.setTimeline(id)}
               title={
                 id === 'radar'
-                  ? 'Radar: the last day and the next 90 minutes'
-                  : 'Forecast: the next three days'
+                  ? tr('Radar: the last day and the next 90 minutes')
+                  : tr('Forecast: the next three days')
               }
             >
-              {id === 'radar' ? 'Radar' : 'Forecast'}
+              {id === 'radar' ? tr('Radar') : tr('Forecast')}
             </button>
           ))}
         </div>
@@ -211,7 +219,7 @@ export function WeatherDock({
           step={1}
           value={frameIndex}
           onChange={(event) => maps.selectFrame(Number(event.target.value))}
-          aria-label={`${title} time`}
+          aria-label={tr('{title} time', { title })}
           aria-valuetext={`${weatherFrameLabel(Date.parse(frame.time), nowMs)}, ${weatherFrameCaption(frame, nowMs)}`}
         />
         <span
@@ -219,7 +227,7 @@ export function WeatherDock({
           style={{ '--at': nowAt } as React.CSSProperties}
           aria-hidden="true"
         >
-          <span>Now</span>
+          <span>{tr('Now')}</span>
         </span>
         {marks.map((mark) => (
           <span
@@ -236,8 +244,11 @@ export function WeatherDock({
         type="button"
         className={`weather-time${maps.followingNow ? '' : ' weather-time-away'}`}
         onClick={maps.goToNow}
-        title="Back to now"
-        aria-label={`${weatherFrameLabel(Date.parse(frame.time), nowMs)}, ${weatherFrameCaption(frame, nowMs)}. Back to now`}
+        title={tr('Back to now')}
+        aria-label={tr('{weatherFrameLabel}, {weatherFrameCaption}. Back to now', {
+          weatherFrameLabel: weatherFrameLabel(Date.parse(frame.time), nowMs),
+          weatherFrameCaption: weatherFrameCaption(frame, nowMs),
+        })}
       >
         <strong>{weatherFrameLabel(Date.parse(frame.time), nowMs)}</strong>
         <span>{weatherFrameCaption(frame, nowMs)}</span>
@@ -245,7 +256,9 @@ export function WeatherDock({
     </div>
   ) : weatherOn ? (
     <div className="weather-timeline weather-timeline-status" role="status">
-      {maps.status === 'error' ? 'Weather maps unavailable' : `Loading ${title.toLowerCase()}…`}
+      {maps.status === 'error'
+        ? tr('Weather maps unavailable')
+        : tr('Loading {title}…', { title: title.toLowerCase() })}
     </div>
   ) : null;
 
@@ -275,9 +288,9 @@ export function WeatherDock({
         <div
           className="weather-timeline sky-control"
           role="group"
-          aria-label="Lightning time window"
+          aria-label={tr('Lightning time window')}
         >
-          <strong className="sky-control-title">Lightning</strong>
+          <strong className="sky-control-title">{tr('Lightning')}</strong>
           <div className="weather-timeline-switch">
             {sky.lightning.windows.map((candidate) => (
               <button
@@ -286,11 +299,11 @@ export function WeatherDock({
                 aria-pressed={sky.lightning.window === candidate.id}
                 onClick={() => sky.lightning.setWindow(candidate.id)}
               >
-                {candidate.id === '1h' ? 'Last hour' : candidate.label}
+                {candidate.id === '1h' ? tr('Last hour') : candidate.label}
               </button>
             ))}
           </div>
-          <span className="sky-age-key" aria-label="Lightning strike age">
+          <span className="sky-age-key" aria-label={tr('Lightning strike age')}>
             {lightningLegendBands(sky.lightning.window).map((band, index) => (
               <span key={band.age} className={`sky-age-band sky-age-${band.age}`}>
                 <i
@@ -308,21 +321,21 @@ export function WeatherDock({
         </div>
       )}
       {auroraOn && (
-        <div className="weather-timeline sky-control" aria-label="Aurora forecast time">
+        <div className="weather-timeline sky-control" aria-label={tr('Aurora forecast time')}>
           <div className="aurora-scale" aria-hidden="true" />
           <div className="sky-control-copy">
-            <strong>Aurora viewing chance</strong>
-            <span>NOAA intensity · darkness · MET clouds · VIIRS light pollution</span>
+            <strong>{tr('Aurora viewing chance')}</strong>
+            <span>{tr('NOAA intensity · darkness · MET clouds · VIIRS light pollution')}</span>
           </div>
           <div className="weather-time sky-forecast-time">
             <strong>
               {Number.isFinite(forecastMs)
                 ? weatherFrameLabel(forecastMs, nowMs)
                 : sky.aurora.status === 'error'
-                  ? 'Unavailable'
-                  : 'Loading…'}
+                  ? tr('Unavailable')
+                  : tr('Loading…')}
             </strong>
-            <span>30-minute forecast</span>
+            <span>{tr('30-minute forecast')}</span>
           </div>
         </div>
       )}
@@ -341,17 +354,21 @@ function DaylightTimeline({ daylight }: { daylight: DaylightController }) {
   const label = weatherFrameLabel(daylight.timeMs, daylight.nowMs);
   const caption = daylightCaption(daylight.timeMs, daylight.nowMs);
   return (
-    <div className="weather-timeline sky-control" role="group" aria-label="Day and night timeline">
+    <div
+      className="weather-timeline sky-control"
+      role="group"
+      aria-label={tr('Day and night timeline')}
+    >
       <button
         type="button"
         className="weather-play"
         onClick={daylight.togglePlaying}
-        aria-label={daylight.playing ? 'Pause' : 'Play the next 24 hours'}
-        title={daylight.playing ? 'Pause' : 'Play the next 24 hours'}
+        aria-label={daylight.playing ? tr('Pause') : tr('Play the next 24 hours')}
+        title={daylight.playing ? tr('Pause') : tr('Play the next 24 hours')}
       >
         {daylight.playing ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
       </button>
-      <strong className="sky-control-title">Day &amp; night</strong>
+      <strong className="sky-control-title">{tr('Day & night')}</strong>
       <div className="weather-track">
         <input
           type="range"
@@ -360,29 +377,29 @@ function DaylightTimeline({ daylight }: { daylight: DaylightController }) {
           step={1}
           value={daylight.frameIndex}
           onChange={(event) => daylight.selectFrame(Number(event.target.value))}
-          aria-label="Day and night time"
+          aria-label={tr('Day and night time')}
           aria-valuetext={`${label}, ${caption}`}
         />
         <span className="weather-track-now" style={{ '--at': 0 } as React.CSSProperties}>
-          <span>Now</span>
+          <span>{tr('Now')}</span>
         </span>
       </div>
-      <span className="sky-age-key daylight-key" aria-label="Shading key">
+      <span className="sky-age-key daylight-key" aria-label={tr('Shading key')}>
         <span className="sky-age-band">
           <i className="daylight-swatch daylight-swatch-twilight" />
-          Twilight
+          {tr('Twilight')}
         </span>
         <span className="sky-age-band">
           <i className="daylight-swatch daylight-swatch-night" />
-          Night
+          {tr('Night')}
         </span>
       </span>
       <button
         type="button"
         className={`weather-time${daylight.followingNow ? '' : ' weather-time-away'}`}
         onClick={daylight.goToNow}
-        title="Back to now"
-        aria-label={`${label}, ${caption}. Back to now`}
+        title={tr('Back to now')}
+        aria-label={tr('{label}, {caption}. Back to now', { label, caption })}
       >
         <strong>{label}</strong>
         <span>{caption}</span>

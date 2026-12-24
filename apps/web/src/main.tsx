@@ -1,10 +1,4 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { App } from './App.js';
-import './index.css';
+import { startLanguage } from './language.js';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// The app comes after the language, never beside it: see startLanguage.
+void startLanguage().then(() => import('./start.js'));

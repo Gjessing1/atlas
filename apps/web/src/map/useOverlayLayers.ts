@@ -301,13 +301,15 @@ export function useOverlayLabels(map: maplibregl.Map | null, overlays: ActiveOve
     const ensure = () => {
       // Not gated on isStyleLoaded(): that reports false while tiles are still
       // arriving, and gating on it meant the first pass silently did nothing.
-      // getStyle() throws only before the style exists at all, so guard on that.
-      let style: maplibregl.StyleSpecification;
+      // Before the style exists getStyle() throws or answers undefined, whatever its type says.
+      // The layer catalog can arrive first, and reading on then took the whole page down.
+      let style: maplibregl.StyleSpecification | undefined;
       try {
         style = map.getStyle();
       } catch {
         return;
       }
+      if (!style) return; // `style.load` runs this again
       const wanted = new Set(ids.map((id) => LABEL_PREFIX + id));
       for (const layer of style.layers ?? []) {
         if (layer.id.startsWith(LABEL_PREFIX) && !wanted.has(layer.id)) map.removeLayer(layer.id);

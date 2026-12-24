@@ -21,6 +21,7 @@
  *   belongs to (`insertIndex`) instead of being appended.
  */
 
+import { tr } from '@atlas/core';
 import type { ExploreCategoryId, LatLng, SearchResult } from '@atlas/core';
 import { cumulativeDistances, pointAtDistance, snapToRoute } from '@atlas/navigation';
 import { viaInsertIndex, type RoutePath } from '@atlas/routing';
@@ -39,22 +40,22 @@ export function routeStopCategories(
   const driving = profile === 'car';
   return driving
     ? [
-        { id: 'fuel', label: 'Gas' },
-        { id: 'charging', label: 'Charging' },
-        { id: 'supermarket', label: 'Groceries' },
-        { id: 'rest-area', label: 'Rest area' },
-        { id: 'food', label: 'Food' },
-        { id: 'coffee', label: 'Coffee' },
-        { id: 'essentials', label: 'Essentials' },
-        { id: 'sights', label: 'Sights' },
+        { id: 'fuel', label: tr('Gas') },
+        { id: 'charging', label: tr('Charging') },
+        { id: 'supermarket', label: tr('Groceries') },
+        { id: 'rest-area', label: tr('Rest area') },
+        { id: 'food', label: tr('Food') },
+        { id: 'coffee', label: tr('Coffee') },
+        { id: 'essentials', label: tr('Essentials') },
+        { id: 'sights', label: tr('Sights') },
       ]
     : [
-        { id: 'food', label: 'Food' },
-        { id: 'coffee', label: 'Coffee' },
-        { id: 'shops', label: 'Shops' },
-        { id: 'essentials', label: 'Essentials' },
-        { id: 'sights', label: 'Sights' },
-        { id: 'nature', label: 'Nature' },
+        { id: 'food', label: tr('Food') },
+        { id: 'coffee', label: tr('Coffee') },
+        { id: 'shops', label: tr('Shops') },
+        { id: 'essentials', label: tr('Essentials') },
+        { id: 'sights', label: tr('Sights') },
+        { id: 'nature', label: tr('Nature') },
       ];
 }
 

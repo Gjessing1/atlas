@@ -20,6 +20,7 @@ import {
   placeColorName,
   recentLucideIcons,
   storedIconLabel,
+  tr,
 } from '@atlas/core';
 import type { CollectionRecord, PlaceRecord, TrackRecord } from '@atlas/storage';
 import { useMemo, useRef, useState } from 'react';
@@ -66,19 +67,19 @@ export type EditableItem =
  */
 export function confirmDelete(title: string, message: string, onConfirm: () => void): void {
   Alert.alert(title, message, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: onConfirm },
+    { text: tr('Cancel'), style: 'cancel' },
+    { text: tr('Delete'), style: 'destructive', onPress: onConfirm },
   ]);
 }
 
 type Page = 'summary' | 'icon' | 'folder' | 'tags' | 'address' | 'notes';
 
 const PAGE_TITLES: Record<Exclude<Page, 'summary'>, string> = {
-  icon: 'Choose an icon',
-  folder: 'Choose a folder',
-  tags: 'Tags',
-  address: 'Address',
-  notes: 'Notes',
+  icon: tr('Choose an icon'),
+  folder: tr('Choose a folder'),
+  tags: tr('Tags'),
+  address: tr('Address'),
+  notes: tr('Notes'),
 };
 
 /**
@@ -166,7 +167,7 @@ export function ItemEditSheet({
   const askDelete = () => {
     Keyboard.dismiss();
     const title = place ? libraryPlaceName(place) : record.name;
-    confirmDelete(`Delete “${title}”?`, 'You can undo this right after.', () => {
+    confirmDelete(tr('Delete “{title}”?', { title }), tr('You can undo this right after.'), () => {
       onClose();
       onDelete();
     });
@@ -182,12 +183,12 @@ export function ItemEditSheet({
     <>
       <View style={styles.header}>
         <Text style={styles.title} accessibilityRole="header">
-          Edit {kind}
+          {tr('Edit {kind}', { kind: kind === 'place' ? tr('place') : tr('track') })}
         </Text>
         <Pressable
           style={styles.close}
           onPress={onClose}
-          accessibilityLabel="Close without saving"
+          accessibilityLabel={tr('Close without saving')}
           testID="item-edit-close"
         >
           <Glyph name="x" size={24} color={colors.onSurfaceVariant} />
@@ -199,31 +200,33 @@ export function ItemEditSheet({
             <Pressable
               style={[styles.tile, { backgroundColor: tint(color) }]}
               onPress={() => show('icon')}
-              accessibilityLabel="Change icon"
+              accessibilityLabel={tr('Change icon')}
             >
               <PlaceIcon icon={icon} color={color} size={30} />
             </Pressable>
           ) : null}
           <View style={styles.names}>
-            <Text style={[styles.caption, muted]}>{place ? 'Place name' : 'Track name'}</Text>
+            <Text style={[styles.caption, muted]}>
+              {place ? tr('Place name') : tr('Track name')}
+            </Text>
             <View style={styles.nameRow}>
               <TextInput
                 ref={nameField}
                 style={styles.name}
                 value={name}
                 onChangeText={setName}
-                placeholder={place ? 'Name this place' : 'Name this track'}
+                placeholder={place ? tr('Name this place') : tr('Name this track')}
                 placeholderTextColor={colors.onSurfaceVariant}
                 returnKeyType="done"
                 selectTextOnFocus={false}
                 disableFullscreenUI
-                accessibilityLabel="Name"
+                accessibilityLabel={tr('Name')}
                 testID={testID('name')}
               />
               <Pressable
                 style={styles.pencil}
                 onPress={() => nameField.current?.focus()}
-                accessibilityLabel="Edit name"
+                accessibilityLabel={tr('Edit name')}
               >
                 <Glyph name="pencil" color={colors.onSurfaceVariant} />
               </Pressable>
@@ -237,12 +240,14 @@ export function ItemEditSheet({
           <>
             {divider}
             <Text style={[styles.section, muted]} accessibilityRole="header">
-              Appearance
+              {tr('Appearance')}
             </Text>
             <ListRow
               icon={rowGlyph('shapes')}
-              title="Icon"
-              accessibilityLabel={`Icon: ${storedIconLabel(icon)}`}
+              title={tr('Icon')}
+              accessibilityLabel={tr('Icon: {storedIconLabel}', {
+                storedIconLabel: storedIconLabel(icon),
+              })}
               trailing={
                 <View style={styles.trailing}>
                   <PlaceIcon icon={icon} color={colors.onSurfaceVariant} size={24} />
@@ -254,7 +259,7 @@ export function ItemEditSheet({
             />
             <View style={styles.colourRow}>
               <Glyph name="palette" size={24} color={colors.onSurfaceVariant} />
-              <Text style={styles.colourTitle}>Colour</Text>
+              <Text style={styles.colourTitle}>{tr('Colour')}</Text>
               <View style={styles.swatches} accessibilityRole="radiogroup">
                 {placeColorChoices(place.color).map((choice) => {
                   const on = choice.toLowerCase() === color.toLowerCase();
@@ -280,7 +285,7 @@ export function ItemEditSheet({
         ) : null}
         {divider}
         <Text style={[styles.section, muted]} accessibilityRole="header">
-          Organisation
+          {tr('Organisation')}
         </Text>
         <ListRow
           icon={
@@ -290,16 +295,16 @@ export function ItemEditSheet({
               size={24}
             />
           }
-          title="Collections"
-          value={folderPath(folders, folderId) ?? 'No folder'}
+          title={tr('Collections')}
+          value={folderPath(folders, folderId) ?? tr('No folder')}
           stacked
           onPress={() => show('folder')}
           testID={testID('folder')}
         />
         <ListRow
           icon={rowGlyph('tags')}
-          title="Tags"
-          accessibilityLabel="Add tags"
+          title={tr('Tags')}
+          accessibilityLabel={tr('Add tags')}
           trailing={<Glyph name="plus" color={colors.onSurfaceVariant} />}
           onPress={() => show('tags')}
           testID={testID('tags')}
@@ -320,16 +325,16 @@ export function ItemEditSheet({
         {place ? (
           <ListRow
             icon={rowGlyph('map-pin')}
-            title="Address"
-            value={address.trim() || 'Add address'}
+            title={tr('Address')}
+            value={address.trim() || tr('Add address')}
             onPress={() => show('address')}
             testID={testID('address')}
           />
         ) : null}
         <ListRow
           icon={rowGlyph('notebook-pen')}
-          title="Notes"
-          value={notes.trim().split('\n')[0] || 'Add notes'}
+          title={tr('Notes')}
+          value={notes.trim().split('\n')[0] || tr('Add notes')}
           onPress={() => show('notes')}
           testID={testID('notes')}
         />
@@ -341,11 +346,11 @@ export function ItemEditSheet({
           onPress={askDelete}
           testID={testID('delete')}
         >
-          Delete {kind}
+          {tr('Delete {kind}', { kind: kind === 'place' ? tr('place') : tr('track') })}
         </Button>
       </ScrollView>
       <Button style={styles.footer} disabled={!name.trim()} onPress={save} testID={testID('save')}>
-        Save changes
+        {tr('Save changes')}
       </Button>
     </>
   );
@@ -399,7 +404,9 @@ export function ItemEditSheet({
             <Pressable
               style={styles.back}
               onPress={() => show('summary')}
-              accessibilityLabel={`Back to the ${kind}`}
+              accessibilityLabel={tr('Back to the {kind}', {
+                kind: kind === 'place' ? tr('place') : tr('track'),
+              })}
               testID="item-edit-back"
             >
               <Glyph name="chevron-left" size={24} color={colors.onSurfaceVariant} />
@@ -437,19 +444,21 @@ export function ItemEditSheet({
             />
           ) : page === 'address' ? (
             textPage(
-              'Address',
+              tr('Address'),
               address,
               setAddress,
-              'Street, postcode, city',
+              tr('Street, postcode, city'),
               testID('address-field'),
               false,
             )
           ) : (
             textPage(
-              'Notes',
+              tr('Notes'),
               notes,
               setNotes,
-              `Add details about this ${kind}`,
+              tr('Add details about this {kind}', {
+                kind: kind === 'place' ? tr('place') : tr('track'),
+              }),
               testID('notes-field'),
               true,
             )
@@ -462,7 +471,7 @@ export function ItemEditSheet({
               onPress={() => show('summary')}
               testID="item-edit-done"
             >
-              Done
+              {tr('Done')}
             </Button>
           )}
         </>
@@ -494,13 +503,13 @@ function TagPicker({
         style={styles.search}
         value={query}
         onChangeText={setQuery}
-        placeholder="Search or create a tag"
+        placeholder={tr('Search or create a tag')}
         placeholderTextColor={colors.onSurfaceVariant}
         autoCapitalize="none"
         returnKeyType="done"
         onSubmitEditing={() => add(named)}
         disableFullscreenUI
-        accessibilityLabel="Search or create a tag"
+        accessibilityLabel={tr('Search or create a tag')}
         testID="tag-search"
       />
       <FlatList
@@ -513,7 +522,8 @@ function TagPicker({
             <Pressable style={styles.tagRow} onPress={() => add(create)} testID="tag-create">
               <Glyph name="plus" color={theme.accent} />
               <Text style={[styles.tagName, styles.tagCreate]}>
-                Create {create.map((tag) => `“${tag}”`).join(', ')}
+                {tr('Create ')}
+                {create.map((tag) => `“${tag}”`).join(', ')}
               </Text>
             </Pressable>
           ) : null
@@ -521,7 +531,7 @@ function TagPicker({
         ListEmptyComponent={
           create.length > 0 ? null : (
             <Text style={[styles.empty, { color: colors.onSurfaceVariant }]}>
-              No tags yet. Type one to create it.
+              {tr('No tags yet. Type one to create it.')}
             </Text>
           )
         }

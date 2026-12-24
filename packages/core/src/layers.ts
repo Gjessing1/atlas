@@ -1,6 +1,8 @@
 /** Overlay layer catalog: the client-side layer registry and its map style. */
 
-import { fmtClock, fmtDistanceM, fmtDuration } from './format.js';
+import { roadConditionWords, serverText } from './serverSentences.js';
+import { trData, tr } from './i18n/index.js';
+import { fmtClock, fmtDistanceM } from './format.js';
 import type { LatLng } from './geo.js';
 import type { LngLatBbox } from './geoproject.js';
 import { booleanSetting, jsonSetting } from './persisted.js';
@@ -413,6 +415,42 @@ export interface LayerMeta {
   };
 }
 
+/**
+ * The server's catalog in the interface language. `group` stays English: it is the key both apps
+ * find a heading's icon and position by, and is translated where the heading is drawn. Keep the
+ * untranslated catalog in any cache, so a stored copy survives a change of language.
+ */
+export function localizeCatalog(layers: readonly LayerMeta[]): LayerMeta[] {
+  return layers.map((meta) => ({
+    ...meta,
+    title: trData(meta.title),
+    description: trData(meta.description),
+    ...(meta.coverageNote ? { coverageNote: trData(meta.coverageNote) } : {}),
+    ...(meta.options
+      ? {
+          options: meta.options.map((option) => ({
+            ...option,
+            label: trData(option.label),
+            choices: option.choices.map((choice) => ({
+              ...choice,
+              label: trData(choice.label),
+              ...(choice.caption ? { caption: trData(choice.caption) } : {}),
+              ...(choice.group ? { group: trData(choice.group) } : {}),
+            })),
+          })),
+        }
+      : {}),
+    ...(meta.derived
+      ? {
+          derived: {
+            ...meta.derived,
+            legend: meta.derived.legend.map((band) => ({ ...band, label: trData(band.label) })),
+          },
+        }
+      : {}),
+  }));
+}
+
 /** GET /api/layers */
 export interface LayersResponse {
   layers: LayerMeta[];
@@ -710,7 +748,7 @@ export function iceObservationIdentify(
   if (!observed) return null;
   const rows: Record<string, string> = {
     Observed: observed,
-    Type: str(properties['label']) ?? 'Ice observation',
+    Type: str(properties['label']) ?? tr('Ice observation'),
   };
   const observer = str(properties['observer']);
   const summary = str(properties['summary']);
@@ -718,7 +756,7 @@ export function iceObservationIdentify(
   if (observer) rows['Observer'] = observer;
   if (summary) rows['Details'] = summary;
   if (source) rows['Regobs'] = source;
-  const title = str(properties['label']) ?? 'Ice observation';
+  const title = str(properties['label']) ?? tr('Ice observation');
   const pictures = iceObservationPictures(properties['pictures']).map((picture) => ({
     ...picture,
     title: `${title} · ${observed}`,
@@ -779,13 +817,13 @@ export function latestIceReportRows(
   properties: Record<string, unknown> | null,
 ): Record<string, string> {
   if (!properties) {
-    return { 'Last reported': 'No Regobs ice report here in 90 days — that is not safe ice' };
+    return { 'Last reported': tr('No Regobs ice report here in 90 days — that is not safe ice') };
   }
   const observed = formatIceObservationTime(properties['observedAt']);
   const age = str(properties['ageText']);
   const parts = [
     observed,
-    age && (age === 'now' ? 'just now' : `${age} ago`),
+    age && (age === 'now' ? tr('just now') : tr('{age} ago', { age })),
     str(properties['label']),
   ];
   const rows: Record<string, string> = { 'Last reported': parts.filter(Boolean).join(' · ') };
@@ -815,7 +853,7 @@ export function huntingFieldIdentify(
   const remarks = str(properties['Merknad']);
   if (species) rows['Species'] = species;
   if (remarks) rows['Remarks'] = remarks;
-  return { title: str(properties['Feltnavn']) ?? 'Hunting field', properties: rows };
+  return { title: str(properties['Feltnavn']) ?? tr('Hunting field'), properties: rows };
 }
 
 /**
@@ -829,7 +867,7 @@ export function speedCameraIdentify(
   if (!properties) return null;
   const name = str(properties['name']);
   return {
-    title: properties['kind'] === 'point' ? 'Speed camera' : 'Average speed control',
+    title: properties['kind'] === 'point' ? tr('Speed camera') : tr('Average speed control'),
     properties: name ? { Name: name } : {},
   };
 }
@@ -841,10 +879,10 @@ export function trafficIdentify(
   if (!properties) return null;
   const kind = str(properties['kind']);
   const titles: Record<string, string> = {
-    closure: 'Road closure',
-    roadworks: 'Roadworks',
-    incident: 'Traffic incident',
-    restriction: 'Traffic restriction',
+    closure: tr('Road closure'),
+    roadworks: tr('Roadworks'),
+    incident: tr('Traffic incident'),
+    restriction: tr('Traffic restriction'),
   };
   const rows: Record<string, string> = {};
   const location = str(properties['location']);
@@ -853,7 +891,7 @@ export function trafficIdentify(
   if (location) rows['Location'] = location;
   if (message) rows['Details (Norwegian)'] = message;
   if (endTime) rows['Valid until'] = endTime;
-  return { title: titles[kind ?? ''] ?? 'Traffic information', properties: rows };
+  return { title: titles[kind ?? ''] ?? tr('Traffic information'), properties: rows };
 }
 
 /**
@@ -889,7 +927,7 @@ export function roadCamerasIdentify(
     const id = str(properties?.['id']);
     if (!properties || !id || seen.has(id)) continue;
     seen.add(id);
-    const title = str(properties['name']) ?? 'Road camera';
+    const title = str(properties['name']) ?? tr('Road camera');
     const rows: Record<string, string> = {};
     const towards = str(properties['towards']);
     if (towards) rows['Looking towards'] = towards;
@@ -897,7 +935,7 @@ export function roadCamerasIdentify(
     if (road) rows['Road'] = road;
     const available = properties['available'] !== false && properties['available'] !== 'false';
     const imageAt = Date.parse(str(properties['imageAt']) ?? '');
-    if (!available) rows['Camera'] = 'Out of order — no current image';
+    if (!available) rows['Camera'] = tr('Out of order — no current image');
     else if (Number.isFinite(imageAt)) rows['Image from'] = fmtClock(imageAt);
     groups.push({
       title,
@@ -906,7 +944,10 @@ export function roadCamerasIdentify(
         ? {
             image: {
               url: roadCameraImageUrl(origin, id, str(properties['imageAt']) ?? undefined),
-              alt: `Road camera at ${title}${towards ? `, looking towards ${towards}` : ''}`,
+              alt: tr('Road camera at {title}{value}', {
+                title,
+                value: towards ? tr(', looking towards {towards}', { towards }) : '',
+              }),
             },
           }
         : {}),
@@ -926,22 +967,22 @@ export function roadWeatherIdentify(
   const surface = num(properties['surfaceTemperatureC']);
   if (surface !== null) rows['Road surface'] = `${surface.toFixed(1)} °C`;
   else if (properties['surfaceSuspect'] === true) {
-    rows['Road surface'] = 'sensor unreliable (near freezing in warm air)';
+    rows['Road surface'] = tr('sensor unreliable (near freezing in warm air)');
   }
   const air = num(properties['airTemperatureC']);
   if (air !== null) rows['Air'] = `${air.toFixed(1)} °C`;
   const condition = str(properties['condition']);
   if (condition && condition !== 'unknown') {
-    rows['Condition'] = condition.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+    rows['Condition'] = roadConditionWords(condition);
   }
   const risk = str(properties['risk']);
-  if (risk === 'high') rows['Ice'] = 'Ice risk';
-  else if (risk === 'possible') rows['Ice'] = 'Possible ice';
+  if (risk === 'high') rows['Ice'] = tr('Ice risk');
+  else if (risk === 'possible') rows['Ice'] = tr('Possible ice');
   const validAt = Date.parse(str(properties['validAt']) ?? '');
   if (Number.isFinite(validAt)) {
     rows[properties['source'] === 'forecast' ? 'Forecast for' : 'Measured'] = fmtClock(validAt);
   }
-  return { title: str(properties['name']) ?? 'Road weather', properties: rows };
+  return { title: str(properties['name']) ?? tr('Road weather'), properties: rows };
 }
 
 /**
@@ -994,7 +1035,7 @@ export function identifyLinkLabel(url: string): string {
 
 /** The control that lifts a clipped identify block, worded once for both clients. */
 export function identifyExpandLabel(expanded: boolean): string {
-  return expanded ? 'Show less' : 'Show more';
+  return expanded ? tr('Show less') : tr('Show more');
 }
 
 /**
@@ -1009,7 +1050,7 @@ export function identifyCardImage(
 ): (IdentifyImage & { caption: string }) | undefined {
   const group = groups.find((entry) => entry.image);
   if (!group?.image) return undefined;
-  const towards = group.rows.find(([key]) => key === 'Looking towards')?.[1];
+  const towards = group.rows.find(([key]) => key === trData('Looking towards'))?.[1];
   return { ...group.image, caption: towards ? `${group.title} → ${towards}` : group.title };
 }
 
@@ -1067,15 +1108,22 @@ export function identifyCardPictures(
 
 /** Who took it, as both clients print it under the opened picture. */
 export function identifyPictureCredit(picture: IdentifyPicture): string | null {
-  return picture.credit ? `Photo: ${picture.credit}` : null;
+  return picture.credit ? tr('Photo: {credit}', { credit: picture.credit }) : null;
 }
 
 /** A thumbnail's name for a screen reader: what it shows, from when, by whom. */
 export function identifyPictureLabel(picture: IdentifyPicture): string {
-  return ['Picture', picture.title, picture.caption, identifyPictureCredit(picture)]
+  return [tr('Picture'), picture.title, picture.caption, identifyPictureCredit(picture)]
     .filter(Boolean)
     .join(', ');
 }
+
+/**
+ * Rows as the card prints them. Headings and fixed answers travel in English, from the server and
+ * between the functions that look rows up by name, and are translated here, where both apps meet.
+ */
+const cardRows = (properties: Readonly<Record<string, string>>): (readonly [string, string])[] =>
+  Object.entries(properties).map(([key, value]) => [trData(key), serverText(value)] as const);
 
 /**
  * The identify answers a place card should render, capped and flattened.
@@ -1122,23 +1170,23 @@ export function identifyCardGroups(
     for (const [index, group] of list.slice(0, take).entries()) {
       const distance =
         typeof group.distanceM === 'number' && group.distanceM >= IDENTIFY_NEAR_M
-          ? `${fmtDistanceM(group.distanceM)} away`
+          ? tr('{distance} away', { distance: fmtDistanceM(group.distanceM) })
           : undefined;
       const last = index === take - 1;
       // "about", because the radius is an estimate of an upstream tolerance
       // nobody publishes — see IDENTIFY_TOLERANCE_PX on the backend.
       const note =
         last && hidden > 0
-          ? `${hidden} more ${
-              list[0]?.more ? `within about ${fmtDistanceM(list[0].more.withinM)}` : 'nearby'
-            }`
+          ? list[0]?.more
+            ? tr('{hidden} more within about {distance}', {
+                hidden,
+                distance: fmtDistanceM(list[0].more.withinM),
+              })
+            : tr('{hidden} more nearby', { hidden })
           : undefined;
       out.push({
-        title,
-        rows: Object.entries(group.properties).slice(0, IDENTIFY_CARD_ROWS) as (readonly [
-          string,
-          string,
-        ])[],
+        title: trData(title),
+        rows: cardRows(group.properties).slice(0, IDENTIFY_CARD_ROWS),
         ...(distance ? { distance } : {}),
         ...(note ? { note } : {}),
         ...(group.source ? { source: group.source } : {}),
@@ -1150,8 +1198,8 @@ export function identifyCardGroups(
   for (const group of all) {
     if (!group.explains) continue;
     out.push({
-      title: group.title,
-      rows: Object.entries(group.properties),
+      title: trData(group.title),
+      rows: cardRows(group.properties),
       ...(group.source ? { source: group.source } : {}),
     });
   }

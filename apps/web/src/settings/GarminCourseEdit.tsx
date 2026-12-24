@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { garminResendDevice, isCourseProfile, type GarminState } from '@atlas/app-hooks';
 import type { RoutePath, RoutingProfile } from '@atlas/routing';
 import { useEffect, useState } from 'react';
@@ -23,16 +24,23 @@ export function GarminCourseEditBar({
   if (!edit) return null;
   const pending = garmin.pendingCourseId === edit.id;
   return (
-    <div className="route-save-track garmin-edit-bar" role="group" aria-label="Garmin course edit">
+    <div
+      className="route-save-track garmin-edit-bar"
+      role="group"
+      aria-label={tr('Garmin course edit')}
+    >
       <p>
-        Editing Garmin course <strong>“{edit.name}”</strong>. Reshape it on the map, then create a
-        replacement in Garmin Connect. The old course stays until you choose to delete it.
+        {tr('Editing Garmin course ')}
+        <strong>“{edit.name}”</strong>
+        {tr(
+          '. Reshape it on the map, then create a replacement in Garmin Connect. The old course stays until you choose to delete it.',
+        )}
       </p>
       {garmin.devices.length > 0 && (
         <label>
-          Send to
+          {tr('Send to')}
           <select value={deviceId} onChange={(event) => setDeviceId(event.currentTarget.value)}>
-            <option value="">Garmin Connect only</option>
+            <option value="">{tr('Garmin Connect only')}</option>
             {garmin.devices.map((device) => (
               <option key={device.id} value={device.id}>
                 {device.name}
@@ -48,15 +56,15 @@ export function GarminCourseEditBar({
           disabled={!path || pending || !isCourseProfile(profile)}
           onClick={() => path && void garmin.replaceCourse(path, profile, deviceId || undefined)}
         >
-          {pending ? 'Creating…' : 'Create replacement on Garmin'}
+          {pending ? tr('Creating…') : tr('Create replacement on Garmin')}
         </button>
         <button type="button" disabled={pending} onClick={garmin.cancelCourseEdit}>
-          Stop editing
+          {tr('Stop editing')}
         </button>
       </div>
       {!isCourseProfile(profile) && (
         <p className="settings-note">
-          Garmin courses need a walking, running, hiking or cycling plan.
+          {tr('Garmin courses need a walking, running, hiking or cycling plan.')}
         </p>
       )}
       {!pending && garmin.courseError && (
@@ -85,12 +93,13 @@ export function GarminReplaceConfirm({ garmin }: { garmin: GarminState }) {
   }
   const pending = garmin.pendingCourseId === done.oldId;
   return (
-    <div className="garmin-confirm" role="alertdialog" aria-label="Replace Garmin course">
+    <div className="garmin-confirm" role="alertdialog" aria-label={tr('Replace Garmin course')}>
       <p>
-        A replacement for “{done.name}” was created in Garmin Connect
-        {done.queuedTo ? ` and queued for ${done.queuedTo}` : ''}. Delete the old Connect course? A
-        copy already on your watch may stay there after sync. Remove the old course on the watch
-        too.
+        {tr('A replacement for “{name}” was created in Garmin Connect', { name: done.name })}
+        {done.queuedTo ? tr(' and queued for {queuedTo}', { queuedTo: done.queuedTo }) : ''}
+        {tr(
+          '. Delete the old Connect course? A copy already on your watch may stay there after sync. Remove the old course on the watch too.',
+        )}
       </p>
       <div className="garmin-action-row">
         <button
@@ -99,10 +108,10 @@ export function GarminReplaceConfirm({ garmin }: { garmin: GarminState }) {
           disabled={pending}
           onClick={() => void garmin.deleteReplacedCourse()}
         >
-          {pending ? 'Deleting…' : 'Delete old version'}
+          {pending ? tr('Deleting…') : tr('Delete old version')}
         </button>
         <button type="button" disabled={pending} onClick={garmin.keepReplacedCourse}>
-          Keep both
+          {tr('Keep both')}
         </button>
       </div>
       {!pending && garmin.courseError && (

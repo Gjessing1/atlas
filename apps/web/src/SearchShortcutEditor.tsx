@@ -1,5 +1,5 @@
 import { searchShortcutChoices, type SearchShortcuts } from '@atlas/app-hooks';
-import { lucideIcon, recentLucideIcons } from '@atlas/core';
+import { lucideIcon, recentLucideIcons, tr } from '@atlas/core';
 import type { PlaceRecord } from '@atlas/storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -48,10 +48,10 @@ export function SearchShortcutEditor({
   }, [onSummary, hasSlot, onClose]);
 
   const title = onSummary
-    ? 'Edit shortcut'
+    ? tr('Edit shortcut')
     : page === 'icon'
-      ? 'Choose an icon'
-      : 'Choose a destination';
+      ? tr('Choose an icon')
+      : tr('Choose a destination');
 
   // Out of the top bar, whose own stacking order would put map panels over it.
   return createPortal(
@@ -62,7 +62,7 @@ export function SearchShortcutEditor({
             <button type="button" className="shortcut-choice" onClick={() => setPage('icon')}>
               <LucideIcon id={slot.icon} />
               <span className="shortcut-choice-text">
-                <span>Icon</span>
+                <span>{tr('Icon')}</span>
                 <span>{lucideIcon(slot.icon).label}</span>
               </span>
             </button>
@@ -73,7 +73,7 @@ export function SearchShortcutEditor({
             >
               <MapPinIcon size={24} />
               <span className="shortcut-choice-text">
-                <span>Destination</span>
+                <span>{tr('Destination')}</span>
                 <span>{slot.name}</span>
               </span>
             </button>
@@ -86,7 +86,7 @@ export function SearchShortcutEditor({
               }}
             >
               <TrashIcon size={24} />
-              Remove shortcut
+              {tr('Remove shortcut')}
             </button>
           </>
         ) : page === 'icon' ? (
@@ -111,7 +111,7 @@ export function SearchShortcutEditor({
       </div>
       <div className="confirm-actions">
         <button type="button" className={onSummary ? 'primary' : undefined} onClick={back}>
-          {onSummary ? 'Done' : slot ? 'Back' : 'Cancel'}
+          {onSummary ? tr('Done') : slot ? tr('Back') : tr('Cancel')}
         </button>
       </div>
     </RowDialog>,
@@ -132,7 +132,9 @@ function DestinationPicker({
   if (places.length === 0) {
     return (
       <p className="confirm-body">
-        Shortcuts open saved places, and you have none yet. Search for a place and save it first.
+        {tr(
+          'Shortcuts open saved places, and you have none yet. Search for a place and save it first.',
+        )}
       </p>
     );
   }
@@ -140,10 +142,10 @@ function DestinationPicker({
   return (
     <>
       <label className="row-dialog-field">
-        Search saved places
+        {tr('Search saved places')}
         <input type="search" value={filter} onChange={(e) => setFilter(e.currentTarget.value)} />
       </label>
-      <div className="shortcut-choice-list" role="group" aria-label="Saved places">
+      <div className="shortcut-choice-list" role="group" aria-label={tr('Saved places')}>
         {choices.map(({ place, name }) => {
           const on = place.id === value;
           const detail = place.address || place.category;
@@ -165,7 +167,7 @@ function DestinationPicker({
         })}
         {choices.length === 0 && (
           <p className="confirm-body" role="status">
-            No saved place matches.
+            {tr('No saved place matches.')}
           </p>
         )}
       </div>

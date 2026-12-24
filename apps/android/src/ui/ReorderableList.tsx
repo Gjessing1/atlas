@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, PanResponder, StyleSheet, Text, View } from 'react-native';
 
@@ -141,7 +142,7 @@ export function ReorderableList<T>({
     if (!item || !target) return;
     onMove(item, target, step < 0 ? 'before' : 'after');
     AccessibilityInfo.announceForAccessibility(
-      `Moved to position ${index + step + 1} of ${items.length}`,
+      tr('Moved to position {index} of {count}', { index: index + step + 1, count: items.length }),
     );
   };
 
@@ -217,19 +218,24 @@ export function ReorderableList<T>({
                   // Access get the same move as named actions on the handle.
                   accessible
                   accessibilityRole="adjustable"
-                  accessibilityLabel={`Reorder ${labelOf?.(item) ?? 'item'}`}
-                  accessibilityValue={{ text: `Position ${index + 1} of ${items.length}` }}
+                  accessibilityLabel={tr('Reorder {name}', { name: labelOf?.(item) ?? '' })}
+                  accessibilityValue={{
+                    text: tr('Position {index} of {count}', {
+                      index: index + 1,
+                      count: items.length,
+                    }),
+                  }}
                   accessibilityActions={[
                     ...(index > 0
                       ? [
-                          { name: 'moveUp', label: 'Move up' },
-                          { name: 'decrement', label: 'Move up' },
+                          { name: 'moveUp', label: tr('Move up') },
+                          { name: 'decrement', label: tr('Move up') },
                         ]
                       : []),
                     ...(index < items.length - 1
                       ? [
-                          { name: 'moveDown', label: 'Move down' },
-                          { name: 'increment', label: 'Move down' },
+                          { name: 'moveDown', label: tr('Move down') },
+                          { name: 'increment', label: tr('Move down') },
                         ]
                       : []),
                   ]}

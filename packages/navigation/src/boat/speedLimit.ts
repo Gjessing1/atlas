@@ -7,6 +7,7 @@ import {
   type LngLat,
   type SeaSpeedLimitArea,
   type SeaSpeedLimitCell,
+  tr,
 } from '@atlas/core';
 
 import type { BoatSpeedLimit } from './notice.js';
@@ -42,7 +43,20 @@ export type SeaSpeedLimitAnswer =
   /** The register is not loaded for this place. */
   | { kind: 'unknown' };
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = [
+  tr('Jan'),
+  tr('Feb'),
+  tr('Mar'),
+  tr('Apr'),
+  tr('May'),
+  tr('Jun'),
+  tr('Jul'),
+  tr('Aug'),
+  tr('Sep'),
+  tr('Oct'),
+  tr('Nov'),
+  tr('Dec'),
+];
 
 const dayMonth = (ddmm: string): { d: number; m: number } | null => {
   const m = /^(\d{1,2})\.(\d{1,2})\.?$/.exec(ddmm.trim());
@@ -81,9 +95,12 @@ export function seaSpeedLimitPeriod(area: Pick<SeaSpeedLimitArea, 'from' | 'to'>
   const from = dayMonth(area.from);
   const to = dayMonth(area.to);
   if (!from || !to || (from.d === 1 && from.m === 1 && to.d === 31 && to.m === 12)) {
-    return 'All year';
+    return tr('All year');
   }
-  return `${from.d} ${MONTHS[from.m - 1]!} to ${to.d} ${MONTHS[to.m - 1]!}`;
+  return tr('{from} to {to}', {
+    from: `${from.d} ${MONTHS[from.m - 1]!}`,
+    to: `${to.d} ${MONTHS[to.m - 1]!}`,
+  });
 }
 
 /** Outlines read once per area: this is asked at every position. */
@@ -167,23 +184,26 @@ export function seaSpeedLimitWords(answer: SeaSpeedLimitAnswer): { value: string
       return {
         value: `${answer.knots} kn`,
         note: [
-          answer.period === 'All year' ? null : answer.period,
-          answer.otherRules ? 'More rules apply here' : null,
+          answer.period === tr('All year') ? null : answer.period,
+          answer.otherRules ? tr('More rules apply here') : null,
         ]
           .filter(Boolean)
           .join(' · '),
       };
     case 'unstated':
-      return { value: 'Check', note: 'A limit is registered here, but not how high it is' };
+      return { value: tr('Check'), note: tr('A limit is registered here, but not how high it is') };
     case 'none':
       return {
-        value: 'None registered',
+        value: tr('None registered'),
         note: answer.seasonal
-          ? `${answer.seasonal.knots} kn, ${answer.seasonal.period}`
-          : 'Signs on the water decide',
+          ? tr('{knots} kn, {period}', {
+              knots: answer.seasonal.knots,
+              period: answer.seasonal.period,
+            })
+          : tr('Signs on the water decide'),
       };
     case 'unknown':
-      return { value: 'Not loaded', note: 'A limit can apply here' };
+      return { value: tr('Not loaded'), note: tr('A limit can apply here') };
   }
 }
 

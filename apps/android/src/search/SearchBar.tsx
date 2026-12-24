@@ -14,6 +14,7 @@ import {
   recentSearchesBesides,
   type MainSearchResult,
   type SearchableFolder,
+  tr,
 } from '@atlas/core';
 import type { PlaceRecord, TrackRecord } from '@atlas/storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -206,8 +207,8 @@ export function SearchBar({
           <TextInput
             ref={input}
             style={styles.input}
-            placeholder="Search places, tracks or folders"
-            accessibilityLabel="Search places, tracks or folders"
+            placeholder={tr('Search places, tracks or folders')}
+            accessibilityLabel={tr('Search places, tracks or folders')}
             value={search.query}
             onChangeText={(text) => {
               setEditingShortcuts(false);
@@ -223,7 +224,7 @@ export function SearchBar({
           <Pressable
             style={styles.closeButton}
             onPress={close}
-            accessibilityLabel="Close search"
+            accessibilityLabel={tr('Close search')}
             hitSlop={6}
             testID="search-close"
           >
@@ -247,8 +248,8 @@ export function SearchBar({
       {showFilters ? (
         <View style={styles.filters}>
           <FilterMenu
-            label="Kind"
-            allLabel="All kinds"
+            label={tr('Kind')}
+            allLabel={tr('All kinds')}
             value={search.kind}
             options={SAVED_SEARCH_KINDS}
             onChange={search.setKind}
@@ -256,8 +257,8 @@ export function SearchBar({
           />
           {search.sports.length > 0 ? (
             <FilterMenu
-              label="Sport"
-              allLabel="All sports"
+              label={tr('Sport')}
+              allLabel={tr('All sports')}
               value={search.sport}
               options={search.sports.map((sport) => ({ key: sport, label: sport }))}
               onChange={search.setSport}
@@ -273,9 +274,9 @@ export function SearchBar({
             // did, which left the phone the one device that cannot forget
             // where you have been.
             <View style={styles.tagRow}>
-              <Text style={styles.listTag}>recent</Text>
+              <Text style={styles.listTag}>{tr('recent')}</Text>
               <Pressable onPress={clearRecent} hitSlop={10} testID="search-recent-clear">
-                <Text style={styles.clearRecent}>Clear</Text>
+                <Text style={styles.clearRecent}>{tr('Clear')}</Text>
               </Pressable>
             </View>
           ) : search.statusText ? (
@@ -317,7 +318,7 @@ export function SearchBar({
               onPress={() => setAllRecent(true)}
               testID="search-recent-more"
             >
-              <Text style={styles.showMoreText}>Show more</Text>
+              <Text style={styles.showMoreText}>{tr('Show more')}</Text>
             </Pressable>
           ) : null}
         </ScrollView>

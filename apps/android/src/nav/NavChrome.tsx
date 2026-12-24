@@ -1,5 +1,5 @@
 import type { NavController, NavFollowMode } from '@atlas/app-hooks';
-import { fmtDistanceM, fmtKm, type LatLng } from '@atlas/core';
+import { fmtDistanceM, fmtKm, type LatLng, tr } from '@atlas/core';
 import { navCameraStyle, tunnelChipLabel } from '@atlas/navigation';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../ui/Pressable';
@@ -121,11 +121,15 @@ export function NavChrome({ nav, navCam, puck, bottomInset, viewport }: NavChrom
   const cameraLabel = sectionControl
     ? `${
         sectionControl.avgKph !== null
-          ? `Avg ${sectionControl.avgKph}${sectionControl.limitKph !== null ? ` / ${sectionControl.limitKph}` : ''} km/h · `
-          : 'Average speed check · '
+          ? tr('Avg {speed} km/h · ', {
+              speed: [sectionControl.avgKph, sectionControl.limitKph]
+                .filter((v) => v !== null)
+                .join(' / '),
+            })
+          : tr('Average speed check · ')
       }${fmtKm(sectionControl.remainingM)} left`
     : speedCamera
-      ? `Speed camera · ${fmtDistanceM(speedCamera.distanceM)}`
+      ? tr('Speed camera · {distanceM}', { distanceM: fmtDistanceM(speedCamera.distanceM) })
       : null;
   return (
     <>
@@ -167,7 +171,7 @@ export function NavChrome({ nav, navCam, puck, bottomInset, viewport }: NavChrom
           {navCam.followPaused ? (
             <Pressable style={styles.recentrePill} onPress={navCam.resumeFollow} testID="recentre">
               <NavArrowIcon />
-              <Text style={styles.recentreText}>Re-centre</Text>
+              <Text style={styles.recentreText}>{tr('Re-centre')}</Text>
             </Pressable>
           ) : null}
           {cameraLabel ? (

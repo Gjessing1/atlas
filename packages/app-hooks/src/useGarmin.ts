@@ -7,6 +7,7 @@ import {
   garminTypeLabel,
   visibleOnMap,
   type GarminCourseSport,
+  tr,
 } from '@atlas/core';
 import { buildGpx } from '@atlas/gpx';
 import { routePathToTrackData, type RoutePath, type RoutingProfile } from '@atlas/routing';
@@ -58,8 +59,13 @@ export function garminDeliveryLine(course: GarminCourse, delivery: GarminDeliver
     delivery.courseUpdated !== null &&
     course.updated > delivery.courseUpdated + 60_000;
   if (changed || delivery.changed)
-    return `Changed since last sent to ${delivery.deviceName} · send again`;
-  return `Sent to ${delivery.deviceName} ${fmtShortDate(delivery.queuedAt)} · watch sync unverified`;
+    return tr('Changed since last sent to {deviceName} · send again', {
+      deviceName: delivery.deviceName,
+    });
+  return tr('Sent to {deviceName} {shortDate} · watch sync unverified', {
+    deviceName: delivery.deviceName,
+    shortDate: fmtShortDate(delivery.queuedAt),
+  });
 }
 
 /** A Garmin course open in the planner for reshaping, saved into Atlas as `trackId`. */
@@ -238,8 +244,9 @@ export interface GarminState {
   keepReplacedCourse: () => void;
 }
 
-const COURSE_PROFILE_ERROR =
-  'Garmin courses are available for walking, running, hiking and cycling.';
+const COURSE_PROFILE_ERROR = tr(
+  'Garmin courses are available for walking, running, hiking and cycling.',
+);
 
 const activityOffsetKey = (email: string) => `local.garmin.activityOffset.${email}`;
 /** Set once importing walked back to the oldest activity Garmin has. */
@@ -295,7 +302,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
     try {
       await work();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Garmin Connect request failed.');
+      setError(reason instanceof Error ? reason.message : tr('Garmin Connect request failed.'));
     } finally {
       setBusy(false);
     }
@@ -442,7 +449,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
       setLastCourseQueued(response.queued);
       if (response.queued && deviceId && Number.isFinite(response.id)) {
         const delivery = {
-          deviceName: devices.find((device) => device.id === deviceId)?.name ?? 'your device',
+          deviceName: devices.find((device) => device.id === deviceId)?.name ?? tr('your device'),
           deviceId,
           queuedAt: Date.now(),
           courseUpdated: null,
@@ -483,7 +490,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
           }
           await request(`/api/garmin/courses/${courseId}/send`, { deviceId });
           const delivery = {
-            deviceName: devices.find((device) => device.id === deviceId)?.name ?? 'your device',
+            deviceName: devices.find((device) => device.id === deviceId)?.name ?? tr('your device'),
             deviceId,
             queuedAt: Date.now(),
             courseUpdated: courses?.find((course) => course.id === courseId)?.updated ?? null,
@@ -497,7 +504,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         if (!isCourseProfile(profile)) throw new Error(COURSE_PROFILE_ERROR);
         const trackData = await getTrackData(track.id);
         if (!trackData || trackData.segments.every((segment) => segment.length < 2))
-          throw new Error('This track has no line to send.');
+          throw new Error(tr('This track has no line to send.'));
         // Garmin reads a track; a file that holds a planned route would arrive empty.
         await postCourse(
           buildGpx({ ...trackData, name, route: undefined }),
@@ -566,7 +573,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
             continue;
           }
           const folder = await folders.forType(activity.type);
-          const name = activity.name.trim() || track.name || 'Garmin activity';
+          const name = activity.name.trim() || track.name || tr('Garmin activity');
           await storage.createTrack({
             name,
             gpx,
@@ -574,8 +581,8 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
             digest: track.digest,
             collectionId: folder.id,
             notes: activity.date
-              ? `Recorded ${activity.date} in Garmin Connect`
-              : 'Garmin Connect activity',
+              ? tr('Recorded {date} in Garmin Connect', { date: activity.date })
+              : tr('Garmin Connect activity'),
             tags: [tag, ...(activity.type ? [activity.type] : [])],
           });
           tags.add(tag);
@@ -594,8 +601,8 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
     () =>
       run(async () => {
         const storage = data.storage;
-        if (!storage) throw new Error('Local storage is unavailable.');
-        if (!sync.email) throw new Error('Sign in to your Atlas account first.');
+        if (!storage) throw new Error(tr('Local storage is unavailable.'));
+        if (!sync.email) throw new Error(tr('Sign in to your Atlas account first.'));
         const key = activityOffsetKey(sync.email);
         const savedOffset = Number(await getSetting(key));
         const start =
@@ -630,9 +637,9 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
     () =>
       run(async () => {
         const storage = data.storage;
-        if (!storage) throw new Error('Local storage is unavailable.');
+        if (!storage) throw new Error(tr('Local storage is unavailable.'));
         const email = sync.email;
-        if (!email) throw new Error('Sign in to your Atlas account first.');
+        if (!email) throw new Error(tr('Sign in to your Atlas account first.'));
         const checkedAt = Date.now();
         // Stamped before the work, so a failing check waits for its next turn instead of
         // retrying on every render.
@@ -805,7 +812,9 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
       try {
         return await work();
       } catch (reason) {
-        setCourseError(reason instanceof Error ? reason.message : 'Garmin Connect request failed.');
+        setCourseError(
+          reason instanceof Error ? reason.message : tr('Garmin Connect request failed.'),
+        );
         return null;
       } finally {
         setPendingCourseId(null);
@@ -836,7 +845,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         await request(`/api/garmin/courses/${id}`, { name: name.trim() }, 'PATCH');
         patchCourse(id, { name: name.trim(), updated: Date.now() });
         await markCourseChanged(id);
-        setCourseNotice(`Renamed to “${name.trim()}” in Garmin Connect.`);
+        setCourseNotice(tr('Renamed to “{name}” in Garmin Connect.', { name: name.trim() }));
         return true;
       })) === true,
     [courseAction, markCourseChanged, request],
@@ -848,7 +857,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         await request(`/api/garmin/courses/${id}`, { sport }, 'PATCH');
         patchCourse(id, { type: sport, updated: Date.now() });
         await markCourseChanged(id);
-        setCourseNotice('Sport changed in Garmin Connect.');
+        setCourseNotice(tr('Sport changed in Garmin Connect.'));
         return true;
       })) === true,
     [courseAction, markCourseChanged, request],
@@ -857,7 +866,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
   const deleteCourse = useCallback(
     async (id: string) =>
       (await courseAction(id, async () => {
-        const name = courses?.find((course) => course.id === id)?.name ?? 'Course';
+        const name = courses?.find((course) => course.id === id)?.name ?? tr('Course||garmin');
         await request(`/api/garmin/courses/${id}`, undefined, 'DELETE');
         // A failed local cache write cannot undo a successful Connect deletion.
         await setSetting(`garmin.delivery.${id}`, '').catch(() => {});
@@ -867,7 +876,9 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
           next.delete(id);
           return next;
         });
-        setCourseNotice(`Deleted “${name}” from Garmin Connect. Remove any watch copy there too.`);
+        setCourseNotice(
+          tr('Deleted “{name}” from Garmin Connect. Remove any watch copy there too.', { name }),
+        );
         return true;
       })) === true,
     [courseAction, courses, setSetting, request],
@@ -877,7 +888,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
     async (id: string, deviceId: string) =>
       (await courseAction(id, async () => {
         await request(`/api/garmin/courses/${id}/send`, { deviceId });
-        const device = devices.find((item) => item.id === deviceId)?.name ?? 'your device';
+        const device = devices.find((item) => item.id === deviceId)?.name ?? tr('your device');
         const delivery = {
           deviceName: device,
           deviceId,
@@ -886,7 +897,9 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         };
         await setSetting(`garmin.delivery.${id}`, JSON.stringify(delivery));
         setDeliveries((current) => new Map(current).set(id, delivery));
-        setCourseNotice(`Queued for ${device}. It arrives on the next sync with Garmin Connect.`);
+        setCourseNotice(
+          tr('Queued for {device}. It arrives on the next sync with Garmin Connect.', { device }),
+        );
         return true;
       })) === true,
     [courseAction, courses, setSetting, devices, request],
@@ -898,23 +911,28 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         const already = savedCourses.get(id);
         if (already) return already;
         const storage = data.storage;
-        if (!storage) throw new Error('Local storage is unavailable.');
+        if (!storage) throw new Error(tr('Local storage is unavailable.'));
         const course = courses?.find((item) => item.id === id);
         const { gpx } = await request<{ gpx: string }>(`/api/garmin/courses/${id}/gpx`);
         const parsed = await data.summarizeGpx(gpx);
-        if (!parsed.hasLine) throw new Error('Garmin returned a course without a route.');
+        if (!parsed.hasLine) throw new Error(tr('Garmin returned a course without a route.'));
         const folder = await sportFolders(storage, COURSES_FOLDER).forType(course?.type ?? null);
         const track: TrackRecord = await storage.createTrack({
-          name: course?.name || parsed.name || 'Garmin course',
+          name: course?.name || parsed.name || tr('Garmin course'),
           gpx,
           stats: parsed.stats,
           digest: parsed.digest,
           collectionId: folder.id,
-          notes: 'Copied from Garmin Connect',
+          notes: tr('Copied from Garmin Connect'),
           tags: [`${GARMIN_COURSE_TAG}${id}`, ...(course?.type ? [course.type] : [])],
         });
         await data.refreshAll();
-        setCourseNotice(`Saved to ${COURSES_FOLDER} › ${folder.name}.`);
+        setCourseNotice(
+          tr('Saved to {coursesFolder} › {name}.', {
+            coursesFolder: COURSES_FOLDER,
+            name: folder.name,
+          }),
+        );
         return track.id;
       }),
     [courseAction, courses, data, request, savedCourses],
@@ -927,7 +945,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
       if (!trackId) return null;
       const edit = {
         id,
-        name: course?.name ?? 'Garmin course',
+        name: course?.name ?? tr('Garmin course'),
         type: course?.type ?? null,
         trackId,
       };
@@ -949,7 +967,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
       return (
         (await courseAction(edit.id, async () => {
           const storage = data.storage;
-          if (!storage) throw new Error('Local storage is unavailable.');
+          if (!storage) throw new Error(tr('Local storage is unavailable.'));
           if (!isCourseProfile(profile)) throw new Error(COURSE_PROFILE_ERROR);
           const gpx = buildGpx(routePathToTrackData(path, edit.name));
           const created = await request<{ id: number; url: string; queued: boolean }>(
@@ -958,7 +976,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
           );
           const newId = String(created.id);
           const deviceName = deviceId
-            ? (devices.find((device) => device.id === deviceId)?.name ?? 'your device')
+            ? (devices.find((device) => device.id === deviceId)?.name ?? tr('your device'))
             : null;
           if (created.queued && deviceId && deviceName) {
             const delivery = { deviceName, deviceId, queuedAt: Date.now(), courseUpdated: null };
@@ -979,12 +997,12 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
             stats,
             digest,
             collectionId: folder,
-            notes: 'Edited in Atlas and sent to Garmin Connect',
+            notes: tr('Edited in Atlas and sent to Garmin Connect'),
             tags: [`${GARMIN_COURSE_TAG}${newId}`, ...(edit.type ? [edit.type] : [])],
           });
           if (old) {
             await storage.updateTrack(old.id, {
-              name: `${old.name} (before edit)`,
+              name: tr('{name} (before edit)', { name: old.name }),
               tags: old.tags.filter((tag) => !tag.startsWith(GARMIN_COURSE_TAG)),
               visible: false,
             });
@@ -1018,7 +1036,9 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
       });
       setCourses((list) => list?.filter((course) => course.id !== done.oldId) ?? null);
       setCourseNotice(
-        `Deleted the old “${done.name}” from Garmin Connect. Remove any watch copy there too.`,
+        tr('Deleted the old “{name}” from Garmin Connect. Remove any watch copy there too.', {
+          name: done.name,
+        }),
       );
       return true;
     });
@@ -1028,7 +1048,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
 
   const keepReplacedCourse = useCallback(() => {
     setReplacement(null);
-    setCourseNotice('Both versions are in Garmin Connect.');
+    setCourseNotice(tr('Both versions are in Garmin Connect.'));
   }, []);
 
   return {

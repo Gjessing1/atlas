@@ -4,6 +4,8 @@
  * taps (Android has no JS worker). Each `yield` is a point where the work may pause; the value
  * is how far along it is, 0–1.
  */
+
+import { tr } from './i18n/index.js';
 export type Steps<T> = Generator<number, T, void>;
 
 /** Run to completion without pausing. */
@@ -32,7 +34,7 @@ export interface StepControl {
 
 /** The rejection of cancelled work. A plain Error: Hermes has no DOMException. */
 export function abortError(): Error {
-  const error = new Error('Cancelled');
+  const error = new Error(tr('Cancelled||task'));
   error.name = 'AbortError';
   return error;
 }

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { useEffect, useRef } from 'react';
 import { useModalFocus } from '../useModalFocus.js';
 
@@ -51,7 +52,7 @@ export function ConfirmDialog({
         {request.body && <p className="confirm-body">{request.body}</p>}
         <div className="confirm-actions">
           <button type="button" ref={cancelRef} onClick={onCancel}>
-            Cancel
+            {tr('Cancel')}
           </button>
           <button
             type="button"

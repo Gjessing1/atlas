@@ -1,4 +1,4 @@
-import { CHART_PARTS } from '@atlas/core';
+import { CHART_PARTS, tr } from '@atlas/core';
 
 import './chartSwitches.css';
 import type { LayerCatalog } from './useLayerCatalog.js';
@@ -12,7 +12,7 @@ export function ChartQuickSwitches({ layers }: { layers: LayerCatalog }) {
   const { chart, setChartPart } = layers;
   if (!chart) return null;
   return (
-    <div className="chart-switches" role="group" aria-label="Nautical chart shows">
+    <div className="chart-switches" role="group" aria-label={tr('Nautical chart shows')}>
       {CHART_PARTS.map((part) => (
         <button
           key={part.key}
@@ -38,7 +38,7 @@ export function ChartSwitchRows({ layers }: { layers: LayerCatalog }) {
   const { chart, setChartPart } = layers;
   if (!chart) return null;
   return (
-    <div className="chart-switch-rows" role="group" aria-label="Nautical chart shows">
+    <div className="chart-switch-rows" role="group" aria-label={tr('Nautical chart shows')}>
       {CHART_PARTS.map((part) => (
         <div key={part.key}>
           <label className="layer-toggle">

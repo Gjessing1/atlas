@@ -29,7 +29,7 @@ describe('useExplore', () => {
 
     expect(result.current.status).toBe(EXPLORE_LOADING);
     await waitFor(() => expect(result.current.results).toHaveLength(1));
-    expect(result.current.status).toBe('1 places');
+    expect(result.current.status).toBe('1 place');
     expect(result.current.subtitle).toBe(EXPLORE_SUBTITLE);
     expect(result.current.showEmpty).toBe(false);
     expect(fetchNearby.mock.calls[0]![0]).toMatchObject({

@@ -31,6 +31,7 @@
  * request at all.
  */
 
+import { tr } from '@atlas/core';
 import type { LatLng, LngLatBbox } from '@atlas/core';
 import {
   CELL_ZOOM,
@@ -133,8 +134,8 @@ function digest(value: string): string {
 
 /** "Reading the water · 2 of 4 areas" — the vocabulary follows the surface. */
 function preparingMessage(ready: number, total: number, hunt: boolean): string {
-  const what = hunt ? 'Reading the ground' : 'Reading the water';
-  return total <= 1 ? `${what}…` : `${what} · ${ready} of ${total} areas`;
+  const what = hunt ? tr('Reading the ground') : tr('Reading the water');
+  return total <= 1 ? `${what}…` : tr('{what} · {ready} of {total} areas', { what, ready, total });
 }
 
 /**
@@ -149,7 +150,7 @@ function emptyMessage(cells: readonly PotentialCellState[]): string {
     const note = cell.manifest?.notes?.[0];
     if (note) return note;
   }
-  return 'Nothing to score in this area.';
+  return tr('Nothing to score in this area.');
 }
 
 export function usePotential(
@@ -272,7 +273,7 @@ export function usePotential(
       return {
         ...base,
         status: 'zoom-in',
-        message: hunt ? 'Zoom in to read the ground' : 'Zoom in to read the water',
+        message: hunt ? tr('Zoom in to read the ground') : tr('Zoom in to read the water'),
       };
     }
     if (cellKey === '') {
@@ -281,7 +282,7 @@ export function usePotential(
         status: 'outside',
         // Norway-only, stated as an absence: the engine's inputs are Norwegian
         // government services and there is nothing here to be broken.
-        message: 'Derived surfaces cover Norway only',
+        message: tr('Derived surfaces cover Norway only'),
       };
     }
     const cells = response?.cells ?? [];
@@ -295,13 +296,20 @@ export function usePotential(
     );
 
     if (paused) {
-      return { ...base, status: 'paused', message: 'Preparation paused', ready, total, readyKey };
+      return {
+        ...base,
+        status: 'paused',
+        message: tr('Preparation paused'),
+        ready,
+        total,
+        readyKey,
+      };
     }
     if (unreachable) {
       return {
         ...base,
         status: 'connection',
-        message: hunt ? 'Connect to read the ground' : 'Connect to read the water',
+        message: hunt ? tr('Connect to read the ground') : tr('Connect to read the water'),
         ready,
         total,
         readyKey,
@@ -317,8 +325,8 @@ export function usePotential(
         status: 'error',
         message:
           ready > 0
-            ? `${gaveUp || 1} of ${total} areas could not be prepared`
-            : 'Could not prepare this area',
+            ? tr('{gaveUp} of {total} areas could not be prepared', { gaveUp: gaveUp || 1, total })
+            : tr('Could not prepare this area'),
         ready,
         total,
         readyKey,

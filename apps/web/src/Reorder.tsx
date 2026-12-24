@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { useEffect, useRef, useState } from 'react';
 
 /**
@@ -29,7 +30,9 @@ export function ReorderHandle({
     if (!moved.current) return;
     moved.current = false;
     ref.current?.focus();
-    setAnnouncement(`${name} moved to position ${index + 1} of ${count}`);
+    setAnnouncement(
+      tr('{name} moved to position {index} of {count}', { name, index: index + 1, count }),
+    );
   }, [index, count, name]);
   return (
     <>
@@ -39,8 +42,11 @@ export function ReorderHandle({
         className={className}
         role="button"
         tabIndex={0}
-        aria-label={`Reorder ${name}, position ${index + 1} of ${count}. Use the up and down arrow keys.`}
-        title="Drag, or use the up and down arrow keys"
+        aria-label={tr(
+          'Reorder {name}, position {index} of {count}. Use the up and down arrow keys.',
+          { name, index: index + 1, count },
+        )}
+        title={tr('Drag, or use the up and down arrow keys')}
         onKeyDown={(event) => {
           const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : null;
           if (step === null) return;

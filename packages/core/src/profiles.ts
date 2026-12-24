@@ -1,5 +1,6 @@
 /** Map profiles: the per-activity map setup (travel mode + offered overlays). */
 
+import { tr } from './i18n/index.js';
 import type { LayerMeta } from './layers.js';
 
 /**
@@ -65,7 +66,7 @@ export interface MapProfile {
 export const MAP_PROFILES: readonly MapProfile[] = [
   {
     id: 'explore',
-    label: 'Explore',
+    label: tr('Explore'),
     base: 'explore',
     icon: 'compass',
     routing: null,
@@ -75,14 +76,21 @@ export const MAP_PROFILES: readonly MapProfile[] = [
   },
   {
     id: 'drive',
-    label: 'Drive',
+    label: tr('Drive'),
     base: 'drive',
     icon: 'car',
     routing: 'car',
     layerTags: ['driving'],
     defaultLayers: ['traffic', 'speed-cameras'],
   },
-  { id: 'bike', label: 'Cycle', base: 'bike', icon: 'bike', routing: 'bike', layerTags: ['bike'] },
+  {
+    id: 'bike',
+    label: tr('Cycle'),
+    base: 'bike',
+    icon: 'bike',
+    routing: 'bike',
+    layerTags: ['bike'],
+  },
   {
     // One profile for both since v0.278.0: a run and a hike read the same map —
     // the trail network, footpaths, terrain — and keeping two near-identical
@@ -91,7 +99,7 @@ export const MAP_PROFILES: readonly MapProfile[] = [
     // resolves here through `LEGACY_PROFILE_ALIASES`. The planner still offers
     // both costings — only the default for a new route is hike.
     id: 'hike',
-    label: 'Hike & Run',
+    label: tr('Hike & Run'),
     base: 'hike',
     icon: 'hike',
     routing: 'hike',
@@ -101,7 +109,7 @@ export const MAP_PROFILES: readonly MapProfile[] = [
   },
   {
     id: 'ski',
-    label: 'Ski',
+    label: tr('Ski'),
     base: 'ski',
     icon: 'ski',
     routing: null,
@@ -119,7 +127,7 @@ export const MAP_PROFILES: readonly MapProfile[] = [
     // between the points placed and is never routed, and the chart itself does
     // the cartography, so the basemap below keeps its neutral look.
     id: 'boat',
-    label: 'Boat',
+    label: tr('Boat'),
     base: 'boat',
     icon: 'boat',
     routing: 'boat',
@@ -139,7 +147,7 @@ export const MAP_PROFILES: readonly MapProfile[] = [
     // The `fishing`/`hunting` layer tags surface the future scoring overlays
     // (N4/N5) and any fish/hunt-specific vector layers as they are built.
     id: 'fishhunt',
-    label: 'Fish & Hunt',
+    label: tr('Fish & Hunt'),
     base: 'fishhunt',
     icon: 'fishhunt',
     routing: null,
@@ -176,10 +184,9 @@ export const MAP_PROFILES: readonly MapProfile[] = [
     // most hunting happens Atlas can draw the *property* but never the rights.
     // Said plainly here so a Statskog-shaped hole cannot read as "no data = free
     // to hunt" — the one way this profile could actively mislead someone.
-    note:
-      'The map is never permission. Hunting and inland fishing in Norway need the landowner’s ' +
-      'consent or a valid card, and no national rights layer exists — Statskog’s fields are ' +
-      'state land only.',
+    note: tr(
+      'The map is never permission. Hunting and inland fishing in Norway need the landowner’s consent or a valid card, and no national rights layer exists — Statskog’s fields are state land only.',
+    ),
   },
   {
     // Curiosities: the "what is out here that I would never have known to look
@@ -189,7 +196,7 @@ export const MAP_PROFILES: readonly MapProfile[] = [
     // and it is the one profile whose *whole* catalog is contextual: without the
     // `curiosities` tag none of these rows would be offered anywhere.
     id: 'curiosities',
-    label: 'Curiosities',
+    label: tr('Curiosities'),
     base: 'curiosities',
     icon: 'curiosities',
     routing: null,
@@ -204,10 +211,9 @@ export const MAP_PROFILES: readonly MapProfile[] = [
     // ground), a record is not safety (shafts and cave entrances kill people
     // who go in), and *no* record is not evidence of absence — these registers
     // are what somebody got round to surveying.
-    note:
-      'These are registers, not invitations: heritage sites are protected by law and usually on ' +
-      'private land, old shafts and cave entrances are lethal to enter, and blank map means ' +
-      'unsurveyed, not empty.',
+    note: tr(
+      'These are registers, not invitations: heritage sites are protected by law and usually on private land, old shafts and cave entrances are lethal to enter, and blank map means unsurveyed, not empty.',
+    ),
   },
 ];
 
@@ -597,7 +603,7 @@ export const LAYER_GROUPS = [
  * surfaces are Atlas's own estimate and share a heading with official registers,
  * so the row itself has to say which it is.
  */
-export const MODELLED_LAYER_LABEL = 'Modelled';
+export const MODELLED_LAYER_LABEL = tr('Modelled');
 
 /** One themed section of the layer list, as both clients render it. */
 export interface LayerGroup {

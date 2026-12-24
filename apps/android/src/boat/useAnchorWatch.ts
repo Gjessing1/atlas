@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { LatLng } from '@atlas/core';
 import {
   anchorFeatures,
@@ -226,7 +227,7 @@ export function useAnchorWatch(boatFix: BoatFix | null): AnchorWatchView {
     const adjusting = draft.adjusting && status !== null && !status.endedBySystem;
     void order(
       () => (adjusting ? api.update(circle) : api.start(circle)),
-      'The anchor watch did not start. Try again.',
+      tr('The anchor watch did not start. Try again.'),
     ).then((ok) => {
       if (ok) setDraft(null);
       else checkReadiness();
@@ -235,23 +236,25 @@ export function useAnchorWatch(boatFix: BoatFix | null): AnchorWatchView {
   const stop = useCallback(() => {
     if (!AnchorWatch) return;
     const api = AnchorWatch;
-    void order(() => api.stop(), 'The watch did not stop. Try again.').then((ok) => ok && hide());
+    void order(() => api.stop(), tr('The watch did not stop. Try again.')).then(
+      (ok) => ok && hide(),
+    );
   }, [order, hide]);
   const silence = useCallback(() => {
     if (!AnchorWatch) return;
     const api = AnchorWatch;
-    void order(() => api.silence(SILENCE_MIN), 'The alarm was not silenced. Try again.');
+    void order(() => api.silence(SILENCE_MIN), tr('The alarm was not silenced. Try again.'));
   }, [order]);
   const acknowledge = useCallback(() => {
     if (!AnchorWatch) return;
     const api = AnchorWatch;
-    void order(() => api.acknowledgeEnded(), 'Try again.').then((ok) => ok && hide());
+    void order(() => api.acknowledgeEnded(), tr('Try again.')).then((ok) => ok && hide());
   }, [order, hide]);
   const testAlarm = useCallback(() => {
     if (!AnchorWatch) return;
     setTesting(true);
     void AnchorWatch.testAlarm()
-      .catch((reason: unknown) => setError(nativeMessage(reason, 'The alarm did not play.')))
+      .catch((reason: unknown) => setError(nativeMessage(reason, tr('The alarm did not play.'))))
       .finally(() => {
         setTesting(false);
         checkReadiness();

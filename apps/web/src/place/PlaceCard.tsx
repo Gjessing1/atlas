@@ -21,6 +21,7 @@ import {
   type PlacePhoto,
   type PlaceTarget,
   type ShareFormat,
+  tr,
 } from '@atlas/core';
 import { PlaceIcon } from '../PlaceIcon.js';
 import { transitCoversPoint } from '@atlas/transit';
@@ -208,7 +209,7 @@ function NearbyPhotos({ photos, articles }: { photos: PlacePhoto[]; articles: Pl
   return (
     <section className="place-card-photos">
       <div className="place-card-content-head">
-        <strong>Photos nearby</strong>
+        <strong>{tr('Photos nearby')}</strong>
         <a href="https://commons.wikimedia.org" target="_blank" rel="noreferrer">
           Wikimedia Commons
         </a>
@@ -228,7 +229,7 @@ function NearbyPhotos({ photos, articles }: { photos: PlacePhoto[]; articles: Pl
               loading="lazy"
               referrerPolicy="no-referrer"
             />
-            <span>Article</span>
+            <span>{tr('Article')}</span>
           </a>
         ))}
         {photos.map((photo) => (
@@ -278,43 +279,45 @@ function NearbyFeatures({
   return (
     <section className="place-card-section place-card-nearby">
       <div className="place-card-section-head">
-        <strong>Explore nearby</strong>
+        <strong>{tr('Explore nearby')}</strong>
       </div>
       <div className="place-card-nearby-buttons">
         <button
           type="button"
           className="place-card-chip"
           aria-expanded={photosOpen}
-          aria-label="Photos nearby"
+          aria-label={tr('Photos nearby')}
           onClick={() => setPhotosOpen((value) => !value)}
         >
-          <Glyph name="camera" size={18} /> Photos
+          <Glyph name="camera" size={18} />
+          {tr(' Photos')}
         </button>
         <button
           type="button"
           className="place-card-chip"
           aria-expanded={placesOpen}
-          aria-label="Nearby places"
+          aria-label={tr('Nearby places')}
           onClick={() => setPlacesOpen((value) => !value)}
         >
           <Glyph name="book-open" size={18} /> Wikipedia
         </button>
         <button type="button" className="place-card-chip" onClick={onWeather}>
-          <Glyph name="cloud-sun" size={18} /> Weather
+          <Glyph name="cloud-sun" size={18} />
+          {tr(' Weather')}
         </button>
       </div>
       {photosOpen && photos.status === 'loading' && !hasPhotos && (
-        <p className="place-card-sub">Looking for photos…</p>
+        <p className="place-card-sub">{tr('Looking for photos…')}</p>
       )}
       {photosOpen && photos.status === 'ready' && !hasPhotos && (
-        <p className="place-card-sub">No nearby photos found.</p>
+        <p className="place-card-sub">{tr('No nearby photos found.')}</p>
       )}
       {photosOpen && <NearbyPhotos photos={photos.photos} articles={articles} />}
       {placesOpen && nearby.status === 'loading' && (
-        <p className="place-card-sub">Looking around…</p>
+        <p className="place-card-sub">{tr('Looking around…')}</p>
       )}
       {placesOpen && nearby.status === 'ready' && nearby.places.length === 0 && (
-        <p className="place-card-sub">Nothing described within a couple of kilometres.</p>
+        <p className="place-card-sub">{tr('Nothing described within a couple of kilometres.')}</p>
       )}
       {placesOpen && nearby.places.length > 0 && (
         <ul>
@@ -338,7 +341,10 @@ function NearbyFeatures({
                     {place.title}
                   </strong>
                   <span>
-                    {fmtDistanceM(place.distanceM)} away · {place.extract}
+                    {tr('{distanceM} away · {extract}', {
+                      distanceM: fmtDistanceM(place.distanceM),
+                      extract: place.extract,
+                    })}
                   </span>
                 </span>
               </button>
@@ -448,7 +454,9 @@ function IdentifyBlock({ groups }: { groups: PlaceTarget['identify'] }) {
             })}
             {group.note ? <p className="place-card-identify-note">{group.note}</p> : null}
             {group.source ? (
-              <p className="place-card-identify-note">Source: {group.source}</p>
+              <p className="place-card-identify-note">
+                {tr('Source: {source}', { source: group.source })}
+              </p>
             ) : null}
           </section>
         ))}
@@ -489,7 +497,7 @@ function ShareChooser({
     <div
       className="place-card-share"
       role="group"
-      aria-label="Share"
+      aria-label={tr('Share')}
       data-testid="place-card-share"
     >
       {formats.map((format) => (
@@ -504,7 +512,7 @@ function ShareChooser({
         </button>
       ))}
       <button type="button" className="place-card-share-cancel" onClick={onClose}>
-        Cancel
+        {tr('Cancel')}
       </button>
     </div>
   );
@@ -606,12 +614,14 @@ export function PlaceCard({
 
   const actions = (
     <div className="place-card-actions">
-      <CardAction glyph="navigation" label="Directions" primary onClick={onDirections} />
-      {routeActive && <CardAction glyph="map-pin-plus" label="Add stop" onClick={onAddStop} />}
+      <CardAction glyph="navigation" label={tr('Directions')} primary onClick={onDirections} />
+      {routeActive && (
+        <CardAction glyph="map-pin-plus" label={tr('Add stop')} onClick={onAddStop} />
+      )}
       {transitCoversPoint(target.position) && (
         <CardAction
           glyph="train-front"
-          label="Departures"
+          label={tr('Departures')}
           expanded={nearby.open}
           onClick={() => {
             nearby.setOpen(!nearby.open);
@@ -622,19 +632,19 @@ export function PlaceCard({
       {/* Already saved: the useful action is editing *this* place — renaming
           it, filing it, adding a note — not being shown that it exists. */}
       {saved ? (
-        <CardAction glyph="pencil" label="Edit" onClick={() => onEdit(saved)} />
+        <CardAction glyph="pencil" label={tr('Edit')} onClick={() => onEdit(saved)} />
       ) : (
         <CardAction
           glyph="bookmark"
-          label="Save"
-          title={saveEnabled ? 'Save' : 'Opening your collections…'}
+          label={tr('Save')}
+          title={saveEnabled ? tr('Save') : tr('Opening your collections…')}
           disabled={!saveEnabled}
           onClick={onSave}
         />
       )}
       <CardAction
         glyph="share-2"
-        label={copied ? 'Link copied' : 'Share'}
+        label={copied ? tr('Link copied') : tr('Share')}
         expanded={shareOpen}
         onClick={() => {
           setShareOpen(!shareOpen);
@@ -642,19 +652,19 @@ export function PlaceCard({
         }}
       />
       {target.source === 'pin' && (
-        <CardAction glyph="map-pin-x" label="Remove pin" onClick={onRemovePin} />
+        <CardAction glyph="map-pin-x" label={tr('Remove pin')} onClick={onRemovePin} />
       )}
     </div>
   );
 
   const addressRow = target.address && (
-    <CardRow glyph="map-pin" label="Address">
+    <CardRow glyph="map-pin" label={tr('Address')}>
       {target.address}
     </CardRow>
   );
   const hoursSection = (opening || hoursComment) && (
     <CardSection
-      title="Opening hours"
+      title={tr('Opening hours')}
       value={opening?.todayHours ?? hoursComment ?? undefined}
       open={hoursOpen}
       onToggle={opening ? () => setHoursOpen(!hoursOpen) : undefined}
@@ -663,7 +673,7 @@ export function PlaceCard({
         <div className="place-card-group place-card-hours-week">
           {opening.weeklyHours.map((day) => (
             <div key={day.day} className={day.today ? 'today' : ''}>
-              <span>{day.today ? 'Today' : day.label}</span>
+              <span>{day.today ? tr('Today') : day.label}</span>
               <span>{day.hours}</span>
             </div>
           ))}
@@ -674,18 +684,18 @@ export function PlaceCard({
   // Where a business is belongs with how to reach it; elsewhere the address is
   // one more fact about the location.
   const contactSection = (websiteUrl || target.phone || (addressRow && !factsLead)) && (
-    <CardSection title="Contact" open>
+    <CardSection title={tr('Contact')} open>
       <dl className="place-card-group">
         {!factsLead && addressRow}
         {websiteUrl && (
-          <CardRow glyph="globe" label="Website">
+          <CardRow glyph="globe" label={tr('Website')}>
             <a href={websiteUrl} target="_blank" rel="noreferrer">
               {websiteLabel} ↗
             </a>
           </CardRow>
         )}
         {target.phone && (
-          <CardRow glyph="phone" label="Phone">
+          <CardRow glyph="phone" label={tr('Phone')}>
             <a href={`tel:${target.phone}`}>{target.phone}</a>
           </CardRow>
         )}
@@ -694,7 +704,7 @@ export function PlaceCard({
   );
   const locationSection = (
     <CardSection
-      title="Location information"
+      title={tr('Location information')}
       open={moreOpen}
       onToggle={() => setMoreOpen(!moreOpen)}
     >
@@ -702,36 +712,36 @@ export function PlaceCard({
         {factsLead && addressRow}
         {/* Beside the category when there is one: see the heading. */}
         {distance && !target.category && (
-          <CardRow glyph="ruler" label="Distance">
+          <CardRow glyph="ruler" label={tr('Distance')}>
             {distance}
           </CardRow>
         )}
-        <CardRow glyph="mountain" label="Elevation">
+        <CardRow glyph="mountain" label={tr('Elevation')}>
           {elevationText(elevation)}
         </CardRow>
         {light && (
-          <CardRow glyph="sun" label="Daylight">
+          <CardRow glyph="sun" label={tr('Daylight')}>
             {light.value}
             {light.note && <small>{light.note}</small>}
           </CardRow>
         )}
         {light?.sunrise && light.sunset && (
           <>
-            <CardRow glyph="sunrise" label="Sunrise" half>
+            <CardRow glyph="sunrise" label={tr('Sunrise')} half>
               {light.sunrise}
             </CardRow>
-            <CardRow glyph="sunset" label="Sunset" half>
+            <CardRow glyph="sunset" label={tr('Sunset')} half>
               {light.sunset}
             </CardRow>
           </>
         )}
         {showCoords && (
-          <CardRow glyph="crosshair" label="Coordinates">
+          <CardRow glyph="crosshair" label={tr('Coordinates')}>
             {coords}
           </CardRow>
         )}
         {target.osmUrl && (
-          <CardRow glyph="map" label="Source">
+          <CardRow glyph="map" label={tr('Source')}>
             <a href={target.osmUrl} target="_blank" rel="noreferrer">
               OpenStreetMap ↗
             </a>
@@ -770,7 +780,7 @@ export function PlaceCard({
             </span>
           )}
         </div>
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
+        <button type="button" className="icon-button" onClick={onClose} aria-label={tr('Close')}>
           <Glyph name="x" />
         </button>
       </div>
@@ -800,16 +810,16 @@ export function PlaceCard({
           to face, and whether the walk in burns it — is the stand plan, and it
           is the answer they came back for. */}
         {standReview && (
-          <div className="place-card-pager" role="group" aria-label="Stand shortlist">
+          <div className="place-card-pager" role="group" aria-label={tr('Stand shortlist')}>
             <button
               type="button"
               onClick={standReview.onPrevious}
               disabled={!standReview.onPrevious}
             >
-              Previous stand
+              {tr('Previous stand')}
             </button>
             <button type="button" onClick={standReview.onNext} disabled={!standReview.onNext}>
-              Next stand
+              {tr('Next stand')}
             </button>
           </div>
         )}
@@ -848,7 +858,7 @@ export function PlaceCard({
         {/* Arrives after the card has opened, so it goes where it moves nothing. */}
         {placeContent.status === 'loading' && target.name ? (
           <div className="place-card-content place-card-content-loading">
-            Looking up local guide…
+            {tr('Looking up local guide…')}
           </div>
         ) : null}
         {placeContent.content.map((article) => (

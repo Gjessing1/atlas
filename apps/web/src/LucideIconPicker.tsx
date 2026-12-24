@@ -1,4 +1,4 @@
-import { lucideIconSections, type LucideIconId } from '@atlas/core';
+import { lucideIconSections, type LucideIconId, tr } from '@atlas/core';
 import { Fragment, useState } from 'react';
 import { LucideIcon } from './LucideIcon.js';
 
@@ -22,10 +22,10 @@ export function LucideIconPicker({
   return (
     <>
       <label className="row-dialog-field">
-        Search icons
+        {tr('Search icons')}
         <input type="search" value={query} onChange={(e) => setQuery(e.currentTarget.value)} />
       </label>
-      <div className="lucide-icon-grid" role="group" aria-label="Icons">
+      <div className="lucide-icon-grid" role="group" aria-label={tr('Icons')}>
         {sections.map(({ title, icons }) => (
           <Fragment key={title}>
             {title && <h4>{title}</h4>}
@@ -47,7 +47,7 @@ export function LucideIconPicker({
       </div>
       {sections.length === 0 && (
         <p className="confirm-body" role="status">
-          No icon matches.
+          {tr('No icon matches.')}
         </p>
       )}
     </>

@@ -12,7 +12,7 @@ import {
   type ForecastPeriodCell,
   type PlannerHour,
 } from '@atlas/conditions';
-import { fmtClock, fmtDayClock, fmtDayLabel, type LatLng } from '@atlas/core';
+import { trData, fmtClock, fmtDayClock, fmtDayLabel, type LatLng, tr } from '@atlas/core';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
@@ -29,9 +29,9 @@ const SPECIES_SETTING = 'local.weather.species';
 
 type Mode = 'weather' | ConditionsKind;
 const MODES: { id: Mode; label: string }[] = [
-  { id: 'weather', label: 'Forecast' },
-  { id: 'fishing', label: 'Fishing' },
-  { id: 'hunting', label: 'Hunting' },
+  { id: 'weather', label: tr('Forecast') },
+  { id: 'fishing', label: tr('Fishing') },
+  { id: 'hunting', label: tr('Hunting') },
 ];
 const SPECIES = ['trout', 'perch', 'pike', 'char'] as const;
 
@@ -153,13 +153,18 @@ export function WeatherSheet({
       testID="weather-sheet"
     >
       <View style={styles.headerRow}>
-        <Text style={styles.heading}>Weather</Text>
+        <Text style={styles.heading}>{tr('Weather')}</Text>
         {target ? (
           <Text style={styles.coords}>
             {target.lat.toFixed(3)}, {target.lng.toFixed(3)}
           </Text>
         ) : null}
-        <Pressable onPress={onClose} accessibilityLabel="Close" hitSlop={16} testID="weather-close">
+        <Pressable
+          onPress={onClose}
+          accessibilityLabel={tr('Close')}
+          hitSlop={16}
+          testID="weather-close"
+        >
           <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>
@@ -188,17 +193,19 @@ export function WeatherSheet({
               style={styles.species}
               onPress={() => pickSpecies(s)}
             >
-              {s[0]!.toUpperCase() + s.slice(1)}
+              {trData(s[0]!.toUpperCase() + s.slice(1))}
             </Chip>
           ))}
         </View>
       ) : null}
 
       {weather.status === 'error' ? (
-        <Text style={styles.muted}>Forecast unavailable right now — try again in a bit.</Text>
+        <Text style={styles.muted}>
+          {tr('Forecast unavailable right now — try again in a bit.')}
+        </Text>
       ) : null}
       {weather.status === 'loading' && rows.length === 0 ? (
-        <Text style={styles.muted}>Loading forecast…</Text>
+        <Text style={styles.muted}>{tr('Loading forecast…')}</Text>
       ) : null}
 
       {row ? (
@@ -230,7 +237,7 @@ export function WeatherSheet({
                         // Earlier / Later below step the same hours at full size.
                         style={styles.sunPress}
                         onPress={() => setSelected(event.index)}
-                        accessibilityLabel={`${event.kind === 'sunrise' ? 'Sunrise' : 'Sunset'} ${fmtTime(event.timeMs)}`}
+                        accessibilityLabel={`${event.kind === 'sunrise' ? tr('Sunrise') : tr('Sunset')} ${fmtTime(event.timeMs)}`}
                       >
                         <Text
                           style={[
@@ -244,7 +251,7 @@ export function WeatherSheet({
                     ))}
                   <Pressable
                     onPress={() => setSelected(i)}
-                    accessibilityLabel={`Hour ${i + 1} of the forecast`}
+                    accessibilityLabel={tr('Hour {i} of the forecast', { i: i + 1 })}
                     style={[
                       styles.tick,
                       {
@@ -266,10 +273,10 @@ export function WeatherSheet({
               onPress={() => setSelected(Math.max(0, idx - 1))}
               disabled={idx <= 0}
             >
-              ‹ Earlier
+              {tr('‹ Earlier')}
             </Button>
             <Button kind="tonal" style={styles.step} onPress={goToNow}>
-              Now
+              {tr('Now')}
             </Button>
             <Button
               kind="tonal"
@@ -277,11 +284,11 @@ export function WeatherSheet({
               onPress={() => setSelected(Math.min(rows.length - 1, idx + 1))}
               disabled={idx >= rows.length - 1}
             >
-              Later ›
+              {tr('Later ›')}
             </Button>
             {mode !== 'weather' && windows.length > 0 ? (
               <Button style={styles.step} onPress={goToNextBest}>
-                Next best
+                {tr('Next best')}
               </Button>
             ) : null}
           </View>
@@ -304,7 +311,7 @@ export function WeatherSheet({
 
               {windows.length > 0 ? (
                 <View style={styles.windowsRow}>
-                  <Text style={styles.muted}>Best windows:</Text>
+                  <Text style={styles.muted}>{tr('Best windows:')}</Text>
                   {windows.map((w) => (
                     <Pressable
                       key={w.startIdx}
@@ -339,8 +346,9 @@ export function WeatherSheet({
               style={styles.attribution}
               onPress={() => void Linking.openURL('https://www.met.no/en')}
             >
-              Forecast: MET Norway (met.no), updated{' '}
-              {fmtTime(new Date(weather.forecast.updatedAt).getTime())}
+              {tr('Forecast: MET Norway (met.no), updated {time}', {
+                time: fmtTime(new Date(weather.forecast.updatedAt).getTime()),
+              })}
             </Text>
           ) : null}
         </ScrollView>
@@ -370,31 +378,46 @@ function WeatherFacts({ row }: { row: PlannerHour }): React.JSX.Element {
         <Text style={styles.emoji}>{symbolEmoji(p.symbol)}</Text>
         <Text style={styles.temp}>{Math.round(p.temp)}°C</Text>
         <Text style={styles.wind}>
-          Wind {Math.round(p.windSpeed)}
-          {gust} m/s {compass16(p.windFromDir)}
+          {tr('Wind {windSpeed}{gust} m/s {compass16}', {
+            windSpeed: Math.round(p.windSpeed),
+            gust,
+            compass16: compass16(p.windFromDir),
+          })}
         </Text>
       </View>
       <View style={styles.detailsRow}>
-        <Text style={styles.detailItem}>Cloud {Math.round(p.cloud)}%</Text>
-        <Text style={styles.detailItem}>Humidity {Math.round(p.humidity)}%</Text>
         <Text style={styles.detailItem}>
-          Precip {precip}
-          {p.precipProb != null ? ` · ${Math.round(p.precipProb)}% chance` : ''}
+          {tr('Cloud {cloud}%', { cloud: Math.round(p.cloud) })}
+        </Text>
+        <Text style={styles.detailItem}>
+          {tr('Humidity {humidity}%', { humidity: Math.round(p.humidity) })}
+        </Text>
+        <Text style={styles.detailItem}>
+          {tr('Precip {precip}', { precip })}
+          {p.precipProb != null
+            ? tr(' · {precipProb}% chance', { precipProb: Math.round(p.precipProb) })
+            : ''}
         </Text>
         {p.apparentTemp != null && Math.abs(p.apparentTemp - p.temp) >= 1 ? (
-          <Text style={styles.detailItem}>Feels {Math.round(p.apparentTemp)}°C</Text>
+          <Text style={styles.detailItem}>
+            {tr('Feels {apparentTemp}°C', { apparentTemp: Math.round(p.apparentTemp) })}
+          </Text>
         ) : null}
         {p.dewPoint != null ? (
-          <Text style={styles.detailItem}>Dew {Math.round(p.dewPoint)}°C</Text>
+          <Text style={styles.detailItem}>
+            {tr('Dew {dewPoint}°C', { dewPoint: Math.round(p.dewPoint) })}
+          </Text>
         ) : null}
         {p.uvIndex != null && p.uvIndex >= 1 ? (
-          <Text style={styles.detailItem}>UV {p.uvIndex.toFixed(1)}</Text>
+          <Text style={styles.detailItem}>
+            {tr('UV {uvIndex}', { uvIndex: p.uvIndex.toFixed(1) })}
+          </Text>
         ) : null}
         {p.thunderProb != null && p.thunderProb >= 10 ? (
           <Text style={styles.detailItem}>⚡ {Math.round(p.thunderProb)}%</Text>
         ) : null}
         {p.fog != null && p.fog >= 10 ? (
-          <Text style={styles.detailItem}>Fog {Math.round(p.fog)}%</Text>
+          <Text style={styles.detailItem}>{tr('Fog {fog}%', { fog: Math.round(p.fog) })}</Text>
         ) : null}
         {p.pressure != null ? (
           <Text style={styles.detailItem}>

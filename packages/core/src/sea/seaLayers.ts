@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { ATLAS_IMAGES } from '../map-images.js';
 import type { OverlayIdentifyGroup } from '../layers.js';
 import { SEA_MARKS_ID, seaMarkIdentify } from './marks.js';
@@ -106,7 +107,7 @@ export const SEA_LAYERS: readonly SeaLayer[] = [
         minzoom: 7,
         layout: {
           ...label(12, [0, 0]),
-          'text-field': ['concat', 'Dangerous waves\n', get('name')],
+          'text-field': ['concat', tr('Dangerous waves\n'), get('name')],
         },
         paint: { 'text-color': '#8c1d18', ...HALO, 'text-opacity': 1 },
       },
@@ -277,7 +278,7 @@ export const SEA_LAYERS: readonly SeaLayer[] = [
           'text-field': [
             'case',
             ['has', 'report'],
-            ['concat', ['coalesce', get('character'), get('name')], '\nReported faulty'],
+            ['concat', ['coalesce', get('character'), get('name')], tr('\nReported faulty')],
             ['coalesce', get('character'), ''],
           ],
         },

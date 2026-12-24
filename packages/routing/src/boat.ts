@@ -1,4 +1,4 @@
-import { DEFAULT_CRUISE_KN, knotsToMps, rhumbPathLengthM, type LatLng } from '@atlas/core';
+import { DEFAULT_CRUISE_KN, knotsToMps, rhumbPathLengthM, type LatLng, tr } from '@atlas/core';
 import type { RoutePoint, TrackPoint } from '@atlas/gpx';
 
 import type { PlanLeg } from './mixed.js';
@@ -48,7 +48,9 @@ export function boatRoutePoints(
   points: readonly LatLng[],
   stops: NonNullable<RoutePath['stops']>,
 ): RoutePoint[] {
-  const names = new Map(stops.map((stop, i) => [stop.index, stop.name ?? `Point ${i + 1}`]));
+  const names = new Map(
+    stops.map((stop, i) => [stop.index, stop.name ?? tr('Point {i}', { i: i + 1 })]),
+  );
   return points.map(({ lat, lng }, i) => {
     const name = names.get(i);
     return name === undefined ? { lat, lng } : { lat, lng, name };

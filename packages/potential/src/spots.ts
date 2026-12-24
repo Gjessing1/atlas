@@ -27,6 +27,7 @@ import {
   standApproachNote,
   type LatLng,
   type PlaceStand,
+  tr,
 } from '@atlas/core';
 import type { PotentialSpot } from './api.js';
 import { BAND_LABELS, SURFACE_BANDS, type SurfaceVocabulary } from './surface.js';
@@ -170,8 +171,8 @@ const DRAFT_WORDS: Record<
   SurfaceVocabulary,
   { readonly what: string; readonly surface: string; readonly tag: string }
 > = {
-  fishing: { what: 'fishing', surface: 'fishing potential', tag: 'fishing' },
-  hunt: { what: 'hunting', surface: 'hunt potential', tag: 'hunt' },
+  fishing: { what: 'fishing', surface: tr('fishing potential'), tag: 'fishing' },
+  hunt: { what: 'hunting', surface: tr('hunt potential'), tag: 'hunt' },
   habitat: { what: 'habitat', surface: 'habitat', tag: 'habitat' },
 };
 
@@ -269,25 +270,40 @@ export function spotPlaceDraft(
   const lines = [spot.reason];
   if (spot.access) {
     lines.push(
-      `${spot.access.approximate ? '≈' : ''}${Math.round(spot.access.durationS / 60)} min walk ` +
-        `from the nearest road.`,
+      tr('{value}{durationS} min walk ', {
+        value: spot.access.approximate ? '≈' : '',
+        durationS: Math.round(spot.access.durationS / 60),
+      }) + tr('from the nearest road.'),
     );
     const approach = spotApproachLabel(spot);
     if (approach) lines.push(approach);
   }
-  lines.push(`Atlas ${words.surface}, ${spot.bandLabel}.`);
+  lines.push(
+    tr('Atlas {surface}, {bandLabel}.', { surface: words.surface, bandLabel: spot.bandLabel }),
+  );
   if (spot.stand) {
     const visibility = spot.stand.lanes.map((lane) => `${lane.label} ${lane.rangeM} m`).join(' · ');
     lines.unshift(
-      `Calling stand: ${spot.stand.aim.distanceM} m ${spot.stand.aim.label} toward habitat; ` +
-        `vantage ${spot.stand.vantageM >= 0 ? '+' : ''}${spot.stand.vantageM} m.`,
-      ...(visibility ? [`Visibility rose (terrain/canopy): ${visibility}.`] : []),
+      tr('Calling stand: {distanceM} m {label} toward habitat; ', {
+        distanceM: spot.stand.aim.distanceM,
+        label: spot.stand.aim.label,
+      }) +
+        tr('vantage {value}{vantageM} m.', {
+          value: spot.stand.vantageM >= 0 ? '+' : '',
+          vantageM: spot.stand.vantageM,
+        }),
+      ...(visibility
+        ? [tr('Visibility rose (terrain/canopy): {visibility}.', { visibility })]
+        : []),
     );
     const protectedAreas = spot.stand.protection;
-    if (protectedAreas === null) lines.push('Protected-area register unavailable.');
+    if (protectedAreas === null) lines.push(tr('Protected-area register unavailable.'));
     for (const area of protectedAreas ?? []) {
       lines.push(
-        `Protected area: ${area.name ?? 'Unnamed area'}${area.regulationUrl ? ` · ${area.regulationUrl}` : ''}.`,
+        tr('Protected area: {name}{value}.', {
+          name: area.name ?? tr('Unnamed area'),
+          value: area.regulationUrl ? ` · ${area.regulationUrl}` : '',
+        }),
       );
     }
     lines.push(spot.stand.warning);

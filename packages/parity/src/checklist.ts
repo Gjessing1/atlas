@@ -982,6 +982,14 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     android: { file: 'apps/android/App.tsx', contains: 'useThemeMode' },
   },
   {
+    id: 'settings-language',
+    surface: 'settings',
+    capability: 'English, Norwegian or the system’s language, in text and spoken directions',
+    web: { file: 'apps/web/src/settings/SettingsPanel.tsx', contains: 'saveLanguageChoice' },
+    android: { file: 'apps/android/src/ui/SettingsSheet.tsx', contains: 'saveLanguageChoice' },
+    note: 'Kept per device and read once at startup: Android restarts into it, web reloads. Only Android can tell that no Norwegian voice is installed, so only it says so.',
+  },
+  {
     id: 'settings-map-style',
     surface: 'settings',
     capability: 'Map colours and label size',

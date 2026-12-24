@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { useEffect, useState } from 'react';
 import { Modal, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -17,7 +18,7 @@ export function PromptModal({
   title,
   initialValue = '',
   placeholder,
-  confirmLabel = 'Save',
+  confirmLabel = tr('Save'),
   onConfirm,
   onCancel,
 }: {
@@ -59,7 +60,7 @@ export function PromptModal({
           />
           <View style={styles.buttonRow}>
             <Button kind="tonal" onPress={onCancel}>
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button onPress={() => onConfirm(value)} testID="prompt-confirm">
               {confirmLabel}

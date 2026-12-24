@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { BBox } from '@atlas/core';
 
 import { PromptModal } from '../ui/PromptModal';
@@ -22,30 +23,30 @@ export function RegionPrompts({
     <>
       <PromptModal
         visible={keep.naming}
-        title="Keep this area offline"
-        placeholder="e.g. Elgvaldet"
-        confirmLabel="Keep"
+        title={tr('Keep this area offline')}
+        placeholder={tr('e.g. Elgvaldet')}
+        confirmLabel={tr('Keep')}
         onCancel={keep.cancel}
         onConfirm={keep.confirm}
       />
       <PromptModal
         visible={chart.naming}
-        title="Keep this area’s chart offline"
-        placeholder="e.g. Hvaler"
-        confirmLabel="Keep"
+        title={tr('Keep this area’s chart offline')}
+        placeholder={tr('e.g. Hvaler')}
+        confirmLabel={tr('Keep')}
         onCancel={chart.cancel}
         onConfirm={chart.confirm}
       />
       <PromptModal
         visible={naming !== null}
-        title="Name offline region"
-        placeholder="e.g. Jotunheimen trip"
-        confirmLabel="Queue build"
+        title={tr('Name offline region')}
+        placeholder={tr('e.g. Jotunheimen trip')}
+        confirmLabel={tr('Queue build')}
         onCancel={endNaming}
         onConfirm={(value) => {
           if (!naming) return;
           endNaming();
-          onBuild(value.trim() || 'Custom offline region', naming);
+          onBuild(value.trim() || tr('Custom offline region'), naming);
         }}
       />
     </>

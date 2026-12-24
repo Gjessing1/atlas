@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -71,7 +72,7 @@ export function CollectionMenu({
         ref={trigger}
         type="button"
         className={label ? 'collection-menu-label' : 'icon-button'}
-        aria-label={label ? `${label} ${title}` : `More actions for ${title}`}
+        aria-label={label ? `${label} ${title}` : tr('More actions for {title}', { title })}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
@@ -84,7 +85,7 @@ export function CollectionMenu({
             style={position}
             className="collection-menu-panel"
             role="group"
-            aria-label={`${title} actions`}
+            aria-label={tr('{title} actions', { title })}
             onClick={(event) => {
               if (event.target instanceof Element && event.target.closest('button')) {
                 setOpen(false);

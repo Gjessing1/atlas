@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import type { OverlayIdentifyGroup } from '../layers.js';
 import type { LngLat } from './geometry.js';
 import { seaDate } from './marks.js';
@@ -61,12 +62,13 @@ export function referenceRoutesIdentify(
   const names = routes.map((p) => String(p['name'] ?? p['id']));
   const valid = routes.map((p) => Date.parse(String(p['validTo'] ?? ''))).filter(Number.isFinite);
   return {
-    title: 'Reference route for ships',
+    title: tr('Reference route for ships'),
     properties: {
       Route:
-        names.slice(0, 3).join(' · ') + (names.length > 3 ? ` · ${names.length - 3} more` : ''),
-      'Made for': 'Ships of 70–150 m, up to 9 m draught',
-      Source: `Kystverket${valid.length > 0 ? `, valid to ${seaDate(Math.min(...valid))}` : ''}`,
+        names.slice(0, 3).join(' · ') +
+        (names.length > 3 ? tr(' · {count} more', { count: names.length - 3 }) : ''),
+      'Made for': tr('Ships of 70–150 m, up to 9 m draught'),
+      Source: `Kystverket${valid.length > 0 ? tr(', valid to {seaDate}', { seaDate: seaDate(Math.min(...valid)) }) : ''}`,
     },
   };
 }

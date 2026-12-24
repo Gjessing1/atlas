@@ -1,5 +1,5 @@
 import type { StorageAvailability } from '@atlas/app-hooks';
-import { fmtClock } from '@atlas/core';
+import { trn, fmtClock, tr } from '@atlas/core';
 import { describeStorageUnavailable } from '@atlas/storage';
 import { useState } from 'react';
 import type { SyncState } from './useSync.js';
@@ -21,7 +21,7 @@ function ChangePasswordForm({ sync }: { sync: SyncState }) {
   if (!open) {
     return (
       <button type="button" className="link-button" onClick={() => setOpen(true)}>
-        Change password
+        {tr('Change password')}
       </button>
     );
   }
@@ -52,29 +52,29 @@ function ChangePasswordForm({ sync }: { sync: SyncState }) {
     >
       <input
         type="password"
-        placeholder="current password"
+        placeholder={tr('current password')}
         autoComplete="current-password"
         value={current}
         onChange={(e) => setCurrent(e.target.value)}
       />
       <input
         type="password"
-        placeholder="new password (min 8 characters)"
+        placeholder={tr('new password (min 8 characters)')}
         autoComplete="new-password"
         value={next}
         onChange={(e) => setNext(e.target.value)}
       />
-      <p className="account-note">Your other devices will be signed out.</p>
+      <p className="account-note">{tr('Your other devices will be signed out.')}</p>
       <div className="account-actions">
         <button type="submit" disabled={pending}>
-          {pending ? 'Changing…' : 'Change password'}
+          {pending ? tr('Changing…') : tr('Change password')}
         </button>
         <button type="button" onClick={() => setOpen(false)} disabled={pending}>
-          Cancel
+          {tr('Cancel')}
         </button>
       </div>
       {result && <p className="account-error">{result}</p>}
-      {done && <p className="account-note">Password changed.</p>}
+      {done && <p className="account-note">{tr('Password changed.')}</p>}
     </form>
   );
 }
@@ -94,7 +94,7 @@ function DeleteAccountForm({ sync }: { sync: SyncState }) {
   if (!open) {
     return (
       <button type="button" className="link-button link-danger" onClick={() => setOpen(true)}>
-        Delete account
+        {tr('Delete account')}
       </button>
     );
   }
@@ -119,22 +119,23 @@ function DeleteAccountForm({ sync }: { sync: SyncState }) {
       }}
     >
       <p className="account-note">
-        Deletes your account and everything synced to the server. Places and tracks stored in this
-        browser stay — export them first if this is your only copy.
+        {tr(
+          'Deletes your account and everything synced to the server. Places and tracks stored in this browser stay — export them first if this is your only copy.',
+        )}
       </p>
       <input
         type="password"
-        placeholder="password"
+        placeholder={tr('password')}
         autoComplete="current-password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
       <input
         type="text"
-        placeholder="type DELETE to confirm"
+        placeholder={tr('type DELETE to confirm')}
         value={confirm}
         onChange={(e) => setConfirm(e.target.value)}
-        aria-label="Type DELETE to confirm"
+        aria-label={tr('Type DELETE to confirm')}
       />
       <div className="account-actions">
         <button
@@ -142,10 +143,10 @@ function DeleteAccountForm({ sync }: { sync: SyncState }) {
           className="button-danger"
           disabled={pending || confirm !== 'DELETE' || !password}
         >
-          {pending ? 'Deleting…' : 'Delete account'}
+          {pending ? tr('Deleting…') : tr('Delete account')}
         </button>
         <button type="button" onClick={() => setOpen(false)} disabled={pending}>
-          Cancel
+          {tr('Cancel')}
         </button>
       </div>
       {error && <p className="account-error">{error}</p>}
@@ -168,7 +169,9 @@ export function AccountPanel({ sync, storage }: { sync: SyncState; storage: Stor
   if (sync.availability === 'disabled') {
     return (
       <div className="account-panel">
-        <p className="account-note">Sync is not configured on this server — data stays local.</p>
+        <p className="account-note">
+          {tr('Sync is not configured on this server — data stays local.')}
+        </p>
       </div>
     );
   }
@@ -179,10 +182,12 @@ export function AccountPanel({ sync, storage }: { sync: SyncState; storage: Stor
   if (sync.availability === 'unreachable' && sync.status === 'signedOut') {
     return (
       <div className="account-panel">
-        <strong>Sync</strong>
-        <p className="account-note">Couldn’t reach the server to check sync availability.</p>
+        <strong>{tr('Sync')}</strong>
+        <p className="account-note">
+          {tr('Couldn’t reach the server to check sync availability.')}
+        </p>
         <button type="button" onClick={sync.retryProbe}>
-          Retry
+          {tr('Retry')}
         </button>
       </div>
     );
@@ -208,10 +213,11 @@ export function AccountPanel({ sync, storage }: { sync: SyncState; storage: Stor
     const canRegister = sync.registration !== 'closed';
     return (
       <div className="account-panel">
-        <strong>Sync</strong>
+        <strong>{tr('Sync')}</strong>
         <p className="account-note">
-          Optional: sign in to back up and sync between devices. Without an account everything stays
-          in this browser.
+          {tr(
+            'Optional: sign in to back up and sync between devices. Without an account everything stays in this browser.',
+          )}
         </p>
         <form
           onSubmit={(e) => {
@@ -221,14 +227,14 @@ export function AccountPanel({ sync, storage }: { sync: SyncState; storage: Stor
         >
           <input
             type="email"
-            placeholder="email"
+            placeholder={tr('email')}
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
           <input
             type="password"
-            placeholder="password"
+            placeholder={tr('password')}
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -236,15 +242,15 @@ export function AccountPanel({ sync, storage }: { sync: SyncState; storage: Stor
           {sync.registration === 'invite' && (
             <input
               type="text"
-              placeholder="invite code (new accounts only)"
+              placeholder={tr('invite code (new accounts only)')}
               value={invite}
               onChange={(e) => setInvite(e.target.value)}
-              aria-label="Invite code"
+              aria-label={tr('Invite code')}
             />
           )}
           <div className="account-actions">
             <button type="submit" disabled={pending || !sync.ready}>
-              Sign in
+              {tr('Sign in')}
             </button>
             {canRegister && (
               <button
@@ -252,7 +258,7 @@ export function AccountPanel({ sync, storage }: { sync: SyncState; storage: Stor
                 disabled={pending || !sync.ready}
                 onClick={() => submit('register')}
               >
-                Create account
+                {tr('Create account')}
               </button>
             )}
           </div>
@@ -265,13 +271,15 @@ export function AccountPanel({ sync, storage }: { sync: SyncState; storage: Stor
           <p className="account-error">
             {describeStorageUnavailable(storage.errorReason ?? 'failed')}{' '}
             <button type="button" className="link-button" onClick={storage.retry}>
-              Try again
+              {tr('Try again')}
             </button>
           </p>
         ) : (
-          !sync.ready && <p className="account-note">Opening local storage…</p>
+          !sync.ready && <p className="account-note">{tr('Opening local storage…')}</p>
         )}
-        {!canRegister && <p className="account-note">This server is not accepting new accounts.</p>}
+        {!canRegister && (
+          <p className="account-note">{tr('This server is not accepting new accounts.')}</p>
+        )}
         {formError && <p className="account-error">{formError}</p>}
       </div>
     );
@@ -279,14 +287,14 @@ export function AccountPanel({ sync, storage }: { sync: SyncState; storage: Stor
 
   const statusLine =
     sync.status === 'syncing'
-      ? 'Syncing…'
+      ? tr('Syncing…')
       : sync.status === 'offline'
-        ? 'Offline — changes queued'
+        ? tr('Offline — changes queued')
         : sync.status === 'authExpired' || sync.status === 'error'
-          ? (sync.error ?? 'Sync failed')
+          ? (sync.error ?? tr('Sync failed'))
           : sync.lastSyncAt
-            ? `Synced ${timeShort(sync.lastSyncAt)}`
-            : 'Signed in';
+            ? tr('Synced {timeShort}', { timeShort: timeShort(sync.lastSyncAt) })
+            : tr('Signed in');
 
   return (
     <div className="account-panel">
@@ -307,8 +315,8 @@ export function AccountPanel({ sync, storage }: { sync: SyncState; storage: Stor
       <div className="account-line">
         <span className="account-note">
           {sync.pending === 0
-            ? 'All changes are on the server'
-            : `${sync.pending} change${sync.pending === 1 ? '' : 's'} waiting to upload`}
+            ? tr('All changes are on the server')
+            : trn(sync.pending, '{n} change waiting to upload', '{n} changes waiting to upload')}
         </span>
       </div>
       {/* A failure that has since recovered still gets said out loud — a sync
@@ -316,7 +324,10 @@ export function AccountPanel({ sync, storage }: { sync: SyncState; storage: Stor
       {sync.lastError && sync.status !== 'error' && sync.status !== 'authExpired' && (
         <div className="account-line">
           <span className="account-note">
-            Last problem {timeShort(sync.lastError.at)}: {sync.lastError.message}
+            {tr('Last problem {timeShort}: {message}', {
+              timeShort: timeShort(sync.lastError.at),
+              message: sync.lastError.message,
+            })}
           </span>
         </div>
       )}
@@ -333,26 +344,26 @@ export function AccountPanel({ sync, storage }: { sync: SyncState; storage: Stor
         >
           <input
             type="password"
-            placeholder="password"
+            placeholder={tr('password')}
             autoComplete="current-password"
-            aria-label="Password"
+            aria-label={tr('Password')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
           <button type="submit" disabled={pending || !password}>
-            {pending ? 'Signing in…' : 'Sign in again'}
+            {pending ? tr('Signing in…') : tr('Sign in again')}
           </button>
           <button type="button" onClick={sync.signOut}>
-            Sign out
+            {tr('Sign out')}
           </button>
         </form>
       ) : (
         <div className="account-actions">
           <button type="button" onClick={sync.syncNow} disabled={sync.status === 'syncing'}>
-            Sync now
+            {tr('Sync now')}
           </button>
           <button type="button" onClick={sync.signOut}>
-            Sign out
+            {tr('Sign out')}
           </button>
         </div>
       )}

@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import type { ElevationProfileResponse, LatLng } from '@atlas/core';
 
 import type { RouteCameras } from './cameras.js';
@@ -137,23 +138,23 @@ export async function lookupVehicleRegistry(
       { signal: opts.signal },
     );
   } catch {
-    return { ok: false, message: 'Couldn’t reach the vehicle register. Check the connection.' };
+    return { ok: false, message: tr('Couldn’t reach the vehicle register. Check the connection.') };
   }
   if (res.ok) {
     const json = (await res.json().catch(() => null)) as { vehicle?: VehicleRegistryRecord } | null;
     return json?.vehicle
       ? { ok: true, vehicle: json.vehicle }
-      : { ok: false, message: 'The vehicle register sent an answer Atlas could not read.' };
+      : { ok: false, message: tr('The vehicle register sent an answer Atlas could not read.') };
   }
   const message: Record<number, string> = {
-    400: 'That isn’t a Norwegian registration number.',
-    404: 'No vehicle is registered with that number.',
-    429: 'Today’s vehicle lookups are used up. Try again tomorrow, or type the figures.',
-    503: 'Vehicle lookup isn’t available right now. Type the figures instead.',
+    400: tr('That isn’t a Norwegian registration number.'),
+    404: tr('No vehicle is registered with that number.'),
+    429: tr('Today’s vehicle lookups are used up. Try again tomorrow, or type the figures.'),
+    503: tr('Vehicle lookup isn’t available right now. Type the figures instead.'),
   };
   return {
     ok: false,
-    message: message[res.status] ?? 'The vehicle register isn’t answering. Try again later.',
+    message: message[res.status] ?? tr('The vehicle register isn’t answering. Try again later.'),
   };
 }
 

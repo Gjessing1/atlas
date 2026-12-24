@@ -8,6 +8,8 @@
  * failure is the difference between "close the other tab" and "your data is
  * gone".
  */
+
+import { tr } from '@atlas/core';
 export type StorageUnavailableReason = 'busy' | 'unsupported' | 'failed';
 
 /**
@@ -33,11 +35,15 @@ export class StorageUnavailableError extends Error {
 export function describeStorageUnavailable(reason: StorageUnavailableReason): string {
   switch (reason) {
     case 'busy':
-      return 'Atlas is already open elsewhere, and that page is holding your saved data. Only one can have it at a time.';
+      return tr(
+        'Atlas is already open elsewhere, and that page is holding your saved data. Only one can have it at a time.',
+      );
     case 'unsupported':
-      return 'This browser will not let Atlas store data on this device — private browsing usually blocks it.';
+      return tr(
+        'This browser will not let Atlas store data on this device — private browsing usually blocks it.',
+      );
     case 'failed':
-      return 'Your saved data could not be opened on this device.';
+      return tr('Your saved data could not be opened on this device.');
   }
 }
 

@@ -1,3 +1,4 @@
+import { trn, trData, tr } from './i18n/index.js';
 import { IDENTIFY_CARD_ROWS, type OverlayIdentifyGroup } from './layers.js';
 
 /**
@@ -68,7 +69,20 @@ function count(v: unknown): number | undefined {
   return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : undefined;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = [
+  tr('Jan'),
+  tr('Feb'),
+  tr('Mar'),
+  tr('Apr'),
+  tr('May'),
+  tr('Jun'),
+  tr('Jul'),
+  tr('Aug'),
+  tr('Sep'),
+  tr('Oct'),
+  tr('Nov'),
+  tr('Dec'),
+];
 
 /** NVDB's `Kortdato` is `MM-DD` with no year: "10-15" → "15 Oct". */
 function shortDate(v: unknown): string | undefined {
@@ -80,8 +94,8 @@ function shortDate(v: unknown): string | undefined {
 }
 
 const NVDB_KIND: Record<string, string> = {
-  Vannklosett: 'Flush toilet',
-  Tørrklosett: 'Dry toilet',
+  Vannklosett: tr('Flush toilet'),
+  Tørrklosett: tr('Dry toilet'),
 };
 
 const NVDB_OPERATOR: Record<string, string> = {
@@ -89,11 +103,11 @@ const NVDB_OPERATOR: Record<string, string> = {
   'Stat, Statens vegvesen': 'Statens vegvesen',
   'Nye Veier': 'Nye Veier',
   'Stat, Nye Veier': 'Nye Veier',
-  Fylkeskommune: 'County council',
-  Kommune: 'Municipality',
-  Privat: 'Private',
+  Fylkeskommune: tr('County council'),
+  Kommune: tr('Municipality'),
+  Privat: tr('Private'),
   // A public–private partnership road: the concession company runs it.
-  OPS: 'Road concession company',
+  OPS: tr('Road concession company'),
 };
 
 /**
@@ -111,9 +125,9 @@ export function toiletFromNvdb(record: Record<string, unknown>): PublicToiletPro
   if (winter === 'Ja') {
     const from = shortDate(record['Vinterstengt, fra dato']);
     const to = shortDate(record['Vinterstengt, til dato']);
-    out.winter = from && to ? `Closed ${from} – ${to}` : 'Closed in winter';
+    out.winter = from && to ? tr('Closed {from} – {to}', { from, to }) : tr('Closed in winter');
   } else if (winter === 'Nei') {
-    out.winter = 'Open all year';
+    out.winter = tr('Open all year');
   }
 
   const kind = NVDB_KIND[text(record['Type']) ?? ''];
@@ -168,7 +182,7 @@ export function toiletFromOslo(
   const access =
     attrs['toalettype'] === 1 ? 'yes' : OSLO_ACCESS[Number(attrs['tilgjengelighetsvurdering'])];
   if (access) out.accessible = access;
-  if (text(attrs['objekttype']) === 'Pissoar') out.kind = 'Urinal';
+  if (text(attrs['objekttype']) === 'Pissoar') out.kind = tr('Urinal');
   const address = text(attrs['adresse']);
   if (address) out.address = address;
   const operator = text(attrs['forvalter']);
@@ -188,16 +202,16 @@ function num(v: unknown): number | undefined {
 function price(v: unknown): string | undefined {
   const s = typeof v === 'number' ? String(v) : text(v);
   if (!s) return undefined;
-  if (/^(free|gratis)$/i.test(s)) return 'Free';
+  if (/^(free|gratis)$/i.test(s)) return tr('Free');
   const m = /^(\d+)(?:[.,]-?)?\s*(?:kr\.?|nok)?$/i.exec(s);
   if (!m) return undefined;
   const kr = Number(m[1]);
-  return kr === 0 ? 'Free' : `${kr} kr`;
+  return kr === 0 ? tr('Free') : `${kr} kr`;
 }
 
-const OPEN_24H = 'Open 24 hours';
+const OPEN_24H = tr('Open 24 hours');
 const CLOSED = 'closed';
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEKDAYS = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')];
 
 /** "07.30-21-30", "8-14", "05:00-24:00" — every hand-typed range, as `HH:MM–HH:MM`. */
 const TIME_RANGE = /(\d{1,2})(?:[.:](\d{2}))?\s*-\s*(\d{1,2})(?:[.:-](\d{2}))?/g;
@@ -233,8 +247,10 @@ function weekHours(days: (string | undefined)[]): string | undefined {
   const first = days[0];
   if (first !== undefined && days.every((d) => d === first)) {
     if (first === OPEN_24H) return first;
-    if (first === CLOSED) return 'Closed';
-    return /^\d/.test(first) ? `Daily ${first}` : first[0]!.toUpperCase() + first.slice(1);
+    if (first === CLOSED) return tr('Closed');
+    return /^\d/.test(first)
+      ? tr('Daily {first}', { first })
+      : first[0]!.toUpperCase() + first.slice(1);
   }
   const parts: string[] = [];
   for (let i = 0; i < days.length;) {
@@ -243,7 +259,7 @@ function weekHours(days: (string | undefined)[]): string | undefined {
     const d = days[i];
     if (d !== undefined) {
       const label = i === j ? WEEKDAYS[i] : `${WEEKDAYS[i]}–${WEEKDAYS[j]}`;
-      parts.push(`${label} ${d === OPEN_24H ? '24 hours' : d}`);
+      parts.push(`${label} ${d === OPEN_24H ? tr('24 hours') : d}`);
     }
     i = j + 1;
   }
@@ -293,14 +309,22 @@ export function toiletFromStavanger(props: Record<string, unknown>): PublicToile
   const dated = DATED_SEASON.exec(place);
   const months = dated ? null : MONTH_SEASON.exec(place);
   if (dated) {
-    out.winter = `Open ${Number(dated[1])} ${monthName(dated[2]!)} – ${Number(dated[3])} ${monthName(dated[4]!)}`;
+    out.winter = tr('Open {dated} {monthName} – {dated2} {monthName2}', {
+      dated: Number(dated[1]),
+      monthName: monthName(dated[2]!),
+      dated2: Number(dated[3]),
+      monthName2: monthName(dated[4]!),
+    });
     place = place.replace(dated[0], '');
   } else if (months) {
-    out.winter = `Open ${monthName(months[1]!)} – ${monthName(months[2]!)}`;
+    out.winter = tr('Open {monthName} – {monthName2}', {
+      monthName: monthName(months[1]!),
+      monthName2: monthName(months[2]!),
+    });
     place = place.replace(months[0], '');
   }
   if (/\butedo\b/i.test(place)) {
-    out.kind = 'Outhouse';
+    out.kind = tr('Outhouse');
     place = place.replace(/\butedo\b/gi, '');
   }
   const name = place
@@ -324,6 +348,7 @@ export function toiletFromStavanger(props: Record<string, unknown>): PublicToile
   return out;
 }
 
+/** The register's own column names, so never translated. */
 const BERGEN_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 /**
@@ -352,8 +377,8 @@ export function toiletFromBergen(record: Record<string, unknown>): PublicToiletP
   const urinalOnly =
     /pissoir/i.test(described) ||
     ((num(record['pissoir']) ?? 0) > 0 && !num(record['dame']) && !num(record['herre']));
-  if (urinalOnly) out.kind = 'Urinal';
-  else if (/ikke vannklosett/i.test(described)) out.kind = 'Dry toilet';
+  if (urinalOnly) out.kind = tr('Urinal');
+  else if (/ikke vannklosett/i.test(described)) out.kind = tr('Dry toilet');
   if ((num(record['stellerom']) ?? 0) > 0 || /baby/i.test(described)) out.babyChange = true;
 
   const hours = BERGEN_DAYS.some((d) => text(record[d]))
@@ -372,9 +397,9 @@ export function toiletFromBergen(record: Record<string, unknown>): PublicToiletP
 }
 
 const ACCESS_LABEL: Record<string, string> = {
-  yes: 'Yes',
-  partly: 'Partly — difficult access',
-  no: 'No',
+  yes: tr('Yes'),
+  partly: tr('Partly — difficult access'),
+  no: tr('No'),
 };
 
 /**
@@ -388,13 +413,13 @@ function facilities(
 ): string | undefined {
   const what = !kind
     ? n
-      ? `${n} toilet${n === 1 ? '' : 's'}`
+      ? trn(n, '{n} toilet', '{n} toilets')
       : undefined
     : !n || n === 1
-      ? kind
-      : `${n} ${kind.toLowerCase()}s`;
+      ? trData(kind)
+      : tr('{n} {kind}s', { n, kind: trData(kind).toLowerCase() });
   if (!babyChange) return what;
-  return what ? `${what}, baby changing` : 'Baby changing';
+  return what ? tr('{what}, baby changing', { what }) : tr('Baby changing');
 }
 
 /** `2024-07-09` → "9 Jul 2024". */
@@ -451,7 +476,8 @@ export function publicToiletIdentify(
     .slice(0, asOf ? IDENTIFY_CARD_ROWS - 1 : IDENTIFY_CARD_ROWS);
   if (asOf) kept.push(['Data as of', asOf]);
   return {
-    title: text(properties['name']) ?? (source === 'nvdb' ? 'Roadside toilet' : 'Public toilet'),
+    title:
+      text(properties['name']) ?? (source === 'nvdb' ? tr('Roadside toilet') : tr('Public toilet')),
     properties: Object.fromEntries(kept),
   };
 }

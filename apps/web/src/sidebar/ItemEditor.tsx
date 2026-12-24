@@ -19,6 +19,7 @@ import {
   recentLucideIcons,
   storedIconLabel,
   type LucideGlyphId,
+  tr,
 } from '@atlas/core';
 import type { CollectionRecord, PlaceRecord, TrackRecord } from '@atlas/storage';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -55,9 +56,9 @@ interface EditorProps {
 type Page = 'summary' | 'icon' | 'folder' | 'tags';
 
 const PAGE_TITLES: Record<Exclude<Page, 'summary'>, string> = {
-  icon: 'Choose an icon',
-  folder: 'Choose a folder',
-  tags: 'Tags',
+  icon: tr('Choose an icon'),
+  folder: tr('Choose a folder'),
+  tags: tr('Tags'),
 };
 
 /**
@@ -121,7 +122,9 @@ export function ItemEditor({
         <div className="item-editor-page-head">
           <button
             type="button"
-            aria-label={`Back to the ${kind}`}
+            aria-label={tr('Back to the {kind}', {
+              kind: kind === 'place' ? tr('place') : tr('track'),
+            })}
             onClick={() => setPage('summary')}
           >
             <Glyph name="chevron-left" />
@@ -190,7 +193,7 @@ export function ItemEditor({
               color: place.color,
               background: `color-mix(in srgb, ${place.color} 18%, transparent)`,
             }}
-            aria-label="Change icon"
+            aria-label={tr('Change icon')}
             onClick={() => setPage('icon')}
           >
             <PlaceIcon icon={place.icon} size={26} />
@@ -198,7 +201,7 @@ export function ItemEditor({
         )}
         <div className="item-editor-names">
           <label>
-            {place ? 'Place name' : 'Track name'}
+            {place ? tr('Place name') : tr('Track name')}
             <span className="item-editor-name">
               <input
                 defaultValue={record.name}
@@ -215,11 +218,11 @@ export function ItemEditor({
       </div>
       {place && (
         <>
-          <h4>Appearance</h4>
-          {row('icon', <Glyph name="shapes" />, 'Icon', storedIconLabel(place.icon))}
+          <h4>{tr('Appearance')}</h4>
+          {row('icon', <Glyph name="shapes" />, tr('Icon'), storedIconLabel(place.icon))}
           <div className="item-editor-row item-editor-colours">
             <Glyph name="palette" />
-            <span id={`colour-${place.id}`}>Colour</span>
+            <span id={`colour-${place.id}`}>{tr('Colour')}</span>
             <span role="group" aria-labelledby={`colour-${place.id}`}>
               {placeColorChoices(place.color).map((c) => {
                 const on = c.toLowerCase() === place.color.toLowerCase();
@@ -241,24 +244,24 @@ export function ItemEditor({
           </div>
         </>
       )}
-      <h4>Organisation</h4>
+      <h4>{tr('Organisation')}</h4>
       {row(
         'folder',
         <FolderGlyph
           icon={collections.find(({ id }) => id === record.collectionId)?.icon ?? null}
           size={20}
         />,
-        'Collections',
-        folderPath(folders, record.collectionId) ?? 'No folder',
+        tr('Collections'),
+        folderPath(folders, record.collectionId) ?? tr('No folder'),
       )}
-      {row('tags', <Glyph name="tags" />, 'Add tags', '')}
+      {row('tags', <Glyph name="tags" />, tr('Add tags'), '')}
       {tags.length > 0 && (
         <div className="item-editor-tags">
           {tags.map((tag) => (
             <button
               key={tag}
               type="button"
-              aria-label={`Remove ${labelOf(tag)}`}
+              aria-label={tr('Remove {labelOf}', { labelOf: labelOf(tag) })}
               onClick={() => commitTags(tags.filter((other) => other !== tag))}
             >
               {labelOf(tag)}
@@ -271,24 +274,26 @@ export function ItemEditor({
       {place && (
         <TextRow
           icon="map-pin"
-          title="Address"
+          title={tr('Address')}
           value={place.address}
-          hint="Street, postcode, city"
+          hint={tr('Street, postcode, city')}
           onCommit={(address) => onPatch({ address })}
         />
       )}
       <TextRow
         icon="notebook-pen"
-        title="Notes"
+        title={tr('Notes')}
         value={record.notes}
-        hint={`Add details about this ${kind}`}
+        hint={tr('Add details about this {kind}', {
+          kind: kind === 'place' ? tr('place') : tr('track'),
+        })}
         multiline
         onCommit={(notes) => onPatch({ notes })}
       />
       <div className="editor-actions">
         <button type="button" className="danger" onClick={onDelete}>
           <Glyph name="trash" size={16} />
-          Delete {kind}
+          {tr('Delete {kind}', { kind: kind === 'place' ? tr('place') : tr('track') })}
         </button>
         {actions}
       </div>
@@ -319,14 +324,18 @@ function TextRow({
       <button
         type="button"
         className="item-editor-row"
-        aria-label={first ? `${title}: ${first}` : `Add ${title.toLowerCase()}`}
+        aria-label={
+          first ? `${title}: ${first}` : tr('Add {title}', { title: title.toLowerCase() })
+        }
         onClick={() => setOpen(true)}
       >
         <Glyph name={icon} />
         <span className="item-editor-row-text">
           <span>{title}</span>
         </span>
-        <span className="item-editor-value">{first || `Add ${title.toLowerCase()}`}</span>
+        <span className="item-editor-value">
+          {first || tr('Add {title}', { title: title.toLowerCase() })}
+        </span>
         <Glyph name="chevron-right" />
       </button>
     );
@@ -366,7 +375,7 @@ function TagPicker({
   return (
     <>
       <label className="row-dialog-field">
-        Search or create a tag
+        {tr('Search or create a tag')}
         <input
           type="search"
           value={query}
@@ -378,11 +387,12 @@ function TagPicker({
           }}
         />
       </label>
-      <div className="move-dialog-list" role="group" aria-label="Tags">
+      <div className="move-dialog-list" role="group" aria-label={tr('Tags')}>
         {create.length > 0 && (
           <button type="button" className="current" onClick={() => add(create)}>
             <Glyph name="plus" size={16} />
-            Create {create.map((tag) => `“${tag}”`).join(', ')}
+            {tr('Create ')}
+            {create.map((tag) => `“${tag}”`).join(', ')}
           </button>
         )}
         {matches.map(({ tag, label }) => {
@@ -401,7 +411,7 @@ function TagPicker({
           );
         })}
         {matches.length + create.length === 0 && (
-          <p className="confirm-body">No tags yet. Type one to create it.</p>
+          <p className="confirm-body">{tr('No tags yet. Type one to create it.')}</p>
         )}
       </div>
     </>

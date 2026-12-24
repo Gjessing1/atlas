@@ -8,6 +8,7 @@ import {
   type LatLng,
   type LngLat,
   type SeaNotice,
+  tr,
 } from '@atlas/core';
 
 import type { BoatNotice } from './notice.js';
@@ -163,7 +164,7 @@ export function boatSeaNotices(
         id: `sea-${notice.id}`,
         level: notice.kind === 'temporary' ? 'info' : 'warning',
         title: notice.title,
-        detail: `${SEA_NOTICE_LABELS[notice.kind]} ${inside ? 'here' : 'within 1 nm'} · ${notice.ref}`,
+        detail: `${SEA_NOTICE_LABELS[notice.kind]} ${inside ? tr('here') : tr('within 1 nm')} · ${notice.ref}`,
         atMs,
       };
     });

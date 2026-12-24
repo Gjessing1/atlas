@@ -6,10 +6,12 @@ import {
 } from '@atlas/app-hooks';
 import type { CollectionRevealTarget } from '@atlas/core';
 import {
+  trData,
   GARMIN_COURSE_SPORTS,
   garminSportFolder,
   garminTypeLabel,
   type GarminCourseSport,
+  tr,
 } from '@atlas/core';
 import { useEffect, useState } from 'react';
 import { GarminReplaceConfirm } from './GarminCourseEdit.js';
@@ -61,18 +63,21 @@ export function GarminCourses({
   return (
     <div className="garmin-courses">
       <div className="garmin-courses-head">
-        <h4>Courses{courses ? ` · ${courses.length}` : ''}</h4>
+        <h4>
+          {tr('Courses')}
+          {courses ? ` · ${courses.length}` : ''}
+        </h4>
         <button
           type="button"
           className="garmin-quiet"
           disabled={garmin.busy}
           onClick={() => void loadCourses()}
         >
-          {garmin.busy && courses === null ? 'Loading…' : 'Refresh'}
+          {garmin.busy && courses === null ? tr('Loading…') : tr('Refresh')}
         </button>
       </div>
       {sports.length > 1 && (
-        <div className="garmin-sports" role="radiogroup" aria-label="Filter courses by sport">
+        <div className="garmin-sports" role="radiogroup" aria-label={tr('Filter courses by sport')}>
           {[{ sport: null, count: courses!.length }, ...sports].map((item) => (
             <button
               key={item.sport ?? 'all'}
@@ -82,15 +87,17 @@ export function GarminCourses({
               className="route-chip"
               onClick={() => setSport(item.sport)}
             >
-              {item.sport ?? 'All'} <span className="garmin-count">{item.count}</span>
+              {item.sport === null ? tr('All') : trData(item.sport)}{' '}
+              <span className="garmin-count">{item.count}</span>
             </button>
           ))}
         </div>
       )}
       {courses && courses.length === 0 && (
         <p className="settings-note">
-          No courses in Garmin Connect yet. Plan a walking, running, hiking or cycling route and
-          choose Send to Garmin.
+          {tr(
+            'No courses in Garmin Connect yet. Plan a walking, running, hiking or cycling route and choose Send to Garmin.',
+          )}
         </p>
       )}
       {garmin.replacement && <GarminReplaceConfirm garmin={garmin} />}
@@ -114,14 +121,14 @@ export function GarminCourses({
               >
                 <span className="garmin-course-name">
                   {course.name}
-                  {savedTrack && <span className="garmin-badge">In Atlas</span>}
-                  {!savedTrack && <span className="garmin-badge">Garmin only</span>}
+                  {savedTrack && <span className="garmin-badge">{tr('In Atlas')}</span>}
+                  {!savedTrack && <span className="garmin-badge">{tr('Garmin only')}</span>}
                 </span>
                 <span className="garmin-course-line">{garminCourseLine(course)}</span>
                 <span className="garmin-course-line">
                   {delivery
                     ? garminDeliveryLine(course, delivery)
-                    : 'No watch send recorded in Atlas'}
+                    : tr('No watch send recorded in Atlas')}
                 </span>
               </button>
               {expanded && (
@@ -137,14 +144,14 @@ export function GarminCourses({
                             onReveal({ kind: 'track', id: savedTrack });
                           }}
                         >
-                          Show on map
+                          {tr('Show on map')}
                         </button>
                         <button
                           type="button"
                           disabled={!onMap}
                           onClick={() => void garmin.setCourseVisible(course.id, false)}
                         >
-                          Hide from map
+                          {tr('Hide from map')}
                         </button>
                       </>
                     ) : (
@@ -158,15 +165,15 @@ export function GarminCourses({
                           })
                         }
                       >
-                        Save &amp; show on map
+                        {tr('Save & show on map')}
                       </button>
                     )}
                     <button type="button" disabled={pending} onClick={() => onEditRoute(course.id)}>
-                      Edit route
+                      {tr('Edit route')}
                     </button>
                     {garmin.devices.length > 1 && (
                       <select
-                        aria-label="Garmin device"
+                        aria-label={tr('Garmin device')}
                         value={device}
                         onChange={(event) => setDeviceId(event.currentTarget.value)}
                       >
@@ -184,8 +191,8 @@ export function GarminCourses({
                         onClick={() => void garmin.sendCourse(course.id, device)}
                       >
                         {garmin.devices.length === 1
-                          ? `Send to ${garmin.devices[0]!.name}`
-                          : 'Send to watch'}
+                          ? tr('Send to {name}', { name: garmin.devices[0]!.name })
+                          : tr('Send to watch')}
                       </button>
                     )}
                   </div>
@@ -197,7 +204,7 @@ export function GarminCourses({
                     }}
                   >
                     <label className="garmin-field">
-                      Name
+                      {tr('Name')}
                       <input
                         value={name}
                         maxLength={100}
@@ -208,13 +215,13 @@ export function GarminCourses({
                       type="submit"
                       disabled={pending || !name.trim() || name.trim() === course.name}
                     >
-                      Rename
+                      {tr('Rename')}
                     </button>
                   </form>
                   <label className="garmin-field">
-                    Sport
+                    {tr('Sport')}
                     <select
-                      aria-label="Course sport"
+                      aria-label={tr('Course sport')}
                       value={course.type ?? ''}
                       disabled={pending}
                       onChange={(event) =>
@@ -226,7 +233,7 @@ export function GarminCourses({
                     >
                       {!sportKnown && (
                         <option value={course.type ?? ''} disabled>
-                          {course.type ? garminTypeLabel(course.type) : 'Not set'}
+                          {course.type ? garminTypeLabel(course.type) : tr('Not set')}
                         </option>
                       )}
                       {GARMIN_COURSE_SPORTS.map((key) => (
@@ -237,11 +244,19 @@ export function GarminCourses({
                     </select>
                   </label>
                   {confirmDelete ? (
-                    <div className="garmin-confirm" role="alertdialog" aria-label="Delete course">
+                    <div
+                      className="garmin-confirm"
+                      role="alertdialog"
+                      aria-label={tr('Delete course')}
+                    >
                       <p>
-                        Delete “{course.name}” from Garmin Connect? This can’t be undone.
-                        {savedTrack ? ' Your copy in Atlas stays.' : ''} A copy already on your
-                        watch may stay there after sync. Remove it on the watch too.
+                        {tr('Delete “{name}” from Garmin Connect? This can’t be undone.', {
+                          name: course.name,
+                        })}
+                        {savedTrack ? tr(' Your copy in Atlas stays.') : ''}
+                        {tr(
+                          ' A copy already on your watch may stay there after sync. Remove it on the watch too.',
+                        )}
                       </p>
                       <div className="garmin-action-row">
                         <button
@@ -257,10 +272,10 @@ export function GarminCourses({
                             })
                           }
                         >
-                          {pending ? 'Deleting…' : 'Delete'}
+                          {pending ? tr('Deleting…') : tr('Delete')}
                         </button>
                         <button type="button" onClick={() => setConfirmDelete(false)}>
-                          Keep
+                          {tr('Keep')}
                         </button>
                       </div>
                     </div>
@@ -271,7 +286,7 @@ export function GarminCourses({
                         target="_blank"
                         rel="noreferrer"
                       >
-                        Open in Garmin Connect
+                        {tr('Open in Garmin Connect')}
                       </a>
                       <button
                         type="button"
@@ -279,13 +294,13 @@ export function GarminCourses({
                         disabled={pending}
                         onClick={() => setConfirmDelete(true)}
                       >
-                        Delete…
+                        {tr('Delete…')}
                       </button>
                     </div>
                   )}
                   {pending && !confirmDelete && (
                     <p className="settings-note" role="status">
-                      Working…
+                      {tr('Working…')}
                     </p>
                   )}
                   {!pending && garmin.courseNotice && (

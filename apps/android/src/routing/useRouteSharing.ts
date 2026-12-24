@@ -1,5 +1,5 @@
 import { routePlanState } from '@atlas/app-hooks';
-import { atlasRouteUrl, type MapViewState } from '@atlas/core';
+import { atlasRouteUrl, type MapViewState, tr } from '@atlas/core';
 import { buildGpx } from '@atlas/gpx';
 import { ROUTING_PROFILES, routePathToTrackData, type RoutePath } from '@atlas/routing';
 import { useCallback } from 'react';
@@ -18,7 +18,9 @@ export function useRouteSharing(
   const exportRoute = useCallback(
     (path: RoutePath) => {
       const profile = ROUTING_PROFILES.find((p) => p.id === route.profile);
-      const name = `Atlas ${profile?.label.toLowerCase() ?? route.profile} route`;
+      const name = tr('Atlas {label} route', {
+        label: profile?.label.toLowerCase() ?? route.profile,
+      });
       void shareText(
         `atlas-route-${route.profile}.gpx`,
         buildGpx(routePathToTrackData(path, name)),

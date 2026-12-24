@@ -1,3 +1,4 @@
+import { compassLetters } from '@atlas/core';
 /**
  * Solar position + sunrise/sunset for a point, computed offline and
  * deterministically — no network, works identically on web and Android. The
@@ -192,5 +193,5 @@ const POINTS16 = [
 /** Nearest 16-point compass label for an azimuth in degrees clockwise from north. */
 export function compass16(azimuth: number): string {
   const i = Math.round((((azimuth % 360) + 360) % 360) / 22.5) % 16;
-  return POINTS16[i] ?? 'N';
+  return compassLetters(POINTS16[i] ?? 'N');
 }

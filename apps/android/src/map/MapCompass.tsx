@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { StyleSheet, View } from 'react-native';
 import { Pressable } from '../ui/Pressable';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -37,7 +38,9 @@ export function MapCompass({
         style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`Map rotated ${Math.round(bearing)}°, face north`}
+        accessibilityLabel={tr('Map rotated {bearing}°, face north', {
+          bearing: Math.round(bearing),
+        })}
         testID="map-compass"
       >
         {/* The needle points where north actually is: the camera faces

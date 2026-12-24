@@ -1,6 +1,6 @@
 import type { StandBoardRow, StandBoardState } from '@atlas/app-hooks';
 import { standCellSummary, type StandDayCell, type StandSit } from '@atlas/conditions';
-import { fmtDayLabel } from '@atlas/core';
+import { fmtDayLabel, tr } from '@atlas/core';
 
 /**
  * "My stands" — the saved-stand board beside the map.
@@ -26,7 +26,7 @@ import { fmtDayLabel } from '@atlas/core';
 export function StandBoardButton({ onOpen }: { onOpen: () => void }) {
   return (
     <button type="button" className="spots-button" onClick={onOpen}>
-      My stands
+      {tr('My stands')}
     </button>
   );
 }
@@ -59,7 +59,11 @@ function StandDays({
   onPickDay: (offset: number) => void;
 }) {
   return (
-    <div className="stand-days" role="group" aria-label={`Ten days at ${row.name}`}>
+    <div
+      className="stand-days"
+      role="group"
+      aria-label={tr('Ten days at {name}', { name: row.name })}
+    >
       {row.days.map((day, index) => {
         const summary = standCellSummary(day);
         return (
@@ -91,23 +95,23 @@ export function StandBoardPanel({
   onClose: () => void;
 }) {
   const sits: { key: StandSit; label: string }[] = [
-    { key: 'morning', label: 'Morning' },
-    { key: 'evening', label: 'Evening' },
+    { key: 'morning', label: tr('Morning') },
+    { key: 'evening', label: tr('Evening') },
   ];
   const selectedDay = state.dayStamps[state.dayOffset];
   return (
-    <aside className="spots-panel" aria-label="My stands">
+    <aside className="spots-panel" aria-label={tr('My stands')}>
       <div className="spots-head">
-        <strong>My stands</strong>
+        <strong>{tr('My stands')}</strong>
         <span className="spots-target">
-          {selectedDay === undefined ? 'saved plans' : fmtDayLabel(selectedDay)}
+          {selectedDay === undefined ? tr('saved plans') : fmtDayLabel(selectedDay)}
         </span>
-        <button type="button" className="spots-close" aria-label="Close" onClick={onClose}>
+        <button type="button" className="spots-close" aria-label={tr('Close')} onClick={onClose}>
           ✕
         </button>
       </div>
 
-      <div className="stand-sits" role="group" aria-label="Which sit">
+      <div className="stand-sits" role="group" aria-label={tr('Which sit')}>
         {sits.map((sit) => (
           <button
             key={sit.key}
@@ -121,7 +125,7 @@ export function StandBoardPanel({
         ))}
       </div>
 
-      {state.status === 'loading' && <p className="spots-note">Reading the wind…</p>}
+      {state.status === 'loading' && <p className="spots-note">{tr('Reading the wind…')}</p>}
       {state.note && <p className="spots-note">{state.note}</p>}
 
       <ol className="spots-list stand-board-list">
@@ -135,7 +139,7 @@ export function StandBoardPanel({
                   type="button"
                   className="spots-row"
                   onClick={() => onPick(row)}
-                  title="Show this stand on the map"
+                  title={tr('Show this stand on the map')}
                 >
                   <span className="spots-row-text">
                     <span className="spots-row-head">
@@ -168,9 +172,11 @@ export function StandBoardPanel({
                         ground is steep enough to organise a flow. */}
                     {row.slopeDeg !== null && row.slopeDeg >= 3 && (
                       <span className="spots-reason">
-                        {Math.round(row.slopeDeg)}° slope
-                        {row.aspectDeg === null ? '' : ` falling ${row.aspectDeg}°`} — thermals
-                        count in a light wind.
+                        {tr('{slopeDeg}° slope', { slopeDeg: Math.round(row.slopeDeg) })}
+                        {row.aspectDeg === null
+                          ? ''
+                          : tr(' falling {aspectDeg}°', { aspectDeg: row.aspectDeg })}
+                        {tr(' — thermals count in a light wind.')}
                       </span>
                     )}
                   </span>
@@ -184,8 +190,9 @@ export function StandBoardPanel({
 
       {state.rows.length > 0 && (
         <p className="spots-note">
-          Wind and light only — a stand is still yours to check for a safe backstop and the legal
-          season.
+          {tr(
+            'Wind and light only — a stand is still yours to check for a safe backstop and the legal season.',
+          )}
         </p>
       )}
     </aside>

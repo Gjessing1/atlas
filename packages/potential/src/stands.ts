@@ -13,6 +13,8 @@
  * rasters again.
  */
 
+import { compassLetters } from '@atlas/core';
+
 import { createGrid, focalMean, type Grid, type Mask } from './raster.js';
 import { membership, type Band } from './signals.js';
 
@@ -36,14 +38,14 @@ export const STAND_VANTAGE_MAX_M = 25;
  * precision from classified canopy data.
  */
 export const STAND_DIRECTIONS = [
-  { key: 'n', label: 'N', bearing: 0 },
-  { key: 'ne', label: 'NE', bearing: 45 },
-  { key: 'e', label: 'E', bearing: 90 },
-  { key: 'se', label: 'SE', bearing: 135 },
-  { key: 's', label: 'S', bearing: 180 },
-  { key: 'sw', label: 'SW', bearing: 225 },
-  { key: 'w', label: 'W', bearing: 270 },
-  { key: 'nw', label: 'NW', bearing: 315 },
+  { key: 'n', label: compassLetters('N'), bearing: 0 },
+  { key: 'ne', label: compassLetters('NE'), bearing: 45 },
+  { key: 'e', label: compassLetters('E'), bearing: 90 },
+  { key: 'se', label: compassLetters('SE'), bearing: 135 },
+  { key: 's', label: compassLetters('S'), bearing: 180 },
+  { key: 'sw', label: compassLetters('SW'), bearing: 225 },
+  { key: 'w', label: compassLetters('W'), bearing: 270 },
+  { key: 'nw', label: compassLetters('NW'), bearing: 315 },
 ] as const;
 
 export type StandDirectionKey = (typeof STAND_DIRECTIONS)[number]['key'];

@@ -52,7 +52,7 @@
  */
 
 import type { LatLng } from '@atlas/core';
-import { haversineM } from '@atlas/core';
+import { haversineM, tr } from '@atlas/core';
 
 import { norwayClock, norwayInstant, norwayTime } from './clock.js';
 import type { CommuteEmptyReason } from './commute.js';
@@ -118,11 +118,11 @@ export type CommuteJourneyPhase =
 
 /** The short word for a phase — the state chip, never a sentence. */
 export const COMMUTE_PHASE_LABEL: Record<CommuteJourneyPhase, string> = {
-  upcoming: 'Upcoming',
-  boarding: 'Boarding soon',
-  riding: 'On board',
-  interchange: 'At interchange',
-  arrived: 'Arrived',
+  upcoming: tr('Upcoming'),
+  boarding: tr('Boarding soon'),
+  riding: tr('On board'),
+  interchange: tr('At interchange'),
+  arrived: tr('Arrived'),
 };
 
 /**
@@ -306,10 +306,11 @@ export function commuteConnectionBreak(
     return {
       index,
       at,
-      label: 'Connection missed',
-      detail: `${journey.rides[index - 1]?.arrival.expected ?? '--:--'} arrival misses the ${
-        ride?.departure.expected ?? '--:--'
-      }`,
+      label: tr('Connection missed'),
+      detail: tr('{expected} arrival misses the {expected2}', {
+        expected: journey.rides[index - 1]?.arrival.expected ?? '--:--',
+        expected2: ride?.departure.expected ?? '--:--',
+      }),
       shortfallMs,
     };
   }
@@ -831,7 +832,7 @@ export function commuteSelectorOptions(query: TransitCommuteQuery): TransitWidge
       ? [
           {
             key: 'interchange' as const,
-            label: 'Departures from the interchange',
+            label: tr('Departures from the interchange'),
             short: 'INTERCHANGE',
           },
         ]
@@ -1027,7 +1028,10 @@ function directionJourneys(
 
 /** `"arrives 08:14 · 64 min"` — the journey behind whatever the action is. */
 function journeyDetail(journey: CommuteJourney): string {
-  return `arrives ${journey.arrival.aimed} · ${journey.duration}`;
+  return tr('arrives {aimed} · {duration}', {
+    aimed: journey.arrival.aimed,
+    duration: journey.duration,
+  });
 }
 
 function joinLine(parts: readonly (string | null)[]): string {
@@ -1069,7 +1073,7 @@ function focusOf({
     phase: null,
     phaseLabel: null,
     phaseSource: null,
-    action: 'Nothing upcoming',
+    action: tr('Nothing upcoming'),
     when: null,
     whenDelay: null,
     whenMs: null,
@@ -1078,7 +1082,7 @@ function focusOf({
     detail: null,
     alert: null,
     state: 'scheduled',
-    text: `${directionLabel} · Nothing upcoming`,
+    text: tr('{directionLabel} · Nothing upcoming', { directionLabel }),
   };
   if (!journey) return empty;
 
@@ -1105,7 +1109,9 @@ function focusOf({
     switch (phase) {
       case 'riding':
         return {
-          action: ride ? `On ${glyph}${ride.line} to ${ride.to}` : 'On the way',
+          action: ride
+            ? tr('On {glyph}{line} to {to}', { glyph, line: ride.line, to: ride.to })
+            : tr('On the way'),
           when: ride?.arrival.aimed ?? null,
           whenDelay: ride?.arrival.delay ?? null,
           // Nothing to count down to: the arrival is already on the line, and a
@@ -1115,7 +1121,9 @@ function focusOf({
         };
       case 'interchange':
         return {
-          action: ride ? `Change to ${glyph}${ride.line}` : 'Change here',
+          action: ride
+            ? tr('Change to {glyph}{line}', { glyph, line: ride.line })
+            : tr('Change here'),
           when: ride?.departure.aimed ?? null,
           whenDelay: ride?.departure.delay ?? null,
           // The train you have not boarded is worth a countdown; the one you
@@ -1126,7 +1134,7 @@ function focusOf({
         };
       case 'arrived':
         return {
-          action: 'Arrived',
+          action: tr('Arrived'),
           when: journey.arrival.aimed,
           whenDelay: journey.arrival.delay,
           whenMs: null,
@@ -1134,7 +1142,7 @@ function focusOf({
         };
       default:
         return {
-          action: ride ? `Board ${glyph}${ride.line}` : 'Leave now',
+          action: ride ? tr('Board {glyph}{line}', { glyph, line: ride.line }) : tr('Leave now'),
           when: ride?.departure.aimed ?? null,
           whenDelay: ride?.departure.delay ?? null,
           whenMs: rideLeg?.expectedStartMs ?? journey.startMs,
@@ -1155,11 +1163,18 @@ function focusOf({
   const replacedRide = replaced ? (journey.rides[replaced.index] ?? null) : null;
   const replacedChange = replaced ? (journey.connections[replaced.index - 1] ?? null) : null;
   const alert = broken
-    ? `${broken.label} at ${broken.at} — ${broken.detail}`
+    ? tr('{label} at {at} — {detail}', {
+        label: broken.label,
+        at: broken.at,
+        detail: broken.detail,
+      })
     : replaced && replacedRide
-      ? `Connection replaced at ${replaced.at} — ${replacedRide.departure.aimed} ${
-          replacedRide.line
-        }${replacedChange ? `, ${replacedChange.label} change` : ''}`
+      ? tr('Connection replaced at {at} — {aimed} {line}{value}', {
+          at: replaced.at,
+          aimed: replacedRide.departure.aimed,
+          line: replacedRide.line,
+          value: replacedChange ? tr(', {label} change', { label: replacedChange.label }) : '',
+        })
       : (journey.disruptions[0]?.summary ?? null);
   const detail =
     phase === 'interchange' && connection
@@ -1206,8 +1221,8 @@ function pinNote(releasesAtMs: number, nowMs: number): string {
   // Past the service day's end the honest word is not a clock time: "pinned
   // until 03:00" reads as three in the morning to someone glancing at 22:40.
   return releasesAtMs >= endOfServiceDayMs(nowMs)
-    ? 'Pinned for today'
-    : `Pinned until ${norwayClock(releasesAtMs)}`;
+    ? tr('Pinned for today')
+    : tr('Pinned until {norwayClock}', { norwayClock: norwayClock(releasesAtMs) });
 }
 
 /**
@@ -1265,7 +1280,9 @@ export function commuteWidgetV2Board({
         ...tripWidgetRow(journey.trip, nowMs),
         id,
         committed: id === commitKey,
-        connectionAlert: broken ? `${broken.label} at ${broken.at}` : null,
+        connectionAlert: broken
+          ? tr('{label} at {place}', { label: broken.label, place: broken.at })
+          : null,
       };
     });
     return {
@@ -1369,11 +1386,13 @@ export function commuteWidgetV2Board({
       !holds || !committedJourney
         ? null
         : commitShown
-          ? `Committed to the ${committedJourney.departure.aimed} · tap it again to release`
-          : `Still committed to the ${committedJourney.departure.aimed} · ${commuteDirectionLabel(
-              query,
-              commit?.direction ?? 'outbound',
-            )}`,
+          ? tr('Committed to the {aimed} · tap it again to release', {
+              aimed: committedJourney.departure.aimed,
+            })
+          : tr('Still committed to the {aimed} · {commuteDirectionLabel}', {
+              aimed: committedJourney.departure.aimed,
+              commuteDirectionLabel: commuteDirectionLabel(query, commit?.direction ?? 'outbound'),
+            }),
     checkedMs: nowMs,
     source,
     checked: widgetCheckedLabel(nowMs),

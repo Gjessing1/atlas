@@ -14,6 +14,7 @@
  * other. Only the decisions are here.
  */
 
+import { tr } from '@atlas/core';
 import { liveTimetableLabel, transitProblemMessage, type TransitMode } from '@atlas/transit';
 import { useCallback, useMemo } from 'react';
 
@@ -118,12 +119,12 @@ export function useTransitBoard(transit: TransitPlan): TransitBoard {
   const emptyMessage = !isEmpty
     ? null
     : emptyFromFilter
-      ? 'No journeys with the modes you picked.'
+      ? tr('No journeys with the modes you picked.')
       : // The planner usually says *which* nothing this is — no stops in range,
         // outside the timetable's date range, nothing in this search window.
         // Its reason beats our guess; ours is the fallback.
         (transitProblemMessage(transit.problems) ??
-        'No departures found for this time. Try a different time or a nearer stop.');
+        tr('No departures found for this time. Try a different time or a nearer stop.'));
 
   return {
     timing,

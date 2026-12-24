@@ -1,3 +1,4 @@
+import { tr } from '@atlas/core';
 import { boatSeaNotices, boatSpeedLimit, noticesInOrder, type BoatNotice } from '@atlas/navigation';
 import { useMemo } from 'react';
 
@@ -31,8 +32,8 @@ export function useBoatSea(boat: BoatController, origin: string, store?: SeaStor
             {
               id: 'sea-notices-missing',
               level: 'info',
-              title: 'Warnings not loaded',
-              detail: 'Atlas could not read the notices for this coast.',
+              title: tr('Warnings not loaded'),
+              detail: tr('Atlas could not read the notices for this coast.'),
               atMs: now,
             },
           ]

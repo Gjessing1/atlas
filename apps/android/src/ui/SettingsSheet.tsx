@@ -1,4 +1,10 @@
 import {
+  getLanguage,
+  languageTag,
+  resolveLanguage,
+  LANGUAGE_CHOICES,
+  LANGUAGE_NAMES,
+  trn,
   fmtClock,
   fmtDistanceM,
   isChartPack,
@@ -17,6 +23,7 @@ import {
   type RegionPackJob,
   type RegionPackManifest,
   type SettingsSectionId,
+  tr,
 } from '@atlas/core';
 import type { AtlasStorage } from '@atlas/storage';
 import { describeStorageUnavailable } from '@atlas/storage';
@@ -78,23 +85,26 @@ import { defaultServerOrigin, setServerOrigin, useServerOrigin } from '../server
 import type { SyncState } from '../sync/useSync';
 import type { GarminState } from '@atlas/app-hooks';
 import { useAppUpdate } from '../update/useAppUpdate';
-import { JS_VERSION, useOtaUpdate } from '../update/useOtaUpdate';
+import { relaunchIntoUpdate, JS_VERSION, useOtaUpdate } from '../update/useOtaUpdate';
 import { BottomSheet } from './BottomSheet';
 import { ChevronLeftIcon, ChevronRightIcon } from './icons';
 import { LayersContent } from './LayersSheet';
 import { mapProfileIcon } from './modeIcons';
 import { Button } from './controls';
 import { theme } from './theme';
+import { deviceLanguage } from '../deviceLanguage';
+import { savedLanguageChoice, saveLanguageChoice } from '../language';
+import { norwegianVoiceMissing } from '../nav/voice';
 import { TransferProgress } from './TransferProgress';
 
 const STATUS_LABEL: Record<SyncState['status'], string> = {
-  unavailable: 'Server has no accounts configured',
-  signedOut: 'Signed out',
-  idle: 'Synced',
-  syncing: 'Syncing…',
-  offline: 'Offline — will retry',
-  authExpired: 'Session expired',
-  error: 'Sync error',
+  unavailable: tr('Server has no accounts configured'),
+  signedOut: tr('Signed out'),
+  idle: tr('Synced'),
+  syncing: tr('Syncing…'),
+  offline: tr('Offline — will retry'),
+  authExpired: tr('Session expired'),
+  error: tr('Sync error'),
 };
 
 /**
@@ -113,8 +123,8 @@ function ChangePasswordForm({ sync }: { sync: SyncState }) {
   if (!open) {
     return (
       <Pressable onPress={() => setOpen(true)} testID="change-password-open">
-        <Text style={styles.linkAction}>Change password</Text>
-        {done ? <Text style={styles.muted}>Password changed.</Text> : null}
+        <Text style={styles.linkAction}>{tr('Change password')}</Text>
+        {done ? <Text style={styles.muted}>{tr('Password changed.')}</Text> : null}
       </Pressable>
     );
   }
@@ -139,7 +149,7 @@ function ChangePasswordForm({ sync }: { sync: SyncState }) {
     <View style={styles.subForm}>
       <TextInput
         style={styles.input}
-        placeholder="Current password"
+        placeholder={tr('Current password')}
         secureTextEntry
         value={current}
         onChangeText={setCurrent}
@@ -147,20 +157,20 @@ function ChangePasswordForm({ sync }: { sync: SyncState }) {
       />
       <TextInput
         style={styles.input}
-        placeholder="New password (min 8 characters)"
+        placeholder={tr('New password (min 8 characters)')}
         secureTextEntry
         value={next}
         onChangeText={setNext}
         testID="new-password"
       />
-      <Text style={styles.muted}>Your other devices will be signed out.</Text>
+      <Text style={styles.muted}>{tr('Your other devices will be signed out.')}</Text>
       {problem ? <Text style={styles.error}>{problem}</Text> : null}
       <View style={styles.buttonRow}>
         <Button disabled={busy} onPress={submit} testID="change-password-submit">
-          Change password
+          {tr('Change password')}
         </Button>
         <Button kind="tonal" disabled={busy} onPress={() => setOpen(false)}>
-          Cancel
+          {tr('Cancel')}
         </Button>
       </View>
     </View>
@@ -183,7 +193,7 @@ function DeleteAccountForm({ sync }: { sync: SyncState }) {
   if (!open) {
     return (
       <Pressable onPress={() => setOpen(true)} testID="delete-account-open">
-        <Text style={styles.linkDanger}>Delete account</Text>
+        <Text style={styles.linkDanger}>{tr('Delete account')}</Text>
       </Pressable>
     );
   }
@@ -202,12 +212,13 @@ function DeleteAccountForm({ sync }: { sync: SyncState }) {
   return (
     <View style={styles.subForm}>
       <Text style={styles.muted}>
-        Deletes your account and everything synced to the server. Places and tracks on this phone
-        stay — export them first if this is your only copy.
+        {tr(
+          'Deletes your account and everything synced to the server. Places and tracks on this phone stay — export them first if this is your only copy.',
+        )}
       </Text>
       <TextInput
         style={styles.input}
-        placeholder="Password"
+        placeholder={tr('Password')}
         secureTextEntry
         value={password}
         onChangeText={setPassword}
@@ -215,7 +226,7 @@ function DeleteAccountForm({ sync }: { sync: SyncState }) {
       />
       <TextInput
         style={styles.input}
-        placeholder="Type DELETE to confirm"
+        placeholder={tr('Type DELETE to confirm')}
         autoCapitalize="characters"
         value={confirm}
         onChangeText={setConfirm}
@@ -229,10 +240,10 @@ function DeleteAccountForm({ sync }: { sync: SyncState }) {
           onPress={submit}
           testID="delete-account-submit"
         >
-          Delete account
+          {tr('Delete account')}
         </Button>
         <Button kind="tonal" disabled={busy} onPress={() => setOpen(false)}>
-          Cancel
+          {tr('Cancel')}
         </Button>
       </View>
     </View>
@@ -270,9 +281,11 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
   if (sync.availability === 'unreachable' && !sync.email) {
     return (
       <View>
-        <Text style={styles.muted}>Couldn’t reach the server to check sync availability.</Text>
+        <Text style={styles.muted}>
+          {tr('Couldn’t reach the server to check sync availability.')}
+        </Text>
         <View style={styles.buttonRow}>
-          <Button onPress={sync.retryProbe}>Retry</Button>
+          <Button onPress={sync.retryProbe}>{tr('Retry')}</Button>
         </View>
       </View>
     );
@@ -291,14 +304,17 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
             the question someone about to lose the device is actually asking. */}
         <Text style={styles.muted}>
           {sync.pending === 0
-            ? 'All changes are on the server'
-            : `${sync.pending} change${sync.pending === 1 ? '' : 's'} waiting to upload`}
+            ? tr('All changes are on the server')
+            : trn(sync.pending, '{n} change waiting to upload', '{n} changes waiting to upload')}
         </Text>
         {/* A failure that has since recovered still gets said out loud — a sync
             that silently stopped working is what this line is here to catch. */}
         {sync.lastError && sync.status !== 'error' && sync.status !== 'authExpired' ? (
           <Text style={styles.muted}>
-            Last problem {fmtClock(sync.lastError.at)}: {sync.lastError.message}
+            {tr('Last problem {clock}: {message}', {
+              clock: fmtClock(sync.lastError.at),
+              message: sync.lastError.message,
+            })}
           </Text>
         ) : null}
         {/* An expired session can only be cured by the password. Sync now
@@ -307,7 +323,7 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
         {sync.status === 'authExpired' ? (
           <TextInput
             style={styles.input}
-            placeholder="Password"
+            placeholder={tr('Password')}
             secureTextEntry
             autoComplete="current-password"
             value={password}
@@ -326,15 +342,15 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
               onPress={() => void submit('login', sync.email!)}
               testID="account-reauth"
             >
-              {busy ? 'Signing in…' : 'Sign in again'}
+              {busy ? tr('Signing in…') : tr('Sign in again')}
             </Button>
           ) : (
             <Button onPress={sync.syncNow} testID="sync-now">
-              Sync now
+              {tr('Sync now')}
             </Button>
           )}
           <Button kind="tonal" onPress={sync.signOut}>
-            Sign out
+            {tr('Sign out')}
           </Button>
         </View>
         <View style={styles.accountManage}>
@@ -348,7 +364,7 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
     <View>
       <TextInput
         style={styles.input}
-        placeholder="Email"
+        placeholder={tr('Email')}
         autoCapitalize="none"
         keyboardType="email-address"
         value={email}
@@ -357,7 +373,7 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
       />
       <TextInput
         style={styles.input}
-        placeholder="Password"
+        placeholder={tr('Password')}
         secureTextEntry
         value={password}
         onChangeText={setPassword}
@@ -370,7 +386,7 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
       {sync.registration === 'invite' ? (
         <TextInput
           style={styles.input}
-          placeholder="Invite code (new accounts only)"
+          placeholder={tr('Invite code (new accounts only)')}
           autoCapitalize="none"
           value={invite}
           onChangeText={setInvite}
@@ -384,7 +400,7 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
           onPress={() => void submit('login')}
           testID="account-signin"
         >
-          Sign in
+          {tr('Sign in')}
         </Button>
         {/* The server decides whether new accounts are possible; don't offer a
             button it will refuse. */}
@@ -395,13 +411,13 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
             onPress={() => void submit('register')}
             testID="account-register"
           >
-            Register
+            {tr('Register')}
           </Button>
         ) : null}
         {busy ? <ActivityIndicator /> : null}
       </View>
       {sync.registration === 'closed' ? (
-        <Text style={styles.muted}>This server is not accepting new accounts.</Text>
+        <Text style={styles.muted}>{tr('This server is not accepting new accounts.')}</Text>
       ) : null}
       {/* A storage failure disables sign-in (an account's data syncs into the
           local database), so it has to be said here rather than left as an
@@ -412,11 +428,11 @@ function AccountSection({ sync, storage }: { sync: SyncState; storage: StorageAv
             {describeStorageUnavailable(storage.errorReason ?? 'failed')}
           </Text>
           <Button kind="tonal" onPress={storage.retry}>
-            Try again
+            {tr('Try again')}
           </Button>
         </View>
       ) : !sync.ready ? (
-        <Text style={styles.muted}>Opening local storage…</Text>
+        <Text style={styles.muted}>{tr('Opening local storage…')}</Text>
       ) : null}
     </View>
   );
@@ -453,7 +469,7 @@ function RegionsSection({
         if (!cancelled) setRegions(r);
       })
       .catch(() => {
-        if (!cancelled) setRegionsError('Server unreachable — downloaded regions still work.');
+        if (!cancelled) setRegionsError(tr('Server unreachable — downloaded regions still work.'));
       });
     return () => {
       cancelled = true;
@@ -474,7 +490,9 @@ function RegionsSection({
         downloads.dismiss(id);
       } catch (err) {
         setRegionsError(
-          `Deleting the pack failed: ${err instanceof Error ? err.message : String(err)}`,
+          tr('Deleting the pack failed: {value}', {
+            value: err instanceof Error ? err.message : String(err),
+          }),
         );
       }
       onPacksChanged();
@@ -518,7 +536,7 @@ function RegionsSection({
         </Text>
       </View>
       {job.status === 'failed' ? (
-        <Text style={styles.error}>Failed</Text>
+        <Text style={styles.error}>{tr('Failed')}</Text>
       ) : (
         <Text style={styles.rowText}>{Math.round(job.progress * 100)}%</Text>
       )}
@@ -542,11 +560,11 @@ function RegionsSection({
           <Text style={active?.phase === 'failed' ? styles.error : styles.muted}>
             {active
               ? packJobLabel(active)
-              : `${mb(totalBytes)}${region.custom ? ' · custom' : ''}${
+              : `${mb(totalBytes)}${region.custom ? tr(' · custom') : ''}${
                   installed
                     ? installed.manifest.version < region.version
-                      ? ' · update available'
-                      : ' · downloaded'
+                      ? tr(' · update available')
+                      : tr(' · downloaded')
                     : ''
                 }`}
           </Text>
@@ -559,7 +577,7 @@ function RegionsSection({
             onPress={() => chartOffline.refresh(kept.manifest)}
             testID={`chart-refresh-${region.id}`}
           >
-            Refresh
+            {tr('Refresh')}
           </Button>
         ) : null}
         {active ? (
@@ -573,7 +591,11 @@ function RegionsSection({
               }
               testID={`region-${action}-${region.id}`}
             >
-              {action === 'cancel' ? 'Cancel' : action === 'resume' ? 'Resume' : 'Retry'}
+              {action === 'cancel'
+                ? tr('Cancel')
+                : action === 'resume'
+                  ? tr('Resume')
+                  : tr('Retry')}
             </Button>
           )
         ) : installed && installed.manifest.version >= region.version ? (
@@ -582,11 +604,11 @@ function RegionsSection({
             onPress={() => void remove(region.id)}
             testID={`region-delete-${region.id}`}
           >
-            Delete
+            {tr('Delete')}
           </Button>
         ) : (
           <Button onPress={() => downloads.start(region)} testID={`region-download-${region.id}`}>
-            {installed ? 'Update' : 'Download'}
+            {installed ? tr('Update') : tr('Download')}
           </Button>
         )}
       </View>
@@ -596,16 +618,17 @@ function RegionsSection({
   return (
     <View>
       <Text style={styles.muted}>
-        Draw any rectangle on the map. Atlas extracts its map tiles in the background and adds
-        routing and search from the smallest published region that fully contains it.
+        {tr(
+          'Draw any rectangle on the map. Atlas extracts its map tiles in the background and adds routing and search from the smallest published region that fully contains it.',
+        )}
       </Text>
       <View style={styles.buttonRow}>
         <Button onPress={onDrawRegion} testID="region-draw">
-          Draw custom region
+          {tr('Draw custom region')}
         </Button>
       </View>
       <View style={styles.switchRow}>
-        <Text style={styles.rowText}>Auto-update on Wi-Fi</Text>
+        <Text style={styles.rowText}>{tr('Auto-update on Wi-Fi')}</Text>
         <Switch
           value={offlinePrefs.autoUpdate}
           onValueChange={offlinePrefs.setAutoUpdate}
@@ -613,33 +636,35 @@ function RegionsSection({
         />
       </View>
       <Text style={styles.muted}>
-        Downloads keep running when you leave Atlas, and continue where they stopped if the
-        connection drops. Rebuilt regions are fetched again automatically over Wi-Fi.
+        {tr(
+          'Downloads keep running when you leave Atlas, and continue where they stopped if the connection drops. Rebuilt regions are fetched again automatically over Wi-Fi.',
+        )}
       </Text>
       {regionsError ? <Text style={styles.muted}>{regionsError}</Text> : null}
       {jobs.error ? <Text style={styles.error}>{jobs.error}</Text> : null}
       {chartOffline.offered || chartRows.length > 0 || pendingCharts.length > 0 ? (
         <>
-          <Text style={styles.subheading}>Nautical charts</Text>
+          <Text style={styles.subheading}>{tr('Nautical charts')}</Text>
           <Text style={styles.muted}>
-            Turn on Nautical chart, frame the water you want, and choose “Keep this area’s chart
-            offline” in Map layers. Kartverket updates the chart every two weeks.
+            {tr(
+              'Turn on Nautical chart, frame the water you want, and choose “Keep this area’s chart offline” in Map layers. Kartverket updates the chart every two weeks.',
+            )}
           </Text>
           {pendingCharts.map(jobRow)}
           {chartRows.map(packRow)}
         </>
       ) : null}
-      <Text style={styles.subheading}>Satellite imagery</Text>
+      <Text style={styles.subheading}>{tr('Satellite imagery')}</Text>
       <Text style={styles.muted}>
-        Online, the satellite layer streams Esri’s detailed imagery, which may not be stored. For
-        when there is no connection, keep Kartverket’s 10 m Sentinel-2 mosaic of mainland Norway —
-        the sharpest imagery Atlas is allowed to save — and the layer falls back to it by itself.
+        {tr(
+          'Online, the satellite layer streams Esri’s detailed imagery, which may not be stored. For when there is no connection, keep Kartverket’s 10 m Sentinel-2 mosaic of mainland Norway — the sharpest imagery Atlas is allowed to save — and the layer falls back to it by itself.',
+        )}
       </Text>
       {imageryRows.map(packRow)}
       {imageryRows.length === 0 && regions !== null && !regionsError ? (
-        <Text style={styles.muted}>Not published on this server yet.</Text>
+        <Text style={styles.muted}>{tr('Not published on this server yet.')}</Text>
       ) : null}
-      <Text style={styles.subheading}>Regions</Text>
+      <Text style={styles.subheading}>{tr('Regions')}</Text>
       {pendingJobs.map(jobRow)}
       {unlistedDownloads.map((job) => (
         <View key={job.id} style={styles.regionRow}>
@@ -655,7 +680,7 @@ function RegionsSection({
               onPress={() => downloads.cancel(job.id)}
               testID={`region-cancel-${job.id}`}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
           ) : (
             <ActivityIndicator />
@@ -663,7 +688,9 @@ function RegionsSection({
         </View>
       ))}
       {regionRows.length === 0 && pendingJobs.length === 0 && !regionsError ? (
-        <Text style={styles.muted}>{regions === null ? 'Loading…' : 'No regions published.'}</Text>
+        <Text style={styles.muted}>
+          {regions === null ? tr('Loading…') : tr('No regions published.')}
+        </Text>
       ) : null}
       {regionRows.map(packRow)}
     </View>
@@ -684,13 +711,13 @@ function ServerSection({ storage }: { storage: AtlasStorage | null }) {
   const save = useCallback(async () => {
     if (!storage) return;
     const problem = await setServerOrigin(storage, draft);
-    setMessage(problem ?? 'Saved — reconnecting to the new server.');
+    setMessage(problem ?? tr('Saved — reconnecting to the new server.'));
   }, [storage, draft]);
 
   const reset = useCallback(async () => {
     if (!storage) return;
     await setServerOrigin(storage, '');
-    setMessage('Reset to the default server.');
+    setMessage(tr('Reset to the default server.'));
   }, [storage]);
 
   const dirty = draft.trim().replace(/\/+$/, '') !== origin;
@@ -714,7 +741,7 @@ function ServerSection({ storage }: { storage: AtlasStorage | null }) {
       {message ? <Text style={styles.muted}>{message}</Text> : null}
       <View style={styles.buttonRow}>
         <Button disabled={!storage || !dirty} onPress={() => void save()} testID="server-save">
-          Save
+          {tr('Save')}
         </Button>
         {!isDefault ? (
           <Button
@@ -723,7 +750,7 @@ function ServerSection({ storage }: { storage: AtlasStorage | null }) {
             onPress={() => void reset()}
             testID="server-reset"
           >
-            Reset to default
+            {tr('Reset to default')}
           </Button>
         ) : null}
       </View>
@@ -787,7 +814,7 @@ function StatusSection({ visible }: { visible: boolean }) {
       ) : null}
       {affected.length > 0 ? (
         <View style={styles.statusGroup}>
-          <Text style={styles.statusGroupName}>Needs attention</Text>
+          <Text style={styles.statusGroupName}>{tr('Needs attention')}</Text>
           {affected.map(renderSource)}
         </View>
       ) : null}
@@ -798,7 +825,7 @@ function StatusSection({ visible }: { visible: boolean }) {
           onPress={status.refresh}
           testID="status-refresh"
         >
-          {status.loading ? 'Checking…' : 'Refresh'}
+          {status.loading ? tr('Checking…') : tr('Refresh')}
         </Button>
         {status.data ? (
           <View style={styles.statusOverall}>
@@ -815,12 +842,14 @@ function StatusSection({ visible }: { visible: boolean }) {
         already knows; this makes it go and ask.
       */}
       <Button kind="tonal" disabled={status.checking} onPress={status.check} testID="status-check">
-        {status.checking ? 'Checking upstreams…' : 'Re-check every upstream now'}
+        {status.checking ? tr('Checking upstreams…') : tr('Re-check every upstream now')}
       </Button>
       {status.error && !status.data ? (
-        <Text style={styles.error}>Status unavailable — {status.error}.</Text>
+        <Text style={styles.error}>
+          {tr('Status unavailable — {error}.', { error: status.error })}
+        </Text>
       ) : null}
-      {!status.data && !status.error ? <Text style={styles.muted}>Loading…</Text> : null}
+      {!status.data && !status.error ? <Text style={styles.muted}>{tr('Loading…')}</Text> : null}
       {status.data && other.length > 0 ? (
         <Button
           kind="tonal"
@@ -828,7 +857,8 @@ function StatusSection({ visible }: { visible: boolean }) {
           accessibilityState={{ expanded: showAllSources }}
           testID="status-show-sources"
         >
-          {showAllSources ? 'Hide' : 'Show'} other {other.length} data sources
+          {showAllSources ? tr('Hide') : tr('Show')}
+          {tr(' other {count} data sources', { count: other.length })}
         </Button>
       ) : null}
       {status.data && showAllSources
@@ -843,9 +873,11 @@ function StatusSection({ visible }: { visible: boolean }) {
         <>
           <Text style={styles.muted}>{sweepSummary(status.data)}</Text>
           <Text style={styles.muted}>
-            Backend build {status.data.gitSha === 'dev' ? 'dev' : status.data.gitSha.slice(0, 8)}.
-            The server checks every data source by itself a few times a day, and also learns from
-            what the app actually uses.
+            {tr('Backend build ')}
+            {status.data.gitSha === 'dev' ? 'dev' : status.data.gitSha.slice(0, 8)}
+            {tr(
+              '. The server checks every data source by itself a few times a day, and also learns from what the app actually uses.',
+            )}
           </Text>
         </>
       ) : null}
@@ -860,7 +892,7 @@ function UpdateSection() {
   return (
     <View>
       <Text style={styles.muted}>
-        Version {JS_VERSION} · app binary {current}
+        {tr('Version {jsVersion} · app binary {current}', { jsVersion: JS_VERSION, current })}
       </Text>
       {update ? (
         // Full APK (native change on the server side — higher versionCode).
@@ -868,25 +900,34 @@ function UpdateSection() {
           <View style={styles.buttonRow}>
             <Button disabled={busy} onPress={download} testID="app-update-download">
               {phase === 'downloading'
-                ? `Downloading ${update.versionName}… ${Math.round(progress * 100)} %`
+                ? tr('Downloading {versionName}… {progress} %', {
+                    versionName: update.versionName,
+                    progress: Math.round(progress * 100),
+                  })
                 : phase === 'installing'
-                  ? `Installing ${update.versionName}…`
-                  : `Update to ${update.versionName} (${mb(update.bytes)})`}
+                  ? tr('Installing {versionName}…', { versionName: update.versionName })
+                  : tr('Update to {versionName} ({mb})', {
+                      versionName: update.versionName,
+                      mb: mb(update.bytes),
+                    })}
             </Button>
           </View>
           {phase === 'permission' ? (
             <Text style={styles.muted}>
-              Allow Atlas to install apps, then come back — the update starts by itself.
+              {tr('Allow Atlas to install apps, then come back — the update starts by itself.')}
             </Text>
           ) : null}
           {phase === 'installing' ? (
             <Text style={styles.muted}>
-              Confirm in Android&apos;s installer. Atlas closes while it updates; open it again
-              afterwards.
+              {tr(
+                "Confirm in Android's installer. Atlas closes while it updates; open it again afterwards.",
+              )}
             </Text>
           ) : null}
           {phase === 'error' ? (
-            <Text style={styles.muted}>Update failed: {error}. Tap Update to try again.</Text>
+            <Text style={styles.muted}>
+              {tr('Update failed: {error}. Tap Update to try again.', { error })}
+            </Text>
           ) : null}
         </>
       ) : null}
@@ -894,7 +935,7 @@ function UpdateSection() {
         ota.status === 'ready' ? (
           <View style={styles.buttonRow}>
             <Button onPress={ota.restart} testID="ota-restart-settings">
-              Restart to finish update
+              {tr('Restart to finish update')}
             </Button>
           </View>
         ) : (
@@ -906,22 +947,26 @@ function UpdateSection() {
               testID="ota-check"
             >
               {ota.status === 'checking'
-                ? 'Checking…'
+                ? tr('Checking…')
                 : ota.status === 'downloading'
-                  ? 'Downloading…'
-                  : 'Check for updates'}
+                  ? tr('Downloading…')
+                  : tr('Check for updates')}
             </Button>
             {/* The update restart's own path, minus the update: the device
                 regression has no update server to stage one from. */}
             <Button kind="tonal" onPress={ota.restart} testID="app-restart">
-              Restart app
+              {tr('Restart app')}
             </Button>
-            {ota.status === 'uptodate' ? <Text style={styles.muted}>Up to date.</Text> : null}
-            {ota.status === 'error' ? <Text style={styles.muted}>Check failed.</Text> : null}
+            {ota.status === 'uptodate' ? (
+              <Text style={styles.muted}>{tr('Up to date.')}</Text>
+            ) : null}
+            {ota.status === 'error' ? (
+              <Text style={styles.muted}>{tr('Check failed.')}</Text>
+            ) : null}
           </View>
         )
       ) : !update ? (
-        <Text style={styles.muted}>Up to date.</Text>
+        <Text style={styles.muted}>{tr('Up to date.')}</Text>
       ) : null}
     </View>
   );
@@ -937,7 +982,7 @@ function TilesSection({ tiles }: { tiles: TileSource }) {
   return (
     <View>
       <View style={styles.switchRow}>
-        <Text style={styles.rowText}>Always stream map tiles</Text>
+        <Text style={styles.rowText}>{tr('Always stream map tiles')}</Text>
         <Switch
           value={tiles.preferOnline}
           onValueChange={tiles.setPreferOnline}
@@ -946,13 +991,17 @@ function TilesSection({ tiles }: { tiles: TileSource }) {
       </View>
       <Text style={styles.muted}>
         {tiles.preferOnline
-          ? 'Tiles come from the server; downloaded regions are used only when it is unreachable.'
+          ? tr(
+              'Tiles come from the server; downloaded regions are used only when it is unreachable.',
+            )
           : tiles.coveringPack && tiles.packHasTiles
-            ? `Drawing downloaded tiles from ${tiles.coveringPack.manifest.name}.`
-            : 'Downloaded regions are used automatically wherever they cover the map.'}
+            ? tr('Drawing downloaded tiles from {name}.', {
+                name: tiles.coveringPack.manifest.name,
+              })
+            : tr('Downloaded regions are used automatically wherever they cover the map.')}
       </Text>
       <View style={styles.switchRow}>
-        <Text style={styles.rowText}>Show offline map badge</Text>
+        <Text style={styles.rowText}>{tr('Show offline map badge')}</Text>
         <Switch
           value={tiles.showOfflineBadge}
           onValueChange={tiles.setShowOfflineBadge}
@@ -960,17 +1009,17 @@ function TilesSection({ tiles }: { tiles: TileSource }) {
         />
       </View>
       <Text style={styles.muted}>
-        A small cloud icon beside map contributions while downloaded tiles are in use.
+        {tr('A small cloud icon beside map contributions while downloaded tiles are in use.')}
       </Text>
     </View>
   );
 }
 
 const STYLE_COLORS = [
-  ['landColor', 'Land'],
-  ['waterColor', 'Water'],
-  ['roadColor', 'Roads'],
-  ['pathColor', 'Paths & tracks'],
+  ['landColor', tr('Land')],
+  ['waterColor', tr('Water')],
+  ['roadColor', tr('Roads')],
+  ['pathColor', tr('Paths & tracks')],
 ] as const;
 
 const MAP_COLOR_SWATCHES = [
@@ -1027,7 +1076,7 @@ function StyleColorInput({
             onChangeText={setDraft}
             onEndEditing={commit}
             onSubmitEditing={commit}
-            placeholder="Atlas default"
+            placeholder={tr('Atlas default')}
             placeholderTextColor={theme.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -1057,10 +1106,70 @@ function StyleColorInput({
           onPress={() => editor.setColor(colorKey, null)}
           testID={`style-${colorKey}-default`}
         >
-          <Text style={styles.mapColorDefaultText}>Default</Text>
+          <Text style={styles.mapColorDefaultText}>{tr('Default')}</Text>
         </Pressable>
       </View>
     </View>
+  );
+}
+
+const THEME_NAMES = { system: tr('System'), light: tr('Light||theme'), dark: tr('Dark') } as const;
+
+/** Kept on this phone only. The language is read once at startup, so a new one asks for a restart. */
+function LanguageSection() {
+  const [choice, setChoice] = useState(savedLanguageChoice);
+  const [voiceMissing, setVoiceMissing] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    void norwegianVoiceMissing().then((missing) => {
+      if (!cancelled) setVoiceMissing(missing);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const next = resolveLanguage(choice, deviceLanguage());
+  return (
+    <>
+      <Text style={styles.heading}>{tr('Language')}</Text>
+      <View style={styles.themeRow} accessibilityRole="radiogroup">
+        {LANGUAGE_CHOICES.map((option) => (
+          <Pressable
+            key={option}
+            style={[styles.themeOption, choice === option && styles.themeOptionOn]}
+            onPress={() => {
+              saveLanguageChoice(option);
+              setChoice(option);
+            }}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: choice === option }}
+            testID={`language-${option}`}
+          >
+            <Text style={[styles.themeOptionText, choice === option && styles.themeOptionTextOn]}>
+              {option === 'system' ? tr('System') : LANGUAGE_NAMES[option]}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {next === getLanguage() ? null : (
+        <Pressable
+          style={styles.themeOption}
+          onPress={() => void relaunchIntoUpdate()}
+          accessibilityRole="button"
+          testID="language-restart"
+        >
+          <Text style={styles.themeOptionText}>{tr('Restart Atlas to change language')}</Text>
+        </Pressable>
+      )}
+      <Text style={styles.muted}>{tr('Spoken directions follow the language too.')}</Text>
+      {next === 'nb' && voiceMissing ? (
+        <Text style={styles.muted}>
+          {tr(
+            'This phone has no Norwegian voice yet. Install one in Android’s text-to-speech settings, or directions are read by the voice it has.',
+          )}
+        </Text>
+      ) : null}
+    </>
   );
 }
 
@@ -1098,25 +1207,25 @@ function ScaleChoices({
 function MapStyleSection({ editor }: { editor: MapStyleEditorController }) {
   return (
     <View>
-      <Text style={styles.muted}>Pick a swatch or enter any #RRGGBB colour.</Text>
+      <Text style={styles.muted}>{tr('Pick a swatch or enter any #RRGGBB colour.')}</Text>
       {STYLE_COLORS.map(([key, label]) => (
         <StyleColorInput key={key} editor={editor} colorKey={key} label={label} />
       ))}
       <ScaleChoices
-        label="Label size"
+        label={tr('Label size')}
         value={editor.value.labelScale}
         choices={[0.75, 1, 1.25, 1.5]}
         onChange={editor.setLabelScale}
       />
       <ScaleChoices
-        label="Points of interest"
+        label={tr('Points of interest')}
         value={editor.value.poiScale}
         choices={[0.5, 1, 1.25, 1.5]}
         onChange={editor.setPoiScale}
       />
       <View style={styles.buttonRow}>
         <Button kind="tonal" onPress={editor.reset}>
-          Reset map style
+          {tr('Reset map style')}
         </Button>
       </View>
     </View>
@@ -1152,13 +1261,13 @@ function ProfileIdentityForm({
         value={label}
         onChangeText={setLabel}
         maxLength={MAX_PROFILE_LABEL}
-        placeholder="Name, e.g. Trail run"
+        placeholder={tr('Name, e.g. Trail run')}
         placeholderTextColor={theme.textMuted}
         testID={`${testPrefix}-name`}
       />
       {base !== undefined && onBaseChange ? (
         <>
-          <Text style={styles.muted}>Works like</Text>
+          <Text style={styles.muted}>{tr('Works like')}</Text>
           <View style={styles.profileLayers}>
             {MAP_PROFILES.map((profile) => {
               const on = profile.id === base;
@@ -1183,7 +1292,7 @@ function ProfileIdentityForm({
           </View>
         </>
       ) : null}
-      <Text style={styles.muted}>Icon</Text>
+      <Text style={styles.muted}>{tr('Icon')}</Text>
       <View style={styles.profileIcons}>
         {MAP_PROFILE_ICONS.map((key) => {
           const Icon = mapProfileIcon(key);
@@ -1195,7 +1304,7 @@ function ProfileIdentityForm({
               onPress={() => setIcon(key)}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
-              accessibilityLabel={`Icon: ${key}`}
+              accessibilityLabel={tr('Icon: {key}', { key })}
               testID={`${testPrefix}-icon-${key}`}
             >
               <Icon color={on ? theme.accent : theme.icon} size={20} />
@@ -1212,7 +1321,7 @@ function ProfileIdentityForm({
           {submitLabel}
         </Button>
         <Button kind="tonal" onPress={onCancel}>
-          Cancel
+          {tr('Cancel')}
         </Button>
       </View>
     </View>
@@ -1247,9 +1356,9 @@ function ProfileSection({
   return (
     <View>
       <Text style={styles.muted}>
-        Order the map switcher, hide the activities you never use, make profiles of your own and
-        choose the layers each one starts with. These choices sync with your account; quick layer
-        changes stay on this device.
+        {tr(
+          'Order the map switcher, hide the activities you never use, make profiles of your own and choose the layers each one starts with. These choices sync with your account; quick layer changes stay on this device.',
+        )}
       </Text>
       {all.map((profile, index) => {
         const Icon = mapProfileIcon(profile.icon);
@@ -1267,7 +1376,9 @@ function ProfileSection({
                   <Text style={styles.rowText} numberOfLines={1}>
                     {profile.label}
                   </Text>
-                  {profile.custom ? <Text style={styles.muted}>Like {base.label}</Text> : null}
+                  {profile.custom ? (
+                    <Text style={styles.muted}>{tr('Like {label}', { label: base.label })}</Text>
+                  ) : null}
                 </View>
               </View>
               <View style={styles.profileOrder}>
@@ -1276,7 +1387,7 @@ function ProfileSection({
                   disabled={index === 0}
                   onPress={() => preferences.move(profile.id, -1)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Move ${profile.label} up`}
+                  accessibilityLabel={tr('Move {label} up', { label: profile.label })}
                   testID={`profile-up-${profile.id}`}
                 >
                   <Text style={styles.profileOrderGlyph}>↑</Text>
@@ -1289,7 +1400,7 @@ function ProfileSection({
                   disabled={index === all.length - 1}
                   onPress={() => preferences.move(profile.id, 1)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Move ${profile.label} down`}
+                  accessibilityLabel={tr('Move {label} down', { label: profile.label })}
                   testID={`profile-down-${profile.id}`}
                 >
                   <Text style={styles.profileOrderGlyph}>↓</Text>
@@ -1299,7 +1410,9 @@ function ProfileSection({
                 value={visible}
                 disabled={onlyVisible}
                 onValueChange={(on) => preferences.setVisible(profile.id, on)}
-                accessibilityLabel={`Show ${profile.label} in the map switcher`}
+                accessibilityLabel={tr('Show {label} in the map switcher', {
+                  label: profile.label,
+                })}
                 testID={`profile-visible-${profile.id}`}
               />
             </View>
@@ -1307,7 +1420,7 @@ function ProfileSection({
               <ProfileIdentityForm
                 initialLabel={profile.label}
                 initialIcon={profile.icon}
-                submitLabel="Save"
+                submitLabel={tr('Save')}
                 onSubmit={(label, icon) => {
                   preferences.updateCustom(profile.id, { label, icon });
                   setEditing(null);
@@ -1358,7 +1471,7 @@ function ProfileSection({
                     !preferences.customizedLayers(profile.id) && styles.profileActionOff,
                   ]}
                 >
-                  Reset to defaults
+                  {tr('Reset to defaults')}
                 </Text>
               </Pressable>
               {profile.custom ? (
@@ -1368,26 +1481,32 @@ function ProfileSection({
                     accessibilityRole="button"
                     testID={`profile-rename-${profile.id}`}
                   >
-                    <Text style={styles.profileAction}>Rename or change icon</Text>
+                    <Text style={styles.profileAction}>{tr('Rename or change icon')}</Text>
                   </Pressable>
                   <Pressable
                     onPress={() =>
-                      Alert.alert('Delete profile', `Delete the profile “${profile.label}”?`, [
-                        { text: 'Cancel', style: 'cancel' },
-                        {
-                          text: 'Delete',
-                          style: 'destructive',
-                          onPress: () => {
-                            if (activeProfileId === profile.id) onPickProfile(profile.base);
-                            preferences.deleteCustom(profile.id);
+                      Alert.alert(
+                        tr('Delete profile'),
+                        tr('Delete the profile “{label}”?', { label: profile.label }),
+                        [
+                          { text: tr('Cancel'), style: 'cancel' },
+                          {
+                            text: tr('Delete'),
+                            style: 'destructive',
+                            onPress: () => {
+                              if (activeProfileId === profile.id) onPickProfile(profile.base);
+                              preferences.deleteCustom(profile.id);
+                            },
                           },
-                        },
-                      ])
+                        ],
+                      )
                     }
                     accessibilityRole="button"
                     testID={`profile-delete-${profile.id}`}
                   >
-                    <Text style={[styles.profileAction, styles.profileActionDanger]}>Delete</Text>
+                    <Text style={[styles.profileAction, styles.profileActionDanger]}>
+                      {tr('Delete')}
+                    </Text>
                   </Pressable>
                 </>
               ) : null}
@@ -1397,17 +1516,18 @@ function ProfileSection({
       })}
       {creating ? (
         <View style={styles.profileCard}>
-          <Text style={styles.rowText}>New profile</Text>
+          <Text style={styles.rowText}>{tr('New profile')}</Text>
           <Text style={styles.muted}>
-            A profile of your own borrows the map, layers and travel mode of the one it works like;
-            you choose its name, icon and starting layers.
+            {tr(
+              'A profile of your own borrows the map, layers and travel mode of the one it works like; you choose its name, icon and starting layers.',
+            )}
           </Text>
           <ProfileIdentityForm
             initialLabel=""
             initialIcon={mapProfile(newBase).icon}
             base={newBase}
             onBaseChange={setNewBase}
-            submitLabel="Create profile"
+            submitLabel={tr('Create profile')}
             onSubmit={(label, icon) => {
               preferences.createCustom({ label, icon, base: newBase });
               setCreating(false);
@@ -1424,7 +1544,7 @@ function ProfileSection({
             onPress={() => setCreating(true)}
             testID="profile-new"
           >
-            New profile
+            {tr('New profile')}
           </Button>
         ) : null}
         <Button
@@ -1441,14 +1561,14 @@ function ProfileSection({
               resetAll();
               return;
             }
-            Alert.alert('Reset every profile', 'Your own profiles will be deleted.', [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Reset', style: 'destructive', onPress: resetAll },
+            Alert.alert(tr('Reset every profile'), tr('Your own profiles will be deleted.'), [
+              { text: tr('Cancel'), style: 'cancel' },
+              { text: tr('Reset'), style: 'destructive', onPress: resetAll },
             ]);
           }}
           testID="profile-reset-all"
         >
-          Reset all profiles
+          {tr('Reset all profiles')}
         </Button>
       </View>
     </View>
@@ -1456,16 +1576,16 @@ function ProfileSection({
 }
 
 function diagnosticSize(bytes: number): string {
-  if (bytes < 1024) return bytes === 0 ? 'Nothing recorded yet' : `${bytes} B`;
+  if (bytes < 1024) return bytes === 0 ? tr('Nothing recorded yet') : `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 const TRIP_OUTCOME_LABEL: Record<string, string> = {
-  arrived: 'arrived',
-  'ended-early': 'ended early',
-  failed: 'failed to start',
-  interrupted: 'interrupted',
+  arrived: tr('arrived'),
+  'ended-early': tr('ended early'),
+  failed: tr('failed to start'),
+  interrupted: tr('interrupted'),
 };
 
 /** "14:43 · 27m 41s · 34.2 km · 2 reroutes · ended early" */
@@ -1474,10 +1594,10 @@ function tripSummaryLine(trip: NavDiagnosticTrip): string {
   if (trip.durationMs > 0) parts.push(formatLogDuration(trip.durationMs));
   if (trip.distanceM > 0) parts.push(fmtDistanceM(trip.distanceM));
   if (trip.routeChanges > 0) {
-    parts.push(`${trip.routeChanges} reroute${trip.routeChanges === 1 ? '' : 's'}`);
+    parts.push(trn(trip.routeChanges, '{n} reroute', '{n} reroutes'));
   }
   parts.push(diagnosticSize(trip.bytes));
-  parts.push(TRIP_OUTCOME_LABEL[trip.outcome ?? ''] ?? 'recording');
+  parts.push(TRIP_OUTCOME_LABEL[trip.outcome ?? ''] ?? tr('recording'));
   return parts.join(' · ');
 }
 
@@ -1501,7 +1621,7 @@ function DiagnosticTripRow({
   const [busy, setBusy] = useState(false);
   const startedMs = Date.parse(trip.startedAt);
   const when = Number.isFinite(startedMs)
-    ? `${new Date(startedMs).toLocaleDateString()} ${fmtClock(startedMs)}`
+    ? `${new Date(startedMs).toLocaleDateString(languageTag())} ${fmtClock(startedMs)}`
     : trip.startedAt;
 
   return (
@@ -1515,7 +1635,7 @@ function DiagnosticTripRow({
       </Text>
       {trip.uploaded ? (
         <Text style={styles.muted} numberOfLines={1}>
-          Uploaded · reference {trip.uploaded}
+          {tr('Uploaded · reference {uploaded}', { uploaded: trip.uploaded })}
         </Text>
       ) : trip.uploadError ? (
         <Text style={styles.error} numberOfLines={2}>
@@ -1529,33 +1649,35 @@ function DiagnosticTripRow({
             setBusy(true);
             void diagnostics
               .upload(trip.id)
-              .then((reference) => onMessage(`Uploaded. Reference for support: ${reference}`))
+              .then((reference) =>
+                onMessage(tr('Uploaded. Reference for support: {reference}', { reference })),
+              )
               .catch((error: unknown) =>
-                onMessage(error instanceof Error ? error.message : 'Diagnostic upload failed.'),
+                onMessage(error instanceof Error ? error.message : tr('Diagnostic upload failed.')),
               )
               .finally(() => setBusy(false));
           }}
           testID={`nav-diagnostics-upload-${trip.id}`}
         >
-          {trip.uploaded ? 'Uploaded' : busy ? 'Uploading…' : 'Upload'}
+          {trip.uploaded ? tr('Uploaded') : busy ? tr('Uploading…') : tr('Upload')}
         </Button>
         <Button
           kind="tonal"
           onPress={() => {
             void diagnostics.share(trip.id).then((shared) => {
-              if (!shared) onMessage('That trip is no longer on this device.');
+              if (!shared) onMessage(tr('That trip is no longer on this device.'));
             });
           }}
           testID={`nav-diagnostics-share-${trip.id}`}
         >
-          Share
+          {tr('Share')}
         </Button>
         <Button
           kind="tonal"
           onPress={() => void diagnostics.remove(trip.id)}
           testID={`nav-diagnostics-delete-${trip.id}`}
         >
-          Delete
+          {tr('Delete')}
         </Button>
       </View>
     </View>
@@ -1573,7 +1695,7 @@ function NavigationDiagnosticsSection({
   return (
     <View>
       <View style={styles.switchRow}>
-        <Text style={styles.rowText}>Record navigation diagnostics</Text>
+        <Text style={styles.rowText}>{tr('Record navigation diagnostics')}</Text>
         <Switch
           value={diagnostics.enabled}
           onValueChange={(on) => {
@@ -1584,13 +1706,12 @@ function NavigationDiagnosticsSection({
         />
       </View>
       <Text style={styles.muted}>
-        Saves raw GPS fixes, accuracy, speed and heading; the calculated route and maneuvers; route
-        matching, dead reckoning, service handoffs, reroutes and the voice prompts you hear. One log
-        per trip, kept until the list below fills up. Long-press the guidance banner while driving
-        to mark a moment. The switches sync with your account; the logs stay on this phone.
+        {tr(
+          'Saves raw GPS fixes, accuracy, speed and heading; the calculated route and maneuvers; route matching, dead reckoning, service handoffs, reroutes and the voice prompts you hear. One log per trip, kept until the list below fills up. Long-press the guidance banner while driving to mark a moment. The switches sync with your account; the logs stay on this phone.',
+        )}
       </Text>
       <View style={styles.switchRow}>
-        <Text style={styles.rowText}>Upload finished trips automatically</Text>
+        <Text style={styles.rowText}>{tr('Upload finished trips automatically')}</Text>
         <Switch
           value={diagnostics.autoUpload}
           onValueChange={(on) => {
@@ -1601,15 +1722,16 @@ function NavigationDiagnosticsSection({
         />
       </View>
       <Text style={styles.muted}>
-        Sends each trip to Atlas when it ends — including a trip you end before arriving. A trip
-        that could not be sent (no coverage) is retried at the next trip or app start.
+        {tr(
+          'Sends each trip to Atlas when it ends — including a trip you end before arriving. A trip that could not be sent (no coverage) is retried at the next trip or app start.',
+        )}
       </Text>
       <Text style={styles.muted}>
         {diagnostics.trips.length === 0
-          ? 'No trips recorded yet.'
-          : `${diagnostics.trips.length} trip${diagnostics.trips.length === 1 ? '' : 's'} · ${diagnosticSize(
+          ? tr('No trips recorded yet.')
+          : `${trn(diagnostics.trips.length, '{n} trip', '{n} trips')} · ${diagnosticSize(
               diagnostics.sizeBytes,
-            )}${pending > 0 ? ` · ${pending} not uploaded` : ''}`}
+            )}${pending > 0 ? tr(' · {pending} not uploaded', { pending }) : ''}`}
       </Text>
       {diagnostics.trips.map((trip) => (
         <DiagnosticTripRow
@@ -1624,11 +1746,11 @@ function NavigationDiagnosticsSection({
           <Button
             kind="tonal"
             onPress={() => {
-              void diagnostics.clear().then(() => setMessage('All diagnostic logs cleared.'));
+              void diagnostics.clear().then(() => setMessage(tr('All diagnostic logs cleared.')));
             }}
             testID="nav-diagnostics-clear"
           >
-            Clear all logs
+            {tr('Clear all logs')}
           </Button>
         </View>
       ) : null}
@@ -1685,7 +1807,7 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
   const runLookup = async () => {
     const clean = normalizePlate(plate);
     if (!clean) {
-      setLookup({ state: 'failed', text: 'That isn’t a Norwegian registration number.' });
+      setLookup({ state: 'failed', text: tr('That isn’t a Norwegian registration number.') });
       return;
     }
     Keyboard.dismiss();
@@ -1733,8 +1855,8 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
 
   return (
     <>
-      <Text style={styles.heading}>Vehicle</Text>
-      <Text style={styles.muted}>Registration number (Norway)</Text>
+      <Text style={styles.heading}>{tr('Vehicle')}</Text>
+      <Text style={styles.muted}>{tr('Registration number (Norway)')}</Text>
       <View style={styles.buttonRow}>
         <TextInput
           style={[styles.input, styles.plateInput]}
@@ -1745,7 +1867,7 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
           autoCorrect={false}
           returnKeyType="search"
           onSubmitEditing={() => void runLookup()}
-          accessibilityLabel="Registration number"
+          accessibilityLabel={tr('Registration number')}
           testID="vehicle-plate"
         />
         <Button
@@ -1753,7 +1875,7 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
           onPress={() => void runLookup()}
           testID="vehicle-lookup"
         >
-          {lookup?.state === 'busy' ? 'Looking up…' : 'Look up'}
+          {lookup?.state === 'busy' ? tr('Looking up…') : tr('Look up')}
         </Button>
       </View>
       {lookup?.state === 'done' ? (
@@ -1764,10 +1886,10 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
       ) : null}
       {lookup?.state === 'failed' ? <Text style={styles.error}>{lookup.text}</Text> : null}
       {radio(
-        'Vehicle type',
+        tr('Vehicle type'),
         [
-          [false, 'Ordinary car'],
-          [true, 'Taller or slower'],
+          [false, tr('Ordinary car')],
+          [true, tr('Taller or slower')],
         ] as const,
         Boolean(current),
         (described) => {
@@ -1779,9 +1901,9 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
         <View style={styles.vehicleFields}>
           {(
             [
-              ['heightM', 'Height (m)', 2.8],
-              ['widthM', 'Width (m)', 2.2],
-              ['topSpeedKph', 'Cruising speed (km/h)', 80],
+              ['heightM', tr('Height (m)'), 2.8],
+              ['widthM', tr('Width (m)'), 2.2],
+              ['topSpeedKph', tr('Cruising speed (km/h)'), 80],
             ] as const
           ).map(([key, label, fallback]) => (
             <View style={styles.vehicleField} key={key}>
@@ -1809,34 +1931,34 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
       ) : null}
       <Text style={styles.muted}>
         {current
-          ? 'Routes avoid the height restrictions in the map data and are timed at your cruising' +
-            ' speed — which can change the road chosen, not just the arrival time. Measure the' +
-            ' height including roof fittings, and treat this as help avoiding low bridges rather' +
-            ' than a guarantee that every one on the route has been checked. The Height' +
-            ' restrictions layer in Drive shows the clearances the road authority records.'
-          : 'Set a height and cruising speed if you drive something taller or slower than a car.'}
+          ? tr(
+              'Routes avoid the height restrictions in the map data and are timed at your cruising speed — which can change the road chosen, not just the arrival time. Measure the height including roof fittings, and treat this as help avoiding low bridges rather than a guarantee that every one on the route has been checked. The Height restrictions layer in Drive shows the clearances the road authority records.',
+            )
+          : tr(
+              'Set a height and cruising speed if you drive something taller or slower than a car.',
+            )}
       </Text>
-      <Text style={styles.subheading}>Tolls</Text>
+      <Text style={styles.subheading}>{tr('Tolls')}</Text>
       {radio(
-        'Toll class',
+        tr('Toll class'),
         [
-          ['small', 'Up to 3.5 t'],
-          ['large', 'Over 3.5 t'],
+          ['small', tr('Up to 3.5 t')],
+          ['large', tr('Over 3.5 t')],
         ] as const,
         toll.size,
         (size) => vehicle.setTollVehicle({ ...toll, size, heavyM1: false }),
       )}
       {radio(
-        'Fuel',
+        tr('Fuel'),
         [
-          ['fossil', 'Petrol / diesel'],
-          ['electric', 'Electric'],
+          ['fossil', tr('Petrol / diesel')],
+          ['electric', tr('Electric')],
         ] as const,
         toll.fuel,
         (fuel) => vehicle.setTollVehicle({ ...toll, fuel }),
       )}
       <View style={styles.switchRow}>
-        <Text style={styles.rowText}>AutoPASS agreement and tag</Text>
+        <Text style={styles.rowText}>{tr('AutoPASS agreement and tag')}</Text>
         <Switch
           value={toll.autopass}
           onValueChange={(autopass) => vehicle.setTollVehicle({ ...toll, autopass })}
@@ -1844,13 +1966,11 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
         />
       </View>
       <Text style={styles.muted}>
-        Driving routes show an estimated toll total from the road authority’s published rates, timed
-        for leaving now. With an agreement a small vehicle pays 20 % less; electric cars usually pay
-        less again, but most schemes do not publish that rate, so the estimate says when it used the
-        petrol price instead. Hybrids pay as petrol; hydrogen as electric.
+        {tr(
+          'Driving routes show an estimated toll total from the road authority’s published rates, timed for leaving now. With an agreement a small vehicle pays 20 % less; electric cars usually pay less again, but most schemes do not publish that rate, so the estimate says when it used the petrol price instead. Hybrids pay as petrol; hydrogen as electric.',
+        )}
         {toll.heavyM1
-          ? ' This vehicle is over 3.5 t but registered as a passenger car (M1), which pays the' +
-            ' small-vehicle rate only with an agreement.'
+          ? ` ${tr('This vehicle is over 3.5 t but registered as a passenger car (M1), which pays the small-vehicle rate only with an agreement.')}`
           : ''}
       </Text>
     </>
@@ -1867,17 +1987,17 @@ function GarminSection({ garmin }: { garmin: GarminState }) {
     <View>
       <Text style={styles.heading}>Garmin Connect</Text>
       <Text style={styles.muted}>
-        Your courses, imported activities and watch locations are in Collections → Garmin.
+        {tr('Your courses, imported activities and watch locations are in Collections → Garmin.')}
       </Text>
       {garmin.connected ? (
         <View>
-          <Text style={styles.subheading}>Import new activities</Text>
+          <Text style={styles.subheading}>{tr('Import new activities')}</Text>
           <View style={styles.themeRow} accessibilityRole="radiogroup">
             {(
               [
-                ['off', 'Off'],
-                ['sixHours', 'Every 6 h'],
-                ['daily', 'Daily'],
+                ['off', tr('Off')],
+                ['sixHours', tr('Every 6 h')],
+                ['daily', tr('Daily')],
               ] as const
             ).map(([mode, label]) => (
               <Pressable
@@ -1900,10 +2020,9 @@ function GarminSection({ garmin }: { garmin: GarminState }) {
             ))}
           </View>
           <Text style={styles.muted}>
-            On this device, while Atlas is open or the next time it opens. New GPS activities are
-            filed into Garmin activities by sport, and each check also fills in older history until
-            all of it is imported. Turn this on for one device only, so two don’t import the same
-            activity at once.
+            {tr(
+              'On this device, while Atlas is open or the next time it opens. New GPS activities are filed into Garmin activities by sport, and each check also fills in older history until all of it is imported. Turn this on for one device only, so two don’t import the same activity at once.',
+            )}
           </Text>
           <Button
             kind="tonal"
@@ -1911,18 +2030,19 @@ function GarminSection({ garmin }: { garmin: GarminState }) {
             onPress={() => void garmin.disconnect()}
             testID="garmin-disconnect"
           >
-            Disconnect
+            {tr('Disconnect')}
           </Button>
           <Text style={styles.muted}>
-            Disconnect removes Atlas’s stored sign-in. Revoke access from your Garmin account if
-            needed.
+            {tr(
+              'Disconnect removes Atlas’s stored sign-in. Revoke access from your Garmin account if needed.',
+            )}
           </Text>
         </View>
       ) : garmin.mfaRequired ? (
         <View>
           <TextInput
             style={styles.input}
-            placeholder="Garmin verification code"
+            placeholder={tr('Garmin verification code')}
             value={code}
             onChangeText={setCode}
             autoComplete="one-time-code"
@@ -1936,14 +2056,14 @@ function GarminSection({ garmin }: { garmin: GarminState }) {
             }}
             testID="garmin-verify"
           >
-            Verify
+            {tr('Verify')}
           </Button>
         </View>
       ) : (
         <View>
           <TextInput
             style={styles.input}
-            placeholder="Garmin email"
+            placeholder={tr('Garmin email')}
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -1953,7 +2073,7 @@ function GarminSection({ garmin }: { garmin: GarminState }) {
           />
           <TextInput
             style={styles.input}
-            placeholder="Garmin password"
+            placeholder={tr('Garmin password')}
             value={password}
             onChangeText={setPassword}
             secureTextEntry
@@ -1968,7 +2088,7 @@ function GarminSection({ garmin }: { garmin: GarminState }) {
             }}
             testID="garmin-connect"
           >
-            Connect Garmin
+            {tr('Connect Garmin')}
           </Button>
         </View>
       )}
@@ -2081,14 +2201,14 @@ export function SettingsSheet({
           style={styles.sectionHeader}
           onPress={() => setSection(null)}
           accessibilityRole="button"
-          accessibilityLabel="Back to settings menu"
+          accessibilityLabel={tr('Back to settings menu')}
           testID="settings-back"
         >
           <ChevronLeftIcon color={theme.accent} />
           <Text style={[styles.title, styles.headerTitle]}>{active.label}</Text>
         </Pressable>
       ) : (
-        <Text style={styles.title}>Settings</Text>
+        <Text style={styles.title}>{tr('Settings')}</Text>
       )}
       <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">
         {section === null
@@ -2110,7 +2230,7 @@ export function SettingsSheet({
           : null}
         {section === 'appearance' ? (
           <>
-            <Text style={styles.heading}>Theme</Text>
+            <Text style={styles.heading}>{tr('Theme')}</Text>
             <View style={styles.themeRow} accessibilityRole="radiogroup">
               {(['system', 'light', 'dark'] as const).map((mode) => (
                 <Pressable
@@ -2127,13 +2247,16 @@ export function SettingsSheet({
                       appearance.mode === mode && styles.themeOptionTextOn,
                     ]}
                   >
-                    {mode[0].toUpperCase() + mode.slice(1)}
+                    {THEME_NAMES[mode]}
                   </Text>
                 </Pressable>
               ))}
             </View>
-            <Text style={styles.muted}>System follows this device’s light or dark setting.</Text>
-            <Text style={styles.heading}>Map style</Text>
+            <Text style={styles.muted}>
+              {tr('System follows this device’s light or dark setting.')}
+            </Text>
+            <LanguageSection />
+            <Text style={styles.heading}>{tr('Map style')}</Text>
             <MapStyleSection editor={mapStyleEditor} />
           </>
         ) : null}
@@ -2149,16 +2272,16 @@ export function SettingsSheet({
         ) : null}
         {section === 'navigation' ? (
           <>
-            <Text style={styles.heading}>Public transport</Text>
+            <Text style={styles.heading}>{tr('Public transport')}</Text>
             <Text style={styles.muted}>
-              How to reach stops and how cautious connections should be.
+              {tr('How to reach stops and how cautious connections should be.')}
             </Text>
             <View style={styles.themeRow} accessibilityRole="radiogroup">
               {(
                 [
-                  ['foot', 'Walk'],
-                  ['bicycle', 'Own bike'],
-                  ['bike_rental', 'City bike'],
+                  ['foot', tr('Walk')],
+                  ['bicycle', tr('Own bike')],
+                  ['bike_rental', tr('City bike')],
                 ] as const
               ).map(([mode, label]) => (
                 <Pressable
@@ -2183,13 +2306,13 @@ export function SettingsSheet({
                 </Pressable>
               ))}
             </View>
-            <Text style={styles.subheading}>Walking pace</Text>
+            <Text style={styles.subheading}>{tr('Walking pace')}</Text>
             <View style={styles.themeRow} accessibilityRole="radiogroup">
               {(
                 [
-                  [1, 'Relaxed'],
-                  [1.3, 'Normal'],
-                  [1.6, 'Fast'],
+                  [1, tr('Relaxed')],
+                  [1.3, tr('Normal')],
+                  [1.6, tr('Fast')],
                 ] as const
               ).map(([speed, label]) => (
                 <Pressable
@@ -2206,13 +2329,13 @@ export function SettingsSheet({
                 </Pressable>
               ))}
             </View>
-            <Text style={styles.subheading}>Transfer buffer</Text>
+            <Text style={styles.subheading}>{tr('Transfer buffer')}</Text>
             <View style={styles.themeRow} accessibilityRole="radiogroup">
               {(
                 [
-                  [0, 'None'],
-                  [120, '2 min'],
-                  [300, '5 min'],
+                  [0, tr('None')],
+                  [120, tr('2 min')],
+                  [300, tr('5 min')],
                 ] as const
               ).map(([seconds, label]) => (
                 <Pressable
@@ -2232,13 +2355,13 @@ export function SettingsSheet({
                 </Pressable>
               ))}
             </View>
-            <Text style={styles.subheading}>Walking tolerance</Text>
+            <Text style={styles.subheading}>{tr('Walking tolerance')}</Text>
             <View style={styles.themeRow} accessibilityRole="radiogroup">
               {(
                 [
-                  [2, 'Flexible'],
-                  [4, 'Less'],
-                  [8, 'Minimal'],
+                  [2, tr('Flexible')],
+                  [4, tr('Less')],
+                  [8, tr('Minimal')],
                 ] as const
               ).map(([reluctance, label]) => (
                 <Pressable
@@ -2257,7 +2380,7 @@ export function SettingsSheet({
                 </Pressable>
               ))}
             </View>
-            <Text style={styles.subheading}>Maximum transfers</Text>
+            <Text style={styles.subheading}>{tr('Maximum transfers')}</Text>
             <View style={styles.themeRow} accessibilityRole="radiogroup">
               {[1, 2, 4].map((count) => (
                 <Pressable
@@ -2278,13 +2401,13 @@ export function SettingsSheet({
             </View>
             {transitPreferences.value.accessMode !== 'foot' ? (
               <>
-                <Text style={styles.subheading}>Bicycle route to stops</Text>
+                <Text style={styles.subheading}>{tr('Bicycle route to stops')}</Text>
                 <View style={styles.themeRow} accessibilityRole="radiogroup">
                   {(
                     [
-                      ['quick', 'Quick'],
-                      ['safe', 'Safer'],
-                      ['flat', 'Flatter'],
+                      ['quick', tr('Quick')],
+                      ['safe', tr('Safer')],
+                      ['flat', tr('Flatter')],
                     ] as const
                   ).map(([mode, label]) => (
                     <Pressable
@@ -2306,13 +2429,13 @@ export function SettingsSheet({
               </>
             ) : null}
             <VehicleSection vehicle={vehicle} />
-            <Text style={styles.heading}>Direction arrow</Text>
+            <Text style={styles.heading}>{tr('Direction arrow')}</Text>
             <View style={styles.themeRow} accessibilityRole="radiogroup">
               {(
                 [
-                  ['auto', 'Auto'],
-                  ['compass', 'Compass'],
-                  ['gps', 'GPS course'],
+                  ['auto', tr('Auto')],
+                  ['compass', tr('Compass')],
+                  ['gps', tr('GPS course')],
                 ] as const
               ).map(([source, label]) => (
                 <Pressable
@@ -2338,9 +2461,9 @@ export function SettingsSheet({
               ))}
             </View>
             <Text style={styles.muted}>
-              Auto uses the compass while still and the steadier travel course once moving.
+              {tr('Auto uses the compass while still and the steadier travel course once moving.')}
             </Text>
-            <Text style={styles.heading}>Navigation widgets</Text>
+            <Text style={styles.heading}>{tr('Navigation widgets')}</Text>
             <View style={styles.widgetOptions}>
               {NAV_WIDGETS.map((widget) => {
                 const selected = navPrefs.widgets.includes(widget.id);
@@ -2364,10 +2487,12 @@ export function SettingsSheet({
                 );
               })}
             </View>
-            <Text style={styles.muted}>Choose up to three readouts for active guidance.</Text>
-            <Text style={styles.heading}>Mini window</Text>
+            <Text style={styles.muted}>
+              {tr('Choose up to three readouts for active guidance.')}
+            </Text>
+            <Text style={styles.heading}>{tr('Mini window')}</Text>
             <View style={styles.switchRow}>
-              <Text style={styles.rowText}>Keep guiding when you leave Atlas</Text>
+              <Text style={styles.rowText}>{tr('Keep guiding when you leave Atlas')}</Text>
               <Switch
                 value={pip.enabled && pip.available}
                 onValueChange={pip.setEnabled}
@@ -2377,10 +2502,12 @@ export function SettingsSheet({
             </View>
             <Text style={styles.muted}>
               {pip.blockedByUser
-                ? 'Turned off for Atlas in Android settings.'
+                ? tr('Turned off for Atlas in Android settings.')
                 : !pip.available
-                  ? 'This device does not support picture-in-picture.'
-                  : 'Pressing Home mid-trip shrinks Atlas into a floating window showing the next turn. Tap it to come back.'}
+                  ? tr('This device does not support picture-in-picture.')
+                  : tr(
+                      'Pressing Home mid-trip shrinks Atlas into a floating window showing the next turn. Tap it to come back.',
+                    )}
             </Text>
             {pip.blockedByUser ? (
               <Pressable
@@ -2388,10 +2515,10 @@ export function SettingsSheet({
                 accessibilityRole="button"
                 testID="open-pip-settings"
               >
-                <Text style={styles.linkAction}>Open picture-in-picture settings</Text>
+                <Text style={styles.linkAction}>{tr('Open picture-in-picture settings')}</Text>
               </Pressable>
             ) : null}
-            <Text style={styles.heading}>Diagnostics</Text>
+            <Text style={styles.heading}>{tr('Diagnostics')}</Text>
             <NavigationDiagnosticsSection diagnostics={navDiagnostics} />
           </>
         ) : null}
@@ -2408,14 +2535,16 @@ export function SettingsSheet({
         ) : null}
         {section === 'account' ? (
           <>
-            <Text style={styles.heading}>Account &amp; sync</Text>
+            <Text style={styles.heading}>{tr('Account & sync')}</Text>
             <AccountSection sync={sync} storage={storageState} />
             {sync.email ? <GarminSection garmin={garmin} /> : null}
-            <Text style={styles.heading}>Your data</Text>
-            <Text style={styles.muted}>Export everything (places, folders, tracks) as a file.</Text>
+            <Text style={styles.heading}>{tr('Your data')}</Text>
+            <Text style={styles.muted}>
+              {tr('Export everything (places, folders, tracks) as a file.')}
+            </Text>
             <View style={styles.buttonRow}>
               <Button disabled={transferring} onPress={onExportAll} testID="export-all">
-                Export all data
+                {tr('Export all data')}
               </Button>
             </View>
             <TransferProgress transfer={transfer} />
@@ -2423,11 +2552,11 @@ export function SettingsSheet({
         ) : null}
         {section === 'system' ? (
           <>
-            <Text style={styles.heading}>App</Text>
+            <Text style={styles.heading}>{tr('App')}</Text>
             <UpdateSection />
-            <Text style={styles.heading}>Data sources</Text>
+            <Text style={styles.heading}>{tr('Data sources')}</Text>
             <StatusSection visible={visible && section === 'system'} />
-            <Text style={styles.heading}>Server</Text>
+            <Text style={styles.heading}>{tr('Server')}</Text>
             <ServerSection storage={storage} />
           </>
         ) : null}
@@ -2437,7 +2566,7 @@ export function SettingsSheet({
         onPress={active ? () => setSection(null) : onClose}
         testID="settings-close"
       >
-        {active ? 'Back' : 'Close'}
+        {active ? tr('Back') : tr('Close')}
       </Button>
     </BottomSheet>
   );

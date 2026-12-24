@@ -15,6 +15,7 @@ import {
   parseCoordinateQuery,
   type SearchResult,
   type StopHit,
+  tr,
 } from '@atlas/core';
 import { useRef } from 'react';
 
@@ -58,7 +59,7 @@ function useLatest<T>(value: T): { current: T } {
 const savedHits = (places: StopSearchPlace[], query: string, limit: number): StopHit[] =>
   matchPlacesByName(places, query, limit).map((p) => ({
     name: p.name,
-    label: 'Saved place',
+    label: tr('Saved place'),
     position: { lat: p.lat, lng: p.lng },
     saved: true,
   }));

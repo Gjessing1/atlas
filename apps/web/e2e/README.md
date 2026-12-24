@@ -105,6 +105,14 @@ Locator traps (v0.222.0):
 - **Give `setInputFiles` a path, not a buffer, when the file is large.** A buffer travels as base64 and
   is decoded inside the page: 24 MB blocked it for 2.5 s before the app saw the file, which read as
   an import that freezes (`imports.spec.ts`, v0.301.0).
+- **`waitForMap` timing out in a spec that freezes the clock can be the app, not the wait.** Until
+  v0.316.0 the whole page crashed when the layer list arrived before the map style, and `shore`, `stands`
+  and `lakes` failed only as a 60 s wait. Listen for `pageerror`, and look for a page without buttons,
+  before you lengthen a timeout.
+- **`route.fetch: Test ended` from `quietStatus` is the test finishing first**, with a status request
+  still in flight. It passes when repeated; so does a menu position that is off by a fraction of a pixel.
+- **Import `App` before `index.css` in `start.tsx`.** The other way round MapLibre's own styles win, and
+  its credits cover the search field.
 - **A `goto` that changes only the hash does not reload**, so a `pin=` in it drops nothing on a page
   that is already open (`a11y.spec.ts` opens the map before each screen). Right-click the map
   instead, or put the pin in the first `goto`. Departures are mocked by `transitFixture.ts`.

@@ -13,6 +13,7 @@ import {
   rhumbDistanceM,
   type DangerousWaveArea,
   type LatLng,
+  tr,
 } from '@atlas/core';
 
 import type { WeatherForecast, WeatherPoint } from './weather.js';
@@ -147,14 +148,14 @@ const SIDES: readonly SeaBearingSide[] = [
 ];
 
 export const SEA_SIDE_WORDS: Readonly<Record<SeaBearingSide, string>> = {
-  ahead: 'from ahead',
-  'ahead-right': 'ahead on the right',
-  right: 'from the right',
-  'behind-right': 'behind on the right',
-  behind: 'from behind',
-  'behind-left': 'behind on the left',
-  left: 'from the left',
-  'ahead-left': 'ahead on the left',
+  ahead: tr('from ahead'),
+  'ahead-right': tr('ahead on the right'),
+  right: tr('from the right'),
+  'behind-right': tr('behind on the right'),
+  behind: tr('from behind'),
+  'behind-left': tr('behind on the left'),
+  left: tr('from the left'),
+  'ahead-left': tr('ahead on the left'),
 };
 
 /** Which side of the boat a direction it comes FROM is on. */
@@ -317,8 +318,10 @@ export function dangerousWavesOnRoute(
       const hit = known.flatMap((w) => reasonFor(area, w))[0];
       const direction =
         area.from.length > 0
-          ? `Worst with wind or waves from ${directionList(area.from)}`
-          : 'No single worst direction';
+          ? tr('Worst with wind or waves from {directionList}', {
+              directionList: directionList(area.from),
+            })
+          : tr('No single worst direction');
       const forecast =
         area.from.length === 0 || known.length === 0 ? 'unknown' : hit ? 'match' : 'no-match';
       return {
@@ -328,14 +331,14 @@ export function dangerousWavesOnRoute(
         forecast,
         title:
           forecast === 'match'
-            ? `${area.name}: dangerous waves possible`
-            : `${area.name}: known for dangerous waves`,
+            ? tr('{name}: dangerous waves possible', { name: area.name })
+            : tr('{name}: known for dangerous waves', { name: area.name }),
         reason:
           forecast === 'match'
-            ? `Forecast ${hit!}, a direction this area is warned for.`
+            ? tr('Forecast {hit}, a direction this area is warned for.', { hit: hit! })
             : forecast === 'no-match'
-              ? `${direction}. The forecast has no such wind or waves.`
-              : `${direction}. ${known.length === 0 ? 'No forecast for when you are there.' : 'Judge it on the day.'}`,
+              ? tr('{direction}. The forecast has no such wind or waves.', { direction })
+              : `${direction}. ${known.length === 0 ? tr('No forecast for when you are there.') : tr('Judge it on the day.')}`,
       };
     });
 }
@@ -347,10 +350,20 @@ function reasonFor(area: DangerousWaveArea, w: SeaWeather): string[] {
     ...(w.waves?.fromDeg != null &&
     w.waves.heightM >= DANGEROUS_WAVES_MIN_HEIGHT_M &&
     from(w.waves.fromDeg)
-      ? [`${w.waves.heightM.toFixed(1)} m waves from ${word(w.waves.fromDeg)}`]
+      ? [
+          tr('{height} m waves from {direction}', {
+            height: w.waves.heightM.toFixed(1),
+            direction: word(w.waves.fromDeg),
+          }),
+        ]
       : []),
     ...(w.wind && w.wind.knots >= DANGEROUS_WAVES_MIN_WIND_KN && from(w.wind.fromDeg)
-      ? [`${Math.round(w.wind.knots)} kn wind from ${word(w.wind.fromDeg)}`]
+      ? [
+          tr('{knots} kn wind from {word}', {
+            knots: Math.round(w.wind.knots),
+            word: word(w.wind.fromDeg),
+          }),
+        ]
       : []),
   ];
 }
@@ -434,7 +447,7 @@ function onCourse(w: SeaWeather, leg: number, courseDeg: number): SeaWeather {
 
 /** "0.0 m" would read as a reading of nothing; the forecast only says it is very low. */
 const waveText = (heightM: number): string =>
-  heightM < 0.05 ? 'under 0.1 m' : `${heightM.toFixed(1)} m`;
+  heightM < 0.05 ? tr('under 0.1 m') : `${heightM.toFixed(1)} m`;
 
 /**
  * One line for a leg: "14 kn wind, ahead on the left · 0.8 m waves · 0.4 kn
@@ -447,18 +460,28 @@ export function seaLegWords(
   if (leg.wind) {
     const gust =
       leg.wind.gustKnots !== null && leg.wind.gustKnots >= leg.wind.knots + 5
-        ? `, gusts ${Math.round(leg.wind.gustKnots)}`
+        ? tr(', gusts {gustKnots}', { gustKnots: Math.round(leg.wind.gustKnots) })
         : '';
-    parts.push(`${Math.round(leg.wind.knots)} kn wind${gust}, ${SEA_SIDE_WORDS[leg.wind.side]}`);
-  } else parts.push('No wind forecast');
-  if (leg.waves) parts.push(`${waveText(leg.waves.heightM)} waves`);
-  else parts.push('no wave forecast');
+    parts.push(
+      tr('{knots} kn wind{gust}, {seaSideWords}', {
+        knots: Math.round(leg.wind.knots),
+        gust,
+        seaSideWords: SEA_SIDE_WORDS[leg.wind.side],
+      }),
+    );
+  } else parts.push(tr('No wind forecast'));
+  if (leg.waves) parts.push(tr('{height} waves', { height: waveText(leg.waves.heightM) }));
+  else parts.push(tr('no wave forecast'));
   if (leg.current && Math.abs(leg.current.alongKnots) >= 0.2) {
     parts.push(
-      `${Math.abs(leg.current.alongKnots).toFixed(1)} kn current ${leg.current.alongKnots > 0 ? 'with' : 'against'} you`,
+      leg.current.alongKnots > 0
+        ? tr('{knots} kn current with you', { knots: leg.current.alongKnots.toFixed(1) })
+        : tr('{knots} kn current against you', {
+            knots: Math.abs(leg.current.alongKnots).toFixed(1),
+          }),
     );
   }
-  if (leg.againstWind) parts.push('wind against current, steeper sea');
+  if (leg.againstWind) parts.push(tr('wind against current, steeper sea'));
   return parts.join(' · ');
 }
 
@@ -475,12 +498,15 @@ export function seaRouteHeadline(weather: readonly SeaWeather[]): string | null 
   const gust = Math.round(Math.max(...winds.map((w) => w.gustKnots ?? 0)));
   return [
     winds.length === 0
-      ? 'No wind forecast'
-      : `Wind up to ${wind} kn${gust >= wind + 5 ? `, gusts ${gust}` : ''}`,
+      ? tr('No wind forecast')
+      : tr('Wind up to {wind} kn{value}', {
+          wind,
+          value: gust >= wind + 5 ? tr(', gusts {gust}', { gust }) : '',
+        }),
     waves.length === 0
-      ? 'no wave forecast'
+      ? tr('no wave forecast')
       : Math.max(...waves) < 0.05
-        ? 'waves under 0.1 m'
-        : `waves up to ${waveText(Math.max(...waves))}`,
+        ? tr('waves under 0.1 m')
+        : tr('waves up to {waveText}', { waveText: waveText(Math.max(...waves)) }),
   ].join(' · ');
 }

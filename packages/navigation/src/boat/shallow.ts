@@ -6,6 +6,7 @@ import {
   type BBox,
   type LatLng,
   type SurveyZone,
+  tr,
 } from '@atlas/core';
 import {
   fromWorld,
@@ -73,14 +74,14 @@ export type DepthCheckResult = DepthCheck &
 
 /** The words for a result without hazards. There is deliberately no word for "clear". */
 export const DEPTH_CHECK_TEXT = {
-  'nothing-found': 'Nothing found in this data',
-  'no-data': 'No depth data: depth unknown',
-  unavailable: 'Depth data could not be read',
+  'nothing-found': tr('Nothing found in this data'),
+  'no-data': tr('No depth data: depth unknown'),
+  unavailable: tr('Depth data could not be read'),
 } as const;
 
 /** One line about the survey behind an answer, when it is old or sparse enough to matter. */
 export function surveyCaveat(survey: SurveyZone | null): string | null {
-  return isPoorSurvey(survey) ? 'Part of this water has only an old or sparse survey' : null;
+  return isPoorSurvey(survey) ? tr('Part of this water has only an old or sparse survey') : null;
 }
 
 /** How far ahead to look unless the user has set another distance: half a nautical mile. */
@@ -303,12 +304,12 @@ const DRY_LEVEL = -1000;
 
 function groundOf(area: DepthArea, safeM: number): Omit<Ground, 'span'> | null {
   if (area.kind === 'land') {
-    return { level: LAND_LEVEL, hazard: { kind: 'land', depthM: null, text: 'Land' } };
+    return { level: LAND_LEVEL, hazard: { kind: 'land', depthM: null, text: tr('Land') } };
   }
   if (area.kind === 'dry') {
     return {
       level: DRY_LEVEL,
-      hazard: { kind: 'shallow', depthM: 0, text: 'Shallow: dries at low water' },
+      hazard: { kind: 'shallow', depthM: 0, text: tr('Shallow: dries at low water') },
     };
   }
   if (area.kind !== 'depth' || area.minM === null || area.minM >= safeM) return null;
@@ -317,7 +318,9 @@ function groundOf(area: DepthArea, safeM: number): Omit<Ground, 'span'> | null {
     hazard: {
       kind: 'shallow',
       depthM: area.minM,
-      text: `Shallow: ${depthRangeText(area.minM, area.maxM)}`,
+      text: tr('Shallow: {depthRangeText}', {
+        depthRangeText: depthRangeText(area.minM, area.maxM),
+      }),
     },
   };
 }
@@ -328,22 +331,26 @@ function pointHazard(
 ): Pick<DepthHazard, 'kind' | 'depthM' | 'text'> | null {
   const { kind, depthM, type } = point;
   const deepEnough = depthM !== null && depthM >= safeM;
-  if (kind === 'rock') return { kind: 'rock', depthM: null, text: 'Rock' };
+  if (kind === 'rock') return { kind: 'rock', depthM: null, text: tr('Rock') };
   if (deepEnough) return null;
-  const depth = depthM === null ? 'depth unknown' : chartDepthText(depthM);
+  const depth = depthM === null ? tr('depth unknown') : chartDepthText(depthM);
   switch (kind) {
     case 'sounding':
     case 'shoal':
-      return depthM === null ? null : { kind: 'shallow', depthM, text: `Shoal: ${depth}` };
+      return depthM === null
+        ? null
+        : { kind: 'shallow', depthM, text: tr('Shoal: {depth}', { depth }) };
     case 'wreck':
       // The source calls it harmless to pass over and gives no depth to doubt that with.
       if (depthM === null && type === 'not-dangerous') return null;
-      return { kind: 'wreck', depthM, text: `Wreck: ${depth}` };
+      return { kind: 'wreck', depthM, text: tr('Wreck: {depth}', { depth }) };
     case 'obstruction':
-      return { kind: 'wreck', depthM, text: `Underwater obstruction: ${depth}` };
+      return { kind: 'wreck', depthM, text: tr('Underwater obstruction: {depth}', { depth }) };
     case 'foul':
       // Foul ground catches an anchor; it is only in a keel's way when it is shallow.
-      return depthM === null ? null : { kind: 'wreck', depthM, text: `Foul ground: ${depth}` };
+      return depthM === null
+        ? null
+        : { kind: 'wreck', depthM, text: tr('Foul ground: {depth}', { depth }) };
   }
 }
 
@@ -494,10 +501,10 @@ class Scan {
     }
 
     for (const [from] of joined(this.danger, JOIN_M)) {
-      add(from, { kind: 'rock', depthM: null, text: 'Marked danger area' });
+      add(from, { kind: 'rock', depthM: null, text: tr('Marked danger area') });
     }
     for (const [from] of joined(this.unsurveyed, JOIN_M)) {
-      add(from, { kind: 'unsurveyed', depthM: null, text: 'Not surveyed: depth unknown' });
+      add(from, { kind: 'unsurveyed', depthM: null, text: tr('Not surveyed: depth unknown') });
     }
     if (known.length === 0) {
       if (hazards.length === 0) return { ...check, status: 'no-data' };
