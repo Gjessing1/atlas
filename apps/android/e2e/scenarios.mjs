@@ -1139,11 +1139,20 @@ async function switchLanguage() {
   };
   const choose = async (language) => {
     await openSettingsSection('appearance');
-    // At half height one swipe carries the row straight past the sheet.
+    const row = `language-${language}`;
+    const { top } = visibleNode(await waitForSettled(row), row).bounds;
+    // At full height the restart button is in view under the row, so nothing here scrolls: a swipe
+    // made before the button was drawn carried it out of sight for good.
     await tap('settings-sheet-handle');
-    await waitForSettled(`language-${language}`);
-    await tap(`language-${language}`);
-    await tapAfterScroll('language-restart', 'settings-sheet');
+    await waitFor(
+      'the settings sheet to rise',
+      hierarchy,
+      (xml) => (visibleNode(xml, row)?.bounds.top ?? top) < top,
+    );
+    await waitForSettled(row);
+    await tap(row);
+    await waitFor(`${row} to be chosen`, hierarchy, (xml) => isChecked(nodeForId(xml, row) ?? ''));
+    await tap('language-restart');
     await waitForId('settings-sheet', false, 30_000);
     await waitForAppReady();
   };

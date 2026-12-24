@@ -341,6 +341,9 @@ before that destination. Also:
   devices that already resized) and lift the menu above the larger boundary (v0.234.0).
 - **At half height one swipe can carry a settings row straight past the sheet.** Raise the sheet to full
   before scrolling to a row, as the `language` scenario does.
+- **Don't use `tapAfterScroll` for a control the tap before it reveals.** It swipes on the first read that
+  lacks the control, which can be before it is drawn, and it only searches one way (2026-12-24,
+  `language-restart`). Wait for the choice to show as made, then `tap` the control.
 - **The screenshot tour finds some controls by their English text.** Run in Norwegian, it reports failures
   for the planner, navigation and layer steps that say nothing about the app: read the pictures.
 - **A sheet handle only ever expands.** `cycleSnap` runs peek → half → full → half, so tapping
