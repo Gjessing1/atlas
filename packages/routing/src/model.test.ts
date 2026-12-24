@@ -7,6 +7,7 @@ import {
   routeOptionsSummary,
   ROUTE_ACTIONS,
   routeActionsFor,
+  ENGINE_PROFILES,
   ROUTING_PROFILES,
   VEHICLE_LIMITS,
   vehicleChipLabel,
@@ -77,7 +78,7 @@ describe('routeOptionsFor', () => {
   it('keeps every profile worth a chip row', () => {
     // A profile with nothing to offer would render an empty options row, which
     // reads as a broken control rather than as "no choices here".
-    for (const profile of ROUTING_PROFILES) {
+    for (const profile of ENGINE_PROFILES) {
       expect(routeOptionsFor(profile.id).length).toBeGreaterThan(0);
     }
   });
@@ -182,13 +183,22 @@ describe('routeActionsFor', () => {
   it('folds every remaining action rather than dropping it', () => {
     // The split is placement, never capability: a mode that hid an action
     // would be a planner that can do less depending on how you travel.
+    // `never` is for an action that means nothing there, not one left out.
     for (const profile of ROUTING_PROFILES) {
       const { primary, more } = routeActionsFor(profile.id);
       expect([...primary, ...more].map((a) => a.key).sort()).toEqual(
-        ROUTE_ACTIONS.map((a) => a.key).sort(),
+        ROUTE_ACTIONS.filter((a) => !a.never?.includes(profile.id))
+          .map((a) => a.key)
+          .sort(),
       );
       expect(primary.some((a) => more.includes(a))).toBe(false);
     }
+  });
+
+  it('gives a boat plan what a plotter needs and nothing from the road', () => {
+    const { primary, more } = routeActionsFor('boat');
+    expect(primary.map((a) => a.key)).toEqual(['saveTrack', 'exportGpx', 'clear', 'share']);
+    expect(more.map((a) => a.key)).toEqual(['reverse']);
   });
 
   it('keeps the mode-independent actions in every visible row', () => {

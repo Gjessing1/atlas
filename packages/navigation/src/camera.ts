@@ -56,6 +56,15 @@ const CAMERA_STYLES: Record<RoutingProfile, NavCameraStyle> = {
   // urban walking frame so the ridge/valley context stays on screen.
   hike: { ...WALKING_CAMERA, stationaryZoom: 16.75, minZoom: 15.5, maxZoom: 17.5 },
   run: { ...DRIVING_CAMERA, stationaryZoom: 17.25, minZoom: 15.5 },
+  // Flat, because a tilted chart is hard to read distances off, and far enough
+  // out that what is ten minutes ahead at 6 knots is on the screen.
+  boat: {
+    pitchDeg: 0,
+    stationaryZoom: 14.5,
+    minZoom: 12.5,
+    maxZoom: 15.5,
+    defaultFollowMode: 'course',
+  },
 };
 
 /** The follow-camera framing for a travel mode. */

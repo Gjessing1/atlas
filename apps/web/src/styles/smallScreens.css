@@ -117,10 +117,16 @@
     padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
 
-  /* The sheet is the full width of the phone, which fits all six modes in one
+  /* The sheet is the full width of the phone, which fits all seven modes in one
      row. The 72px basis exists for the desktop panel's 276px, where it is what
      makes six wrap 3 + 3 instead of 4 + 2 with two modes stretched to half the
      panel each; applied here it would strand Transit on a row of its own. */
+  /* Seven modes on one phone row: the word goes under its icon, or it is cut off. */
+  .route-profiles .mode-label {
+    flex-direction: column;
+    gap: 1px;
+  }
+
   .route-profiles button {
     flex: 1 1 48px;
   }

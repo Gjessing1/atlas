@@ -4,7 +4,8 @@
  */
 
 import type { TrackData } from '@atlas/gpx';
-import { trackLine, trackToRouteLegs, type RoutingProfile } from '@atlas/routing';
+import { boatRoute, type BoatRoute } from '@atlas/navigation';
+import { boatRouteStops, trackLine, trackToRouteLegs, type RoutingProfile } from '@atlas/routing';
 import type { TrackRecord } from '@atlas/storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -22,6 +23,8 @@ export interface TrackActionsInput {
   onPlan?: () => void;
   /** Guidance is about to start along a track. */
   onFollow?: () => void;
+  /** A boat track is followed on the boat screen (`BoatController.start`), not by turns. */
+  startBoat?: (route: BoatRoute) => void;
 }
 
 export interface TrackActions {
@@ -31,13 +34,31 @@ export interface TrackActions {
   editGarminCourse: (id: string) => Promise<void>;
 }
 
+/**
+ * A saved line as boat stops. A planned route has its own points; a recorded
+ * track is one leg kept as it was sailed.
+ */
+function boatStops(data: TrackData) {
+  if (data.route) return boatRouteStops(data.route);
+  const line = trackLine(data);
+  if (line.length < 2) return [];
+  return [{ pos: line[0]!, trackAfter: line.slice(1, -1) }, { pos: line[line.length - 1]! }];
+}
+
 export function useTrackActions(input: TrackActionsInput): TrackActions {
-  const { getTrackData, route, nav, garmin, onPlan, onFollow } = input;
+  const { getTrackData, route, nav, garmin, onPlan, onFollow, startBoat } = input;
 
   const planTrackId = useCallback(
     async (trackId: string, name: string, profile: RoutingProfile) => {
       const data = await getTrackData(trackId);
       if (!data) return;
+      // A route saved from Boat, or from a plotter, reopens as the points it was
+      // made of, by their own names.
+      if (profile === 'boat' && data.route && data.route.length > 1) {
+        onPlan?.();
+        route.restore({ profile, waypoints: boatRouteStops(data.route) });
+        return;
+      }
       // The stops are editable handles; between them the saved line itself
       // is the route, until an edit moves one of its ends.
       const legs = trackToRouteLegs(data);
@@ -70,14 +91,22 @@ export function useTrackActions(input: TrackActionsInput): TrackActions {
   const followTrack = useCallback(
     async (track: TrackRecord) => {
       const data = await getTrackData(track.id);
+      const profile = libraryTrackProfile(track) ?? route.profile;
+      if (profile === 'boat' && startBoat) {
+        const steered = data ? boatRoute(boatStops(data), track.name) : null;
+        if (!steered || steered.points.length < 2) return;
+        onFollow?.();
+        route.stop();
+        startBoat(steered);
+        return;
+      }
       const line = data ? trackLine(data) : [];
       if (line.length < 2) return;
       onFollow?.();
-      const profile = libraryTrackProfile(track) ?? route.profile;
       route.stop();
       void nav.follow(line, profile);
     },
-    [getTrackData, nav, onFollow, route],
+    [getTrackData, nav, onFollow, route, startBoat],
   );
 
   const { startCourseEdit, cancelCourseEdit } = garmin;

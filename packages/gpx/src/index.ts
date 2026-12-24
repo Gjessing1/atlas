@@ -1,4 +1,4 @@
-export type { TrackPoint, Waypoint, TrackData, TrackStats } from './model.js';
+export type { RoutePoint, TrackPoint, Waypoint, TrackData, TrackStats } from './model.js';
 export { trackBounds, trackLineCoordinates, trackLineSteps } from './model.js';
 export { computeTrackStats, trackStatsSteps } from './stats.js';
 export {

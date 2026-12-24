@@ -1,5 +1,6 @@
 import {
   useGuidanceStart,
+  type BoatController,
   useNavSession,
   type FetchNearbyFn,
   type MapProfileController,
@@ -34,7 +35,8 @@ export const fetchNearbyStops: FetchNearbyFn = async (category, center, radiusM,
  * Turn-by-turn navigation on the map: the trip's preferences and leftovers, its route and
  * follow camera, and the ways to start one.
  *
- * `onStart`: guidance is about to take the map.
+ * `onStart`: guidance is about to take the map. `startBoat`: a boat plan, and following the
+ * position in Boat, open the boat screen instead.
  */
 export function useNavView(
   map: maplibregl.Map | null,
@@ -43,6 +45,7 @@ export function useNavView(
   data: UserData,
   profiles: MapProfileController,
   onStart: () => void,
+  startBoat: BoatController['start'],
 ) {
   const tunnelDim = useTunnelDim(nav.state?.fix, nav.state?.tunnel != null);
   const session = useNavSession({
@@ -53,7 +56,7 @@ export function useNavView(
     fetchNearby: fetchNearbyStops,
   });
   const follow = useNavLayers(map, nav, session.prefs.followMode);
-  const start = useGuidanceStart(nav, route, onStart);
+  const start = useGuidanceStart(nav, route, onStart, startBoat);
   return {
     nav,
     /** No trip, and none being chosen: the ordinary map. */

@@ -288,7 +288,11 @@ async function verifyPoiCategoryDock() {
   // Back collapses a pulled-up list and is not swallowed at peek: this sheet *is*
   // the selector and never closes, so consuming Back would leave the map with no
   // way back at all (v0.233.0).
-  const expandedSheet = boundsForNode(nodeForId(listXml, 'poi-list-sheet'));
+  // The rows are there while the sheet is still rising, so its height waits until it has stopped.
+  const expandedSheet = visibleNode(
+    await waitForSettled('poi-list-sheet'),
+    'poi-list-sheet',
+  )?.bounds;
   shell('input', 'keyevent', 'KEYCODE_BACK');
   await waitFor('the POI list to collapse on Back', hierarchy, (xml) => {
     const next = boundsForNode(nodeForId(xml, 'poi-list-sheet'));
@@ -1224,6 +1228,122 @@ async function findShoreFishing() {
   await waitForId('spots-sheet', false);
 }
 
+/** The words in the node with this testID, or of what lies inside its bounds. */
+function wordsOf(xml, id) {
+  const node = visibleNode(xml, id);
+  return node ? textsWithin(xml, node.bounds).join(' ') : '';
+}
+
+/**
+ * The boat on the water: a plan of straight legs, the boat screen, a man-overboard mark that
+ * outlives the app, and the anchor watch in its native service.
+ *
+ * The emulator may never deliver a position. Nothing here needs one: the anchor point is tapped
+ * on the map, and a mark without a position says so, which is a promise of its own.
+ */
+async function sailABoat() {
+  await tap('map-profile-toggle');
+  await tap('map-profile-boat');
+  await tap('open-menu');
+  await tap('open-boat-route');
+  const planner = await waitForId('route-sheet');
+  const sheet = visibleNode(planner, 'route-sheet').bounds;
+  const points = [
+    [0.25, 0.7],
+    [0.5, 0.45],
+    [0.72, 0.7],
+  ];
+  for (const [i, [x, y]] of points.entries()) {
+    shell(
+      'input',
+      'tap',
+      String(Math.round(sheet.left + sheet.width * x)),
+      String(Math.round(sheet.top * y)),
+    );
+    await waitFor(`boat point ${i + 1}`, hierarchy, (xml) => stopCount(xml) === i + 1, 20_000);
+  }
+  await waitForIdAfterScroll('boat-leg-1', 'route-scroll');
+  const legs = hierarchy();
+  const leg = nodeForId(legs, 'boat-leg-1') ?? '';
+  if (!/to Point 3: \d{3} degrees, [\d.]+ (nautical miles|metres), /.test(leg)) {
+    throw new Error(`A boat leg does not give its bearing and distance: ${leg}`);
+  }
+  await waitForIdAfterScroll('boat-cruise-up', 'route-scroll');
+  await tap('boat-cruise-up');
+  await waitFor('the cruising speed to rise', hierarchy, (xml) =>
+    windowStrings(xml).includes('6.5 kn'),
+  );
+  keepScreenshot('boat-plan.png');
+
+  await tap('route-navigate');
+  let xml = await waitForId('boat-panel');
+  expectIds(xml, ['boat-speed', 'boat-course', 'boat-next-point', 'boat-orientation', 'boat-mob']);
+  // One of three, or two of three where a position arrived and the first is behind the boat.
+  if (!/of 3/.test(wordsOf(xml, 'boat-next-point'))) {
+    throw new Error(`No next point on the boat screen: ${wordsOf(xml, 'boat-next-point')}`);
+  }
+  await waitForId('open-menu', false);
+  keepScreenshot('boat-screen.png');
+
+  await tap('boat-mob');
+  await waitForId('boat-mob-panel');
+  keepScreenshot('boat-overboard.png');
+  // On its side the panel holds far less, and the call must not be what scrolls away.
+  shell('settings', 'put', 'system', 'user_rotation', '1');
+  await waitFor('landscape rotation', rotation, (value) => value === 1, 20_000);
+  const wide = await waitForSettled('boat-mob-call');
+  const call = visibleNode(wide, 'boat-mob-call').bounds;
+  if (call.height < 80) throw new Error(`Call 120 is cut off in landscape: ${call.height} px`);
+  keepScreenshot('boat-overboard-landscape.png');
+  shell('settings', 'put', 'system', 'user_rotation', '0');
+  await waitFor('portrait rotation', rotation, (value) => value === 0, 20_000);
+  // The mark was stored the moment it was made: the app comes back to it, not to the map.
+  shell('am', 'force-stop', PACKAGE);
+  shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`);
+  await waitForId('boat-mob-panel', true, 90_000);
+  pressBack();
+  await delay(500);
+  await waitForId('boat-mob-panel');
+  await tap('boat-mob-end');
+  await tap('boat-mob-end-no');
+  await waitForId('boat-mob-end-yes', false);
+  await tap('boat-mob-end');
+  await tap('boat-mob-end-yes');
+  await waitForId('boat-mob-panel', false);
+
+  await tap('boat-anchor');
+  xml = await waitForId('anchor-panel');
+  const panel = visibleNode(xml, 'anchor-panel').bounds;
+  shell(
+    'input',
+    'tap',
+    String(Math.round(panel.left + panel.width / 2)),
+    String(Math.round(panel.top * 0.6)),
+  );
+  await tapAfterScroll('anchor-radius-up', 'anchor-panel-scroll');
+  await waitFor('a wider circle', hierarchy, (value) => windowStrings(value).includes('55 m'));
+  keepScreenshot('boat-anchor-setup.png');
+  await tap('anchor-start');
+  // The panel now shows what the service itself reports back.
+  await waitForId('anchor-stop');
+  keepScreenshot('boat-anchor-watch.png');
+  if (!/anchorwatch/i.test(shell('dumpsys', 'activity', 'services', PACKAGE))) {
+    throw new Error('The anchor watch runs in no native service');
+  }
+  // The watch outlives the boat screen, and the idle map says it is on.
+  await tap('anchor-close');
+  await tap('boat-end');
+  await tap('boat-end-yes');
+  await waitForAppReady();
+  await waitForId('anchor-chip');
+  keepScreenshot('boat-anchor-chip.png');
+  await tap('anchor-chip');
+  await tap('anchor-stop');
+  await tap('anchor-stop-yes');
+  await waitForId('anchor-panel', false);
+  await waitForId('anchor-chip', false);
+}
+
 async function searchInLandscape() {
   await tap('search-open');
   await waitForId('search-sheet');
@@ -1346,6 +1466,12 @@ export const SCENARIOS = [
     server: `${FIXTURE_ORIGIN}/sea`,
     seed: { camera: { lat: 59.4, lng: 10.6, zoom: 12 } },
     run: useNauticalChart,
+  },
+  {
+    name: 'boat',
+    about: 'a boat plan, the boat screen, man overboard after a restart, the anchor watch',
+    seed: { camera: { lat: 59.4, lng: 10.6, zoom: 12 } },
+    run: sailABoat,
   },
   { name: 'landscape', about: 'search stays inside Atlas when rotated', run: searchInLandscape },
   { name: 'server', about: 'changing the server in Settings', live: true, run: changeServer },

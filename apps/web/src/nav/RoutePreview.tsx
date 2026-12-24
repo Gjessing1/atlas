@@ -1,6 +1,6 @@
 import type { NavController } from '@atlas/app-hooks';
 import { fmtDuration, fmtEta, fmtKm } from '@atlas/core';
-import { pathViaLabels, ROUTING_PROFILES, type RoutePath } from '@atlas/routing';
+import { pathViaLabels, ENGINE_PROFILES, type RoutePath } from '@atlas/routing';
 import { useMemo } from 'react';
 import { ROUTING_ICON } from '../icons.js';
 
@@ -27,7 +27,7 @@ export function RoutePreview({ nav }: { nav: NavController }) {
       {/* A walk to the car ferry is a different trip: switch the profile here
           and the choices refetch for the same origin/destination. */}
       <div className="route-profiles">
-        {ROUTING_PROFILES.map((p) => {
+        {ENGINE_PROFILES.map((p) => {
           const Icon = ROUTING_ICON[p.id];
           return (
             <button

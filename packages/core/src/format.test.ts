@@ -168,6 +168,12 @@ describe('trackSummary', () => {
   it('still says something when nothing was measurable', () => {
     expect(trackSummary({})).toBe('no stats');
   });
+
+  it('counts nautical miles and no climb for a line at sea', () => {
+    expect(trackSummary({ distanceM: 7778, durationMs: 2_520_000, ascentM: 40 }, true)).toBe(
+      '4.2 nm · 42 min',
+    );
+  });
 });
 
 describe('track list lines', () => {

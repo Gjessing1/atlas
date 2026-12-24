@@ -392,6 +392,9 @@ before that destination. Also:
   nothing. The data was intact both times. `waitForSettled(id)` waits for a node's bounds to hold
   still across two reads. Use it after any handle tap that a tap inside the sheet follows.
   `openCollectionsAtRoot` also asserts the top level (`collections-back` absent).
+- **"the POI list to collapse on Back" timing out with the list collapsed in `failure.png` was the script**
+  (2026-12-24, 0.310.1). It took the expanded height while the sheet was still rising, so the collapsed one
+  was never much smaller. A height that a later step compares with needs `waitForSettled` first.
 - **Anything the live backend fills in asynchronously must be polled, never read once.** On
   2026-11-29 (v0.282.0) two worker runs of one APK failed before the fixture, each on a correct
   app. First, `configureFixtureServer` tapped `server-origin` just as System's live status block

@@ -1,6 +1,7 @@
 /** Handing the planner's route to guidance, shared by web and Android. */
 
 import type { LatLng } from '@atlas/core';
+import { boatRoute, type BoatRoute } from '@atlas/navigation';
 import { useCallback } from 'react';
 
 import type { NavController } from './useNavigationController.js';
@@ -13,16 +14,29 @@ export interface GuidanceStart {
   startExplorer: () => void;
 }
 
-/** `onStart`: guidance is about to take the map. */
+/**
+ * `onStart`: guidance is about to take the map.
+ *
+ * `startBoat`: with the planner in Boat, both go to the boat screen instead — with
+ * the plan as the route to steer, or with none (`BoatController.start`). Turn
+ * guidance follows roads and never sees a boat plan.
+ */
 export function useGuidanceStart(
   nav: Pick<NavController, 'start' | 'follow' | 'explore'>,
   route: RoutePlanner,
   onStart?: () => void,
+  startBoat?: (route: BoatRoute | null) => void,
 ): GuidanceStart {
   const startNavigation = useCallback(
     (target: LatLng, viaPoints: LatLng[]) => {
       onStart?.();
       const { profile, preferences } = route;
+      if (profile === 'boat' && startBoat) {
+        const steered = boatRoute(route.waypoints);
+        route.stop();
+        startBoat(steered);
+        return;
+      }
       // A plan with saved-line legs is followed along its drawn line: routing
       // its stops again would leave the saved line wherever it is not the
       // engine's own choice, which is the reason it was kept.
@@ -37,13 +51,14 @@ export function useGuidanceStart(
       if (followed) void nav.follow(followed.points, profile, preferences);
       else void nav.start(target, profile, preferences, viaPoints);
     },
-    [nav, route, onStart],
+    [nav, route, onStart, startBoat],
   );
   const startExplorer = useCallback(() => {
     onStart?.();
     const { profile } = route;
     route.stop();
-    void nav.explore(profile);
-  }, [nav, route, onStart]);
+    if (profile === 'boat' && startBoat) startBoat(null);
+    else void nav.explore(profile);
+  }, [nav, route, onStart, startBoat]);
   return { startNavigation, startExplorer };
 }

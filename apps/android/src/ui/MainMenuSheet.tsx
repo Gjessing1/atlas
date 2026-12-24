@@ -23,6 +23,7 @@ export function MainMenuSheet({
   onOpenExplore,
   onOpenMeasure,
   onOpenSettings,
+  onPlanBoatRoute,
   bottomInset,
   alertSummary,
 }: {
@@ -34,11 +35,23 @@ export function MainMenuSheet({
   onOpenExplore: () => void;
   onOpenMeasure: () => void;
   onOpenSettings: () => void;
+  /** Offered in the Boat profile: a sea route starts from points on the chart, not from a place. */
+  onPlanBoatRoute?: (() => void) | undefined;
   bottomInset: number;
   /** "2 data sources need attention", or null when none do. */
   alertSummary?: string | null;
 }) {
   const items: MenuItem[] = [
+    ...(onPlanBoatRoute
+      ? [
+          {
+            label: 'Plan a boat route',
+            detail: 'Straight legs between points you place',
+            testID: 'open-boat-route',
+            onPress: onPlanBoatRoute,
+          },
+        ]
+      : []),
     {
       label: 'Explore',
       detail: 'Nearby places by category',
@@ -88,7 +101,7 @@ export function MainMenuSheet({
       mode="map"
       onClose={onClose}
       initialSnap="peek"
-      peekHeight={410}
+      peekHeight={onPlanBoatRoute ? 484 : 410}
       bottomInset={bottomInset}
       testID="main-menu-sheet"
     >

@@ -1,4 +1,4 @@
-import { fmtDuration, fmtKm, type LatLng } from '@atlas/core';
+import { fmtDuration, fmtKm, fmtNm, type LatLng } from '@atlas/core';
 import { buildElevationProfile, computeTrackStats } from '@atlas/gpx';
 import type { TrackData } from '@atlas/gpx';
 import { routeSurfaceAt, routeSurfaceBreakdown, type RouteEnrichment } from '@atlas/routing';
@@ -18,6 +18,8 @@ interface ElevationProfileProps {
   stats: Record<string, number>;
   data: TrackData;
   activity?: string | null;
+  /** A line sailed or planned at sea: nautical miles, and no heights to chart (docs/BOAT.md B1). */
+  nautical?: boolean;
   /** OSM surface ranges for routed paths; imported tracks may not carry them. */
   enrichment?: RouteEnrichment;
   onClose: () => void;
@@ -42,6 +44,7 @@ export function ElevationProfile({
   stats,
   data,
   activity,
+  nautical = false,
   enrichment,
   onClose,
   onHoverPoint,
@@ -50,7 +53,7 @@ export function ElevationProfile({
   const [width, setWidth] = useState(680);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
 
-  const profile = useMemo(() => buildElevationProfile(data), [data]);
+  const profile = useMemo(() => (nautical ? [] : buildElevationProfile(data)), [data, nautical]);
   const distanceM = stats['distanceM'] ?? computeTrackStats(data).distanceM;
 
   useEffect(() => {
@@ -65,8 +68,8 @@ export function ElevationProfile({
   useEffect(() => () => onHoverPoint(null), [data, onHoverPoint]);
 
   const statParts = [
-    stats['ascentM'] !== undefined && `↗ ${Math.round(stats['ascentM'])} m`,
-    stats['descentM'] !== undefined && `↘ ${Math.round(stats['descentM'])} m`,
+    !nautical && stats['ascentM'] !== undefined && `↗ ${Math.round(stats['ascentM'])} m`,
+    !nautical && stats['descentM'] !== undefined && `↘ ${Math.round(stats['descentM'])} m`,
     stats['durationMs'] ? fmtDuration(stats['durationMs']) : null,
   ].filter((s): s is string => Boolean(s));
 
@@ -172,7 +175,7 @@ export function ElevationProfile({
       </div>
       <div className="elevation-stats">
         {activity && <span>Activity: {activity}</span>}
-        <span>Total distance: {fmtKm(distanceM)}</span>
+        <span>Total distance: {nautical ? fmtNm(distanceM) : fmtKm(distanceM)}</span>
         {statParts.map((part) => (
           <span key={part}>{part}</span>
         ))}
@@ -264,7 +267,7 @@ export function ElevationProfile({
             </div>
           )}
         </div>
-      ) : (
+      ) : nautical ? null : (
         <div className="elevation-empty">No elevation data in this track.</div>
       )}
     </div>

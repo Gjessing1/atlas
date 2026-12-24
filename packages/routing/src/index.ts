@@ -1,6 +1,7 @@
 export type {
   RoutingProfile,
   RoutingProfileInfo,
+  EngineProfile,
   RoundTripDirection,
   RoutePreferences,
   RoutePreferenceToggle,
@@ -24,10 +25,14 @@ export type {
   ExitSign,
 } from './model.js';
 export {
+  assertEngineProfile,
+  isEngineProfile,
   isRoutingProfile,
   normalizeVehicle,
   VEHICLE_LIMITS,
   ROUTING_PROFILES,
+  ENGINE_PROFILES,
+  roundTripOffered,
   ROUTE_OPTIONS,
   routeOptionsFor,
   routeOptionsSummary,
@@ -152,6 +157,7 @@ export { pathViaLabels } from './via.js';
 export { sortRouteChoices } from './choices.js';
 export { routeAlternativeLabelPoint } from './alternatives.js';
 export { viaInsertIndex } from './insert.js';
+export { boatPlanPath, boatRoutePoints, boatRouteStops, type BoatRouteStop } from './boat.js';
 export { routeMixedPlan, type PlanLeg } from './mixed.js';
 export { closestPointOnRoute } from './closest.js';
 export { trackToRoutePoints } from './track.js';

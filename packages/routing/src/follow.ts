@@ -1,6 +1,7 @@
-import { haversineM, type LatLng } from '@atlas/core';
+import { DEFAULT_CRUISE_KN, haversineM, knotsToMps, type LatLng } from '@atlas/core';
 import { computeTrackStats, type TrackData, type TrackPoint } from '@atlas/gpx';
 
+import { assertEngineProfile, isEngineProfile } from './model.js';
 import type {
   RouteInstruction,
   RoutePath,
@@ -42,6 +43,8 @@ export function travelSpeedMps(profile: RoutingProfile): number {
     case 'foot':
     case 'hike':
       return 1.3;
+    case 'boat':
+      return knotsToMps(DEFAULT_CRUISE_KN);
   }
 }
 
@@ -214,6 +217,7 @@ function thin(points: readonly LatLng[], spacingM: number): number[] {
 
 /** Map an Atlas profile onto the costing `trace_route` matches against. */
 function traceCosting(profile: RoutingProfile): string {
+  assertEngineProfile(profile);
   return profile === 'car' ? 'auto' : profile === 'bike' ? 'bicycle' : 'pedestrian';
 }
 
@@ -380,7 +384,7 @@ export async function followPath(
     turns: [],
     depart: null,
   };
-  if (opts.trace)
+  if (opts.trace && isEngineProfile(profile))
     traced = await tracedTurns(points, cum, profile, opts.trace, opts.preferences, opts.signal);
   const last = points.length - 1;
   const starts = [0, ...traced.turns.map((t) => t.index), last];

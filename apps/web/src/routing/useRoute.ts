@@ -27,6 +27,6 @@ const route: RouteFn = async (query, signal) => {
     : result;
 };
 
-export function useRoute(vehicle?: VehicleProfile | null): RoutePlanner {
-  return useSharedRoute(route, vehicle, elevation);
+export function useRoute(vehicle: VehicleProfile | null, cruiseKn: number): RoutePlanner {
+  return useSharedRoute(route, vehicle, elevation, cruiseKn);
 }

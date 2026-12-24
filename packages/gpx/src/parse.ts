@@ -1,6 +1,6 @@
 import { drainSteps, stageSteps, type Steps } from '@atlas/core';
 import { ARCHIVE_LIMITS, decodeUtf8Steps, unzipEntrySteps } from './archive.js';
-import type { TrackData, TrackPoint, Waypoint } from './model.js';
+import type { RoutePoint, TrackData, TrackPoint, Waypoint } from './model.js';
 import { parseXmlSteps } from './xml.js';
 
 // Tags that must always parse as arrays even when they occur once.
@@ -83,6 +83,24 @@ function* gpxPoints(value: unknown): Steps<TrackPoint[]> {
   return points;
 }
 
+function* routePoints(value: unknown): Steps<RoutePoint[]> {
+  const points: RoutePoint[] = [];
+  let seen = 0;
+  for (const pt of asNodes(value)) {
+    if (++seen % YIELD_POINTS === 0) yield XML_SHARE;
+    const at = gpxPoint(pt);
+    if (!at) continue;
+    const name = text(pt['name']);
+    points.push({
+      lat: at.lat,
+      lng: at.lng,
+      ...(at.ele === undefined ? {} : { ele: at.ele }),
+      ...(name === undefined ? {} : { name }),
+    });
+  }
+  return points;
+}
+
 /** Parse a GPX 1.0/1.1 document. Throws on XML that is not a GPX file at all. */
 export function* parseGpxSteps(xml: string): Steps<TrackData> {
   const root = yield* stageSteps(
@@ -105,10 +123,16 @@ export function* parseGpxSteps(xml: string): Steps<TrackData> {
   }
 
   // Routes are planned point sequences; normalize each into one segment.
-  for (const rte of asNodes(gpx['rte'])) {
+  const routes = asNodes(gpx['rte']);
+  for (const rte of routes) {
     data.name ??= text(rte['name']);
     const points = yield* gpxPoints(rte['rtept']);
-    if (points.length > 0) data.segments.push(points);
+    if (points.length === 0) continue;
+    // A file that is one route also keeps its points as points, names and all.
+    if (routes.length === 1 && data.segments.length === 0) {
+      data.route = yield* routePoints(rte['rtept']);
+    }
+    data.segments.push(points);
   }
 
   let seen = 0;

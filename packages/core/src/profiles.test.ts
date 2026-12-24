@@ -38,6 +38,17 @@ describe('map profiles', () => {
     // Hike & Run is the map for both foot costings.
     expect(mapProfileForRouting('run')?.id).toBe('hike');
     expect(mapProfileForRouting('foot')?.id).toBe('explore');
+    expect(mapProfileForRouting('boat')?.id).toBe('boat');
+  });
+
+  it('starts Boat with the chart and the anchorages, and nothing that colours over the depths', () => {
+    const boat = mapProfile('boat');
+    expect(boat.routing).toBe('boat');
+    for (const id of ['nautical-chart', 'anchorages'])
+      expect(layerDefaultsOn(id, 'boat')).toBe(true);
+    expect(layerDefaultsOn('sea-speed-limits', 'boat')).toBe(false);
+    expect(layerDefaultsOn('sea-depth', 'boat')).toBe(false);
+    expect(layerIsContextual(meta('sea-depth', ['boat', 'fishing']), 'boat')).toBe(true);
   });
 
   it('treats untagged general-purpose layers as contextual nowhere', () => {
@@ -260,7 +271,7 @@ describe('map profiles', () => {
   it('only names travel modes the routing package actually knows', () => {
     // A profile whose `routing` drifts from ROUTING_PROFILES would silently
     // fail at request time; core can't import routing, so assert the ids here.
-    const known = ['car', 'bike', 'foot', 'hike', 'run'];
+    const known = ['car', 'bike', 'foot', 'hike', 'run', 'boat'];
     for (const p of MAP_PROFILES) {
       if (p.routing !== null) expect(known).toContain(p.routing);
     }
@@ -275,8 +286,8 @@ describe('map profile preferences', () => {
         layers: { hike: ['trails-hiking', 'weather', 'weather'], rocket: ['x'] },
       }),
     ).toEqual({
-      order: ['explore', 'drive', 'bike', 'hike', 'ski', 'fishhunt', 'curiosities'],
-      visible: ['explore', 'bike', 'hike', 'ski', 'fishhunt', 'curiosities'],
+      order: ['explore', 'drive', 'bike', 'hike', 'ski', 'boat', 'fishhunt', 'curiosities'],
+      visible: ['explore', 'bike', 'hike', 'ski', 'boat', 'fishhunt', 'curiosities'],
       hidden: ['drive'],
       custom: [],
       layers: { hike: ['trails-hiking', 'weather'] },
@@ -315,9 +326,10 @@ describe('map profile preferences', () => {
       hidden: [],
     });
     // Each unnamed profile lands after its nearest curated predecessor that
-    // is named: drive and bike after explore, fishhunt and curiosities after ski.
+    // is named: drive and bike after explore, the rest of the list after ski.
     expect(prefs.order).toEqual([
       'ski',
+      'boat',
       'fishhunt',
       'curiosities',
       'explore',

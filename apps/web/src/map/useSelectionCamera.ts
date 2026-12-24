@@ -84,6 +84,8 @@ function measureCover(map: maplibregl.Map): Cover {
 export function useSelectionCamera(
   map: maplibregl.Map | null,
   selected: LatLng | null,
+  /** While `.current` is true something else owns the camera: a card opens without moving it. */
+  held?: { readonly current: boolean },
 ): (at: LatLng, options?: FocusOptions) => void {
   const [request, setRequest] = useState<{ at: LatLng; options: FocusOptions } | null>(null);
   const focused = useRef<Focused | null>(null);
@@ -93,7 +95,7 @@ export function useSelectionCamera(
 
   // Runs after the commit that opened the card, so the card is measurable.
   useEffect(() => {
-    if (!map || !request) return;
+    if (!map || !request || held?.current) return;
     const { at, options } = request;
     const { mode = 'center', minZoom } = options;
     // During guidance a tap opens no card, and the follow camera owns the map.
@@ -114,13 +116,14 @@ export function useSelectionCamera(
     const offset = openMapOffset(size, insets) ?? { x: 0, y: 0 };
     map.flyTo({ center: at, zoom, offset: [offset.x, offset.y], duration: PICK_MS });
     focused.current = { at, offset, zoom, until: Date.now() + PICK_MS };
-  }, [map, request]);
+  }, [map, request, held]);
 
   useEffect(() => {
     if (!map || !cardOpen) return;
     const card = document.querySelector('.place-card');
     if (!card) return;
     const adjust = () => {
+      if (held?.current) return;
       const focus = focused.current;
       const now = selectedRef.current;
       if (!focus || !now || now.lat !== focus.at.lat || now.lng !== focus.at.lng) return;
@@ -156,7 +159,7 @@ export function useSelectionCamera(
       map.off('resize', adjust);
       map.off('movestart', release);
     };
-  }, [map, cardOpen]);
+  }, [map, cardOpen, held]);
 
   return useCallback((at, options = {}) => setRequest({ at, options }), []);
 }

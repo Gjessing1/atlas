@@ -1,4 +1,5 @@
 import { garminActivityLabel } from '@atlas/core';
+import { libraryTrackProfile } from '@atlas/app-hooks';
 import { routePathToTrackData } from '@atlas/routing';
 import { lazy, useEffect, useMemo, useState } from 'react';
 
@@ -49,6 +50,7 @@ export function ProfileOverlay({ route, tracks }: { route: RoutePlanner; tracks:
       stats={selected.track.stats}
       data={selected.data}
       activity={garminActivityLabel(selected.track.tags)}
+      nautical={libraryTrackProfile(selected.track) === 'boat'}
       onClose={() => tracks.select(null)}
       onHoverPoint={tracks.onProfileHover}
     />

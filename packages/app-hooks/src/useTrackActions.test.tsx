@@ -69,6 +69,39 @@ describe('useTrackActions', () => {
     expect(calls).toEqual([]);
   });
 
+  it('reopens a boat plan as boat, with the points it was saved with', async () => {
+    const route = [
+      { lat: 59.9, lng: 10.7, name: 'Holmen' },
+      { lat: 59.85, lng: 10.65 },
+      { lat: 59.8, lng: 10.6, name: 'Point 2' },
+    ];
+    const { input, route: planner } = setup({ ...line(3), route });
+    const { result } = renderHook(() => useTrackActions(input));
+    await act(async () => result.current.planTrack(track('t', ['atlas-profile:boat'])));
+    expect(planner.restore).toHaveBeenCalledWith({
+      profile: 'boat',
+      waypoints: [
+        {
+          pos: { lat: 59.9, lng: 10.7 },
+          name: 'Holmen',
+          trackAfter: [{ lat: 59.85, lng: 10.65 }],
+        },
+        { pos: { lat: 59.8, lng: 10.6 } },
+      ],
+    });
+  });
+
+  it('follows a boat track on the boat screen', async () => {
+    const { calls, input } = setup(line(5));
+    const startBoat = vi.fn(() => void calls.push('boat'));
+    const { result } = renderHook(() => useTrackActions({ ...input, startBoat }));
+    await act(() => result.current.followTrack(track('t', ['atlas-profile:boat'])));
+    expect(calls).toEqual(['onFollow', 'stop', 'boat']);
+    expect(startBoat).toHaveBeenCalledWith(expect.objectContaining({ name: 'Ridge' }));
+    await act(() => result.current.followTrack(track('t')));
+    expect(calls.at(-1)).toBe('follow');
+  });
+
   it('ends a Garmin edit when the planner closes, not while it is still closed', () => {
     const { input } = setup(null);
     const { rerender } = renderHook(

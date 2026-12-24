@@ -109,6 +109,25 @@ describe('viaInsertIndex', () => {
     expect(viaInsertIndex([], waypoints, { lat: 60, lng: 10.2 })).toBe(2);
     expect(viaInsertIndex(pathPoints, [waypoints[0]!], { lat: 60, lng: 10.2 })).toBe(1);
   });
+
+  it('finds the leg of a plan whose only vertices are its stops', () => {
+    const a = { lat: 59, lng: 10 };
+    const b = { lat: 59.1, lng: 10 };
+    const c = { lat: 59.1, lng: 10.2 };
+    // Just past b, on the way to c: nearest to b, but on the second leg.
+    expect(viaInsertIndex([a, b, c], [a, b, c], { lat: 59.1, lng: 10.02 })).toBe(2);
+    expect(viaInsertIndex([a, b, c], [a, b, c], { lat: 59.09, lng: 10 })).toBe(1);
+  });
+
+  it('tells the legs apart when the route returns to its start and goes on', () => {
+    const a = { lat: 59, lng: 10 };
+    const b = { lat: 59.1, lng: 10 };
+    const c = { lat: 59.1, lng: 10.2 };
+    const d = { lat: 58.9, lng: 10 };
+    const stops = [a, b, c, a, d];
+    expect(viaInsertIndex(stops, stops, { lat: 59.05, lng: 10.1 })).toBe(3);
+    expect(viaInsertIndex(stops, stops, { lat: 58.95, lng: 10 })).toBe(4);
+  });
 });
 
 describe('optimizeWaypointOrder', () => {

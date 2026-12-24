@@ -1,5 +1,6 @@
 import { haversineM, type LatLng } from '@atlas/core';
 
+import { assertEngineProfile } from './model.js';
 import type {
   RouteEnrichment,
   RouteEnrichmentSegment,
@@ -31,6 +32,7 @@ export type { RouteEnrichment, RouteEnrichmentSegment } from './model.js';
 
 /** Valhalla costing model for an Atlas profile — trace_attributes needs one too. */
 function costingFor(profile: RoutingProfile): string {
+  assertEngineProfile(profile);
   switch (profile) {
     case 'car':
       return 'auto';

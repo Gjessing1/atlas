@@ -1,0 +1,573 @@
+/* ---- the boat screen (docs/BOAT.md B8, B20) ----
+   Read at arm's length in sunlight for one second at a time: plain opaque
+   surfaces, few numbers, and every control at least 56 px. Below the map on an
+   upright screen, beside it on a wide one; `useBoatInset` reads which from
+   `--boat-beside` and keeps the boat in the part left open. */
+
+.boat-screen {
+  --boat-big: clamp(64px, 11vh, 104px);
+  --boat-mid: clamp(34px, 6vh, 56px);
+  --boat-value: clamp(20px, 3vh, 28px);
+  --boat-gap: 12px;
+  --boat-alarm: #b3261e;
+  --boat-map-column: 72px;
+}
+
+.boat-panel {
+  --boat-beside: 0;
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--boat-gap);
+  max-height: 72%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px max(14px, env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 -2px 18px rgb(0 0 0 / 28%);
+  font-variant-numeric: tabular-nums;
+}
+
+.boat-panel dl {
+  margin: 0;
+}
+
+/* -- buttons -- */
+
+.boat-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.boat-button:hover:enabled {
+  border-color: var(--text-muted);
+}
+
+.boat-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* The same red in both themes, as the sign it is. */
+.boat-button.danger {
+  border-color: transparent;
+  background: var(--boat-alarm, #b3261e);
+  color: #fff;
+}
+
+.boat-button.danger:hover {
+  background: #8f1d17;
+}
+
+/* -- numbers -- */
+
+.boat-reading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.boat-reading dt,
+.boat-next small,
+.boat-limit dt {
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.boat-reading dd {
+  font-size: var(--boat-value);
+  font-weight: 720;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.boat-reading dd small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.boat-main {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px 28px;
+  flex-wrap: wrap;
+}
+
+.boat-speed dd {
+  font-size: calc(var(--boat-big) * 0.3);
+  font-weight: 650;
+  line-height: 0.95;
+}
+
+.boat-speed dd strong {
+  display: inline-block;
+  /* Wide enough for "10.4", so passing ten knots moves nothing. */
+  min-width: 1.75em;
+  font-size: var(--boat-big);
+  font-weight: 760;
+  letter-spacing: -0.03em;
+}
+
+.boat-speed dd span {
+  color: var(--text-muted);
+}
+
+.boat-course dd {
+  min-width: 2.1em;
+  font-size: var(--boat-mid);
+  font-weight: 740;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+/* A number that is not live is not shown as one (B5). */
+.boat-panel[data-live='false'] .boat-reading dd,
+.boat-panel[data-live='false'] .boat-reading dd strong {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.boat-limit {
+  margin-left: auto;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.boat-limit dd {
+  font-size: 20px;
+  font-weight: 720;
+}
+
+.boat-limit[data-exceeded='true'],
+.boat-limit[data-exceeded='true'] dt {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+/* -- the route -- */
+
+.boat-route {
+  display: flex;
+  flex-direction: column;
+  gap: var(--boat-gap);
+  padding-top: var(--boat-gap);
+  border-top: 1px solid var(--border);
+}
+
+.boat-next {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.boat-next p {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  text-align: center;
+}
+
+.boat-next strong {
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.boat-step {
+  flex: none;
+  padding: 0;
+}
+
+.boat-readings {
+  display: grid;
+  gap: var(--boat-gap) 14px;
+}
+
+.boat-readings-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.boat-readings-2 {
+  grid-template-columns: 1fr 1fr;
+}
+
+/* -- the foot: MOB at the thumb's edge, End as far from it as it gets -- */
+
+.boat-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.boat-foot dl {
+  flex: 1;
+  text-align: center;
+}
+
+.boat-foot .boat-reading dd {
+  font-size: 20px;
+}
+
+.boat-mob-button {
+  min-width: 96px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+/* -- what is wrong, and what is ahead -- */
+
+.boat-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.boat-status p {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.boat-status strong {
+  font-size: 18px;
+}
+
+.boat-status span {
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.boat-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+}
+
+.boat-notices[hidden] {
+  display: none;
+}
+
+.boat-notices li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-selected);
+  font-size: 15px;
+}
+
+.boat-notices li strong {
+  font-size: 18px;
+}
+
+.boat-notices li[data-level='warning'] {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.boat-notices li[data-level='danger'] {
+  background: var(--boat-alarm);
+  color: #fff;
+}
+
+/* -- man overboard -- */
+
+.boat-mob-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -14px -16px 0;
+  padding: 12px 16px;
+  background: var(--boat-alarm);
+  color: #fff;
+}
+
+.boat-mob-head h2 {
+  font-size: 22px;
+  font-weight: 760;
+  outline: none;
+}
+
+.boat-mob-head strong {
+  font-size: 30px;
+  font-weight: 760;
+}
+
+.boat-mob-back dd {
+  font-size: var(--boat-mid);
+  letter-spacing: -0.02em;
+}
+
+.boat-mob-note {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.boat-mob-position dd {
+  font-size: 19px;
+}
+
+.boat-mob-call {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 14px;
+  font-size: 18px;
+}
+
+.boat-mob-call a {
+  min-height: 64px;
+  font-size: 22px;
+  font-weight: 760;
+}
+
+/* -- on the map -- */
+
+.boat-map-buttons {
+  position: absolute;
+  z-index: 5;
+  right: 12px;
+  bottom: calc(var(--boat-bottom, 0px) + 12px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.boat-map-buttons .boat-button {
+  border: var(--floating-border);
+  background: var(--surface);
+  box-shadow: var(--floating-shadow);
+}
+
+.boat-map-button {
+  width: 60px;
+  padding: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.boat-map-button small {
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.boat-zoom {
+  font-size: 30px;
+  font-weight: 400;
+}
+
+.boat-map-buttons .boat-recentre {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.boat-marker {
+  position: relative;
+  width: 32px;
+  height: 44px;
+  pointer-events: none;
+}
+
+.boat-marker svg {
+  display: block;
+  overflow: visible;
+  fill: #0b4fc4;
+  stroke: #fff;
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 45%));
+}
+
+.boat-marker-dot {
+  position: absolute;
+  inset: 11px 5px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: #0b4fc4;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+}
+
+.boat-marker[data-course='unknown'] svg,
+.boat-marker[data-course='known'] .boat-marker-dot {
+  display: none;
+}
+
+.boat-marker[data-live='false'] svg {
+  fill: #7d8590;
+}
+
+.boat-marker[data-live='false'] .boat-marker-dot {
+  background: #7d8590;
+}
+
+/* One boat on the map, not a second blue dot under it. */
+main[data-boat] .maplibregl-user-location-dot,
+main[data-boat] .maplibregl-user-location-accuracy-circle {
+  display: none;
+}
+
+/* The scale and an opened place card stand clear of the panel. */
+main[data-boat] .maplibregl-ctrl-bottom-left {
+  left: var(--boat-left, 0);
+  bottom: var(--boat-bottom, 0);
+}
+
+main[data-boat] .place-card {
+  left: calc(var(--boat-left, 0px) + 12px);
+  bottom: calc(var(--boat-bottom, 0px) + 12px);
+  max-height: calc(100% - var(--boat-bottom, 0px) - 24px);
+  z-index: 6;
+}
+
+/* -- the resume offer and the questions -- */
+
+.boat-panel .boat-resume {
+  position: static;
+  transform: none;
+  max-width: none;
+  background: var(--surface-muted);
+  box-shadow: none;
+}
+
+.boat-panel .boat-resume button {
+  min-width: 56px;
+  min-height: 56px;
+}
+
+.confirm-dialog.boat-dialog {
+  width: min(380px, 100%);
+  gap: 10px;
+  border-radius: 18px;
+}
+
+.boat-dialog .confirm-title {
+  font-size: 20px;
+}
+
+.boat-dialog .confirm-body {
+  font-size: 15px;
+}
+
+.boat-dialog .boat-button.danger {
+  color: #fff;
+}
+
+/* -- upright and wide enough (a tablet): the boat to the left, the way to the right -- */
+
+@media (orientation: portrait) and (min-width: 700px) {
+  .boat-screen {
+    --boat-big: 120px;
+    --boat-mid: 72px;
+    --boat-value: 32px;
+    --boat-gap: 18px;
+  }
+
+  .boat-panel {
+    padding: 20px 28px max(20px, env(safe-area-inset-bottom));
+  }
+
+  .boat-main {
+    gap: 8px 56px;
+  }
+
+  .boat-next strong {
+    font-size: 26px;
+  }
+}
+
+/* -- wide: a column beside the map -- */
+
+@media (orientation: landscape) and (min-width: 640px) {
+  .boat-panel {
+    --boat-beside: 1;
+    top: 12px;
+    right: auto;
+    bottom: auto;
+    left: 12px;
+    width: clamp(320px, 30vw, 380px);
+    max-height: calc(100% - 24px);
+    border-radius: 18px;
+    box-shadow: var(--panel-shadow);
+  }
+
+  .boat-map-buttons {
+    bottom: 32px;
+  }
+}
+
+/* -- a phone on its side, or a very short window: the same things, smaller -- */
+
+@media (max-height: 700px) {
+  .boat-screen {
+    --boat-gap: 8px;
+    --boat-value: 20px;
+  }
+
+  .boat-reading dt,
+  .boat-next small {
+    font-size: 13px;
+  }
+}
+
+@media (max-height: 520px) {
+  .boat-screen {
+    --boat-big: 52px;
+    --boat-mid: 32px;
+    --boat-gap: 6px;
+    --boat-value: 18px;
+  }
+
+  .boat-panel {
+    padding: 8px 12px;
+  }
+
+  .boat-mob-head {
+    margin: -8px -12px 0;
+    padding: 6px 12px;
+  }
+
+  .boat-mob-call a {
+    min-height: 56px;
+  }
+}

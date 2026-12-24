@@ -2,7 +2,7 @@ import type { LatLng } from '@atlas/core';
 import { RoutingError, type RouteQuery, type RouteResult } from '@atlas/routing';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useRoute, type RouteFn } from './useRoute.js';
+import { routePlanState, useRoute, type RouteFn } from './useRoute.js';
 
 const A: LatLng = { lat: 59.91, lng: 10.75 };
 const B: LatLng = { lat: 60.39, lng: 5.32 };
@@ -497,5 +497,99 @@ describe('useRoute — saved-line legs', () => {
     act(() => result.current.setLegStraight(result.current.waypoints[1]!.id, true));
     expect(result.current.waypoints[1]!.trackAfter).toBeUndefined();
     expect(result.current.waypoints[1]!.straightAfter).toBe(true);
+  });
+});
+
+describe('a boat plan', () => {
+  const HOLMEN: LatLng = { lat: 59.9, lng: 10.7 };
+  const STEILENE: LatLng = { lat: 59.8, lng: 10.6 };
+  const DROBAK: LatLng = { lat: 59.66, lng: 10.62 };
+
+  function open(cruiseKn = 6) {
+    const route = vi.fn<RouteFn>((q) => Promise.resolve(pathFor(q)));
+    const elevations = vi.fn();
+    const hook = renderHook(({ kn }) => useRoute(route, null, elevations, kn), {
+      initialProps: { kn: cruiseKn },
+    });
+    act(() => hook.result.current.setProfile('boat'));
+    act(() => hook.result.current.start(HOLMEN, 'Holmen'));
+    act(() => void hook.result.current.addWaypoint(STEILENE));
+    act(() => void hook.result.current.addWaypoint(DROBAK));
+    return { route, elevations, ...hook };
+  }
+
+  it('is drawn at once from the points placed, and asks nobody anything', async () => {
+    const { result, route, elevations, rerender } = open();
+    expect(result.current.loading).toBe(false);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    const path = result.current.paths![0]!;
+    expect(path.points).toEqual([HOLMEN, STEILENE, DROBAK]);
+    expect(path.stops).toEqual([{ index: 0, name: 'Holmen' }, { index: 1 }, { index: 2 }]);
+    const timeMs = path.timeMs;
+    // The road modes have no time for points at sea; Boat has its own.
+    expect(result.current.modeTimes).toEqual({
+      car: 'none',
+      bike: 'none',
+      foot: 'none',
+      hike: 'none',
+      run: 'none',
+      boat: timeMs,
+    });
+
+    rerender({ kn: 3 });
+    await settle();
+    expect(result.current.paths![0]!.timeMs).toBeCloseTo(timeMs * 2, 3);
+    await settle();
+    expect(route).not.toHaveBeenCalled();
+    expect(elevations).not.toHaveBeenCalled();
+  });
+
+  it('puts a loop aside in Boat and takes it up again on land', async () => {
+    const { result } = open();
+    act(() => result.current.setRoundTrip(true));
+    expect(result.current.roundTrip).toBe(false);
+    act(() => result.current.setProfile('bike'));
+    expect(result.current.roundTrip).toBe(true);
+    await settle();
+  });
+
+  it('does not name a point at sea after the nearest address', () => {
+    const { result } = open();
+    const point = result.current.waypoints[1]!;
+    act(() => result.current.nameWaypoint(point.id, 'Strandveien 4', point.pos));
+    expect(result.current.waypoints[1]!.name).toBeUndefined();
+    act(() => result.current.renameWaypoint(point.id, 'Steilene'));
+    expect(result.current.waypoints[1]!.name).toBe('Steilene');
+  });
+
+  it('keeps the name a point was given when the point is moved', () => {
+    const { result } = open();
+    const [holmen] = result.current.waypoints;
+    const near = { lat: 59.89, lng: 10.7 };
+    act(() => result.current.previewWaypointMove(holmen!.id, near));
+    act(() => result.current.finishWaypointMove(holmen!.id, near));
+    expect(result.current.waypoints[0]).toMatchObject({ name: 'Holmen', pos: near });
+    act(() => result.current.undo());
+    expect(result.current.waypoints[0]).toMatchObject({ name: 'Holmen', pos: HOLMEN });
+  });
+
+  it('gives a land plan no boat time, and no request for one', async () => {
+    const { result, route } = open();
+    act(() => result.current.setProfile('car'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(800);
+    });
+    expect(result.current.modeTimes.boat).toBe('none');
+    expect(result.current.modeTimes.car).toBe(60_000);
+    expect(route.mock.calls.map(([q]) => q.profile)).not.toContain('boat');
+  });
+
+  it('is shared with the bends of a saved line, which nobody could route again', () => {
+    const bend = { lat: 59.8, lng: 10.7 };
+    const waypoints = [{ pos: HOLMEN, trackAfter: [bend] }, { pos: DROBAK }];
+    expect(routePlanState({ profile: 'boat', waypoints }).points).toEqual([HOLMEN, bend, DROBAK]);
+    expect(routePlanState({ profile: 'hike', waypoints }).points).toEqual([HOLMEN, DROBAK]);
   });
 });

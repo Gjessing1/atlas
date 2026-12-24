@@ -1,6 +1,7 @@
 import type { ElevationProfileResponse, LatLng } from '@atlas/core';
 
 import type { RouteCameras } from './cameras.js';
+import { RoutingError } from './errors.js';
 import type { RoutePath, RouteQuery, RouteResult } from './model.js';
 import type { SpeedLimitOverride } from './nvdb.js';
 import type { LaneOverride } from './nvdbLanes.js';
@@ -156,8 +157,7 @@ export async function lookupVehicleRegistry(
   };
 }
 
-/** A routing failure with a user-presentable message (e.g. "point 1 out of bounds"). */
-export class RoutingError extends Error {}
+export { RoutingError };
 
 export interface FetchRouteOptions {
   /** Origin of the Atlas backend; defaults to same-origin (browser). */

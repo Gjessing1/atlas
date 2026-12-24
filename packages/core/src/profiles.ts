@@ -115,6 +115,22 @@ export const MAP_PROFILES: readonly MapProfile[] = [
     defaultLayers: ['trails-ski', 'avalanche-danger'],
   },
   {
+    // The map at the helm of a small boat. Its travel mode draws straight legs
+    // between the points placed and is never routed, and the chart itself does
+    // the cartography, so the basemap below keeps its neutral look.
+    id: 'boat',
+    label: 'Boat',
+    base: 'boat',
+    icon: 'boat',
+    routing: 'boat',
+    // A tag of its own rather than Fish & Hunt's `fishing`, which would lead the
+    // list at sea with rivers and land cover.
+    layerTags: ['boat'],
+    // Not the speed limits: their colours cover the depths, and the slow boat this
+    // is for seldom reaches one. They are a switch away.
+    defaultLayers: ['nautical-chart', 'anchorages'],
+  },
+  {
     // Fish & Hunt expresses no travel mode (`routing: null`, like Ski/Explore) —
     // it is a cartography + overlay preset, not a costing. Its default overlays
     // are the untagged general-purpose Norwegian layers, which are already
@@ -218,6 +234,7 @@ export const MAP_PROFILE_ICONS = [
   'hike',
   'run',
   'ski',
+  'boat',
   'fishhunt',
   'curiosities',
   'train',

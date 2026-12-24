@@ -1,4 +1,4 @@
-import { garminResendDevice, type GarminState } from '@atlas/app-hooks';
+import { garminResendDevice, isCourseProfile, type GarminState } from '@atlas/app-hooks';
 import type { RoutePath, RoutingProfile } from '@atlas/routing';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -25,7 +25,7 @@ export function GarminCourseEditBar({
   useEffect(() => setDeviceId(resendTo), [resendTo, edit?.id]);
   if (!edit) return null;
   const pending = garmin.pendingCourseId === edit.id;
-  const disabled = !path || pending || profile === 'car';
+  const disabled = !path || pending || !isCourseProfile(profile);
   const targets = [{ id: '', name: 'Connect only' }, ...garmin.devices];
   return (
     <View style={styles.box} testID="garmin-course-edit">
@@ -66,7 +66,7 @@ export function GarminCourseEditBar({
           Stop editing
         </Button>
       </View>
-      {profile === 'car' ? (
+      {!isCourseProfile(profile) ? (
         <Text style={styles.muted}>
           Garmin courses need a walking, running, hiking or cycling plan.
         </Text>

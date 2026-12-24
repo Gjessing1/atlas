@@ -56,6 +56,18 @@ describe('parseGpx', () => {
     ]);
   });
 
+  it('keeps a lone route as points too, and only a lone one', () => {
+    const rte =
+      '<rte><rtept lat="1" lon="2"><name>Holmen</name></rtept><rtept lat="3" lon="4"/></rte>';
+    expect(parseGpx(`<gpx>${rte}</gpx>`).route).toEqual([
+      { lat: 1, lng: 2, name: 'Holmen' },
+      { lat: 3, lng: 4 },
+    ]);
+    expect(parseGpx(`<gpx>${rte}${rte}</gpx>`).route).toBeUndefined();
+    const trk = '<trk><trkseg><trkpt lat="1" lon="2"/><trkpt lat="3" lon="4"/></trkseg></trk>';
+    expect(parseGpx(`<gpx>${rte}${trk}</gpx>`).route).toBeUndefined();
+  });
+
   it('rejects non-GPX XML', () => {
     expect(() => parseGpx('<foo/>')).toThrow(/gpx/i);
   });
@@ -133,6 +145,21 @@ describe('waypoint addresses and notes', () => {
     const gpx = buildGpx(original);
     expect(gpx).toContain('<type>Viewpoint</type>');
     expect(parseGpx(gpx).waypoints).toEqual(original.waypoints);
+  });
+
+  // A chart plotter reads route points; the line must not be there twice.
+  it('writes a planned route as <rte>, once, and reads it back the same', () => {
+    const route = [
+      { lat: 59.9, lng: 10.7, name: 'Holmen & co' },
+      { lat: 59.8, lng: 10.6 },
+      { lat: 59.7, lng: 10.65, name: 'Drøbak' },
+    ];
+    const line = route.map(({ lat, lng }) => ({ lat, lng }));
+    const gpx = buildGpx({ name: 'Outer fjord', segments: [line], waypoints: [], route });
+    expect(gpx).toContain('<rte>');
+    expect(gpx).toContain('<name>Holmen &amp; co</name>');
+    expect(gpx).not.toContain('<trk>');
+    expect(parseGpx(gpx)).toEqual({ name: 'Outer fjord', segments: [line], waypoints: [], route });
   });
 
   it('puts the notes in <desc>, the element other apps show', () => {

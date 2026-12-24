@@ -29,6 +29,14 @@ export interface Waypoint {
   type?: string;
 }
 
+/** One point of a planned route (GPX `<rtept>`), named when somebody named it. */
+export interface RoutePoint {
+  lat: number;
+  lng: number;
+  ele?: number;
+  name?: string;
+}
+
 /** Parsed contents of a track file, normalized across GPX/KML/KMZ. */
 export interface TrackData {
   name?: string;
@@ -36,6 +44,14 @@ export interface TrackData {
   /** Track segments; routes (`<rte>`) are normalized into segments too. */
   segments: TrackPoint[][];
   waypoints: Waypoint[];
+  /**
+   * The same line as `segments[0]`, as route points with their names: set when
+   * the file *is* one planned route and nothing else. It is what a chart
+   * plotter reads and writes, so a boat plan is saved this way and keeps the
+   * points that were placed. Written back as `<rte>` instead of a track —
+   * never both, or a reader that merges them would sail the line twice.
+   */
+  route?: RoutePoint[] | undefined;
 }
 
 /** Summary statistics for a track, cheap to store alongside it. */

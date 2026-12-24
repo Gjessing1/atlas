@@ -177,6 +177,7 @@ test('Customise profiles reorders, hides and adds profiles in the switcher', asy
     'Ski',
     'Hike & Run',
     'Trail run',
+    'Boat',
     'Fish & Hunt',
     'Curiosities',
   ]);

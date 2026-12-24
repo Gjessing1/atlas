@@ -1,5 +1,5 @@
 import type { NavController } from '@atlas/app-hooks';
-import { pathViaLabels, ROUTING_PROFILES } from '@atlas/routing';
+import { pathViaLabels, ENGINE_PROFILES } from '@atlas/routing';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Pressable } from '../ui/Pressable';
@@ -68,7 +68,7 @@ export function RoutePreview({ nav, bottomInset }: { nav: NavController; bottomI
       {/* A walk to the car ferry is a different trip: switch the profile here
           and the choices refetch for the same origin/destination. */}
       <View style={styles.profileRow}>
-        {ROUTING_PROFILES.map((p) => {
+        {ENGINE_PROFILES.map((p) => {
           const active = p.id === nav.profile;
           const Icon = PROFILE_ICON[p.id];
           return (

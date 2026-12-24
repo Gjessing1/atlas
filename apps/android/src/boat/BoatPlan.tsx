@@ -1,0 +1,159 @@
+import type { BoatCruise } from '@atlas/app-hooks';
+import {
+  CRUISE_KN_LIMITS,
+  fmtClock,
+  fmtDayClock,
+  fmtDuration,
+  fmtNm,
+  fmtSetKnots,
+} from '@atlas/core';
+import type { BoatLeg } from '@atlas/navigation';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { Button } from '../ui/controls';
+import { Pressable } from '../ui/Pressable';
+import { theme } from '../ui/theme';
+import { stepCruiseKn } from './boatSteps';
+import { spokenReading } from './boatWords';
+
+/** Further off than this, a clock time alone does not say which day. */
+const SAME_DAY_MS = 20 * 3_600_000;
+
+/** The legs of a boat plan, in the order they are sailed (docs/BOAT.md B11). */
+export function BoatLegs({ legs }: { legs: readonly BoatLeg[] }) {
+  return (
+    <View style={styles.legs} testID="boat-legs">
+      {legs.map((leg, i) => (
+        <View
+          key={i}
+          style={styles.leg}
+          accessible
+          accessibilityLabel={`Leg ${i + 1} to ${leg.to}: ${spokenReading(leg.bearing)}, ${spokenReading(leg.distance)}, ${fmtDuration(leg.timeMs)}`}
+          testID={`boat-leg-${i}`}
+        >
+          <Text style={styles.to} numberOfLines={1}>
+            {i + 1} → {leg.to}
+          </Text>
+          <Text style={styles.bearing}>{leg.bearing}</Text>
+          <Text style={styles.figure}>{leg.distance}</Text>
+          <Text style={styles.figure}>{fmtDuration(leg.timeMs)}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Totals: time first, as for every other plan, then miles and the clock. */
+export function BoatTotals({
+  distanceM,
+  timeMs,
+  cruiseKn,
+}: {
+  distanceM: number;
+  timeMs: number;
+  cruiseKn: number;
+}) {
+  const arrival = (timeMs > SAME_DAY_MS ? fmtDayClock : fmtClock)(Date.now() + timeMs);
+  return (
+    <>
+      <Text style={styles.time} testID="boat-plan-total">
+        {fmtDuration(timeMs)} · {fmtNm(distanceM)}
+      </Text>
+      <Text style={styles.detail}>
+        Leave now, arrive {arrival} · at {fmtSetKnots(cruiseKn)}
+      </Text>
+    </>
+  );
+}
+
+/** The speed every time in the plan rests on, changed where the times are read. */
+export function CruiseSpeed({ cruise }: { cruise: BoatCruise }) {
+  const { kn, setKn } = cruise;
+  const step = (by: 1 | -1, limit: number) => (
+    <Pressable
+      style={[styles.step, kn === limit && styles.stepOff]}
+      onPress={() => setKn(stepCruiseKn(kn, by))}
+      disabled={kn === limit}
+      accessibilityRole="button"
+      accessibilityLabel={by > 0 ? 'Faster' : 'Slower'}
+      testID={by > 0 ? 'boat-cruise-up' : 'boat-cruise-down'}
+    >
+      <Text style={styles.stepText}>{by > 0 ? '+' : '−'}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={styles.cruise}>
+      <Text style={styles.cruiseLabel}>Cruising speed</Text>
+      {step(-1, CRUISE_KN_LIMITS.min)}
+      <Text
+        style={styles.cruiseValue}
+        accessibilityLabel={spokenReading(fmtSetKnots(kn))}
+        accessibilityLiveRegion="polite"
+        testID="boat-cruise"
+      >
+        {fmtSetKnots(kn)}
+      </Text>
+      {step(1, CRUISE_KN_LIMITS.max)}
+    </View>
+  );
+}
+
+/** What the plan is not: a line somebody checked. */
+export function BoatPlanNote({ onShowChart }: { onShowChart?: (() => void) | undefined }) {
+  return (
+    <View style={styles.note} testID="boat-plan-note">
+      <Text style={styles.noteText}>
+        Legs are straight and go exactly where you put the points. Atlas does not check them for
+        land or shallow water.
+      </Text>
+      {onShowChart ? (
+        <Button kind="tonal" onPress={onShowChart} testID="boat-show-chart">
+          Show the nautical chart
+        </Button>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  legs: { gap: 2 },
+  leg: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 },
+  to: { flex: 1, color: theme.text, fontSize: 14 },
+  bearing: {
+    color: theme.text,
+    fontSize: 15,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  figure: {
+    minWidth: 62,
+    textAlign: 'right',
+    color: theme.textMuted,
+    fontSize: 14,
+    fontVariant: ['tabular-nums'],
+  },
+  time: { color: theme.text, fontSize: 22, fontWeight: '800' },
+  detail: { color: theme.textMuted, fontSize: 13 },
+  cruise: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cruiseLabel: { flex: 1, color: theme.text, fontSize: 14 },
+  cruiseValue: {
+    minWidth: 64,
+    textAlign: 'center',
+    color: theme.text,
+    fontSize: 16,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  step: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.surfaceActive,
+  },
+  stepOff: { opacity: 0.4 },
+  stepText: { color: theme.text, fontSize: 24, fontWeight: '700' },
+  note: { gap: 8, alignItems: 'flex-start' },
+  noteText: { color: theme.textMuted, fontSize: 13, lineHeight: 18 },
+});

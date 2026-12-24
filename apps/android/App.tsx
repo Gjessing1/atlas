@@ -4,6 +4,8 @@ import {
   useExploreBrowse,
   useGarmin,
   useLayerFilters,
+  useBoatCruise,
+  useBoatMode,
   useMapProfile,
   useMapProfilePreferences,
   useMapStyleEditor,
@@ -40,6 +42,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Appearance, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AnchorChip } from './src/boat/AnchorChip';
+import { BoatResumeCard } from './src/boat/BoatResumeCard';
+import { BoatScreen } from './src/boat/BoatScreen';
+import { useBoatSession } from './src/boat/useBoatSession';
+import { useBoatView } from './src/boat/useBoatView';
 import { useMapOverlays } from './src/layers/useMapOverlays';
 import { useOverlayLabels } from './src/layers/useOverlayLabels';
 import { useOverlays } from './src/layers/useOverlays';
@@ -156,7 +163,9 @@ function AppInner() {
   useNavigationDiagnosticState(nav);
   // The described vehicle shapes both the planned route and the driven one.
   const vehicle = useVehicleProfile(data);
-  const route = useRoute(vehicle.vehicle);
+  const boatCruise = useBoatCruise(data);
+  const route = useRoute(vehicle.vehicle, boatCruise.kn);
+  const boat = useBoatSession(data, boatCruise);
   const transitPlanner = useTransitPlanner(route, data);
   // Reveal the position puck once any planner action has obtained a fix. This
   // includes the automatic "Directions" origin, not only the idle locate
@@ -168,6 +177,7 @@ function AppInner() {
   // switcher layout syncs and is shared by Settings and the one-tap controls.
   const profilePreferences = useMapProfilePreferences(data);
   const profiles = useMapProfile(data, profilePreferences.profiles);
+  useBoatMode(profiles.profile, route);
   const overlaysCtl = useOverlays(
     data,
     profiles.profile.id,
@@ -250,7 +260,7 @@ function AppInner() {
     routeActive: route.active,
     closeMeasure,
   });
-  const { dest, destination, planning, camera: selectionCamera } = place;
+  const { dest, destination, camera: selectionCamera } = place;
   const tracks = useTrackView(data, cameraRef, insets, primary, dest);
   // Where the map opens, where it is now, and remembering that for next launch.
   const camera = useBootCamera(data, cameraRef, place.onLinkPin, place.onLinkQuery);
@@ -317,8 +327,20 @@ function AppInner() {
     [packs],
   );
   const navActive = nav.phase !== 'idle';
-  /** Neither the planner nor a trip has the map. */
-  const mapFree = !planning && !navActive;
+  const boatView = useBoatView({
+    boat,
+    cameraRef,
+    viewRef,
+    insets,
+    busy: place.planning || navActive,
+    cardOpen: destination !== null,
+    closeCard: dest.clear,
+  });
+  const boatOn = boatView.on;
+  // A plan left open when the boat screen came up waits behind it.
+  const planning = place.planning && !boatOn;
+  /** Neither the planner nor a trip, by road or by boat, has the map. */
+  const mapFree = !planning && !navActive && !boatOn;
   const transit = useTransitView({
     planner: transitPlanner,
     route,
@@ -336,13 +358,19 @@ function AppInner() {
     cameraRef,
     insets,
     fetchNearby: fetchNearbyStops,
+    startBoat: boat.start,
   });
-  const { guiding, following, inPip, attributionPosition } = navView;
+  const { guiding, following, inPip } = navView;
+  const attributionPosition = boatOn
+    ? { top: topInset + 8, left: boatView.viewport.map.left + 8 }
+    : navView.attributionPosition;
   const { landscape } = navView.viewport;
   useRouteFraming(
     cameraRef,
     nav,
     planning && !transit.plan.enabled ? route.paths?.[route.selectedPath] : undefined,
+    route.profile === 'boat' ? route.waypoints : null,
+    mapViewport,
     landscape,
     insets,
   );
@@ -350,15 +378,17 @@ function AppInner() {
   // ---- picking on the map ----
 
   const { onUserGesture: onNavCameraGesture, resumeFollow } = navView.camera;
+  const { onUserGesture: onBoatCameraGesture } = boatView.camera;
   const { reviewing, endReview, pager } = hunt;
   const reviewingList = reviewing && !pager;
   const onMapGesture = useCallback(() => {
     onNavCameraGesture();
+    onBoatCameraGesture();
     releaseSelection();
     // While reviewing a spot, keep its original list through camera moves.
     // Once back in the list, panning asks for results in the new view.
     if (reviewingList) endReview();
-  }, [onNavCameraGesture, releaseSelection, reviewingList, endReview]);
+  }, [onNavCameraGesture, onBoatCameraGesture, releaseSelection, reviewingList, endReview]);
   // Mid-trip taps must not fly the camera away from the follow view — the
   // card opens where the puck already is. Idle, the point is panned clear of
   // the card at the zoom the user is already on (pickOnMap).
@@ -366,15 +396,16 @@ function AppInner() {
   const pickPressTarget = useCallback(
     (target: DestinationTarget) => {
       clearSatellite();
-      if (guiding) dest.pickQuiet(target);
+      // The boat's camera keeps the map too, so its card opens where the boat already is.
+      if (guiding || boatOn) dest.pickQuiet(target);
       else if (nav.phase !== 'exploring') dest.pickOnMap(target);
     },
-    [guiding, nav.phase, dest, clearSatellite],
+    [guiding, boatOn, nav.phase, dest, clearSatellite],
   );
-  const { pickOnMap } = dest;
+  const pickPoiTarget = boatOn ? dest.pickQuiet : dest.pickOnMap;
   const onPickPoi = useCallback(
     (result: PoiResult) => {
-      pickOnMap({
+      pickPoiTarget({
         lat: result.position.lat,
         lng: result.position.lng,
         name: result.name,
@@ -390,7 +421,7 @@ function AppInner() {
         showMapMarker: false,
       });
     },
-    [pickOnMap],
+    [pickPoiTarget],
   );
   const { keepFor } = explore;
   const onPickExplore = useCallback(
@@ -411,8 +442,8 @@ function AppInner() {
   const { showIdentify: showDestinationIdentify } = dest;
   const showIdentify = useCallback(
     (at: LatLng, groups: OverlayIdentifyGroup[], sameSpotM: number) =>
-      showDestinationIdentify(at, groups, sameSpotM, !navActive),
-    [showDestinationIdentify, navActive],
+      showDestinationIdentify(at, groups, sameSpotM, !navActive && !boatOn),
+    [showDestinationIdentify, navActive, boatOn],
   );
   const { onMapPress: onRegularMapPress, onPickPoint: onRegularPickPoint } = useMapPress({
     mapRef,
@@ -426,16 +457,18 @@ function AppInner() {
     closeMenu: () => closeSurface('menu'),
     pickDestination: pickPressTarget,
     showIdentify,
-    pickSatellite: onPickSatellite,
-    spots: hunt.spotsOpen ? hunt.shortlist.spots : undefined,
+    // Cards of their own, which would cover the boat's speed.
+    pickSatellite: boatOn ? undefined : onPickSatellite,
+    spots: hunt.spotsOpen && !boatOn ? hunt.shortlist.spots : undefined,
     pickSpot: hunt.pickSpotById,
-    pickLake: hunt.lake.canSelect
-      ? (at) => {
-          dest.clear();
-          endReview();
-          hunt.lake.select(at);
-        }
-      : undefined,
+    pickLake:
+      hunt.lake.canSelect && !boatOn
+        ? (at) => {
+            dest.clear();
+            endReview();
+            hunt.lake.select(at);
+          }
+        : undefined,
     exploreResults: explore.results,
     pickExplore: onPickExplore,
     poiResults: pois.results,
@@ -450,15 +483,28 @@ function AppInner() {
   const { coversCard: transitCoversCard } = transit;
   // `addMeasurePoint` keeps its identity across mode changes (it reads the mode through
   // a ref), so these handlers stay stable while the tool is open.
+  const { takeTap: takeBoatTap } = boatView;
+  const overboard = boat.mob !== null;
   const takenByTool = useCallback(
     (point: LatLng): boolean => {
+      if (takeBoatTap(point)) return true;
+      // Overboard, the map is only the way back.
+      if (overboard) return true;
       if (measuring) addMeasurePoint(point);
       else if (transitCoversCard) return true;
       else if (drawnRegion) addRegionPoint(point);
       else return false;
       return true;
     },
-    [measuring, addMeasurePoint, transitCoversCard, drawnRegion, addRegionPoint],
+    [
+      takeBoatTap,
+      overboard,
+      measuring,
+      addMeasurePoint,
+      transitCoversCard,
+      drawnRegion,
+      addRegionPoint,
+    ],
   );
   const onMapPress = useCallback(
     (point: LatLng, pixel: { x: number; y: number }) => {
@@ -499,6 +545,7 @@ function AppInner() {
     route,
     nav,
     garmin,
+    startBoat: boat.start,
   });
   const { importTracks, importInatur } = useImports(serverOrigin, data);
   // Before the first settled camera event, the boot view is what the map is
@@ -538,6 +585,7 @@ function AppInner() {
   // below it instead of letting later-rendered buttons float over its content.
   const idleSheetOpen =
     replacesMapChrome(surface) ||
+    boatView.anchorOpen ||
     measuring ||
     destination !== null ||
     satellites.selection !== null ||
@@ -624,6 +672,18 @@ function AppInner() {
   useEffect(() => {
     if (measuring && !mapFree) closeMeasure();
   }, [measuring, mapFree, closeMeasure]);
+  // The boat screen comes up over whatever was open, and nothing of it may come
+  // back by itself when the trip ends.
+  const { clear: clearDestination } = dest;
+  const { cancel: cancelRegionDrawing } = regionDrawing;
+  const boatHasScreen = boatOn || boatView.anchorOpen;
+  useEffect(() => {
+    if (!boatHasScreen) return;
+    clearSurface();
+    clearDestination();
+    clearSatellite();
+    cancelRegionDrawing();
+  }, [boatHasScreen, clearSurface, clearDestination, clearSatellite, cancelRegionDrawing]);
 
   const { mapStyle, originReady, useOffline } = useMapStyle(
     data.storage,
@@ -673,6 +733,7 @@ function AppInner() {
         offlineRegionBbox={drawnRegion?.bbox ?? null}
         nav={nav}
         route={route}
+        boat={boatView}
         transit={transit.plan}
         serviceRoute={transit.nearby.route}
         onSelectServiceStop={transit.nearby.selectStop}
@@ -682,7 +743,7 @@ function AppInner() {
         visiblePlaces={visiblePlaces}
         pinLabels={pinLabels.features}
         showPuck={showPuck}
-        suppressPuck={navView.puck.suppressNative}
+        suppressPuck={navView.puck.suppressNative || boatOn}
         // NavChrome owns the screen-fixed chevron full-screen, but that whole
         // chrome is absent in PiP. Anchor a smaller dot to the live map there
         // so the compact cartography still has an unmistakably moving puck.
@@ -731,6 +792,25 @@ function AppInner() {
               onCancel={regionDrawing.cancel}
               onBuild={regionDrawing.finish}
             />
+          ) : null}
+
+          <BoatScreen
+            view={boatView}
+            insets={insets}
+            target={destination}
+            onCloseTarget={dest.clear}
+          />
+          {/* A watch is on wherever the map is shown (docs/BOAT.md B18). */}
+          {!boatView.owns && !navActive ? (
+            <View
+              style={[
+                styles.anchorChip,
+                { top: topInset + 8, left: side.left + 84, right: side.right + 12 },
+              ]}
+              pointerEvents="box-none"
+            >
+              <AnchorChip anchor={boatView.anchor} />
+            </View>
           ) : null}
 
           <NavOverlay
@@ -793,6 +873,7 @@ function AppInner() {
               following={following}
               onOpenSearch={() => openSurface({ kind: 'search', query: null })}
               onExplore={navView.startExplorer}
+              boating={route.profile === 'boat'}
             />
           ) : null}
 
@@ -891,6 +972,7 @@ function AppInner() {
             onOpenMeasure={() => measure.setOpen(true)}
             // The badge points at the data sources: open on them while it shows.
             onOpenSettings={() => openSettings(statusAlerts.length > 0 ? 'system' : null, true)}
+            onPlanBoatRoute={route.profile === 'boat' ? () => void route.start() : undefined}
             alertSummary={statusAlerts.length > 0 ? alertsSummary(statusAlerts) : null}
             bottomInset={bottomInset}
           />
@@ -931,6 +1013,17 @@ function AppInner() {
               right={side.right + 12}
               onResume={navView.resume.resume}
               onDismiss={navView.resume.dismiss}
+            />
+          ) : null}
+
+          {boat.resumable && !navView.resume.resumable && showIdleChrome ? (
+            <BoatResumeCard
+              route={boat.resumable}
+              bottom={bottomInset + 16}
+              left={side.left + 12}
+              right={side.right + 12}
+              onResume={boat.resume}
+              onDismiss={boat.dismissResume}
             />
           ) : null}
 
@@ -1055,6 +1148,13 @@ function AppInner() {
           {planning ? (
             <RoutePanel
               route={route}
+              cruise={boatCruise}
+              onShowChart={
+                overlaysCtl.chart ||
+                !overlaysCtl.catalog.some((meta) => meta.id === NAUTICAL_CHART_ID)
+                  ? undefined
+                  : () => overlaysCtl.toggle(NAUTICAL_CHART_ID)
+              }
               transit={transit.plan}
               packs={packs}
               places={data.places}
@@ -1105,6 +1205,7 @@ export default function App() {
 const styles = StyleSheet.create({
   mapVeil: { position: 'absolute', inset: 0, backgroundColor: 'rgba(0, 0, 0, 0.004)' },
   container: { flex: 1 },
+  anchorChip: { position: 'absolute' },
   loading: {
     flex: 1,
     alignItems: 'center',

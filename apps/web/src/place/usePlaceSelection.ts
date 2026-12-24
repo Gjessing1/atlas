@@ -26,12 +26,13 @@ const IDENTIFY_SAME_SPOT_PX = 40;
  * The spot the app is about: the pin, the place card, and the forecast that follows a pin.
  * Every pick, from wherever, goes through here, and lands in the map the card leaves open.
  *
- * `initialPin`: the pin of the link that opened the page.
+ * `initialPin`: the pin of the link that opened the page. `cameraHeld`: see `useSelectionCamera`.
  */
 export function usePlaceSelection(
   map: maplibregl.Map | null,
   initialPin: LatLng | null,
   fallback: LatLng,
+  cameraHeld?: { readonly current: boolean },
 ) {
   const [pin, setPin] = useState<LatLng | null>(initialPin);
   // The spot the place card is describing — a pin, saved place, POI or search
@@ -39,7 +40,7 @@ export function usePlaceSelection(
   const [target, setTarget] = useState<PlaceTarget | null>(
     initialPin ? { source: 'pin', position: initialPin } : null,
   );
-  const focus = useSelectionCamera(map, target?.position ?? null);
+  const focus = useSelectionCamera(map, target?.position ?? null, cameraHeld);
   // A link's own view stands, unless the card it opens would cover its pin.
   const linkPin = useRef(initialPin);
   useEffect(() => {

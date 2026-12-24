@@ -1,4 +1,5 @@
-import { fmtDuration, fmtKm, garminActivityLabel } from '@atlas/core';
+import { libraryTrackProfile } from '@atlas/app-hooks';
+import { fmtDuration, fmtKm, fmtNm, garminActivityLabel } from '@atlas/core';
 import { computeTrackStats, type TrackData } from '@atlas/gpx';
 import type { TrackRecord } from '@atlas/storage';
 import { StyleSheet, Text, View } from 'react-native';
@@ -34,8 +35,11 @@ export function TrackProfileSheet({
 }) {
   const activity = track ? garminActivityLabel(track.tags) : null;
   const distanceM = track?.stats['distanceM'] ?? (data ? computeTrackStats(data).distanceM : null);
+  // A line at sea: nautical miles, and no heights to chart (docs/BOAT.md B1).
+  const boat = track !== null && libraryTrackProfile(track) === 'boat';
+  const fmtLength = boat ? fmtNm : fmtKm;
   const durationMs = track?.stats['durationMs'];
-  const ascentM = track?.stats['ascentM'];
+  const ascentM = boat ? undefined : track?.stats['ascentM'];
   return (
     <BottomSheet
       visible={track !== null}
@@ -62,7 +66,7 @@ export function TrackProfileSheet({
       {activity ? <Text style={styles.muted}>Activity: {activity}</Text> : null}
       {track ? (
         <Text style={styles.muted} testID="track-profile-distance">
-          Total distance: {distanceM === null ? 'Unavailable' : fmtKm(distanceM)}
+          Total distance: {distanceM === null ? 'Unavailable' : fmtLength(distanceM)}
         </Text>
       ) : null}
       {track && ((durationMs !== undefined && durationMs > 0) || (ascentM ?? 0) > 0) ? (
@@ -75,7 +79,7 @@ export function TrackProfileSheet({
             .join(' · ')}
         </Text>
       ) : null}
-      {data ? (
+      {boat ? null : data ? (
         <ElevationChart data={data} />
       ) : (
         <Text style={styles.muted}>No elevation data in this track.</Text>

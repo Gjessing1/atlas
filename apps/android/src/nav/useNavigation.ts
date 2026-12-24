@@ -92,7 +92,7 @@ function focus(on: boolean): void {
  * Speak a prompt, ducking music/podcasts for its duration — expo-speech never
  * asks for audio focus itself, so prompts used to talk over media.
  */
-function speak(text: string): void {
+export function speak(text: string): void {
   if (utterances === 0) focus(true);
   utterances++;
   const release = () => {
@@ -135,14 +135,22 @@ async function currentFix(timeoutMs: number): Promise<NavOriginFix> {
   return { fix: toPosition(pos), atMs: pos.timestamp };
 }
 
+/** What the foreground service's notification says it is there for. */
+const NOTIFICATIONS = {
+  guidance: { title: 'Atlas navigation', body: 'Guiding you to your destination' },
+  explorer: { title: 'Atlas Explorer', body: 'Following your position without a destination' },
+  boat: { title: 'Atlas boat', body: 'Showing your speed, course and position' },
+} as const;
+
 /**
  * Fixes under an Android foreground service, so guidance survives screen-off.
  * The background task cannot touch React state, so it forwards through the
- * module-level handler in `locationTask`.
+ * module-level handler in `locationTask`. The boat screen reads the same single
+ * watch: it and guidance never run together, and the newest start owns it.
  */
-async function watchFixes(
+export async function watchFixes(
   onFix: (fix: Position, measuredAtMs?: number) => void,
-  activity: 'guidance' | 'explorer' = 'guidance',
+  activity: keyof typeof NOTIFICATIONS = 'guidance',
 ): Promise<() => void> {
   return locationWatch.start((fix, measuredAtMs) => onFix(fix, measuredAtMs), {
     accuracy: Location.Accuracy.BestForNavigation,
@@ -152,11 +160,8 @@ async function watchFixes(
     distanceInterval: 0,
     showsBackgroundLocationIndicator: true,
     foregroundService: {
-      notificationTitle: activity === 'explorer' ? 'Atlas Explorer' : 'Atlas navigation',
-      notificationBody:
-        activity === 'explorer'
-          ? 'Following your position without a destination'
-          : 'Guiding you to your destination',
+      notificationTitle: NOTIFICATIONS[activity].title,
+      notificationBody: NOTIFICATIONS[activity].body,
     },
   });
 }

@@ -13,7 +13,7 @@ import { routePathToTrackData, type RoutePath, type RoutingProfile } from '@atla
 import type { AtlasStorage, CollectionRecord, TrackRecord } from '@atlas/storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SyncState } from './useSync.js';
-import { garminCourseIdOf, libraryTrackProfile } from './libraryActions.js';
+import { garminCourseIdOf, isCourseProfile, libraryTrackProfile } from './libraryActions.js';
 
 export { garminCourseProfile } from './libraryActions.js';
 import type { UserData } from './useUserData.js';
@@ -238,7 +238,8 @@ export interface GarminState {
   keepReplacedCourse: () => void;
 }
 
-const CAR_COURSE_ERROR = 'Garmin courses are available for walking, running, hiking and cycling.';
+const COURSE_PROFILE_ERROR =
+  'Garmin courses are available for walking, running, hiking and cycling.';
 
 const activityOffsetKey = (email: string) => `local.garmin.activityOffset.${email}`;
 /** Set once importing walked back to the oldest activity Garmin has. */
@@ -459,7 +460,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
       run(async () => {
         setLastCourseUrl(null);
         setLastCourseQueued(null);
-        if (profile === 'car') throw new Error(CAR_COURSE_ERROR);
+        if (!isCourseProfile(profile)) throw new Error(COURSE_PROFILE_ERROR);
         await postCourse(buildGpx(routePathToTrackData(path, name)), name, profile, deviceId);
       }),
     [postCourse, run],
@@ -493,11 +494,17 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
           return;
         }
         const profile = libraryTrackProfile(track) ?? 'hike';
-        if (profile === 'car') throw new Error(CAR_COURSE_ERROR);
+        if (!isCourseProfile(profile)) throw new Error(COURSE_PROFILE_ERROR);
         const trackData = await getTrackData(track.id);
         if (!trackData || trackData.segments.every((segment) => segment.length < 2))
           throw new Error('This track has no line to send.');
-        await postCourse(buildGpx({ ...trackData, name }), name, profile, deviceId);
+        // Garmin reads a track; a file that holds a planned route would arrive empty.
+        await postCourse(
+          buildGpx({ ...trackData, name, route: undefined }),
+          name,
+          profile,
+          deviceId,
+        );
       }),
     [courses, getTrackData, setSetting, devices, postCourse, request, run],
   );
@@ -943,8 +950,7 @@ export function useGarmin<TFile>(sync: SyncState, data: UserData<TFile>): Garmin
         (await courseAction(edit.id, async () => {
           const storage = data.storage;
           if (!storage) throw new Error('Local storage is unavailable.');
-          if (profile === 'car')
-            throw new Error('Garmin courses are for walking, running, hiking and cycling.');
+          if (!isCourseProfile(profile)) throw new Error(COURSE_PROFILE_ERROR);
           const gpx = buildGpx(routePathToTrackData(path, edit.name));
           const created = await request<{ id: number; url: string; queued: boolean }>(
             '/api/garmin/course',

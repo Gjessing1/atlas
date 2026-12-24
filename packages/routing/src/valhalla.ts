@@ -1,6 +1,6 @@
 import { decodePolyline, haversineM, type LatLng } from '@atlas/core';
 import type { TrackPoint } from '@atlas/gpx';
-import { defaultRoutePreferences, normalizeVehicle } from './model.js';
+import { assertEngineProfile, defaultRoutePreferences, normalizeVehicle } from './model.js';
 import type {
   RoutePreferences,
   LaneDirection,
@@ -34,6 +34,7 @@ import type {
 
 /** Map an Atlas routing profile to a Valhalla costing model. */
 function costingFor(profile: RoutingProfile): string {
+  assertEngineProfile(profile);
   switch (profile) {
     case 'car':
       return 'auto';

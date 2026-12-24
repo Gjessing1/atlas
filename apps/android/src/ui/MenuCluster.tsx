@@ -13,6 +13,8 @@ interface MenuClusterProps {
   onOpenSearch: () => void;
   /** Follow the live position with no destination (nav's `exploring` phase). */
   onExplore: () => void;
+  /** The profile is Boat: following the position is the boat screen (docs/BOAT.md B7). */
+  boating?: boolean;
   /** Data sources raising alerts: badged here, since Settings lives behind the menu. */
   alertCount?: number;
 }
@@ -27,6 +29,7 @@ export function MenuCluster({
   following,
   onOpenSearch,
   onExplore,
+  boating = false,
   alertCount = 0,
 }: MenuClusterProps) {
   // Landscape moves the system navigation bar to a side: start inside it.
@@ -76,7 +79,9 @@ export function MenuCluster({
             onPress={onExplore}
             hitSlop={2}
             accessibilityRole="button"
-            accessibilityLabel="Follow my position without a destination"
+            accessibilityLabel={
+              boating ? 'Open the boat screen' : 'Follow my position without a destination'
+            }
             testID="follow-position"
           >
             <NavArrowIcon />

@@ -1,4 +1,5 @@
 import { waypointLabel, type LatLng } from '@atlas/core';
+import { BoatPlanFraming } from '@atlas/navigation';
 import { viaInsertIndex, type RoutePath } from '@atlas/routing';
 import type { Feature, FeatureCollection } from 'geojson';
 import maplibregl from 'maplibre-gl';
@@ -15,6 +16,9 @@ const SEL_STRAIGHT = 'atlas-route-sel-straight';
 const SEL_ARROWS = 'atlas-route-sel-arrows';
 const ROUTE_LAYERS = [ALT_CASING, ALT_LINE, SEL_CASING, SEL_LINE, SEL_STRAIGHT, SEL_ARROWS];
 const ROUTE_COLOR = '#7048c9';
+/** How near a leg of a boat plan a press may land and still take hold of it. */
+const LEG_GRAB_PX = 8;
+const LEG_DRAFT = 'atlas-route-leg-draft';
 
 function routeCollection(paths: RoutePath[], selected: number): FeatureCollection {
   const features: Feature[] = paths.flatMap((path, index) => {
@@ -69,10 +73,16 @@ export function useRouteLayers(
   routeRef.current = route;
   const draggingRef = useRef(false);
 
+  const boat = route.profile === 'boat' && !hideLine;
+  const boatRef = useRef(boat);
+  boatRef.current = boat;
+
   // Label a stop the user placed by hand (click or drag) with whatever is
   // there. In-flight lookups are aborted when the hook unmounts.
   const pendingLabels = useRef(new Set<AbortController>());
   const labelStop = useCallback((id: number, at: LatLng) => {
+    // The nearest address is ashore, and asking would send a point at sea out.
+    if (boatRef.current) return;
     const controller = new AbortController();
     pendingLabels.current.add(controller);
     void reverseGeocode(at, controller.signal)
@@ -196,10 +206,16 @@ export function useRouteLayers(
   // A planner is a map viewport constraint, not merely a card painted over the
   // map. Frame the selected route inside the part that remains visible: beside
   // the desktop panel, or above the phone sheet.
+  const boatFraming = useRef(new BoatPlanFraming());
   useEffect(() => {
     if (!map || !route.active || hideLine || draggingRef.current) return;
     const path = route.paths?.[route.selectedPath];
     if (!path || path.points.length < 2) return;
+    if (boat) {
+      const view = map.getBounds();
+      const inView = ({ lng, lat }: LatLng) => view.contains([lng, lat]);
+      if (!boatFraming.current.shouldFrame(routeRef.current.waypoints, inView)) return;
+    }
     const bounds = new maplibregl.LngLatBounds();
     for (const point of path.points) bounds.extend([point.lng, point.lat]);
     if (bounds.isEmpty()) return;
@@ -207,11 +223,16 @@ export function useRouteLayers(
     map.fitBounds(bounds, {
       padding: compact
         ? { top: 48, right: 36, bottom: Math.min(380, window.innerHeight * 0.46), left: 36 }
-        : { top: 48, right: 360, bottom: 48, left: 48 },
+        : { top: 48, right: boat ? 420 : 360, bottom: 48, left: 48 },
       maxZoom: 15,
       duration: 650,
     });
-  }, [map, route.active, route.paths, route.selectedPath, hideLine]);
+  }, [map, route.active, route.paths, route.selectedPath, hideLine, boat]);
+
+  // A single point has no path, so the effect above never sees it.
+  useEffect(() => {
+    if (route.waypoints.length < 2) boatFraming.current.shouldFrame(route.waypoints, () => true);
+  }, [route.waypoints]);
 
   // ---- route-mode clicks: select an alternative / insert via / add stop ----
   useEffect(() => {
@@ -221,8 +242,16 @@ export function useRouteLayers(
       const r = routeRef.current;
       if (!r.active) return;
       const present = ROUTE_LAYERS.filter((id) => map.getLayer(id));
+      const { x, y } = e.point;
+      const near = boatRef.current ? LEG_GRAB_PX : 0;
       const hit = present.length
-        ? map.queryRenderedFeatures(e.point, { layers: present })[0]
+        ? map.queryRenderedFeatures(
+            [
+              [x - near, y - near],
+              [x + near, y + near],
+            ],
+            { layers: present },
+          )[0]
         : undefined;
       const at = { lat: e.lngLat.lat, lng: e.lngLat.lng };
       if (hit) {
@@ -257,6 +286,96 @@ export function useRouteLayers(
     };
   }, [map, labelStop, suppressClicks]);
 
+  // ---- boat plans: take hold of a leg and pull a new point out of it ----
+  useEffect(() => {
+    if (!map || !route.active || !boat) return;
+    const grab = (e: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
+      const r = routeRef.current;
+      const path = r.paths?.[0];
+      const { originalEvent } = e;
+      const touch = 'touches' in originalEvent;
+      if (!path || r.waypoints.length < 2 || suppressClicks?.current) return;
+      if (touch ? originalEvent.touches.length !== 1 : originalEvent.button !== 0) return;
+      // A point lies on the line too, and is dragged as itself.
+      if (originalEvent.target instanceof Element) {
+        if (originalEvent.target.closest('.maplibregl-marker')) return;
+      }
+      const { x, y } = e.point;
+      if (!map.getLayer(SEL_LINE)) return;
+      const box: [[number, number], [number, number]] = [
+        [x - LEG_GRAB_PX, y - LEG_GRAB_PX],
+        [x + LEG_GRAB_PX, y + LEG_GRAB_PX],
+      ];
+      if (map.queryRenderedFeatures(box, { layers: [SEL_LINE] }).length === 0) return;
+      e.preventDefault(); // the map stays put under the hand
+      const stops = r.waypoints.map((w) => w.pos);
+      const insertAt = viaInsertIndex(path.points, stops, e.lngLat);
+      const from = stops[insertAt - 1]!;
+      const to = stops[insertAt]!;
+      let at: LatLng | null = null;
+      const move = (m: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
+        // Less than this is a click, which puts the point where it was made.
+        if (!at && Math.hypot(m.point.x - x, m.point.y - y) <= 3) return;
+        at = { lat: m.lngLat.lat, lng: m.lngLat.lng };
+        const data: Feature = {
+          type: 'Feature',
+          properties: {},
+          geometry: {
+            type: 'LineString',
+            coordinates: [from, at, to].map((p) => [p.lng, p.lat]),
+          },
+        };
+        const source = map.getSource<maplibregl.GeoJSONSource>(LEG_DRAFT);
+        if (source) source.setData(data);
+        else {
+          map.addSource(LEG_DRAFT, { type: 'geojson', data });
+          map.addLayer({
+            id: LEG_DRAFT,
+            type: 'line',
+            source: LEG_DRAFT,
+            layout: { 'line-join': 'round' },
+            paint: { 'line-color': ROUTE_COLOR, 'line-width': 4, 'line-dasharray': [1.5, 1] },
+          });
+        }
+      };
+      const drop = () => {
+        end();
+        if (at) routeRef.current.insertWaypoint(insertAt, at);
+      };
+      const end = () => {
+        map.off('mousemove', move);
+        map.off('touchmove', move);
+        map.off('touchend', drop);
+        map.off('touchcancel', end);
+        // On the window: the button may be let go over the panel.
+        window.removeEventListener('mouseup', drop);
+        if (map.getLayer(LEG_DRAFT)) map.removeLayer(LEG_DRAFT);
+        if (map.getSource(LEG_DRAFT)) map.removeSource(LEG_DRAFT);
+      };
+      if (touch) {
+        map.on('touchmove', move);
+        map.on('touchend', drop);
+        map.on('touchcancel', end);
+      } else {
+        map.on('mousemove', move);
+        window.addEventListener('mouseup', drop);
+      }
+    };
+    const setPointer = () => (map.getCanvas().style.cursor = 'grab');
+    const clearPointer = () => (map.getCanvas().style.cursor = '');
+    map.on('mousedown', grab);
+    map.on('touchstart', grab);
+    map.on('mouseenter', SEL_CASING, setPointer);
+    map.on('mouseleave', SEL_CASING, clearPointer);
+    return () => {
+      map.off('mousedown', grab);
+      map.off('touchstart', grab);
+      map.off('mouseenter', SEL_CASING, setPointer);
+      map.off('mouseleave', SEL_CASING, clearPointer);
+      clearPointer();
+    };
+  }, [map, route.active, boat, suppressClicks]);
+
   // ---- waypoint markers (DOM overlays survive style swaps by themselves) ----
   const markersRef = useRef(new Map<number, maplibregl.Marker>());
   const popupRef = useRef<maplibregl.Popup | null>(null);
@@ -288,7 +407,10 @@ export function useRouteLayers(
       if (index > 0) action('Make start', () => routeRef.current.makeStart(id));
       if (index < r.waypoints.length - 1) {
         action('Make finish', () => routeRef.current.makeFinish(id));
-        if (!r.roundTrip) {
+        if (boatRef.current) {
+          if (waypoint.trackAfter)
+            action('Straight leg to next', () => routeRef.current.setLegStraight(id, false));
+        } else if (!r.roundTrip) {
           action(waypoint.straightAfter ? 'Follow paths to next' : 'Straight line to next', () =>
             routeRef.current.setLegStraight(id, !waypoint.straightAfter),
           );
@@ -345,7 +467,7 @@ export function useRouteLayers(
     wanted.forEach((waypoint, index) => {
       // The panel's row and this pin must say the same thing, so both read the
       // one label function rather than each spelling the alphabet out.
-      const label = waypointLabel(index, route.roundTrip, wanted.length);
+      const label = boat ? String(index + 1) : waypointLabel(index, route.roundTrip, wanted.length);
       let marker = markers.get(waypoint.id);
       if (!marker) {
         const el = document.createElement('div');
@@ -383,7 +505,7 @@ export function useRouteLayers(
       }
       marker.getElement().textContent = label;
     });
-  }, [map, route.active, route.waypoints, route.roundTrip, labelStop, showPointActions]);
+  }, [map, route.active, route.waypoints, route.roundTrip, boat, labelStop, showPointActions]);
 
   // Drop all markers when the map goes away or route mode ends entirely.
   useEffect(() => {

@@ -49,7 +49,23 @@ export function* buildGpxSteps(data: TrackData): Steps<string> {
     lines.push('  </wpt>');
   }
 
-  if (data.segments.length > 0) {
+  if (data.route && data.route.length > 0) {
+    lines.push('  <rte>');
+    if (data.name) lines.push(`    <name>${escapeXml(data.name)}</name>`);
+    for (const p of data.route) {
+      if (++written % YIELD_POINTS === 0) yield 0.5;
+      const children: string[] = [];
+      if (p.ele !== undefined) children.push(`<ele>${p.ele}</ele>`);
+      if (p.name) children.push(`<name>${escapeXml(p.name)}</name>`);
+      const at = `lat="${coord(p.lat)}" lon="${coord(p.lng)}"`;
+      lines.push(
+        children.length === 0
+          ? `    <rtept ${at}/>`
+          : `    <rtept ${at}>${children.join('')}</rtept>`,
+      );
+    }
+    lines.push('  </rte>');
+  } else if (data.segments.length > 0) {
     lines.push('  <trk>');
     if (data.name) lines.push(`    <name>${escapeXml(data.name)}</name>`);
     for (const segment of data.segments) {

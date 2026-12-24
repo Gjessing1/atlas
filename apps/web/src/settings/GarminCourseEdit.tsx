@@ -1,4 +1,4 @@
-import { garminResendDevice, type GarminState } from '@atlas/app-hooks';
+import { garminResendDevice, isCourseProfile, type GarminState } from '@atlas/app-hooks';
 import type { RoutePath, RoutingProfile } from '@atlas/routing';
 import { useEffect, useState } from 'react';
 
@@ -45,7 +45,7 @@ export function GarminCourseEditBar({
         <button
           type="button"
           className="primary"
-          disabled={!path || pending || profile === 'car'}
+          disabled={!path || pending || !isCourseProfile(profile)}
           onClick={() => path && void garmin.replaceCourse(path, profile, deviceId || undefined)}
         >
           {pending ? 'Creating…' : 'Create replacement on Garmin'}
@@ -54,7 +54,7 @@ export function GarminCourseEditBar({
           Stop editing
         </button>
       </div>
-      {profile === 'car' && (
+      {!isCourseProfile(profile) && (
         <p className="settings-note">
           Garmin courses need a walking, running, hiking or cycling plan.
         </p>

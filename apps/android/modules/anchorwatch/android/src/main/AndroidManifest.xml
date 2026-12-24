@@ -1,0 +1,65 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- The watch runs as a foreground service that reads GPS with the screen off. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+  <!-- GPS_PROVIDER needs precise location; approximate alone is refused at start. -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <!-- "No position for a minute" is a timer, and timers stop when the CPU sleeps. -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Alarm over the lock screen. From Android 14 the user (or Play) can withhold it. -->
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+  <!--
+    One exact alarm is kept a quarter of an hour ahead while the watch runs. It notices a service
+    that was killed without a word, and on Android 12-14 it keeps the phone out of deep Doze, where
+    the system switches GPS off and repeats the last position as if it were new. The first
+    permission covers Android 12, the second (granted on install) Android 13 and later.
+  -->
+  <uses-permission
+    android:name="android.permission.SCHEDULE_EXACT_ALARM"
+    android:maxSdkVersion="32"
+  />
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+  <!-- A phone that restarts at night (a system update) has ended the watch, and must say so then. -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+  <application>
+    <!-- stopWithTask=false: swiping the app away must not end the watch. -->
+    <service
+      android:name=".AnchorWatchService"
+      android:exported="false"
+      android:foregroundServiceType="location"
+      android:stopWithTask="false"
+    />
+    <receiver android:name=".AnchorDeadManReceiver" android:exported="false" />
+    <!--
+      Off until a watch runs, so an ordinary restart never starts Atlas. It hears the restart before
+      the phone is unlocked: nobody unlocks it while asleep.
+    -->
+    <receiver
+      android:name=".AnchorBootReceiver"
+      android:directBootAware="true"
+      android:enabled="false"
+      android:exported="false"
+    >
+      <intent-filter>
+        <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+      </intent-filter>
+    </receiver>
+    <!-- Its own task, so the alarm never drags the rest of the app over the lock screen. -->
+    <activity
+      android:name=".AnchorAlarmActivity"
+      android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+      android:excludeFromRecents="true"
+      android:exported="false"
+      android:launchMode="singleInstance"
+      android:showWhenLocked="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.Material.NoActionBar"
+      android:turnScreenOn="true"
+    />
+  </application>
+</manifest>

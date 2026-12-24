@@ -13,7 +13,7 @@ export type { RoutePlanner, RouteWaypoint } from '@atlas/app-hooks';
  * Valhalla when a downloaded pack covers the query, else the server) — the
  * same provider navigation uses.
  */
-export function useRoute(vehicle?: VehicleProfile | null): RoutePlanner {
+export function useRoute(vehicle: VehicleProfile | null, cruiseKn: number): RoutePlanner {
   const baseUrl = useServerOrigin();
   const elevation = useMemo(() => httpElevationProfile({ baseUrl }), [baseUrl]);
   const route = useMemo<RouteFn>(() => {
@@ -29,5 +29,5 @@ export function useRoute(vehicle?: VehicleProfile | null): RoutePlanner {
         : result;
     };
   }, [baseUrl, elevation]);
-  return useSharedRoute(route, vehicle, elevation);
+  return useSharedRoute(route, vehicle, elevation, cruiseKn);
 }

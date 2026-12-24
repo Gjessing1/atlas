@@ -1,5 +1,6 @@
 import {
   libraryTrackStart,
+  type BoatController,
   useShowTrackWhenListed,
   useTrackActions,
   type GarminState,
@@ -43,6 +44,7 @@ export interface TrackViewInput {
   route: RoutePlanner;
   nav: NavController;
   garmin: GarminState;
+  startBoat: BoatController['start'];
   closePanels: () => void;
   /** Take the pin and the place card off the map. */
   clearPlace: () => void;
@@ -51,7 +53,7 @@ export interface TrackViewInput {
 
 /** The library's tracks on the map: the lines, the selected one, and what its row can do. */
 export function useTrackView(input: TrackViewInput) {
-  const { map, data, route, nav, garmin, closePanels, clearPlace, directionsTo } = input;
+  const { map, data, route, nav, garmin, startBoat, closePanels, clearPlace, directionsTo } = input;
   const { tracks, collections, trackDigests, getTrackData } = data;
   const [selected, setSelected] = useState<{ track: TrackRecord; data: TrackData } | null>(null);
   const selectedId = selected?.track.id ?? null;
@@ -125,7 +127,15 @@ export function useTrackView(input: TrackViewInput) {
     onPlan();
     clearPlace();
   }, [onPlan, clearPlace]);
-  const actions = useTrackActions({ getTrackData, route, nav, garmin, onPlan, onFollow });
+  const actions = useTrackActions({
+    getTrackData,
+    route,
+    nav,
+    garmin,
+    onPlan,
+    onFollow,
+    startBoat,
+  });
 
   // A track row's Navigate to start: a trip to where following the track begins.
   const goToStart = useCallback(

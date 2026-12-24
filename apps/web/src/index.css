@@ -20,6 +20,7 @@
 @import './routing/routePanel.css';
 @import './routing/transitResults.css';
 @import './routing/routeStops.css';
+@import './routing/boatPlan.css';
 @import './sync/accountPanel.css';
 @import './layout/mapControls.css';
 @import './layers/layerQuickSwitch.css';
@@ -34,6 +35,7 @@
 @import './nav/navAddStop.css';
 @import './nav/navTrip.css';
 @import './nav/navMarkers.css';
+@import './boat/boatScreen.css';
 @import './layers/layersPanel.css';
 @import './potential/potentialBar.css';
 @import './potential/spotsPanel.css';

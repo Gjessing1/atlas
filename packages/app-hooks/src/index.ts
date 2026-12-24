@@ -411,6 +411,7 @@ export {
   libraryTrackActions,
   canFollowTrack,
   FOLLOW_TRACK_LABEL,
+  isCourseProfile,
   libraryTrackProfile,
   libraryTrackStart,
   type LibraryAction,
@@ -437,6 +438,15 @@ export {
   type TrackActions,
   type TrackActionsInput,
 } from './useTrackActions.js';
+export {
+  useBoat,
+  type BoatController,
+  type BoatOrientation,
+  type BoatPanel,
+  type BoatPlatform,
+} from './useBoat.js';
+export { useBoatCruise, type BoatCruise } from './useBoatCruise.js';
+export { useBoatMode } from './useBoatMode.js';
 export { useGuidanceStart, type GuidanceStart } from './useGuidanceStart.js';
 export { useNavSession, type NavSession, type NavSessionInput } from './useNavSession.js';
 export {

@@ -3,6 +3,7 @@
  * Mercator scaling, and the GeoJSON shapes the map scenes feed to their
  * sources.
  */
+import { NM_M } from './marine.js';
 import { drainSteps, type Steps } from './steps.js';
 
 /** WGS84 coordinate. */
@@ -203,19 +204,37 @@ export interface ScaleBar {
  * native bar agree. Always metric: Atlas never renders feet or miles, whatever
  * the device locale says (MapLibre Native's own ScaleBarPlugin does, which is
  * why Android draws its own).
+ *
+ * `nautical` is for a map put up for a boat: round nautical miles, and metres
+ * below a tenth of one, as every other distance there is written.
  */
-export function scaleBarFor(lat: number, zoom: number, maxWidthPx: number): ScaleBar {
+export function scaleBarFor(
+  lat: number,
+  zoom: number,
+  maxWidthPx: number,
+  nautical = false,
+): ScaleBar {
   const mpp = metersPerPixel(lat, zoom);
   const maxMeters = mpp * maxWidthPx;
-  const magnitude = Math.pow(10, Math.floor(Math.log10(maxMeters)));
-  const rel = maxMeters / magnitude;
-  const step = rel >= 10 ? 10 : rel >= 5 ? 5 : rel >= 3 ? 3 : rel >= 2 ? 2 : 1;
-  const meters = step * magnitude;
+  if (nautical && maxMeters >= NM_M / 10) {
+    const nm = roundLength(maxMeters / NM_M);
+    const meters = nm * NM_M;
+    return { meters, widthPx: meters / mpp, label: `${Number(nm.toPrecision(2))} nm` };
+  }
+  const meters = roundLength(maxMeters);
   return {
     meters,
     widthPx: meters / mpp,
     label: meters >= 1000 ? `${meters / 1000} km` : `${meters} m`,
   };
+}
+
+/** The largest 1, 2, 3 or 5 × 10^n that is no longer than `max`. */
+function roundLength(max: number): number {
+  const magnitude = Math.pow(10, Math.floor(Math.log10(max)));
+  const rel = max / magnitude;
+  const step = rel >= 10 ? 10 : rel >= 5 ? 5 : rel >= 3 ? 3 : rel >= 2 ? 2 : 1;
+  return step * magnitude;
 }
 
 /**

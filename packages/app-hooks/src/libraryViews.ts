@@ -197,7 +197,11 @@ export function libraryTrackLine(
   const away = awayM === null ? [] : [`${fmtDistanceM(awayM)} away`];
   const kind = libraryTrackKind(track);
   if (kind === 'track')
-    return [...away, libraryTrackSport(track), trackListLine(track.stats, nowMs)]
+    return [
+      ...away,
+      libraryTrackSport(track),
+      trackListLine(track.stats, nowMs, track.tags.includes('atlas-profile:boat')),
+    ]
       .filter(Boolean)
       .join(' · ');
   const sport = libraryTrackSport(track);
@@ -353,6 +357,7 @@ const ROUTE_SPORTS: Record<RoutingProfile, string> = {
   foot: 'Walking',
   hike: 'Hiking',
   run: 'Running',
+  boat: 'Boating',
 };
 export function plannedRouteMetadata(metadata?: SavedRouteMetadata): {
   tags: string[];

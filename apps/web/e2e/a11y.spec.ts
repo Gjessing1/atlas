@@ -1,7 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { REVIEW_LIBRARY } from '../../../scripts/review-library.mjs';
-import { addTags, mockRouting, mockSearch, openRoutePlannerAt, waitForMap } from './helpers.js';
+import {
+  addTags,
+  mockRouting,
+  mockSearch,
+  openRoutePlannerAt,
+  pickProfile,
+  waitForMap,
+} from './helpers.js';
 import { mockTransit, showDepartures } from './transitFixture.js';
 
 /**
@@ -51,7 +58,26 @@ async function editNewPlace(page: Page): Promise<void> {
   await addTags(page.locator('.place-edit-dialog'), 'cabin');
 }
 
+async function openBoat(page: Page): Promise<void> {
+  await pickProfile(page, 'Boat');
+  await page.getByRole('button', { name: 'Open the boat screen' }).click();
+  await page.getByTestId('boat-screen').waitFor({ state: 'attached' });
+}
+
 const SCREENS: Record<string, (page: Page) => Promise<void>> = {
+  'a boat plan': async (page) => {
+    await pickProfile(page, 'Boat');
+    await page.getByRole('button', { name: 'Plan a boat route' }).click();
+    await page.mouse.click(195, 160);
+    await page.mouse.click(260, 260);
+    await page.getByRole('group', { name: /^Leg to/ }).waitFor();
+  },
+  'the boat screen': openBoat,
+  'man overboard': async (page) => {
+    await openBoat(page);
+    await page.getByRole('button', { name: 'Man overboard', exact: true }).click();
+    await page.getByText('VHF 16').waitFor();
+  },
   'the idle map': async () => {},
   'search results': async (page) => {
     await page.getByRole('combobox', { name: 'Search places' }).fill('Preike');

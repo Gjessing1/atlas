@@ -1,5 +1,26 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { mockRouting, project, waitForMap } from './helpers';
+
+/** Every edit frames the route anew: let the map stop before pressing something that moves with it. */
+async function mapAtRest(page: Page) {
+  const places = () =>
+    page
+      .locator('.route-waypoint-marker')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+  let last = '';
+  let still = 0;
+  await expect
+    .poll(
+      async () => {
+        const now = JSON.stringify(await places());
+        still = now === last ? still + 1 : 0;
+        last = now;
+        return still;
+      },
+      { intervals: [200] },
+    )
+    .toBeGreaterThanOrEqual(3);
+}
 
 test('map planner adds, inserts, drags, removes and undoes points', async ({ page }) => {
   await mockRouting(page);
@@ -12,10 +33,12 @@ test('map planner adds, inserts, drags, removes and undoes points', async ({ pag
   await page.mouse.click(500, 170);
   await expect(page.locator('.route-waypoint-marker')).toHaveCount(3);
   await expect(page.locator('.route-stats')).toBeVisible();
+  await mapAtRest(page);
   const [x, y] = await project(page, 59.909, 10.7485);
   await page.mouse.click(x, y);
   await expect(page.locator('.route-waypoint-marker')).toHaveCount(4);
 
+  await mapAtRest(page);
   const marker = page.locator('.route-waypoint-marker').nth(3);
   const box = await marker.boundingBox();
   expect(box).not.toBeNull();
@@ -25,6 +48,7 @@ test('map planner adds, inserts, drags, removes and undoes points', async ({ pag
   await page.mouse.up();
   await expect(page.getByRole('button', { name: 'Undo point edit' })).toBeEnabled();
 
+  await mapAtRest(page);
   await page.locator('.route-waypoint-marker').nth(3).click();
   await page.locator('.route-point-actions').getByRole('button', { name: 'Remove' }).click();
   await expect(page.locator('.route-waypoint-marker')).toHaveCount(3);

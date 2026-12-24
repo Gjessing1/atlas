@@ -3,7 +3,7 @@ What is still to do, grouped into **batches that ship together**. **Remove an it
 ships:** shipped work lives in git, anything data-source-shaped is recorded in
 [DATA-SOURCES.md](./DATA-SOURCES.md), and a rule the code must keep obeying moves to a design doc
 first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
-[NAVIGATION.md](./NAVIGATION.md), [FISH-HUNT-ENGINE.md](./FISH-HUNT-ENGINE.md).
+[NAVIGATION.md](./NAVIGATION.md), [BOAT.md](./BOAT.md), [FISH-HUNT-ENGINE.md](./FISH-HUNT-ENGINE.md).
 [VISION.md](./VISION.md) has the product features.
 
 **How to read this file**
@@ -53,23 +53,11 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-## Batch 1 — Boat mode
+Aim of the two boat batches below: a strong second screen on a slow boat by summer 2027, beside a
+plotter or app with updated charts. Design rules: BOAT.md. The boat screen, sea routes, anchor alarm and
+man overboard have shipped.
 
-*Why together:* one on-the-water screen over the position and route code. *Ships as:* OTA.
-
-Aim of batches 1–3: a strong second screen on a slow boat by summer 2027, beside a plotter or app with
-updated charts.
-
-- [ ] **Boat screen:** speed in knots, course over ground, distance in nautical miles, a line showing
-      where the present course leads, course-up or north-up, screen kept on.
-- [ ] **Hand-drawn sea routes** that never snap to roads: legs with bearing and distance, arrival time
-      from a set cruising speed, next-point guidance, off-line distance. Saved, synced and exported as GPX
-      like other routes.
-- [ ] **Anchor alarm:** drop point and radius, sounding with the screen off, and a clear warning when the
-      position is lost or too coarse to trust.
-- [ ] **Man overboard:** one button that marks the spot and shows bearing and distance back.
-
-## Batch 2 — Shallow water
+## Batch 1 — Shallow water
 
 *Why together:* one local copy of Kartverket's open depth data and one draft setting. *Ships as:*
 backend + OTA. Needs the boat's draft and home waters.
@@ -83,7 +71,7 @@ backend + OTA. Needs the boat's draft and home waters.
 - [ ] **Warnings ahead and along a drawn route:** shallow water, rocks and wrecks within a set distance.
       No warning must read as "nothing found in this data", not "clear".
 
-## Batch 3 — What is happening at sea
+## Batch 2 — What is happening at sea
 
 *Why together:* live or changing sea information, each a layer or a line in the route summary. *Ships
 as:* backend + OTA.

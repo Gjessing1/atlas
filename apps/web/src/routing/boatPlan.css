@@ -1,0 +1,142 @@
+/* ---- a boat plan in the route panel ----
+   The points and the legs between them are one list, read downwards the way the
+   trip is steered: point, bearing and distance to hold, next point. */
+
+@media (min-width: 641px) {
+  .route-panel-boat {
+    width: min(340px, calc(100vw - 80px));
+  }
+}
+
+.route-waypoints-boat {
+  gap: 0;
+}
+
+.route-waypoints-boat li {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.route-waypoints-boat .route-wp-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* On the rail between two numbers: 4 px of row, the grip, a gap, half a marker. */
+.boat-leg {
+  position: relative;
+  display: grid;
+  flex: 0 0 100%;
+  grid-template-columns: 1.1fr 1fr 1.2fr;
+  align-items: baseline;
+  gap: 8px;
+  margin: 1px 0 -4px;
+  padding: 5px 4px 9px var(--boat-leg-indent, 56px);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.boat-leg::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--boat-leg-indent, 56px) - 22px);
+  width: 3px;
+  border-radius: 2px;
+  background: var(--route);
+  opacity: 0.55;
+}
+
+.boat-leg strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.boat-leg span {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.boat-leg span:last-child {
+  text-align: right;
+}
+
+.route-panel-boat .route-summary-time {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.boat-cruise {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.boat-cruise > span {
+  flex: 1;
+}
+
+.boat-cruise button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.boat-cruise button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.boat-cruise label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 650;
+}
+
+.boat-cruise input {
+  width: 48px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.boat-plan-note {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.boat-plan-note button {
+  display: block;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}

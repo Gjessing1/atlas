@@ -25,6 +25,7 @@ export * from './map-focus.js';
 export * from './map-images.js';
 export * from './layer-glyphs.js';
 export * from './map-order.js';
+export * from './marine.js';
 export * from './measure.js';
 export * from './nav-widgets.js';
 export * from './nauticalChart.js';

@@ -1,5 +1,6 @@
 import { haversineM, type LatLng } from '@atlas/core';
 import { computeTrackStats, type TrackPoint } from '@atlas/gpx';
+import { boatPlanPath } from './boat.js';
 import { joinPaths, travelSpeedMps } from './follow.js';
 import type { RouteElevationTransport } from './planning.js';
 import type { RoutePath, RouteQuery, RouteResult } from './model.js';
@@ -65,7 +66,7 @@ async function fillElevations(
  * Route each path-following leg with the normal provider and join it to sampled
  * direct legs and saved-line legs. Neither of those asks Valhalla to invent a
  * road detour. The same combined path is used by the map, elevation chart and
- * GPX export.
+ * GPX export. A boat plan returns before any of that: it has nothing to ask.
  */
 export async function routeMixedPlan(
   query: RouteQuery,
@@ -74,6 +75,7 @@ export async function routeMixedPlan(
   elevations: RouteElevationTransport | undefined,
   signal: AbortSignal,
 ): Promise<RouteResult> {
+  if (query.profile === 'boat') return { paths: [boatPlanPath(query, legs)] };
   if (!legs.some((leg) => leg !== 'route') || query.roundTrip || query.points.length < 2) {
     return route(query, signal);
   }

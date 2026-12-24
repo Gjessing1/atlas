@@ -56,6 +56,8 @@ import { Pressable } from '../ui/Pressable';
 import { TextInput } from 'react-native';
 import type { RoutePath } from '@atlas/routing';
 
+import { boatStyleImage } from '../boat/boatShape';
+import type { BoatView } from '../boat/useBoatView';
 import type { HuntingFields } from '../layers/useHuntingFields';
 import type { OverlayLabelData } from '../layers/useOverlayLabels';
 import type { ActiveOverlay } from '../layers/useOverlays';
@@ -81,6 +83,7 @@ import type { TransitPlan } from '../routing/useTransit';
 import type { DestinationTarget } from '../ui/DestinationCard';
 import { PlacePin } from '../ui/icons';
 import { atlasStyleImages } from './atlasImages';
+import { BoatLayers } from './BoatLayers';
 import { PIN_IMAGE_SCALE, PIN_TIP_PAD, pinImageId, pinImageUri, type PinLook } from './pinImages';
 import { Layer, TopLayer, useTopLayerGeneration } from './topLayers';
 import { useSideInsets } from '../ui/insets';
@@ -445,6 +448,8 @@ interface MapSceneProps {
   offlineRegionBbox: BBox | null;
   nav: NavController;
   route: RoutePlanner;
+  /** The boat screen and the anchor watch. */
+  boat: BoatView;
   /** Public transport plan — draws the selected journey instead of a road line. */
   transit: TransitPlan;
   /** The service opened from the place card's departures, or null. */
@@ -547,6 +552,7 @@ export function MapScene({
   offlineRegionBbox,
   nav,
   route,
+  boat,
   transit,
   serviceRoute,
   nearbyStops,
@@ -640,7 +646,9 @@ export function MapScene({
     });
   }, [nav.activePath, nav.routeAlternatives, nav.routeCoords]);
 
-  const planning = route.active;
+  // A plan left open when the boat screen came up waits behind it.
+  const planning = route.active && !boat.on;
+  const boatPlan = planning && route.profile === 'boat';
   // The map itself stays edge-to-edge under the system bars, but the controls
   // drawn on top of it start inside the landscape navigation bar (0 in portrait).
   const side = useSideInsets();
@@ -762,6 +770,7 @@ export function MapScene({
     // ride along: one <Images> owns every image the style and pins read.
     const images: Record<string, { source: { uri: string; scale: number } }> = {
       ...atlasStyleImages(),
+      ...boatStyleImage(),
     };
     for (const { look } of pins) {
       images[pinImageId(look)] ??= { source: { uri: pinImageUri(look), scale: PIN_IMAGE_SCALE } };
@@ -2633,6 +2642,8 @@ export function MapScene({
                 key={w.id}
                 id={`waypoint-${w.id}`}
                 lngLat={[w.pos.lng, w.pos.lat]}
+                // Stands on its point: the route line is drawn over annotations, and a
+                // centred one would lose its number under it.
                 anchor="bottom"
                 draggable
                 onPress={() => {
@@ -2653,7 +2664,9 @@ export function MapScene({
                   {/* The panel's row and this pin must say the same thing, so
                     both read the one label function. */}
                   <Text style={styles.wpMarkerText}>
-                    {waypointLabel(i, route.roundTrip, route.waypoints.length)}
+                    {route.profile === 'boat'
+                      ? i + 1
+                      : waypointLabel(i, route.roundTrip, route.waypoints.length)}
                   </Text>
                 </View>
               </ViewAnnotation>
@@ -2706,7 +2719,9 @@ export function MapScene({
                   </Pressable>
                 ) : null}
               </View>
-              {!route.roundTrip && selectedWaypointIndex < route.waypoints.length - 1 ? (
+              {!boatPlan &&
+              !route.roundTrip &&
+              selectedWaypointIndex < route.waypoints.length - 1 ? (
                 <Pressable
                   accessibilityRole="button"
                   testID="route-point-straight"
@@ -2733,7 +2748,9 @@ export function MapScene({
                     setSelectedWaypointId(null);
                   }}
                 >
-                  <Text style={styles.wpActionText}>Route along paths to next</Text>
+                  <Text style={styles.wpActionText}>
+                    {boatPlan ? 'Straight leg to next' : 'Route along paths to next'}
+                  </Text>
                 </Pressable>
               ) : null}
               <View style={styles.wpActionsRow}>
@@ -2920,6 +2937,7 @@ export function MapScene({
             }}
           />
         </GeoJSONSource>
+        {inPip ? null : <BoatLayers view={boat} />}
       </MapLibreMap>
 
       {/* Sits where the native bar used to: middle of the bottom edge, between
@@ -2929,8 +2947,11 @@ export function MapScene({
         <ScaleBar
           lat={scaleAt.lat}
           zoom={scaleAt.zoom}
-          bottom={bottomInset + 88 + chromeLift}
-          left={side.left + 20}
+          bottom={
+            boat.on ? boat.viewport.centredPadding.bottom + 14 : bottomInset + 88 + chromeLift
+          }
+          left={boat.on ? boat.viewport.map.left + 16 : side.left + 20}
+          nautical={boat.on || route.profile === 'boat'}
         />
       ) : null}
 

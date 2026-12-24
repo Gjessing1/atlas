@@ -9,7 +9,14 @@ import { MAP_3D_PITCH_DEG } from '@atlas/core';
 import type maplibregl from 'maplibre-gl';
 import { useEffect, useState } from 'react';
 
-import { CrosshairIcon, NavArrowIcon, NorthIcon, RulerIcon } from '../icons.js';
+import {
+  BoatIcon,
+  CrosshairIcon,
+  DirectionsIcon,
+  NavArrowIcon,
+  NorthIcon,
+  RulerIcon,
+} from '../icons.js';
 import { LayerFilterSwitch } from '../layers/LayerFilterSwitch.js';
 import { LayerQuickSwitch } from '../layers/LayerQuickSwitch.js';
 import { MapProfileSwitch } from '../layers/MapProfileSwitch.js';
@@ -54,6 +61,8 @@ export function MapControls({
   measure,
   onLocate,
   onFollowPosition,
+  boating,
+  onPlanRoute,
 }: {
   map: maplibregl.Map | null;
   layers: LayerCatalog;
@@ -70,6 +79,9 @@ export function MapControls({
   measure: MeasureController;
   onLocate: () => void;
   onFollowPosition: () => void;
+  /** The Boat profile: following the position opens the boat screen. */
+  boating: boolean;
+  onPlanRoute: () => void;
 }) {
   const bearing = useMapBearing(map);
   // The chips of whatever is currently drawn, for every layer the quarry switch does not own.
@@ -99,6 +111,19 @@ export function MapControls({
         />
       </div>
       <div className="map-control-group" role="group" aria-label="Map tools">
+        {/* On land a trip is planned to a place, from its card. At sea there is
+            only water to point at, so the plan starts here. */}
+        {boating && (
+          <button
+            type="button"
+            className="map-control has-tip"
+            aria-label="Plan a boat route"
+            data-tip="Plan a boat route"
+            onClick={onPlanRoute}
+          >
+            <DirectionsIcon size={19} />
+          </button>
+        )}
         <TerrainControl enabled={terrain3d} basemap={layers.basemapOn} onToggle={onToggleTerrain} />
         <button
           type="button"
@@ -160,11 +185,13 @@ export function MapControls({
           <button
             type="button"
             className="map-follow-control map-control has-tip"
-            aria-label="Follow my position without a destination"
-            data-tip="Follow my position"
+            aria-label={
+              boating ? 'Open the boat screen' : 'Follow my position without a destination'
+            }
+            data-tip={boating ? 'Boat screen' : 'Follow my position'}
             onClick={onFollowPosition}
           >
-            <NavArrowIcon size={19} />
+            {boating ? <BoatIcon size={20} /> : <NavArrowIcon size={19} />}
           </button>
         </div>
       </div>

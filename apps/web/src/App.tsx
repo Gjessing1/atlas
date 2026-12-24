@@ -3,6 +3,8 @@ import {
   quickAccessTiles,
   useExploreArea,
   useGarmin,
+  useBoatCruise,
+  useBoatMode,
   useMapProfile,
   useMapProfilePreferences,
   useMapStyleEditor,
@@ -21,6 +23,7 @@ import {
   haversineM,
   MAP_3D_VIEW_SETTING,
   mapProfile,
+  NAUTICAL_CHART_ID,
   visibleOnMap,
   type ColorScheme,
   type LatLng,
@@ -31,8 +34,22 @@ import {
 import { isRoutingProfile } from '@atlas/routing';
 import type { PlaceRecord } from '@atlas/storage';
 import type maplibregl from 'maplibre-gl';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 
+import { BoatDialog } from './boat/BoatDialog.js';
+import { BoatResumeCard } from './boat/BoatResumeCard.js';
+import { BoatScreen } from './boat/BoatScreen.js';
+import { useBoatView } from './boat/useBoatView.js';
+import { useWebBoat } from './boat/useWebBoat.js';
 import { ExplorePanel, type ExploreArea } from './explore/ExplorePanel.js';
 import { useLayerCatalog } from './layers/useLayerCatalog.js';
 import { MapControls } from './layout/MapControls.js';
@@ -128,7 +145,9 @@ export function App() {
   const [userAt, setUserAt] = useState<LatLng | null>(null);
   const [locateRequest, setLocateRequest] = useState(0);
 
-  const place = usePlaceSelection(map, initialView.pin ?? null, DEFAULT_VIEW.center);
+  // The boat screen follows the boat, so a card opened there leaves the map alone.
+  const cameraHeldRef = useRef(false);
+  const place = usePlaceSelection(map, initialView.pin ?? null, DEFAULT_VIEW.center, cameraHeldRef);
   const { target, getCenter, clear: clearPlace, closeCard } = place;
   const panels = usePanels(map, target);
   const { explore, close: closePanels, openCollectionsAt, openSettings } = panels;
@@ -146,7 +165,13 @@ export function App() {
   // The described vehicle shapes both the planned route and the driven one, so
   // it is read before the planner and handed straight to it.
   const vehicle = useVehicleProfile(data);
-  const route = useRoute(vehicle.vehicle);
+  const boatCruise = useBoatCruise(data);
+  const route = useRoute(vehicle.vehicle, boatCruise.kn);
+  const boat = useWebBoat(data, boatCruise);
+  const boatOn = boat.phase === 'on';
+  cameraHeldRef.current = boatOn;
+  // A plan left open when the boat screen came up (a mark found on launch) waits behind it.
+  const planning = route.active && !boatOn;
   // The place card's hand-off into the planner (seeds "My location" as start).
   const directions = useDirections(route);
   const nav = useWebNavigation();
@@ -160,9 +185,17 @@ export function App() {
   // Route mode, the measure tool and a transit view own map clicks; identify, the POI card and
   // the route-click handler read this ref to yield.
   const blockPassiveClicksRef = useRef(false);
-  blockPassiveClicksRef.current = route.active || measure.open || transit.nearby.view !== 'card';
+  // On the boat screen a tap always asks about the chart, until somebody is overboard.
+  blockPassiveClicksRef.current = boatOn
+    ? boat.mob !== null
+    : route.active || measure.open || transit.nearby.view !== 'card';
 
-  useRouteLayers(map, route, transit.plan.enabled, measuringRef);
+  useRouteLayers(
+    map,
+    planning ? route : { ...route, active: false },
+    transit.plan.enabled,
+    measuringRef,
+  );
   useTransitLayers(
     map,
     transit.plan.guidanceTrip ?? (transit.plan.enabled ? transit.plan.trip : null),
@@ -173,6 +206,7 @@ export function App() {
 
   const profilePreferences = useMapProfilePreferences(data);
   const profiles = useMapProfile(data, profilePreferences.profiles);
+  useBoatMode(profiles.profile, route);
   const terrainPreference = usePersistedSetting(data, MAP_3D_VIEW_SETTING);
   const layers = useLayerCatalog(
     data,
@@ -207,8 +241,19 @@ export function App() {
   const mapOverlays = useMapOverlays(map, layers, viewport, hunt, blockPassiveClicksRef);
   const { overlays } = mapOverlays;
   const satellites = useSatelliteView(map, overlays, setUserAt);
-  const navView = useNavView(map, nav, route, data, profiles, clearPlace);
-  const { idle } = navView;
+  const navView = useNavView(map, nav, route, data, profiles, clearPlace, boat.start);
+  const { setTarget: setWeatherTarget } = place.weatherAt;
+  const boatView = useBoatView(
+    map,
+    boat,
+    useCallback(() => {
+      clearPlace();
+      closePanels();
+      setWeatherTarget(null);
+    }, [clearPlace, closePanels, setWeatherTarget]),
+  );
+  /** The ordinary map: nothing under way by road or by boat. */
+  const idle = navView.idle && !boatOn;
 
   // Only draw places that are effectively visible — their own toggle on and no
   // ancestor folder hidden (@atlas/core visibleOnMap). The Sidebar still lists
@@ -302,6 +347,7 @@ export function App() {
     route,
     nav,
     garmin,
+    startBoat: boat.start,
     closePanels,
     clearPlace,
     directionsTo,
@@ -355,7 +401,17 @@ export function App() {
   const dockOn = mapOverlays.timeDockOn || layers.poiShown;
 
   return (
-    <main style={{ height: '100%', position: 'relative' }}>
+    <main
+      style={
+        {
+          height: '100%',
+          position: 'relative',
+          '--boat-left': `${boatView.inset.left}px`,
+          '--boat-bottom': `${boatView.inset.bottom}px`,
+        } as CSSProperties
+      }
+      data-boat={boatOn || undefined}
+    >
       <MapView
         initialView={initialView}
         pin={place.pin}
@@ -375,6 +431,7 @@ export function App() {
         poiCategories={layers.poiCategories}
         terrain={terrain3d}
         locateRequest={locateRequest}
+        nautical={boatOn || route.profile === 'boat'}
       />
       <NavOverlay view={navView} target={target} onClearTarget={clearPlace} />
       <Topbar hidden={!idle && nav.phase !== 'preview'} panels={panels} place={place}>
@@ -391,7 +448,21 @@ export function App() {
         />
       </Topbar>
       {/* Only on an idle map: a trip in progress outranks a lost one. */}
-      {idle && <NavResumeCard resume={navView.resume} />}
+      {idle && !route.active && boat.resumable ? (
+        <BoatResumeCard boat={boat} />
+      ) : (
+        idle && <NavResumeCard resume={navView.resume} />
+      )}
+      {boatOn && <BoatScreen boat={boat} camera={boatView.camera} panelRef={boatView.panelRef} />}
+      {boatView.asked && (
+        <BoatDialog
+          title={`Steer for ${place.target?.name ?? 'this point'} instead?`}
+          body="The route you are steering ends."
+          actions={[{ label: 'Steer here', onPick: () => boat.start(boatView.asked) }]}
+          keepLabel="Keep my route"
+          onClose={() => boatView.setAsked(null)}
+        />
+      )}
       {idle && !panels.leftOpen && (
         <PotentialBar hunt={hunt} saveEnabled={data.status === 'ready'} />
       )}
@@ -429,6 +500,12 @@ export function App() {
           measure={measure}
           onLocate={() => setLocateRequest((request) => request + 1)}
           onFollowPosition={navView.startExplorer}
+          boating={route.profile === 'boat'}
+          onPlanRoute={() => {
+            clearPlace();
+            closePanels();
+            route.start();
+          }}
         />
       )}
       {map && measure.open && idle && (
@@ -436,7 +513,9 @@ export function App() {
       )}
       {/* The cards are hidden mid-trip along with the rest of the map chrome. */}
       {idle && <SatelliteOverlay view={satellites} shifted={leftTaken} getCenter={getCenter} />}
-      {idle && (
+      {/* A tap on the chart is still answered on the boat screen, unless it is the way
+          back to a person. */}
+      {(idle || (boatOn && !boat.mob)) && (
         <PlaceOverlay
           place={place}
           actions={actions}
@@ -444,9 +523,9 @@ export function App() {
           transit={transit}
           userAt={userAt}
           saveEnabled={data.status === 'ready'}
-          routeActive={route.active}
+          routeActive={planning}
           shifted={leftTaken}
-          onDirections={directionsTo}
+          onDirections={boatOn ? boatView.steerTo : directionsTo}
           onAddStop={route.addWaypoint}
         />
       )}
@@ -510,9 +589,15 @@ export function App() {
         )}
       </Suspense>
       <Suspense fallback={null}>
-        {route.active && (
+        {planning && (
           <RoutePanel
             route={route}
+            cruise={boatCruise}
+            onShowChart={
+              layers.chart || !layers.catalog.some((meta) => meta.id === NAUTICAL_CHART_ID)
+                ? undefined
+                : () => layers.toggle(NAUTICAL_CHART_ID)
+            }
             transit={transit.plan}
             places={data.places}
             collections={data.collections}
@@ -594,7 +679,7 @@ export function App() {
         )}
       </Suspense>
       <Suspense fallback={null}>
-        <ProfileOverlay route={route} tracks={tracks} />
+        {!boatOn && <ProfileOverlay route={route} tracks={tracks} />}
       </Suspense>
     </main>
   );

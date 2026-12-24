@@ -118,6 +118,7 @@ const PROFILE_CATEGORY_IDS: Readonly<Record<string, readonly ExploreCategoryId[]
   bike: ['coffee', 'food', 'parking', 'viewpoints', 'essentials'],
   hike: ['parking', 'cabins', 'viewpoints', 'nature'],
   ski: ['parking', 'cabins', 'viewpoints'],
+  boat: ['boat-access', 'fuel', 'supermarket', 'food', 'essentials'],
   fishhunt: ['parking', 'boat-access', 'cabins', 'viewpoints', 'gates'],
   curiosities: ['sights', 'nature', 'viewpoints', 'parking'],
 };

@@ -1,4 +1,4 @@
-import type { SavedRouteMetadata } from '@atlas/app-hooks';
+import type { BoatCruise, SavedRouteMetadata } from '@atlas/app-hooks';
 import {
   altChipLabel,
   fmtDistanceM,
@@ -23,12 +23,14 @@ import {
   flattenFolders,
 } from '@atlas/app-hooks';
 import type { TrackData } from '@atlas/gpx';
+import { boatLegs } from '@atlas/navigation';
 import type { GarminState } from '@atlas/app-hooks';
 import {
   pathViaLabels,
   routeActionsFor,
   routeOptionsFor,
   routeOptionsSummary,
+  roundTripOffered,
   ROUTING_PROFILES,
   type RouteActionInfo,
   type RouteActionKey,
@@ -57,6 +59,7 @@ import {
 } from 'react-native';
 import { Pressable } from './Pressable';
 
+import { BoatLegs, BoatPlanNote, BoatTotals, CruiseSpeed } from '../boat/BoatPlan';
 import type { LocalPack } from '../regions/packs';
 import type { RoutePlanner } from '../routing/useRoute';
 import type { TransitPlan } from '../routing/useTransit';
@@ -269,6 +272,8 @@ function AlongRouteStops({
  */
 export function RoutePanel({
   route,
+  cruise,
+  onShowChart,
   transit,
   packs,
   places,
@@ -290,6 +295,10 @@ export function RoutePanel({
   tollVehicle,
 }: {
   route: RoutePlanner;
+  /** The speed a boat plan is timed at. */
+  cruise: BoatCruise;
+  /** Put the nautical chart on the map; absent while it is on, or not to be had. */
+  onShowChart?: (() => void) | undefined;
   /** Public transport for this plan — a travel mode beside the road profiles. */
   transit: TransitPlan;
   /** Downloaded packs — the stop search falls back to their FTS index offline. */
@@ -408,6 +417,16 @@ export function RoutePanel({
   const optionsSummary = routeOptionsSummary(route.profile, route.preferences, route.roundTrip);
 
   const stops = route.waypoints;
+  // A boat plan is the points placed and the straight legs between them: nothing
+  // is routed, so nothing below may speak of paths, surfaces, climbs or tolls.
+  const boat = route.profile === 'boat' && !transitMode;
+  const plan = useMemo(
+    () => (boat ? boatLegs(route.waypoints, cruise.kn) : null),
+    [boat, route.waypoints, cruise.kn],
+  );
+  const pointTitle = (w: (typeof stops)[number]) =>
+    boat ? (w.name ?? `Point ${stops.indexOf(w) + 1}`) : stopTitle(w);
+  const roundTripOption = roundTripOffered(route.profile);
   // A stop that disappears (cleared, removed, reversed away) must not leave an
   // orphaned editor bound to an id that no longer exists.
   useEffect(() => {
@@ -573,7 +592,9 @@ export function RoutePanel({
       {/* The header stays out of the scroller so the close button is always
           reachable, however long the journey board below it grows. */}
       <View style={styles.headerRow}>
-        <Text style={styles.heading}>{transitMode ? 'Public transport' : 'Route'}</Text>
+        <Text style={styles.heading}>
+          {transitMode ? 'Public transport' : boat ? 'Boat route' : 'Route'}
+        </Text>
         {locatingOrigin ? (
           <Text style={styles.muted}>Getting location…</Text>
         ) : route.loading ? (
@@ -674,7 +695,7 @@ export function RoutePanel({
               {locating ? 'Locating…' : '◎ My location'}
             </Chip>
           ) : null}
-          {!transitMode ? (
+          {!transitMode && (roundTripOption || routeOptionsFor(route.profile).length > 0) ? (
             <Chip
               selected={optionsSummary.count > 0}
               icon={<SlidersIcon color={theme.icon} size={14} />}
@@ -725,16 +746,18 @@ export function RoutePanel({
                   {option.chipLabel}
                 </Chip>
               ))}
-              <Chip
-                selected={route.roundTrip}
-                onPress={() => route.setRoundTrip(!route.roundTrip)}
-                accessibilityRole="checkbox"
-                accessibilityLabel="Come back to the start instead of ending at a destination"
-                accessibilityState={{ checked: route.roundTrip }}
-                testID="route-roundtrip"
-              >
-                Round trip
-              </Chip>
+              {roundTripOption ? (
+                <Chip
+                  selected={route.roundTrip}
+                  onPress={() => route.setRoundTrip(!route.roundTrip)}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel="Come back to the start instead of ending at a destination"
+                  accessibilityState={{ checked: route.roundTrip }}
+                  testID="route-roundtrip"
+                >
+                  Round trip
+                </Chip>
+              ) : null}
               {/* Driving only: a described vehicle changes both the road chosen
                 and the arrival time, but it lives in Settings → Navigation,
                 where a driver planning a trip has no reason to look. Reads
@@ -833,7 +856,7 @@ export function RoutePanel({
             <ReorderableList
               items={route.waypoints}
               keyOf={(waypoint) => String(waypoint.id)}
-              labelOf={stopTitle}
+              labelOf={pointTitle}
               onDragActive={(active) => {
                 setReorderingStops(active);
                 if (active) setEditing(null);
@@ -848,7 +871,9 @@ export function RoutePanel({
                 return (
                   <View style={styles.wpRow}>
                     {handle}
-                    {stopRole(i, route.waypoints.length, route.roundTrip) ? (
+                    {boat ? (
+                      <Text style={styles.wpLabel}>{i + 1}</Text>
+                    ) : stopRole(i, route.waypoints.length, route.roundTrip) ? (
                       <Text style={styles.wpRole}>
                         {stopRole(i, route.waypoints.length, route.roundTrip)}
                       </Text>
@@ -866,7 +891,7 @@ export function RoutePanel({
                         <StopSearch
                           places={places}
                           geocode={geocode}
-                          placeholder="Change this stop"
+                          placeholder={boat ? 'Move this point to' : 'Change this stop'}
                           initialQuery={w.name ?? ''}
                           autoFocus
                           transit={transitMode}
@@ -882,11 +907,11 @@ export function RoutePanel({
                         style={styles.wpNameTap}
                         onPress={() => setEditing(w.id)}
                         accessibilityRole="button"
-                        accessibilityLabel={`Change ${stopTitle(w)}`}
+                        accessibilityLabel={`Change ${pointTitle(w)}`}
                         testID={`route-wp-edit-${w.id}`}
                       >
                         <Text style={styles.wpName} numberOfLines={1}>
-                          {stopTitle(w)}
+                          {pointTitle(w)}
                         </Text>
                       </Pressable>
                     )}
@@ -907,7 +932,7 @@ export function RoutePanel({
                       <Pressable
                         style={styles.iconButton}
                         onPress={() => route.removeWaypoint(w.id)}
-                        accessibilityLabel={`Remove ${stopTitle(w)}`}
+                        accessibilityLabel={`Remove ${pointTitle(w)}`}
                         testID={`route-wp-remove-${w.id}`}
                       >
                         <Text style={styles.iconText}>✕</Text>
@@ -979,7 +1004,7 @@ export function RoutePanel({
                         >
                           <Text style={styles.wpActionText}>Make finish</Text>
                         </Pressable>
-                        {!route.roundTrip ? (
+                        {!boat && !route.roundTrip ? (
                           <Pressable
                             style={styles.wpAction}
                             accessibilityRole="button"
@@ -1006,7 +1031,9 @@ export function RoutePanel({
                             }}
                             testID="route-list-point-reroute"
                           >
-                            <Text style={styles.wpActionText}>Route along paths to next</Text>
+                            <Text style={styles.wpActionText}>
+                              {boat ? 'Straight leg to next' : 'Route along paths to next'}
+                            </Text>
                           </Pressable>
                         ) : null}
                       </>
@@ -1043,9 +1070,11 @@ export function RoutePanel({
           </View>
         ) : (
           <Text style={styles.muted}>
-            {route.roundTrip
-              ? 'Set the starting point below, or tap the map.'
-              : 'Add a start and a destination below, or tap the map.'}
+            {boat
+              ? 'Tap the map where the trip starts, then wherever you will change course.'
+              : route.roundTrip
+                ? 'Set the starting point below, or tap the map.'
+                : 'Add a start and a destination below, or tap the map.'}
           </Text>
         )}
 
@@ -1057,11 +1086,13 @@ export function RoutePanel({
             places={places}
             geocode={geocode}
             placeholder={
-              nextRole === 'start'
-                ? 'Start: address or saved place'
-                : route.roundTrip || stops.length >= 2
-                  ? 'Add a stop'
-                  : 'Destination: address or saved place'
+              boat
+                ? 'Add a point: harbour or saved place'
+                : nextRole === 'start'
+                  ? 'Start: address or saved place'
+                  : route.roundTrip || stops.length >= 2
+                    ? 'Add a stop'
+                    : 'Destination: address or saved place'
             }
             transit={transitMode}
             onPick={(position, name, transitStopId) =>
@@ -1094,7 +1125,13 @@ export function RoutePanel({
           <View style={styles.result}>
             <View style={styles.summaryRow}>
               <View style={styles.summaryFigures}>
-                {path ? (
+                {plan && plan.legs.length > 0 ? (
+                  <BoatTotals
+                    distanceM={plan.distanceM}
+                    timeMs={plan.timeMs}
+                    cruiseKn={cruise.kn}
+                  />
+                ) : path && !boat ? (
                   <>
                     <Text style={styles.summaryTime}>{fmtDuration(path.timeMs)}</Text>
                     <Text style={styles.summaryDetail}>
@@ -1124,7 +1161,9 @@ export function RoutePanel({
                         // there is a start. Say what Start will do rather than
                         // leaving the button beside an empty readout.
                         stops.length === 1
-                        ? 'Guidance starts from where you are.'
+                        ? boat
+                          ? 'Start steers for it from where you are.'
+                          : 'Guidance starts from where you are.'
                         : ''}
                   </Text>
                 )}
@@ -1136,6 +1175,9 @@ export function RoutePanel({
                 in already says what is being started; the accessibility label
                 keeps the full sentence. */}
             </View>
+            {plan && plan.legs.length > 0 ? <BoatLegs legs={plan.legs} /> : null}
+            {boat ? <CruiseSpeed cruise={cruise} /> : null}
+            {boat ? <BoatPlanNote onShowChart={onShowChart} /> : null}
             {profileData ? (
               <Chip
                 selected={profileOpen}
@@ -1382,7 +1424,7 @@ export function RoutePanel({
       </ScrollView>
       {!transitMode &&
       destination &&
-      (route.roundTrip || !route.waypoints.some((w) => w.straightAfter)) ? (
+      (boat || route.roundTrip || !route.waypoints.some((w) => w.straightAfter)) ? (
         <Pressable
           style={styles.navigate}
           accessibilityRole="button"
@@ -1397,7 +1439,7 @@ export function RoutePanel({
         >
           <Text style={styles.navigateText}>Start</Text>
         </Pressable>
-      ) : !route.roundTrip && route.waypoints.some((w) => w.straightAfter) ? (
+      ) : !boat && !route.roundTrip && route.waypoints.some((w) => w.straightAfter) ? (
         <Text style={styles.muted}>
           Direct legs count in the distance, elevation profile and GPX. Use Follow paths for guided
           navigation.

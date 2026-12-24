@@ -1,11 +1,19 @@
 import type { BBox, LatLng } from '@atlas/core';
 import type { TrackData, TrackPoint } from '@atlas/gpx';
 
+import { boatRoutePoints } from './boat.js';
+import { RoutingError } from './errors.js';
 import type { VariableSpeedRule } from './nvdbVariable.js';
 import type { RouteTollPassage } from './tolls.js';
 
-/** Routing profiles, mapped to Valhalla costing models in the adapter. */
-export type RoutingProfile = 'car' | 'bike' | 'foot' | 'hike' | 'run';
+/**
+ * Travel modes a plan can have. All but `boat` are mapped to Valhalla costing
+ * models in the adapter; a boat plan is the points placed and nothing else.
+ */
+export type RoutingProfile = 'car' | 'bike' | 'foot' | 'hike' | 'run' | 'boat';
+
+/** The modes the routing engine knows. */
+export type EngineProfile = Exclude<RoutingProfile, 'boat'>;
 
 export interface RoutingProfileInfo {
   id: RoutingProfile;
@@ -19,7 +27,34 @@ export const ROUTING_PROFILES: readonly RoutingProfileInfo[] = [
   { id: 'foot', label: 'Walk' },
   { id: 'hike', label: 'Hike' },
   { id: 'run', label: 'Run' },
+  { id: 'boat', label: 'Boat' },
 ];
+
+/**
+ * Whether the routing engine may be asked about this mode. A road router given
+ * two points at sea snaps both ashore and answers with a drive, which on a
+ * chart is a line across land (docs/BOAT.md B10).
+ */
+export function isEngineProfile(profile: RoutingProfile): profile is EngineProfile {
+  return profile !== 'boat';
+}
+
+/** The modes turn-by-turn guidance and the background trip times cover. */
+export const ENGINE_PROFILES: readonly (RoutingProfileInfo & { id: EngineProfile })[] =
+  ROUTING_PROFILES.filter((p): p is RoutingProfileInfo & { id: EngineProfile } =>
+    isEngineProfile(p.id),
+  );
+
+/**
+ * The last line of defence for {@link isEngineProfile}: every request builder
+ * calls it, so a boat plan that slips past a caller fails here, on the device,
+ * instead of reaching an engine or a server.
+ */
+export function assertEngineProfile(profile: RoutingProfile): asserts profile is EngineProfile {
+  if (!isEngineProfile(profile)) {
+    throw new RoutingError('Boat routes are steered from the boat screen, not routed.');
+  }
+}
 
 /**
  * Curated Valhalla costing controls. These are route-planning preferences, not
@@ -149,6 +184,11 @@ export function defaultRoutePreferences(profile: RoutingProfile): RoutePreferenc
   };
 }
 
+/** Whether a loop of a wished length can be made: the engine makes it, so not at sea. */
+export function roundTripOffered(profile: RoutingProfile): boolean {
+  return isEngineProfile(profile);
+}
+
 /** Which way a synthesized loop should travel around its start. */
 export type RoundTripDirection = 'either' | 'clockwise' | 'counterclockwise';
 
@@ -182,6 +222,10 @@ export interface RouteQuery {
   headingDeg?: number;
   /** User-facing costing controls, normalised by {@link defaultRoutePreferences}. */
   preferences?: Partial<RoutePreferences>;
+  /** Boat plans only: the cruising speed that times the legs, in knots. */
+  cruiseKn?: number;
+  /** Boat plans only: names of `points`, one for one, for the exported route points. */
+  pointNames?: readonly (string | undefined)[];
   /**
    * Points the route must not pass through: Valhalla drops the graph edge
    * nearest each one before searching, so a route is forced around it. This is
@@ -340,6 +384,12 @@ export function formatExitSign(sign: ExitSign): string {
 export interface RoutePath {
   /** Geometry with elevation when the server has DEM data. */
   points: TrackPoint[];
+  /**
+   * The points the user placed, by vertex index — boat plans only. What such a
+   * plan is saved, exported and reopened as; any vertex not listed belongs to a
+   * saved line kept between two of them.
+   */
+  stops?: { index: number; name?: string }[];
   /** Inclusive vertex ranges drawn as direct, dashed legs in the planner. */
   straightRanges?: { start: number; end: number }[];
   distanceM: number;
@@ -427,7 +477,8 @@ export interface RouteResult {
 
 /** Convert a routed path to track data, e.g. for GPX export or an elevation profile. */
 export function routePathToTrackData(path: RoutePath, name: string): TrackData {
-  return { name, segments: [path.points], waypoints: [] };
+  const data: TrackData = { name, segments: [path.points], waypoints: [] };
+  return path.stops ? { ...data, route: boatRoutePoints(path.points, path.stops) } : data;
 }
 
 /**
@@ -601,6 +652,8 @@ export interface RouteActionInfo {
    * that *hides* a capability per mode is worse than one that lists them all.
    */
   readonly primary: readonly RoutingProfile[];
+  /** The profiles this action means nothing for, where neither row has it. */
+  readonly never?: readonly RoutingProfile[];
 }
 
 /** Every profile — for the actions that are constant whatever is being planned. */
@@ -622,17 +675,19 @@ export const ROUTE_ACTIONS: readonly RouteActionInfo[] = [
   // Fuel, charging and rest areas are what a driving plan is edited for after
   // the ends are set; on foot the same browser offers cafés and viewpoints,
   // which is a detour worth taking but not the reason the panel is open.
-  { key: 'alongRoute', label: 'Stops along route', primary: ['car'] },
+  { key: 'alongRoute', label: 'Stops along route', primary: ['car'], never: ['boat'] },
   // A planned walk is a thing you keep; a planned drive is a thing you do.
-  { key: 'saveTrack', label: 'Save track', primary: ON_FOOT },
+  { key: 'saveTrack', label: 'Save track', primary: [...ON_FOOT, 'boat'] },
   // The reason a bike or hiking route is planned on a desktop at all: it has
   // to reach the device that will be carried.
-  { key: 'exportGpx', label: 'Export GPX', primary: ['bike', ...ON_FOOT] },
-  { key: 'sendGarmin', label: 'Send to Garmin', primary: [] },
+  { key: 'exportGpx', label: 'Export GPX', primary: ['bike', ...ON_FOOT, 'boat'] },
+  // Garmin's courses are for walking, running, hiking and cycling only.
+  { key: 'sendGarmin', label: 'Send to Garmin', primary: [], never: ['boat'] },
   // "Now get me home" — the commonest edit to a drive, and to a ride out.
   { key: 'reverse', label: 'Reverse', primary: ['car', 'bike'] },
-  // Only ever offered on a four-stop tour, which is rare in every mode.
-  { key: 'optimize', label: 'Optimize', primary: [] },
+  // Only ever offered on a four-stop tour, which is rare in every mode. Never at
+  // sea: the order of the points is what keeps the line off the rocks.
+  { key: 'optimize', label: 'Optimize', primary: [], never: ['boat'] },
   { key: 'clear', label: 'Clear', primary: EVERY_PROFILE },
   { key: 'share', label: 'Share', primary: EVERY_PROFILE },
 ];
@@ -647,7 +702,9 @@ export interface RouteToolbar {
 export function routeActionsFor(profile: RoutingProfile): RouteToolbar {
   return {
     primary: ROUTE_ACTIONS.filter((action) => action.primary.includes(profile)),
-    more: ROUTE_ACTIONS.filter((action) => !action.primary.includes(profile)),
+    more: ROUTE_ACTIONS.filter(
+      (action) => !action.primary.includes(profile) && !action.never?.includes(profile),
+    ),
   };
 }
 

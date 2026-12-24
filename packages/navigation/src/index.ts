@@ -115,3 +115,53 @@ export {
   type NavLogRoute,
   type NavLogTrip,
 } from './navlog.js';
+export {
+  BOAT_COARSE_M,
+  BOAT_MOVING_MPS,
+  BOAT_STALE_MS,
+  BoatFixFilter,
+  boatFixStatus,
+  type BoatFix,
+  type BoatFixStatus,
+} from './boat/fix.js';
+export { BoatTripMeter } from './boat/trip.js';
+export { courseLineFeatures } from './boat/courseLine.js';
+export { BoatPlanFraming } from './boat/planFraming.js';
+export {
+  advanceProgress,
+  arrivalBasisText,
+  boatGuidance,
+  boatLegs,
+  boatRoute,
+  boatRouteFeatures,
+  canPlace,
+  offLineText,
+  parseBoatRoute,
+  startProgress,
+  stepProgress,
+  type BoatGuidance,
+  type BoatLeg,
+  type BoatProgress,
+  type BoatRoute,
+  type BoatRouteInput,
+  type BoatRoutePoint,
+} from './boat/route.js';
+export {
+  markMob,
+  mobFeatures,
+  mobView,
+  parseMobMark,
+  placeMob,
+  type MobMark,
+  type MobView,
+} from './boat/mob.js';
+export type { BoatNotice, BoatSpeedLimit } from './boat/notice.js';
+export {
+  ANCHOR_RADIUS_M,
+  anchorFeatures,
+  anchorWords,
+  clampAnchorRadius,
+  type AnchorAlarm,
+  type AnchorStatus,
+  type AnchorWords,
+} from './boat/anchor.js';

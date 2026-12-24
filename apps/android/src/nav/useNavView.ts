@@ -5,6 +5,7 @@ import {
   type MapProfileController,
   type NavController,
 } from '@atlas/app-hooks';
+import type { BoatRoute } from '@atlas/navigation';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { useWindowDimensions } from 'react-native';
@@ -31,6 +32,8 @@ export interface NavViewInput {
   cameraRef: RefObject<CameraRef | null>;
   insets: ScreenInsets;
   fetchNearby: FetchNearbyFn;
+  /** Where Start and "follow my position" lead with the planner in Boat. */
+  startBoat: (route: BoatRoute | null) => void;
 }
 
 /**
@@ -38,7 +41,7 @@ export interface NavViewInput {
  * the mini window, the trip's preferences and leftovers, and the ways to start one.
  */
 export function useNavView(input: NavViewInput) {
-  const { nav, route, data, profiles, cameraRef, insets, fetchNearby } = input;
+  const { nav, route, data, profiles, cameraRef, insets, fetchNearby, startBoat } = input;
   const { top, bottom, side } = insets;
   // While a trip is active the nav banner owns the top of the screen.
   const active = nav.phase !== 'idle';
@@ -95,7 +98,7 @@ export function useNavView(input: NavViewInput) {
   }, [inPip, resumeFollow]);
   const puck = useNavPuck(nav, camera, followMode, viewport);
   const tunnelDim = useTunnelDim(nav.state?.fix, nav.state?.tunnel != null);
-  const start = useGuidanceStart(nav, route);
+  const start = useGuidanceStart(nav, route, undefined, startBoat);
 
   // The map credits stand under the banner. Route-choice preview has none: the choice card
   // owns the bottom of the screen and map taps switch between the drawn choices.

@@ -159,6 +159,8 @@ interface MapViewProps {
   terrain: boolean;
   /** Incremented by the shared control grid to trigger MapLibre geolocation. */
   locateRequest: number;
+  /** The scale bar counts nautical miles: a boat is what the map is up for. */
+  nautical: boolean;
 }
 
 export function MapView({
@@ -180,6 +182,7 @@ export function MapView({
   poiCategories,
   terrain,
   locateRequest,
+  nautical,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<maplibregl.Map | null>(null);
@@ -191,6 +194,7 @@ export function MapView({
   const onUserLocationRef = useRef(onUserLocation);
   onUserLocationRef.current = onUserLocation;
   const geolocateRef = useRef<maplibregl.GeolocateControl | null>(null);
+  const scaleRef = useRef<maplibregl.ScaleControl | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -230,8 +234,10 @@ export function MapView({
     });
     map.addControl(geolocate, 'bottom-right');
     // `metric` is MapLibre's default too, but pinned deliberately: Atlas never
-    // shows feet or miles, and that must not ride on a library default.
-    map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+    // shows feet or miles, and that must not ride on a library default. At sea
+    // it is switched to nautical miles below.
+    scaleRef.current = new maplibregl.ScaleControl({ unit: 'metric' });
+    map.addControl(scaleRef.current, 'bottom-left');
 
     // (The shareable URL hash is written by useShareHash, which also knows
     // about the route plan; the map only reports its camera.)
@@ -318,6 +324,10 @@ export function MapView({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the map is created exactly once; what changes later is read through refs.
   }, []);
+
+  useEffect(() => {
+    if (map) scaleRef.current?.setUnit(nautical ? 'nautical' : 'metric');
+  }, [map, nautical]);
 
   // The my-position button (`locateTapZoom`): the first tap shows and centres
   // the position at the current zoom, the next tap — still centred — zooms in.

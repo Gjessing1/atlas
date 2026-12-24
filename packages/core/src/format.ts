@@ -5,6 +5,7 @@
  */
 
 import type { LatLng } from './geo.js';
+import { fmtNm } from './marine.js';
 
 /**
  * Clock time as HH:MM, 24-hour, always — in the device's local timezone.
@@ -126,14 +127,18 @@ export function fmtEta(durationMs: number, now = Date.now()): string {
  * (the importer writes whatever it could measure), so every absent key is a
  * legitimate case rather than an error — a track with no measurable stats at all
  * still needs something to say.
+ *
+ * `nautical` is for a line at sea: miles, and no climb, which there is only a phone's noise.
  */
-export function trackSummary(stats: Record<string, number>): string {
+export function trackSummary(stats: Record<string, number>, nautical = false): string {
   const parts: string[] = [];
-  if (typeof stats['distanceM'] === 'number') parts.push(fmtKm(stats['distanceM']));
+  if (typeof stats['distanceM'] === 'number')
+    parts.push((nautical ? fmtNm : fmtKm)(stats['distanceM']));
   const durationMs = stats['durationMs'];
   if (typeof durationMs === 'number' && durationMs > 0) parts.push(fmtDuration(durationMs));
   const ascentM = stats['ascentM'];
-  if (typeof ascentM === 'number' && ascentM > 0) parts.push(`↗ ${Math.round(ascentM)} m`);
+  if (!nautical && typeof ascentM === 'number' && ascentM > 0)
+    parts.push(`↗ ${Math.round(ascentM)} m`);
   return parts.join(' · ') || 'no stats';
 }
 
@@ -142,9 +147,13 @@ export function trackSummary(stats: Record<string, number>): string {
  * imported runs share names like "Oslo Running", so the date is what tells
  * them apart — then the summary.
  */
-export function trackListLine(stats: Record<string, number>, nowMs = Date.now()): string {
+export function trackListLine(
+  stats: Record<string, number>,
+  nowMs = Date.now(),
+  nautical = false,
+): string {
   const start = stats['startTime'];
-  const summary = trackSummary(stats);
+  const summary = trackSummary(stats, nautical);
   return typeof start === 'number' ? `${fmtShortDate(start, nowMs)} · ${summary}` : summary;
 }
 

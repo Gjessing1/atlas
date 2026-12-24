@@ -93,6 +93,9 @@ export const PARITY_SURFACE_HOMES: Readonly<Record<string, string>> = {
   'apps/android/src/ui/TrackProfileSheet.tsx': 'Track profile',
   'apps/android/src/ui/ShareSheet.tsx': 'Share',
   'apps/android/src/nav/AddStopSheet.tsx': 'Add a stop',
+  'apps/android/src/boat/BoatPanel.tsx': 'Boat screen',
+  'apps/android/src/boat/MobPanel.tsx': 'Boat screen',
+  'apps/android/src/boat/AnchorPanel.tsx': 'Boat screen',
 };
 
 /**

@@ -59,6 +59,10 @@ it('never offers a drive to Garmin, nor travel verbs on a permit area', () => {
   expect(verbs(libraryTrackActions(track(['atlas-profile:car']), { garmin: true }))).not.toContain(
     'garmin',
   );
+  const boat = verbs(libraryTrackActions(track(['atlas-profile:boat']), { garmin: true }));
+  expect(boat).toContain('follow');
+  expect(boat).not.toContain('garmin');
+  expect(boat).not.toContain('navigate-start');
   const permit = verbs(libraryTrackActions(track(['inatur permit']), { garmin: true }));
   expect(permit).toEqual(['move', 'export-gpx', 'export-kml', 'edit', 'delete']);
 });

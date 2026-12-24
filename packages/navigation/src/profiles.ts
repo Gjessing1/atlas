@@ -179,6 +179,18 @@ const PROFILE_OPTIONS: Record<RoutingProfile, NavigationOptions> = {
     snapDisplayPosition: false,
     predictAheadMs: 500,
   },
+
+  // Never used for guidance: a boat steers for points on its own screen
+  // (`boat/route.ts`). The row is what the destination-free live map runs on, and
+  // there every road-following premise is off.
+  boat: {
+    autoReroute: false,
+    wrongWayDeg: Infinity,
+    progressStallMinSpeedMps: Infinity,
+    snapDisplayPosition: false,
+    deadReckonMinSpeedMps: Infinity,
+    predictAheadMs: 0,
+  },
 };
 
 /**

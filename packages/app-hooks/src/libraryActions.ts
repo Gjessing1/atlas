@@ -56,7 +56,7 @@ export function libraryPlaceActions(
 
 /**
  * A track's verbs. A permit area is a boundary, not a way to travel, so it has nothing to
- * navigate along, plan or send; a drive cannot become a Garmin course (Garmin's courses are
+ * navigate along, plan or send; a drive or a boat trip cannot become a Garmin course (Garmin's courses are
  * for walking, running, hiking and cycling); and Send to Garmin is offered only once a
  * Garmin account is connected, so a user without one never meets it.
  */
@@ -65,13 +65,16 @@ export function libraryTrackActions(
   can: { garmin: boolean },
 ): LibraryAction<LibraryTrackVerb>[] {
   const actions: LibraryAction<LibraryTrackVerb>[] = [];
+  const profile = libraryTrackProfile(track);
   if (canFollowTrack(track)) {
     // Follow guides along the saved line itself; Navigate to start only gets
     // the traveller to where it begins; the planner reshapes it.
     actions.push({ verb: 'follow', label: FOLLOW_TRACK_LABEL });
-    actions.push({ verb: 'navigate-start', label: 'Navigate to start' });
+    // A line at sea has no road to its start, and following it from the boat
+    // screen begins by steering there.
+    if (profile !== 'boat') actions.push({ verb: 'navigate-start', label: 'Navigate to start' });
     actions.push({ verb: 'plan', label: 'Edit in planner' });
-    if (can.garmin && libraryTrackProfile(track) !== 'car')
+    if (can.garmin && (profile === null || isCourseProfile(profile)))
       actions.push({ verb: 'garmin', label: 'Send to Garmin…' });
   }
   actions.push(
@@ -97,6 +100,11 @@ export function libraryTrackProfile(track: TrackRecord): RoutingProfile | null {
     return saved && isRoutingProfile(saved) ? saved : null;
   }
   return garminCourseProfile(garminTypeTag(track.tags));
+}
+
+/** Whether Garmin has a course type for this mode: on foot and by bike, nothing else. */
+export function isCourseProfile(profile: RoutingProfile): boolean {
+  return profile !== 'car' && profile !== 'boat';
 }
 
 /**

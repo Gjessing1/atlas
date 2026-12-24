@@ -1113,6 +1113,7 @@ export function norwegianLayers(): OverlayLayer[] {
         maxzoom: 15,
         defaultOpacity: 0.8,
         identify: false,
+        profiles: ['boat', 'fishing'],
       },
       upstream: {
         kind: 'wms',
@@ -1142,7 +1143,7 @@ export function norwegianLayers(): OverlayLayer[] {
           'The sea only, not lakes or rivers. A blank stretch has no limit in this register, which is not ' +
           'the same as none in force: signs and the regulation itself decide. Some limits apply in ' +
           'summer only.',
-        profiles: ['fishing'],
+        profiles: ['boat', 'fishing'],
       },
       upstream: {
         kind: 'wms',
@@ -1196,7 +1197,7 @@ export function norwegianLayers(): OverlayLayer[] {
         coverageNote:
           'The Norwegian coast and Svalbard. Many were recorded around the year 2000, and nothing here ' +
           'says how well a spot holds or in which wind it is sheltered.',
-        profiles: ['fishing'],
+        profiles: ['boat', 'fishing'],
       },
       upstream: {
         kind: 'wms',
@@ -1238,7 +1239,7 @@ export function norwegianLayers(): OverlayLayer[] {
         // Its own detail ends here (2026-12-23: Bergen harbour prints as sharp at
         // z15 as at z16); below, the source only enlarges.
         offlineArea: { maxzoom: 15 },
-        profiles: ['fishing'],
+        profiles: ['boat', 'fishing'],
       },
       upstream: {
         kind: 'xyz',

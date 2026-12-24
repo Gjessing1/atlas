@@ -12,6 +12,8 @@ interface Props {
   left?: number;
   /** Longest the bar may draw, in px. The rounded distance fits inside this. */
   maxWidth?: number;
+  /** Nautical miles: a boat is what the map is up for. */
+  nautical?: boolean;
 }
 
 /**
@@ -22,8 +24,18 @@ interface Props {
  * maplibre-react-native (`scaleBar` is a bare boolean) — so an en-US device
  * showed feet. Atlas is metric everywhere, hence our own bar.
  */
-export function ScaleBar({ lat, zoom, bottom, left = 20, maxWidth = 110 }: Props) {
-  const bar = useMemo(() => scaleBarFor(lat, zoom, maxWidth), [lat, zoom, maxWidth]);
+export function ScaleBar({
+  lat,
+  zoom,
+  bottom,
+  left = 20,
+  maxWidth = 110,
+  nautical = false,
+}: Props) {
+  const bar = useMemo(
+    () => scaleBarFor(lat, zoom, maxWidth, nautical),
+    [lat, zoom, maxWidth, nautical],
+  );
   const dark = useColorScheme() === 'dark';
   const ink = dark ? '#fff' : '#111';
   const halo = dark ? 'rgba(22,28,33,0.92)' : 'rgba(255,255,255,0.92)';

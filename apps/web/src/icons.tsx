@@ -159,6 +159,20 @@ export function CrosshairIcon(props: IconProps) {
   );
 }
 
+export function BoatIcon(props: IconProps) {
+  return (
+    <IconFrame {...props}>
+      <path
+        d="M3 15.5h18l-2.4 4.2c-.3.5-.8.8-1.4.8H6.8c-.6 0-1.1-.3-1.4-.8zM12 15.5V3.5c3.6 2 5.8 5 6.3 9H12M9 7.2c-.6 2.2-1.9 4-3.8 5.3H9z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </IconFrame>
+  );
+}
+
 export function SkiIcon(props: IconProps) {
   return (
     <IconFrame {...props}>
@@ -732,6 +746,7 @@ export const ROUTING_ICON: Record<RoutingProfile, IconComponent> = {
   foot: WalkIcon,
   hike: HikeIcon,
   run: RunIcon,
+  boat: BoatIcon,
 };
 
 /** Every glyph a profile can wear (`MAP_PROFILE_ICONS`), Android's twin in modeIcons. */
@@ -743,6 +758,7 @@ const MAP_PROFILE_ICON: Record<MapProfileIcon, IconComponent> = {
   hike: HikeIcon,
   run: RunIcon,
   ski: SkiIcon,
+  boat: BoatIcon,
   fishhunt: FishHuntIcon,
   curiosities: CuriositiesIcon,
   train: TrainIcon,

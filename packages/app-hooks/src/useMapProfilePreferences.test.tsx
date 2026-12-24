@@ -27,6 +27,7 @@ describe('useMapProfilePreferences', () => {
       expect(result.current.visibleProfiles.map((profile) => profile.id)).toEqual([
         'drive',
         'hike',
+        'boat',
         'curiosities',
       ]),
     );
@@ -38,7 +39,7 @@ describe('useMapProfilePreferences', () => {
     const store = settings(null);
     const { result } = renderHook(() => useMapProfilePreferences(store));
 
-    for (const id of ['drive', 'bike', 'hike', 'run', 'ski', 'fishhunt', 'curiosities']) {
+    for (const id of ['drive', 'bike', 'hike', 'run', 'ski', 'boat', 'fishhunt', 'curiosities']) {
       act(() => result.current.setVisible(id, false));
     }
     act(() => result.current.setVisible('explore', false));

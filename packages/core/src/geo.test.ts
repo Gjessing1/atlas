@@ -141,6 +141,16 @@ describe('scale bar', () => {
     expect(scaleBarFor(59.91, 18, 100).label).toMatch(/ m$/);
   });
 
+  it('counts nautical miles for a boat, and metres below a tenth of one', () => {
+    for (const zoom of [6, 9, 12, 14]) {
+      const bar = scaleBarFor(59.91, zoom, 100, true);
+      expect(bar.label).toMatch(/^[\d.]+ nm$/);
+      expect(bar.widthPx).toBeLessThanOrEqual(100);
+      expect(Number.parseFloat(bar.label) * 1852).toBeCloseTo(bar.meters, 6);
+    }
+    expect(scaleBarFor(59.91, 18, 100, true).label).toMatch(/ m$/);
+  });
+
   it('reports a width consistent with the distance it claims', () => {
     const bar = scaleBarFor(59.91, 12, 100);
     expect(bar.widthPx * metersPerPixel(59.91, 12)).toBeCloseTo(bar.meters, 6);

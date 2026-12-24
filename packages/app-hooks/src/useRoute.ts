@@ -1,4 +1,4 @@
-import type { LatLng, RoutePlanState } from '@atlas/core';
+import { simplifyLine, type LatLng, type RoutePlanState } from '@atlas/core';
 import type { TrackPoint } from '@atlas/gpx';
 import {
   closestPointOnRoute,
@@ -7,7 +7,9 @@ import {
   defaultRoutePreferences,
   optimizeWaypointOrder,
   routeMixedPlan,
-  ROUTING_PROFILES,
+  ENGINE_PROFILES,
+  isEngineProfile,
+  roundTripOffered,
   RoutingError,
   type RoutePath,
   type RouteQuery,
@@ -45,6 +47,23 @@ export interface RouteWaypoint {
    * either end of the leg lets it go — the saved line no longer connects them.
    */
   trackAfter?: TrackPoint[];
+}
+
+/** How far a saved line shared from a boat plan may be straightened: a boat's own width or two. */
+const SHARED_BEND_M = 20;
+
+/**
+ * A stop put somewhere else. Its name was looked up for the old spot and goes; at
+ * sea nothing is looked up, so there a name is the user's own and stays.
+ */
+function movedWaypoint(w: RouteWaypoint, pos: LatLng, profile: RoutingProfile): RouteWaypoint {
+  const keepName = profile === 'boat' && w.name !== undefined && w.name !== 'My location';
+  return {
+    id: w.id,
+    pos,
+    ...(keepName ? { name: w.name } : {}),
+    ...(w.straightAfter ? { straightAfter: true } : {}),
+  };
 }
 
 /** Within this distance of a saved leg, an inserted stop splits the line instead of releasing it. */
@@ -98,6 +117,18 @@ export interface StoredRoutePlan {
  * builds it on demand for the OS share sheet.
  */
 export function routePlanState(plan: StoredRoutePlan): RoutePlanState {
+  // A link carries stops, not saved lines. On land the receiver's own router fills
+  // the gap; at sea nothing does, and a straight leg between the ends could cross
+  // an island, so there the line's bends go along as stops of their own.
+  if (plan.profile === 'boat') {
+    const points = plan.waypoints.flatMap((w, i) => {
+      const next = plan.waypoints[i + 1];
+      return w.trackAfter?.length && next
+        ? simplifyLine<LatLng>([w.pos, ...w.trackAfter, next.pos], SHARED_BEND_M).slice(0, -1)
+        : [w.pos];
+    });
+    return { profile: plan.profile, points: points.map(({ lat, lng }) => ({ lat, lng })) };
+  }
   const state: RoutePlanState = {
     profile: plan.profile,
     points: plan.waypoints.map((w) => w.pos),
@@ -151,7 +182,9 @@ export interface RoutePlanner {
    * duration ("🚗 24 min · 🚲 1 h 10") before one is committed to. Filled by a
    * debounced background pass over the current stops; only meaningful for a
    * point-to-point plan, so empty for a round trip. Transit's time is not here
-   * — it comes from the journey board, not a costing.
+   * — it comes from the journey board, not a costing. A boat and a road never
+   * answer for the same two points, so a land plan gives Boat `'none'` and a
+   * boat plan gives it to every other mode.
    */
   modeTimes: Partial<Record<RoutingProfile, ModeTime>>;
 
@@ -235,6 +268,8 @@ export function useRoute(
   route: RouteFn,
   vehicle?: VehicleProfile | null,
   elevations?: RouteElevationTransport,
+  /** The boat's cruising speed (`useBoatCruise`): what a boat plan's times assume. */
+  cruiseKn?: number,
 ): RoutePlanner {
   const [active, setActive] = useState(false);
   const [profile, setProfile] = useState<RoutingProfile>('car');
@@ -312,7 +347,9 @@ export function useRoute(
     applySnapshot(next);
     setHistoryVersion((version) => version + 1);
   }, [snapshot, applySnapshot]);
-  const [roundTrip, setRoundTripState] = useState(false);
+  const [loopWanted, setRoundTripState] = useState(false);
+  // A loop left on when switching to Boat is put aside, not forgotten.
+  const roundTrip = loopWanted && roundTripOffered(profile);
   const [roundTripKm, setRoundTripKm] = useState(10);
   const [roundTripDirection, setRoundTripDirection] = useState<RoundTripDirection>('either');
   const [seed, setSeed] = useState(0);
@@ -344,6 +381,9 @@ export function useRoute(
     [],
   );
 
+  // Only a boat plan depends on it: changing it must not re-route a drive.
+  const boatKn = profile === 'boat' ? cruiseKn : undefined;
+
   // Re-route (debounced) whenever anything that affects the route changes.
   useEffect(() => {
     abortRef.current?.abort();
@@ -357,100 +397,112 @@ export function useRoute(
     }
     const controller = new AbortController();
     abortRef.current = controller;
-    setLoading(true);
-    const timer = setTimeout(async () => {
-      const query: RouteQuery = roundTrip
-        ? {
-            profile,
-            preferences,
-            // Every stop, not just the anchor: a loop through the places the
-            // traveller planned, sized to the requested distance.
-            points: waypoints.map((w) => w.pos),
-            details: true,
-            roundTrip: {
-              distanceM: roundTripKm * 1000,
-              seed,
-              direction: roundTripDirection,
-            },
+    // A boat plan is worked out here at once: no request to hold back while the
+    // user is still dragging, and nothing to show a spinner for.
+    const local = !isEngineProfile(profile);
+    if (!local) setLoading(true);
+    const timer = setTimeout(
+      async () => {
+        const query: RouteQuery = roundTrip
+          ? {
+              profile,
+              preferences,
+              // Every stop, not just the anchor: a loop through the places the
+              // traveller planned, sized to the requested distance.
+              points: waypoints.map((w) => w.pos),
+              details: true,
+              roundTrip: {
+                distanceM: roundTripKm * 1000,
+                seed,
+                direction: roundTripDirection,
+              },
+            }
+          : {
+              profile,
+              preferences,
+              points: waypoints.map((w) => w.pos),
+              alternatives: waypoints.length === 2,
+              details: true,
+              // Street names ride on instructions — needed for "via …" labels
+              // that tell the alternatives apart in the panel. Walk, hike and
+              // cycle routes ask for them however many stops there are: a ferry
+              // is only detectable from maneuvers, and an unannounced boat leg
+              // is worse on foot than a slightly larger response.
+              instructions: waypoints.length === 2 || profile !== 'car',
+              ...(local
+                ? {
+                    pointNames: waypoints.map((w) => w.name),
+                    ...(boatKn === undefined ? {} : { cruiseKn: boatKn }),
+                  }
+                : {}),
+            };
+        try {
+          const result = await routeMixedPlan(
+            query,
+            planLegs(waypoints),
+            routeRef.current,
+            elevationsRef.current,
+            controller.signal,
+          );
+          // A superseded request can resolve after its abort — don't paint it.
+          if (controller.signal.aborted) return;
+          const primary = result.paths[0];
+          const moved = pendingSnap.current;
+          if (primary && moved) {
+            pendingSnap.current = null;
+            const current = waypointsRef.current.find((w) => w.id === moved.id);
+            const closest = closestPointOnRoute(primary.points, moved.pos);
+            const movedIndex = waypoints.findIndex((w) => w.id === moved.id);
+            if (
+              current &&
+              current.pos.lat === moved.pos.lat &&
+              current.pos.lng === moved.pos.lng &&
+              closest &&
+              closest.distanceM > 0.5 &&
+              closest.distanceM <= 75 &&
+              !current.straightAfter &&
+              !waypoints[movedIndex - 1]?.straightAfter &&
+              !current.trackAfter &&
+              !waypoints[movedIndex - 1]?.trackAfter
+            ) {
+              const before = snapshot();
+              applySnapshot({
+                ...before,
+                waypoints: before.waypoints.map((w) =>
+                  w.id === moved.id ? { ...w, pos: closest.point } : w,
+                ),
+              });
+              return;
+            }
           }
-        : {
-            profile,
-            preferences,
-            points: waypoints.map((w) => w.pos),
-            alternatives: waypoints.length === 2,
-            details: true,
-            // Street names ride on instructions — needed for "via …" labels
-            // that tell the alternatives apart in the panel. Walk, hike and
-            // cycle routes ask for them however many stops there are: a ferry
-            // is only detectable from maneuvers, and an unannounced boat leg
-            // is worse on foot than a slightly larger response.
-            instructions: waypoints.length === 2 || profile !== 'car',
-          };
-      try {
-        const result = await routeMixedPlan(
-          query,
-          planLegs(waypoints),
-          routeRef.current,
-          elevationsRef.current,
-          controller.signal,
-        );
-        // A superseded request can resolve after its abort — don't paint it.
-        if (controller.signal.aborted) return;
-        const primary = result.paths[0];
-        const moved = pendingSnap.current;
-        if (primary && moved) {
-          pendingSnap.current = null;
-          const current = waypointsRef.current.find((w) => w.id === moved.id);
-          const closest = closestPointOnRoute(primary.points, moved.pos);
-          const movedIndex = waypoints.findIndex((w) => w.id === moved.id);
-          if (
-            current &&
-            current.pos.lat === moved.pos.lat &&
-            current.pos.lng === moved.pos.lng &&
-            closest &&
-            closest.distanceM > 0.5 &&
-            closest.distanceM <= 75 &&
-            !current.straightAfter &&
-            !waypoints[movedIndex - 1]?.straightAfter &&
-            !current.trackAfter &&
-            !waypoints[movedIndex - 1]?.trackAfter
-          ) {
-            const before = snapshot();
-            applySnapshot({
-              ...before,
-              waypoints: before.waypoints.map((w) =>
-                w.id === moved.id ? { ...w, pos: closest.point } : w,
-              ),
+          const distances: Record<number, number> = {};
+          if (primary) {
+            waypoints.forEach((point, index) => {
+              // A direct or saved-line leg reaches its stops exactly; only a
+              // routed leg can fall short of one.
+              const prior = waypoints[index - 1];
+              if (point.straightAfter || prior?.straightAfter) return;
+              if (point.trackAfter || prior?.trackAfter) return;
+              const closest = closestPointOnRoute(primary.points, point.pos);
+              if (closest && closest.distanceM > 75)
+                distances[point.id] = Math.round(closest.distanceM);
             });
-            return;
           }
+          setOffPathM(distances);
+          setPaths(result.paths);
+          setSelectedPath(0);
+          setError(null);
+          setLoading(false);
+        } catch (err) {
+          if (controller.signal.aborted) return; // superseded or panel closed
+          setPaths(null);
+          setOffPathM({});
+          setLoading(false);
+          setError(err instanceof RoutingError ? err.message : 'Routing service unavailable');
         }
-        const distances: Record<number, number> = {};
-        if (primary) {
-          waypoints.forEach((point, index) => {
-            // A direct or saved-line leg reaches its stops exactly; only a
-            // routed leg can fall short of one.
-            const prior = waypoints[index - 1];
-            if (point.straightAfter || prior?.straightAfter) return;
-            if (point.trackAfter || prior?.trackAfter) return;
-            const closest = closestPointOnRoute(primary.points, point.pos);
-            if (closest && closest.distanceM > 75)
-              distances[point.id] = Math.round(closest.distanceM);
-          });
-        }
-        setOffPathM(distances);
-        setPaths(result.paths);
-        setSelectedPath(0);
-        setError(null);
-        setLoading(false);
-      } catch (err) {
-        if (controller.signal.aborted) return; // superseded or panel closed
-        setPaths(null);
-        setOffPathM({});
-        setLoading(false);
-        setError(err instanceof RoutingError ? err.message : 'Routing service unavailable');
-      }
-    }, 250);
+      },
+      local ? 0 : 250,
+    );
     return () => {
       clearTimeout(timer);
       controller.abort();
@@ -464,6 +516,7 @@ export function useRoute(
     roundTripKm,
     roundTripDirection,
     seed,
+    boatKn,
     snapshot,
     applySnapshot,
   ]);
@@ -480,6 +533,8 @@ export function useRoute(
     if (
       !active ||
       roundTrip ||
+      // Points at sea have no time by road, and asking would send them out.
+      !isEngineProfile(profile) ||
       waypoints.length < 2 ||
       waypoints.some((w) => w.straightAfter || w.trackAfter)
     ) {
@@ -489,7 +544,7 @@ export function useRoute(
     const points = waypoints.map((w) => w.pos);
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      for (const { id } of ROUTING_PROFILES) {
+      for (const { id } of ENGINE_PROFILES) {
         routeRef
           .current(
             {
@@ -518,6 +573,16 @@ export function useRoute(
       controller.abort();
     };
   }, [active, roundTrip, waypoints, profile, preferences]);
+
+  const boatTimeMs = profile === 'boat' ? paths?.[0]?.timeMs : undefined;
+  const shownTimes = useMemo<RoutePlanner['modeTimes']>(() => {
+    if (boatTimeMs !== undefined)
+      return {
+        ...Object.fromEntries(ENGINE_PROFILES.map(({ id }) => [id, 'none' as const])),
+        boat: boatTimeMs,
+      };
+    return Object.keys(modeTimes).length > 0 ? { ...modeTimes, boat: 'none' } : modeTimes;
+  }, [modeTimes, boatTimeMs]);
 
   const start = useCallback(
     (at?: LatLng, name?: string) => {
@@ -690,16 +755,12 @@ export function useRoute(
       edit({
         ...before,
         waypoints: releaseTrackAt(
-          before.waypoints.map((w) =>
-            w.id === id
-              ? { id: w.id, pos, ...(w.straightAfter ? { straightAfter: true } : {}) }
-              : w,
-          ),
+          before.waypoints.map((w) => (w.id === id ? movedWaypoint(w, pos, profile) : w)),
           index,
         ),
       });
     },
-    [snapshot, edit],
+    [snapshot, edit, profile],
   );
 
   const previewWaypointMove = useCallback(
@@ -712,16 +773,12 @@ export function useRoute(
       applySnapshot({
         ...before,
         waypoints: releaseTrackAt(
-          before.waypoints.map((w) =>
-            w.id === id
-              ? { id: w.id, pos, ...(w.straightAfter ? { straightAfter: true } : {}) }
-              : w,
-          ),
+          before.waypoints.map((w) => (w.id === id ? movedWaypoint(w, pos, profile) : w)),
           index,
         ),
       });
     },
-    [snapshot, applySnapshot],
+    [snapshot, applySnapshot, profile],
   );
 
   const finishWaypointMove = useCallback(
@@ -741,17 +798,13 @@ export function useRoute(
       applySnapshot({
         ...current,
         waypoints: releaseTrackAt(
-          current.waypoints.map((w) =>
-            w.id === id
-              ? { id: w.id, pos, ...(w.straightAfter ? { straightAfter: true } : {}) }
-              : w,
-          ),
+          current.waypoints.map((w) => (w.id === id ? movedWaypoint(w, pos, profile) : w)),
           current.waypoints.findIndex((w) => w.id === id),
         ),
       });
       setHistoryVersion((version) => version + 1);
     },
-    [snapshot, applySnapshot],
+    [snapshot, applySnapshot, profile],
   );
 
   const replaceWaypoint = useCallback(
@@ -781,6 +834,8 @@ export function useRoute(
 
   const nameWaypoint = useCallback(
     (id: number, name: string, at: LatLng) => {
+      // The nearest address is ashore, and is no name for a point at sea.
+      if (!isEngineProfile(profile)) return;
       const before = snapshot();
       const target = before.waypoints.find((w) => w.id === id);
       // A lookup is in flight while the user keeps editing: the stop may have
@@ -794,7 +849,7 @@ export function useRoute(
         waypoints: before.waypoints.map((w) => (w.id === id ? { ...w, name } : w)),
       });
     },
-    [snapshot, applySnapshot],
+    [snapshot, applySnapshot, profile],
   );
 
   const renameWaypoint = useCallback(
@@ -961,7 +1016,7 @@ export function useRoute(
     loading,
     error,
     offPathM,
-    modeTimes,
+    modeTimes: shownTimes,
     start,
     restore,
     plan,

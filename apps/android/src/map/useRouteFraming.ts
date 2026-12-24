@@ -1,7 +1,9 @@
-import type { NavController } from '@atlas/app-hooks';
+import type { NavController, RouteWaypoint } from '@atlas/app-hooks';
+import type { LatLng, LngLatBbox } from '@atlas/core';
+import { BoatPlanFraming } from '@atlas/navigation';
 import type { RoutePath } from '@atlas/routing';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { useWindowDimensions } from 'react-native';
 
 import type { ScreenInsets } from '../ui/insets';
@@ -26,12 +28,15 @@ function pathBounds(path: RoutePath): Bounds | null {
 
 /**
  * Keeps the route being chosen in the map its panel leaves open: a choice in guidance's
- * preview, or `planned`, the planner's selected route while the planner is on screen.
+ * preview, or `planned`, the planner's selected route while the planner is on screen. A plan with
+ * `boatPoints` is a boat's, and moves the chart only when `BoatPlanFraming` says so.
  */
 export function useRouteFraming(
   cameraRef: RefObject<CameraRef | null>,
   nav: NavController,
   planned: RoutePath | undefined,
+  boatPoints: readonly RouteWaypoint[] | null,
+  viewport: { bbox: LngLatBbox } | null,
   landscape: boolean,
   insets: ScreenInsets,
 ): void {
@@ -61,9 +66,21 @@ export function useRouteFraming(
 
   // Keep the selected route in the map that remains above/beside the planner,
   // instead of fitting it to pixels hidden behind the sheet.
+  const boatFraming = useRef(new BoatPlanFraming());
+  const latest = useRef({ boatPoints, viewport });
+  latest.current = { boatPoints, viewport };
   useEffect(() => {
     const bounds = planned && planned.points.length >= 2 ? pathBounds(planned) : null;
     if (!bounds) return;
+    const boat = latest.current;
+    if (boat.boatPoints) {
+      const inView = ({ lat, lng }: LatLng) => {
+        if (!boat.viewport) return true;
+        const [west, south, east, north] = boat.viewport.bbox;
+        return lng >= west && lng <= east && lat >= south && lat <= north;
+      };
+      if (!boatFraming.current.shouldFrame(boat.boatPoints, inView)) return;
+    }
     cameraRef.current?.fitBounds(bounds, {
       padding: landscape
         ? {
@@ -81,4 +98,10 @@ export function useRouteFraming(
       duration: 650,
     });
   }, [cameraRef, planned, landscape, top, bottom, side, width, height]);
+
+  // A single point has no path, so the effect above never sees it.
+  useEffect(() => {
+    if (boatPoints && boatPoints.length < 2)
+      boatFraming.current.shouldFrame(boatPoints, () => true);
+  }, [boatPoints]);
 }
