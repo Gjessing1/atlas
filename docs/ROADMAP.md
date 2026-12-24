@@ -39,6 +39,11 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
   the other window closed (`persistence.spec.ts` "a BFCache page hands storage over", 2026-12-22,
   one failure in about 40 runs of v0.301.1, none in 8 of v0.301.0). Not reproduced; save the page
   snapshot when it recurs.
+- Check the skarv surface in the field, in season: note where birds sit and pass against the ranked
+  skerries. Its weights are theory; too few precise records lie at the waterline to test them.
+- The boat screen on the web has no way to restart the trip distance; Android has one.
+- The charted depths behind the shallow-water warnings are refreshed by hand
+  (`infrastructure/depth/build-depth.sh`, about 40 minutes). The source is cut anew weekly: add a timer.
 - Check the shore fishing weights in the field: a few evenings with catches and blanks noted against
   the ranked spots, for sjøørret and lyr first. Notes in
   [shore-fishing-saltwater.md](./notes/shore-fishing-saltwater.md).
