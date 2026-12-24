@@ -8,6 +8,7 @@ import type {
   CreateChartJobRequest,
   CreateRegionPackJobRequest,
   RegionPackJob,
+  RegionPackLayerFile,
   RegionPackManifest,
 } from '@atlas/core';
 import {
@@ -15,11 +16,15 @@ import {
   CHART_PACK_MINZOOM,
   chartTileCount,
   clipTileCoverage,
+  DEPTH_MAXZOOM,
+  DEPTH_MINZOOM,
   isTileCoverage,
   PACK_RUNTIME_IMAGERY,
   PACK_SCHEMA_VERSION,
+  SHALLOW_WATER_ID,
 } from '@atlas/core';
 import type { FastifyBaseLogger } from 'fastify';
+import { depthArchivePath } from './depth.js';
 import { convertToPmtiles, copyChartTiles, type ChartSource } from './chart-pack.js';
 
 const MAX_AREA_KM2 = 30_000;
@@ -422,6 +427,7 @@ export class RegionJobManager {
         controller.signal,
       );
       await rm(mbtiles, { force: true });
+      const depth = await this.cutDepth(job.bbox, stagingDir, version, controller.signal);
       const manifest: RegionPackManifest = {
         id: job.replaces ?? job.id,
         name: job.name,
@@ -443,6 +449,7 @@ export class RegionJobManager {
               minzoom: CHART_PACK_MINZOOM,
               maxzoom: source.maxzoom,
             },
+            ...(depth ? [depth] : []),
           ],
         },
       };
@@ -467,6 +474,41 @@ export class RegionJobManager {
       });
     } finally {
       this.extractionController = undefined;
+    }
+  }
+
+  /**
+   * The charted depths under the same area, which cost a megabyte or two and are
+   * what the phone's shading and warnings read without a network. An older app
+   * downloads the file and leaves it alone. The chart is what was asked for, so
+   * it is kept without the depths when they cannot be cut.
+   */
+  private async cutDepth(
+    bbox: BBox,
+    dir: string,
+    version: number,
+    signal: AbortSignal,
+  ): Promise<RegionPackLayerFile | null> {
+    const master = depthArchivePath(this.dataDir);
+    if (!(await stat(master).catch(() => null))) return null;
+    const fileName = `depth-${version}.pmtiles`;
+    const archive = path.join(dir, fileName);
+    try {
+      await this.extract(master, archive, bbox, signal);
+      return {
+        kind: 'depth',
+        layer: SHALLOW_WATER_ID,
+        path: fileName,
+        bytes: (await stat(archive)).size,
+        sha256: await sha256File(archive),
+        minzoom: DEPTH_MINZOOM,
+        maxzoom: DEPTH_MAXZOOM,
+      };
+    } catch (error) {
+      if (signal.aborted) throw error;
+      this.log.error({ error }, 'depths left out of a kept chart');
+      await rm(archive, { force: true });
+      return null;
     }
   }
 

@@ -69,6 +69,12 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await pickProfile(page, 'Boat');
     await page.getByRole('button', { name: 'Plan a boat route' }).click();
     await page.mouse.click(195, 160);
+    await page.getByRole('button', { name: 'Change Point 1' }).waitFor();
+    // The sheet grew with the point and is put back in place on the next frame, a
+    // quarter of a second here: until then it lies over the map.
+    await page.waitForFunction(() =>
+      document.elementFromPoint(260, 260)?.closest('.maplibregl-map'),
+    );
     await page.mouse.click(260, 260);
     await page.getByRole('group', { name: /^Leg to/ }).waitFor();
   },

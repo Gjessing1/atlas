@@ -99,12 +99,19 @@ export function CruiseSpeed({ cruise }: { cruise: BoatCruise }) {
 }
 
 /** What the plan is not: a line somebody checked. */
-export function BoatPlanNote({ onShowChart }: { onShowChart?: (() => void) | undefined }) {
+export function BoatPlanNote({
+  depthsChecked,
+  onShowChart,
+}: {
+  /** The plan is held against the charted depths, which says so itself. */
+  depthsChecked: boolean;
+  onShowChart?: (() => void) | undefined;
+}) {
   return (
     <View style={styles.note} testID="boat-plan-note">
       <Text style={styles.noteText}>
-        Legs are straight and go exactly where you put the points. Atlas does not check them for
-        land or shallow water.
+        Legs are straight and go exactly where you put the points.
+        {depthsChecked ? '' : ' Atlas does not check them for land or shallow water.'}
       </Text>
       {onShowChart ? (
         <Button kind="tonal" onPress={onShowChart} testID="boat-show-chart">

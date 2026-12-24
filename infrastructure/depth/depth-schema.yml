@@ -1,0 +1,101 @@
+# Atlas sea depths — Kartverket's open depth data (CC BY 4.0) as vector tiles.
+#
+# Read by both clients twice over: MapLibre draws it, and `@atlas/navigation`
+# (`boat/`) measures a course against the same tiles. So the deepest zoom keeps
+# the source's geometry (0.6 m per tile unit at 60°N) and nothing is dropped
+# there; the zooms above it are for looking at only.
+#
+# In the source, depth areas, drying areas, land and never-surveyed areas share
+# the ground between them without gaps or overlaps. A place inside none of them
+# has no data. Both facts are what the warnings are built on.
+#
+# The input is the GeoPackage build-depth.sh writes from the download.
+
+schema_name: Atlas Depth
+schema_description: Depth areas, contours, soundings, rocks, wrecks and survey quality
+attribution: '&copy; Kartverket'
+is_overlay: true
+
+args:
+  minzoom: 6
+  maxzoom: 13
+  min_feature_size_at_max_zoom: 0
+  simplify_tolerance_at_max_zoom: 0.0625
+
+sources:
+  depth:
+    type: geopackage
+    local_path: /data/depth.gpkg
+    projection: EPSG:4326
+
+layers:
+  # k: depth (with min/max in metres), dry, land, danger, unsurveyed, nodata.
+  - id: area
+    features:
+      - source: depth
+        geometry: polygon
+        include_when: '${ feature.source_layer == "area" }'
+        min_zoom: '${ int(feature.tags.z) }'
+        min_size: 1
+        min_size_at_max_zoom: 0
+        attributes:
+          - key: k
+            tag_value: k
+          - key: min
+            tag_value: min
+            type: double
+            include_when: '${ feature.tags.k == "depth" }'
+          - key: max
+            tag_value: max
+            type: double
+            include_when: '${ feature.tags.k == "depth" }'
+
+  # zoc: A1, A2, B, C, D, U — the chart standard's zones of confidence.
+  - id: quality
+    features:
+      - source: depth
+        geometry: polygon
+        include_when: '${ feature.source_layer == "quality" }'
+        min_zoom: 6
+        min_size: 1
+        min_size_at_max_zoom: 0
+        attributes:
+          - key: zoc
+            tag_value: zoc
+
+  - id: contour
+    features:
+      - source: depth
+        geometry: line
+        include_when: '${ feature.source_layer == "contour" }'
+        min_zoom: '${ int(feature.tags.z) }'
+        attributes:
+          - key: d
+            tag_value: d
+            type: integer
+    tile_post_process:
+      merge_line_strings:
+        min_length: 4
+        min_length_at_max_zoom: 0
+        tolerance: 0.25
+        tolerance_at_max_zoom: 0.0625
+        buffer: 4
+
+  # k: sounding, shoal, rock, wreck, foul, obstruction. d is absent when the
+  # source has no depth, which for a rock is always.
+  - id: point
+    features:
+      - source: depth
+        geometry: point
+        include_when: '${ feature.source_layer == "point" }'
+        min_zoom: '${ int(feature.tags.z) }'
+        attributes:
+          - key: k
+            tag_value: k
+          - key: d
+            tag_value: d
+            type: double
+          - key: t
+            tag_value: t
+          - key: name
+            tag_value: name

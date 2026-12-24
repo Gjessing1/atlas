@@ -1,4 +1,4 @@
-import type { BoatCruise, SavedRouteMetadata } from '@atlas/app-hooks';
+import type { BoatCruise, BoatDepth, SavedRouteMetadata } from '@atlas/app-hooks';
 import {
   altChipLabel,
   fmtDistanceM,
@@ -15,6 +15,7 @@ import {
 } from '@atlas/core';
 import {
   routeStopCategories,
+  useRouteDepths,
   useRouteStops,
   useStopSearch,
   useTollEstimate,
@@ -23,7 +24,7 @@ import {
   flattenFolders,
 } from '@atlas/app-hooks';
 import type { TrackData } from '@atlas/gpx';
-import { boatLegs } from '@atlas/navigation';
+import { boatLegs, type DepthSource } from '@atlas/navigation';
 import type { GarminState } from '@atlas/app-hooks';
 import {
   pathViaLabels,
@@ -59,6 +60,7 @@ import {
 } from 'react-native';
 import { Pressable } from './Pressable';
 
+import { RouteDepths } from '../depth/RouteDepths';
 import { BoatLegs, BoatPlanNote, BoatTotals, CruiseSpeed } from '../boat/BoatPlan';
 import type { LocalPack } from '../regions/packs';
 import type { RoutePlanner } from '../routing/useRoute';
@@ -262,6 +264,9 @@ function AlongRouteStops({
   );
 }
 
+/** Stable identity for "no boat legs", so the depth check does not start over. */
+const NO_LEGS: readonly number[] = [];
+
 /**
  * Route-planning panel — the mobile counterpart of the web RoutePanel
  * (apps/web/src/routing/RoutePanel.tsx). Bottom-docked (not modal) so the map
@@ -274,6 +279,9 @@ export function RoutePanel({
   route,
   cruise,
   onShowChart,
+  depth,
+  depthSource,
+  onShowPlace,
   transit,
   packs,
   places,
@@ -299,6 +307,10 @@ export function RoutePanel({
   cruise: BoatCruise;
   /** Put the nautical chart on the map; absent while it is on, or not to be had. */
   onShowChart?: (() => void) | undefined;
+  /** What a boat plan is checked against: the draft, and the charted depths where there are any. */
+  depth: BoatDepth;
+  depthSource: DepthSource | null;
+  onShowPlace: (at: LatLng) => void;
   /** Public transport for this plan — a travel mode beside the road profiles. */
   transit: TransitPlan;
   /** Downloaded packs — the stop search falls back to their FTS index offline. */
@@ -423,6 +435,19 @@ export function RoutePanel({
   const plan = useMemo(
     () => (boat ? boatLegs(route.waypoints, cruise.kn) : null),
     [boat, route.waypoints, cruise.kn],
+  );
+  const boatLines = useMemo(
+    () =>
+      boat
+        ? stops.slice(1).map((to, i) => [stops[i]!.pos, ...(stops[i]!.trackAfter ?? []), to.pos])
+        : null,
+    [boat, stops],
+  );
+  const routeDepths = useRouteDepths(
+    depthSource,
+    boatLines,
+    plan?.legs.map((leg) => leg.distanceM) ?? NO_LEGS,
+    depth.safeM,
   );
   const pointTitle = (w: (typeof stops)[number]) =>
     boat ? (w.name ?? `Point ${stops.indexOf(w) + 1}`) : stopTitle(w);
@@ -1176,8 +1201,21 @@ export function RoutePanel({
                 keeps the full sentence. */}
             </View>
             {plan && plan.legs.length > 0 ? <BoatLegs legs={plan.legs} /> : null}
+            {boat ? (
+              <RouteDepths
+                depths={routeDepths}
+                depth={depth}
+                onShowPlace={(at) => {
+                  // Pulled right up, the sheet hides the place it is asked to show.
+                  sheetRef.current?.snapTo('half');
+                  onShowPlace(at);
+                }}
+              />
+            ) : null}
             {boat ? <CruiseSpeed cruise={cruise} /> : null}
-            {boat ? <BoatPlanNote onShowChart={onShowChart} /> : null}
+            {boat ? (
+              <BoatPlanNote depthsChecked={depthSource !== null} onShowChart={onShowChart} />
+            ) : null}
             {profileData ? (
               <Chip
                 selected={profileOpen}

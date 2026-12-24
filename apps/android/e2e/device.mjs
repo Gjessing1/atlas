@@ -402,22 +402,6 @@ export async function waitForIdAfterScroll(id, scrollerId, direction = 'up', tim
   );
 }
 
-export async function focusAfterScroll(id, scrollerId, direction = 'up') {
-  for (let attempt = 0; attempt < 12; attempt += 1) {
-    const xml = hierarchy();
-    const node = nodeForId(xml, id);
-    const bounds = boundsForNode(node);
-    if (node && bounds && bounds.width > 0 && bounds.height > 0) {
-      tapBounds(bounds);
-      return;
-    }
-    const scroller = await scrollerIn(xml, scrollerId);
-    swipeWithin(scroller.bounds, direction);
-    await delay(400);
-  }
-  throw new Error(`Could not focus ${id} inside ${scrollerId}`);
-}
-
 export function expectIds(xml, ids) {
   const missing = ids.filter((id) => !nodeForId(xml, id));
   if (missing.length > 0) throw new Error(`Missing UI controls: ${missing.join(', ')}`);

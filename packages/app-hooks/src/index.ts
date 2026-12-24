@@ -446,6 +446,15 @@ export {
   type BoatPlatform,
 } from './useBoat.js';
 export { useBoatCruise, type BoatCruise } from './useBoatCruise.js';
+export {
+  DEPTH_LOOKAHEAD_CHOICES,
+  useBoatDepth,
+  useDepthWatch,
+  useRouteDepths,
+  type BoatDepth,
+  type DepthWatch,
+  type RouteDepths,
+} from './useBoatDepth.js';
 export { useBoatMode } from './useBoatMode.js';
 export { useGuidanceStart, type GuidanceStart } from './useGuidanceStart.js';
 export { useNavSession, type NavSession, type NavSessionInput } from './useNavSession.js';

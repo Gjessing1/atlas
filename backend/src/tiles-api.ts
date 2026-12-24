@@ -3,7 +3,12 @@ import path from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { FastifyInstance } from 'fastify';
 import { PMTiles, type RangeResponse, type Source } from 'pmtiles';
-import { coverageIntersectsTile, parsePolyFile, type CoveragePolygon } from '@atlas/core';
+import {
+  coverageIntersectsTile,
+  DEPTH_ARCHIVE,
+  parsePolyFile,
+  type CoveragePolygon,
+} from '@atlas/core';
 
 import type { StatusRegistry } from './status.js';
 import {
@@ -59,8 +64,11 @@ const LOCAL_PREFERRED_MIN_ZOOM = 10;
  * and would hammer the upstream for every tile of an archive we may not have
  * built yet. A missing overlay tile is simply empty — which is exactly how a
  * client without the archive is meant to degrade.
+ *
+ * `depth` is Kartverket's depth data (infrastructure/depth), the same kind of
+ * archive. Its reader treats an empty tile as water without data.
  */
-const OVERLAY_AREAS = new Set(['outdoor']);
+const OVERLAY_AREAS = new Set(['outdoor', DEPTH_ARCHIVE]);
 const TILEJSON_TTL_MS = 60 * 60 * 1000;
 const TILEJSON_RETRY_MS = 60 * 1000;
 const CACHE_BUDGET_BYTES = 64 * 1024 * 1024;

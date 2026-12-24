@@ -383,8 +383,8 @@ before that destination. Also:
   `collections-scroll` with normal bounds, the editor was open in `failure.png`, and logcat was
   clean. The read straight after the tap still saw the closing menu.
   The warm UiAutomator server reads in 0.6 s, where dump took 2.6 s, so the worker exposes races
-  that the local AVD never did. `tapAfterScroll` and `focusAfterScroll` now wait up to 10 s for a
-  missing scroller before they give up.
+  that the local AVD never did. `tapAfterScroll` now waits up to 10 s for a
+  missing scroller before it gives up.
 - **A tap read mid-animation lands where the target was.** Twice on 2026-11-01, both in a fresh
   runtime whose Collections sheet travels from peek when its handle is tapped: after the update
   relaunch, the Places-tab tap hit the folder row that slid under the tab's old spot (Collections
@@ -395,6 +395,9 @@ before that destination. Also:
 - **"the POI list to collapse on Back" timing out with the list collapsed in `failure.png` was the script**
   (2026-12-24, 0.310.1). It took the expanded height while the sheet was still rising, so the collapsed one
   was never much smaller. A height that a later step compares with needs `waitForSettled` first.
+- **A word nobody typed in an auto-focused field is a tap on the keyboard's suggestions.** 0.311.0's first
+  run (2026-12-24) read "Planned route by" in `route-save-name`: the field was tapped where it had been
+  before the keyboard rose. Wait for `focused="true"` on such a field; do not tap it.
 - **Anything the live backend fills in asynchronously must be polled, never read once.** On
   2026-11-29 (v0.282.0) two worker runs of one APK failed before the fixture, each on a correct
   app. First, `configureFixtureServer` tapped `server-origin` just as System's live status block

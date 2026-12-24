@@ -1,5 +1,6 @@
 /** Where Atlas slots its own layers into a basemap style. */
 
+import { DEPTH_LAYER_PREFIX } from './depth.js';
 import { POI_LAYER_IDS } from './layers.js';
 
 /** The few style-layer fields the stacking decision reads. */
@@ -97,7 +98,9 @@ export const COVER_TOP_LAYER_ID = 'atlas-cover-top';
 
 /** Part of the map being covered, as opposed to something drawn on it. */
 function isBasemapLayer(layer: StackLayer): boolean {
-  // The points of interest are a layer the user switches on, so they stay on top.
+  // The points of interest and the charted depths are layers the user switches on,
+  // though they are vector tiles like the map beneath them, so they stay on top.
+  if (layer.id.startsWith(DEPTH_LAYER_PREFIX)) return false;
   if (typeof layer['source-layer'] === 'string') return !POI_LAYER_IDS.includes(layer.id);
   if (layer.id === COVER_TOP_LAYER_ID) return false;
   return (

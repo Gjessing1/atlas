@@ -1,4 +1,4 @@
-import type { LayerMeta, LayerOption } from '@atlas/core';
+import { SHALLOW_WATER_ID, type LayerMeta, type LayerOption } from '@atlas/core';
 import { useCallback, useMemo } from 'react';
 import { POTENTIAL_TARGET_KEY } from './usePotentialTarget.js';
 
@@ -97,9 +97,11 @@ export interface LayerFilterAccess {
  * That one is the Fish & Hunt sub-profile and has its own control, which also
  * owns the rule that exactly one surface may be on — offering it here as an
  * ordinary chip row would be a second way to change it that does not enforce
- * that rule.
+ * that rule. Nor the shallow-water layer's: how it marks old surveys filters
+ * nothing, and the chart should not carry a chip for it.
  */
 function filterableOptions(meta: LayerMeta): LayerOption[] {
+  if (meta.id === SHALLOW_WATER_ID) return [];
   return (meta.options ?? []).filter(
     (option) => !(meta.derived !== undefined && option.key === POTENTIAL_TARGET_KEY),
   );

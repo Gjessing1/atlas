@@ -1510,6 +1510,32 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     },
   },
   {
+    id: 'boat-shallow-water',
+    surface: 'map',
+    capability:
+      'Kartverket’s charted depths shaded for the draft, with survey quality and data date',
+    hook: 'useBoatDepth',
+    web: { file: 'apps/web/src/depth/useDepthLayers.ts', contains: 'depthLayers({' },
+    android: { file: 'apps/android/src/depth/DepthLayers.tsx', contains: 'depthLayers({' },
+    note: 'Android reads a kept chart’s own depths first and the server’s after; the web app has no kept charts.',
+  },
+  {
+    id: 'boat-depth-ahead',
+    surface: 'navigation',
+    capability: 'Warn of shallow water, rocks, wrecks and unsurveyed water ahead of the boat',
+    hook: 'useDepthWatch',
+    web: { file: 'apps/web/src/boat/BoatScreen.tsx', contains: 'boat-depth-line' },
+    android: { file: 'apps/android/src/boat/BoatScreen.tsx', contains: 'boat-depth-line' },
+  },
+  {
+    id: 'boat-plan-depths',
+    surface: 'planner',
+    capability: 'Check a drawn boat route against the charted depths, and show each place found',
+    hook: 'useRouteDepths',
+    web: { file: 'apps/web/src/depth/RouteDepths.tsx', contains: 'route-depths' },
+    android: { file: 'apps/android/src/depth/RouteDepths.tsx', contains: 'testID="route-depths"' },
+  },
+  {
     id: 'boat-plan',
     surface: 'planner',
     capability: 'Plan a sea route of straight legs with bearing, distance and time at your speed',

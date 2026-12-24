@@ -14,7 +14,6 @@ import {
   delay,
   dismissKeyboard,
   expectIds,
-  focusAfterScroll,
   hierarchy,
   isChecked,
   keepScreenshot,
@@ -1083,11 +1082,12 @@ async function saveRouteAsTrack(folderId) {
   // reach, so the driving toolbar folds it under "More" (`routeActionsFor`).
   await tapAfterScroll('route-more', 'route-scroll');
   await tapAfterScroll('route-action-saveTrack', 'route-scroll');
-  // The name field takes focus and comes filled in, so there is nothing to type.
-  await focusAfterScroll('route-save-name', 'route-scroll');
-  await waitFor('the suggested track name', hierarchy, (xml) =>
-    nodeForId(xml, 'route-save-name')?.includes('text="Planned route"'),
-  );
+  // The name field takes focus and comes filled in, so there is nothing to type, nor
+  // to tap: the keyboard rises over the place where the field was just read.
+  await waitFor('the suggested track name, in focus', hierarchy, (xml) => {
+    const field = nodeForId(xml, 'route-save-name');
+    return field?.includes('text="Planned route"') && field.includes('focused="true"');
+  });
   await dismissKeyboard();
   await tapAfterScroll('route-save-folder-toggle', 'route-scroll');
   await tapAfterScroll(`route-save-folder-${folderId}`, 'route-scroll');

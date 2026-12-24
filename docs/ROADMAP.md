@@ -45,6 +45,7 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 - Let the publish scripts accept a recent full device pass instead of repeating it (about 12 min).
   Only when every scenario passed in one run, on the same APK (SHA-256) and the same source; a
   partial (`--only`) or failed run never counts, and anything else runs the regression as today.
+- Android: Back with the layer or profile menu open leaves the app instead of closing the menu.
 - Skarv as a hunting target on the shore surface's inputs (sea chart, skerries, sounds). It needs its
   own season, permission and protected-area rules, so it is not a row in the fishing table.
 - Check the shore fishing weights in the field: a few evenings with catches and blanks noted against
@@ -53,25 +54,11 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
-Aim of the two boat batches below: a strong second screen on a slow boat by summer 2027, beside a
-plotter or app with updated charts. Design rules: BOAT.md. The boat screen, sea routes, anchor alarm and
-man overboard have shipped.
+Aim of the boat batch below: a strong second screen on a slow boat by summer 2027, beside a
+plotter or app with updated charts. Design rules: BOAT.md. The boat screen, sea routes, anchor alarm,
+man overboard and shallow water have shipped.
 
-## Batch 1 — Shallow water
-
-*Why together:* one local copy of Kartverket's open depth data and one draft setting. *Ships as:*
-backend + OTA. Needs the boat's draft and home waters.
-
-- [ ] **Depth data Atlas can read**, per area and offline: depth areas, contours, soundings, rocks and
-      wrecks (CC BY 4.0, updated weekly), with its date shown.
-- [ ] **Shading from the boat's draft plus a margin.** Depths are at chart datum; the tide is shown beside
-      them and never quietly added to make water look deeper.
-- [ ] **Survey quality on the map** and in the tap card, so old or missing surveys show. Unsurveyed water
-      is unknown, never safe.
-- [ ] **Warnings ahead and along a drawn route:** shallow water, rocks and wrecks within a set distance.
-      No warning must read as "nothing found in this data", not "clear".
-
-## Batch 2 — What is happening at sea
+## Batch 1 — What is happening at sea
 
 *Why together:* live or changing sea information, each a layer or a line in the route summary. *Ships
 as:* backend + OTA.

@@ -1,5 +1,5 @@
 import type { BoatNotice } from '@atlas/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Glyph } from '../ui/LucideIcon';
@@ -8,11 +8,22 @@ import { BoatIconButton, BoatText, useBoatColors } from './boatParts';
 /** More than this would hide the water the notices are about. */
 const SHOWN = 2;
 
-/** What to know now, worded by the shared rules; each can be put away. */
+/** A notice that got worse, or is now about something else, is a new one. */
+const keyOf = ({ id, level, title }: BoatNotice) => `${id}|${level}|${title}`;
+
+/** What to know now, worded by the shared rules; each can be put away until it comes back. */
 export function BoatNotices({ notices }: { notices: readonly BoatNotice[] }) {
   const colors = useBoatColors();
   const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
-  const shown = notices.filter((notice) => !seen.has(notice.id)).slice(0, SHOWN);
+  // Put away for as long as it lasts: the next shoal has to be seen again.
+  useEffect(() => {
+    const now = new Set(notices.map(keyOf));
+    setSeen((before) => {
+      const kept = [...before].filter((key) => now.has(key));
+      return kept.length === before.size ? before : new Set(kept);
+    });
+  }, [notices]);
+  const shown = notices.filter((notice) => !seen.has(keyOf(notice))).slice(0, SHOWN);
   return shown.map((notice) => {
     const danger = notice.level === 'danger';
     const [fill, ink] = danger
@@ -39,7 +50,7 @@ export function BoatNotices({ notices }: { notices: readonly BoatNotice[] }) {
         </View>
         <BoatIconButton
           label={`Put away: ${notice.title}`}
-          onPress={() => setSeen((now) => new Set(now).add(notice.id))}
+          onPress={() => setSeen((now) => new Set(now).add(keyOf(notice)))}
           testID={`boat-notice-close-${notice.id}`}
         >
           <Glyph name="x" size={26} color={colors.ink} />

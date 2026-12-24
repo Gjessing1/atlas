@@ -5,11 +5,13 @@ import {
   NAUTICAL_CHART_ID,
   optionChoiceSections,
   searchLayerGroups,
+  SHALLOW_WATER_ID,
   type LayerMeta,
   type LayerOption,
 } from '@atlas/core';
 import { useState } from 'react';
 import { ChartSwitchRows } from './ChartSwitches.js';
+import { DepthLayerDetails } from '../depth/DepthControls.js';
 import type { LayerCatalog } from './useLayerCatalog.js';
 
 /**
@@ -155,6 +157,9 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
             <LayerOptionChips key={option.key} layers={layers} meta={meta} option={option} />
           ))}
         {on && meta.id === NAUTICAL_CHART_ID && <ChartSwitchRows layers={layers} />}
+        {on && meta.id === SHALLOW_WATER_ID && (
+          <DepthLayerDetails depth={layers.depth} meta={meta} />
+        )}
         {on && <DerivedLegend meta={meta} />}
         {on && meta.minzoom !== undefined && mapZoom < meta.minzoom && (
           <div className="layer-hint">Zoom in to z{meta.minzoom}+ to see this layer.</div>

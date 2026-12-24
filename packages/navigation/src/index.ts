@@ -116,6 +116,45 @@ export {
   type NavLogTrip,
 } from './navlog.js';
 export {
+  decodeDepthTile,
+  type DepthArea,
+  type DepthAreaKind,
+  type DepthFeatures,
+  type DepthPoint,
+  type DepthPointKind,
+} from './boat/depthFeatures.js';
+export {
+  DepthUnavailableError,
+  serverDepthTiles,
+  tileDepthSource,
+  type DepthSource,
+  type DepthTileReader,
+} from './boat/depthSource.js';
+export { depthAt, depthCard, depthIdentify, type DepthHere } from './boat/depthHere.js';
+export {
+  depthWatchView,
+  routeDepthReport,
+  spokenHazard,
+  type DepthAnswer,
+  type DepthWatchView,
+  type RouteDepthLine,
+  type RouteDepthReport,
+} from './boat/depthWords.js';
+export {
+  checkDepths,
+  courseLine,
+  DEFAULT_DEPTH_LOOKAHEAD_M,
+  DEPTH_CHECK_TEXT,
+  depthHalfWidthM,
+  depthHazards,
+  ROUTE_HALF_WIDTH_M,
+  surveyCaveat,
+  type DepthCheckOptions,
+  type DepthCheckResult,
+  type DepthHazard,
+  type DepthHazardKind,
+} from './boat/shallow.js';
+export {
   BOAT_COARSE_M,
   BOAT_MOVING_MPS,
   BOAT_STALE_MS,
@@ -155,7 +194,7 @@ export {
   type MobMark,
   type MobView,
 } from './boat/mob.js';
-export type { BoatNotice, BoatSpeedLimit } from './boat/notice.js';
+export { noticesInOrder, type BoatNotice, type BoatSpeedLimit } from './boat/notice.js';
 export {
   ANCHOR_RADIUS_M,
   anchorFeatures,

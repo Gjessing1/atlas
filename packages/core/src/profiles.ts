@@ -128,7 +128,7 @@ export const MAP_PROFILES: readonly MapProfile[] = [
     layerTags: ['boat'],
     // Not the speed limits: their colours cover the depths, and the slow boat this
     // is for seldom reaches one. They are a switch away.
-    defaultLayers: ['nautical-chart', 'anchorages'],
+    defaultLayers: ['nautical-chart', 'anchorages', 'shallow-water'],
   },
   {
     // Fish & Hunt expresses no travel mode (`routing: null`, like Ski/Explore) —

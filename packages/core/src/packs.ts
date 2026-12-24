@@ -33,7 +33,7 @@ export interface RegionPackFile {
  * so elg and rådyr are two archives of the same layer. Hence an array of
  * self-describing files rather than another named field.
  *
- * Two kinds exist, and they answer "does this archive cover where I am
+ * Three kinds exist, and they answer "does this archive cover where I am
  * looking?" differently, which is why `cells` is optional:
  *
  * - `potential` — a derived surface. It exists only in whole z11 cells, so the
@@ -42,10 +42,13 @@ export interface RegionPackFile {
  *   the app reads in place (see {@link isImageryPack}). There are no cells; the
  *   pack's own `bbox` is the coverage. (A few region packs briefly carried a
  *   `.zip` of tiles here instead; clients still draw one if it is installed.)
+ * - `depth` — the charted depths under a kept area of the nautical chart, as
+ *   vector tiles; coverage is the `bbox` here too. Only the tiles themselves say
+ *   where the source has data.
  */
 export interface RegionPackLayerFile extends RegionPackFile {
   /** What sort of layer data this is. */
-  kind: 'potential' | 'imagery';
+  kind: 'potential' | 'imagery' | 'depth';
   /** Catalog layer id — matches `LayerMeta.id`, e.g. `hunt`. */
   layer: string;
   /**
@@ -295,6 +298,11 @@ export function packImageryFile(
   return (manifest.files.layers ?? []).find(
     (file) => file.kind === 'imagery' && file.layer === layer,
   );
+}
+
+/** This pack's charted depths, if it carries any. */
+export function packDepthFile(manifest: RegionPackManifest): RegionPackLayerFile | undefined {
+  return (manifest.files.layers ?? []).find((file) => file.kind === 'depth');
 }
 
 /** GET /api/regions */

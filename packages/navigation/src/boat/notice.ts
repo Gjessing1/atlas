@@ -13,6 +13,13 @@ export interface BoatNotice {
   atMs: number;
 }
 
+const URGENCY: Record<BoatNotice['level'], number> = { danger: 0, warning: 1, info: 2 };
+
+/** The notices of several watchers as one list: what can hurt first, else as they came. */
+export function noticesInOrder(...lists: (readonly BoatNotice[])[]): BoatNotice[] {
+  return lists.flat().sort((a, b) => URGENCY[a.level] - URGENCY[b.level]);
+}
+
 /** The speed limit where the boat is, from the register rather than from a sign. */
 export interface BoatSpeedLimit {
   knots: number;

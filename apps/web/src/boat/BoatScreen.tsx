@@ -1,7 +1,9 @@
-import type { BoatController } from '@atlas/app-hooks';
+import type { BoatController, BoatDepth, DepthWatch } from '@atlas/app-hooks';
+import { noticesInOrder } from '@atlas/navigation';
 import { knotsValue } from '@atlas/core';
 import { useEffect, useRef, useState } from 'react';
 
+import { DepthWatchSettings } from '../depth/DepthControls.js';
 import { ChevronIcon, CrosshairIcon, NavArrowIcon, NorthIcon } from '../icons.js';
 import { BoatDialog } from './BoatDialog.js';
 import { BoatResumeCard } from './BoatResumeCard.js';
@@ -82,6 +84,25 @@ function Notices({ notices }: Pick<BoatController, 'notices'>) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** What is looked for ahead, and the way to change it. A watch nobody can see is not trusted. */
+function DepthLine({ watch, onOpen }: { watch: DepthWatch; onOpen: () => void }) {
+  if (!watch.line) return null;
+  return (
+    <button
+      type="button"
+      className="boat-depth-line"
+      aria-label={`Depth warnings. ${watch.line}`}
+      onClick={onOpen}
+    >
+      <span>
+        {watch.line}
+        {watch.caveat && <small>{watch.caveat}</small>}
+      </span>
+      <strong>Change</strong>
+    </button>
   );
 }
 
@@ -213,15 +234,19 @@ function MapButtons({ boat, camera }: { boat: BoatController; camera: BoatCamera
  */
 export function BoatScreen({
   boat,
+  depth,
+  depthWatch,
   camera,
   panelRef,
 }: {
   boat: BoatController;
+  depth: BoatDepth;
+  depthWatch: DepthWatch;
   camera: BoatCamera;
   /** Measured, so the boat is kept in the part of the map the panel leaves open. */
   panelRef: (el: HTMLElement | null) => void;
 }) {
-  const [asking, setAsking] = useState<'end' | 'end-mob' | null>(null);
+  const [asking, setAsking] = useState<'end' | 'end-mob' | 'depth' | null>(null);
   const { panel, fix, status, mob, speedLimit } = boat;
   const live = status.state === 'live';
   const close = () => setAsking(null);
@@ -239,7 +264,7 @@ export function BoatScreen({
         ) : (
           <>
             <PositionStatus boat={boat} />
-            <Notices notices={boat.notices} />
+            <Notices notices={noticesInOrder(boat.notices, depthWatch.notices)} />
             <dl className="boat-main">
               <div className="boat-reading boat-speed">
                 <dt>Speed</dt>
@@ -256,6 +281,7 @@ export function BoatScreen({
               )}
             </dl>
             <RouteReadings boat={boat} />
+            <DepthLine watch={depthWatch} onOpen={() => setAsking('depth')} />
             <BoatResumeCard boat={boat} />
             <div className="boat-foot">
               <button
@@ -280,6 +306,11 @@ export function BoatScreen({
           </>
         )}
       </section>
+      {asking === 'depth' && (
+        <BoatDialog title="Shallow water" keepLabel="Done" onClose={close}>
+          <DepthWatchSettings depth={depth} />
+        </BoatDialog>
+      )}
       {asking === 'end' && (
         <BoatDialog
           title="End the route?"

@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@atlas/core": "*",
-    "@atlas/routing": "*"
+    "@atlas/routing": "*",
+    "pbf": "^4.0.2"
   }
 }

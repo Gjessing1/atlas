@@ -1,4 +1,4 @@
-import type { BoatController } from '@atlas/app-hooks';
+import type { BoatController, BoatDepth } from '@atlas/app-hooks';
 import { boatRoute, type MobView } from '@atlas/navigation';
 import { vi } from 'vitest';
 
@@ -87,3 +87,17 @@ export const overboard: MobView = {
   position: '59°54.123′ N 010°44.567′ E',
   note: null,
 };
+
+/** A boat drawing 0.9 m, with a metre of water wanted under it. */
+export const makeDepth = (patch: Partial<BoatDepth> = {}): BoatDepth => ({
+  draftM: 0.9,
+  marginM: 1,
+  safeM: 1.9,
+  setDraftM: vi.fn(),
+  setMarginM: vi.fn(),
+  lookaheadM: 926,
+  setLookaheadM: vi.fn(),
+  spoken: true,
+  setSpoken: vi.fn(),
+  ...patch,
+});

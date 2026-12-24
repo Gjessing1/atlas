@@ -1,15 +1,25 @@
-import type { BoatController } from '@atlas/app-hooks';
+import type { BoatController, DepthWatch } from '@atlas/app-hooks';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
-import { makeBoat, overboard, steering } from '../testing/boat.js';
+import { makeBoat, makeDepth, overboard, steering } from '../testing/boat.js';
 import { BoatScreen } from './BoatScreen.js';
 
 const camera = { freed: false, recentre: vi.fn(), zoomBy: vi.fn() };
 
-function show(patch: Partial<BoatController> = {}, freed = false) {
+const NO_WATCH: DepthWatch = { notices: [], line: null, caveat: null };
+
+function show(patch: Partial<BoatController> = {}, freed = false, depthWatch = NO_WATCH) {
   const boat = makeBoat(patch);
-  render(<BoatScreen boat={boat} camera={{ ...camera, freed }} panelRef={() => {}} />);
+  render(
+    <BoatScreen
+      boat={boat}
+      depth={makeDepth()}
+      depthWatch={depthWatch}
+      camera={{ ...camera, freed }}
+      panelRef={() => {}}
+    />,
+  );
   return boat;
 }
 
@@ -131,4 +141,32 @@ it('offers back a route left behind', () => {
   expect(screen.getByTestId('boat-resume-card').textContent).toContain('To Drøbak');
   press('Resume');
   expect(boat.resume).toHaveBeenCalledOnce();
+});
+
+it('shows what the depths hold ahead, and opens the draft from there', () => {
+  show({}, false, {
+    notices: [
+      {
+        id: 'depth-rock',
+        level: 'danger',
+        title: 'Rock',
+        detail: '120 m ahead, about 1 min',
+        atMs: 0,
+      },
+    ],
+    line: 'Looking 0.50 nm ahead for less than 1.9 m, rocks and wrecks',
+    caveat: 'Part of this water has only an old or sparse survey',
+  });
+  const notices = within(screen.getByRole('list', { name: 'Notices' }));
+  expect(notices.getByText('Rock').closest('li')?.dataset['level']).toBe('danger');
+  press(/^Depth warnings\. Looking 0\.50 nm ahead/);
+  const dialog = within(screen.getByRole('dialog', { name: 'Shallow water' }));
+  expect(dialog.getByRole<HTMLInputElement>('textbox', { name: 'Draft' }).value).toBe('0.9');
+  // The panel behind redraws every second; the field keeps the focus meanwhile.
+  const field = dialog.getByRole('textbox', { name: 'Draft' });
+  field.focus();
+  fireEvent.change(field, { target: { value: '1.1' } });
+  expect(document.activeElement).toBe(field);
+  press('Done');
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

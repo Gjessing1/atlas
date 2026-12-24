@@ -85,6 +85,8 @@ import { PlacePin } from '../ui/icons';
 import { atlasStyleImages } from './atlasImages';
 import { BoatLayers } from './BoatLayers';
 import { PIN_IMAGE_SCALE, PIN_TIP_PAD, pinImageId, pinImageUri, type PinLook } from './pinImages';
+import { DepthLayers } from '../depth/DepthLayers';
+import type { DepthDraw } from '../depth/useDepths';
 import { Layer, TopLayer, useTopLayerGeneration } from './topLayers';
 import { useSideInsets } from '../ui/insets';
 import { Map3dToggle } from './Map3dToggle';
@@ -225,6 +227,8 @@ const packSourceId = ({ sourceId, offlineBase: base }: ActiveOverlay) =>
   `${sourceId}--pack-${base?.kind === 'pmtiles' ? base.url.split('/').pop() : base?.kind}`;
 const COVER_ANCHOR_ID = 'atlas-cover-anchor';
 const COVER_ANCHOR_LAYER_ID = 'atlas-cover-anchor-layer';
+const DEPTH_ANCHOR_ID = 'atlas-under-marks-anchor';
+const DEPTH_ANCHOR_LAYER_ID = 'atlas-under-marks-anchor-layer';
 const WEATHER_ANCHOR_ID = 'atlas-weather-anchor';
 const WEATHER_ANCHOR_LAYER_ID = 'atlas-weather-anchor-layer';
 const EMPTY_ANCHOR: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -387,6 +391,11 @@ interface MapSceneProps {
   /** Enabled catalog overlays (WMS rasters proxied by the backend). */
   overlays: ActiveOverlay[];
   overlayOrigin: string;
+  /** Where the charted depths are drawn from; null while that layer is off. */
+  depthDraw: DepthDraw | null;
+  /** Draft plus margin; null while the draft is unknown. */
+  safeDepthM: number | null;
+  dark: boolean;
   /** Per-overlay label GeoJSON for the current viewport (see useOverlayLabels). */
   overlayLabels: OverlayLabelData;
   /** Statskog hunting-fields coverage to draw (null = overlay off / not loaded). */
@@ -518,6 +527,9 @@ export function MapScene({
   packs,
   overlays,
   overlayOrigin,
+  depthDraw,
+  safeDepthM,
+  dark,
   overlayLabels,
   huntingFields,
   publicToilets,
@@ -880,6 +892,20 @@ export function MapScene({
         <GeoJSONSource id={COVER_ANCHOR_ID} data={EMPTY_ANCHOR}>
           <Layer type="circle" id={COVER_ANCHOR_LAYER_ID} paint={{ 'circle-opacity': 0 }} />
         </GeoJSONSource>
+        {/* The charted depths lie over those whole maps and under every mark,
+          whichever was switched on last. */}
+        <GeoJSONSource id={DEPTH_ANCHOR_ID} data={EMPTY_ANCHOR}>
+          <Layer type="circle" id={DEPTH_ANCHOR_LAYER_ID} paint={{ 'circle-opacity': 0 }} />
+        </GeoJSONSource>
+        {!inPip && depthDraw ? (
+          <DepthLayers
+            draw={depthDraw}
+            overlays={overlays}
+            safeM={safeDepthM}
+            dark={dark}
+            beforeId={DEPTH_ANCHOR_LAYER_ID}
+          />
+        ) : null}
         {/* Catalog overlays (hillshade, depths, trails, …): mounted first so
           they sit under every Atlas line/marker layer. maxzoom from the
           catalog caps requests — the map overzooms beyond it instead of

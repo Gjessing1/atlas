@@ -439,11 +439,15 @@ export function useOverlayIdentify(
    */
   leading?: (at: { lat: number; lng: number }) => Promise<OverlayIdentifyGroup[]>,
   pickLake?: (at: { lat: number; lng: number }) => void,
+  /** The charted depth at the point, while the shallow-water layer is on. */
+  depthAt?: ((at: { lat: number; lng: number }) => Promise<OverlayIdentifyGroup>) | null,
   /** The nautical chart's switches while it is on: the card follows them too. */
   chart: ChartParts | null = null,
 ): void {
   const chartRef = useRef(chart);
   chartRef.current = chart;
+  const depthAtRef = useRef(depthAt);
+  depthAtRef.current = depthAt;
   const pickLakeRef = useRef(pickLake);
   pickLakeRef.current = pickLake;
   const leadingRef = useRef(leading);
@@ -537,7 +541,7 @@ export function useOverlayIdentify(
       const parts = chartRef.current;
       const metas = overlaysRef.current.map((o) => o.meta);
       const weatherId = metas.find((meta) => meta.weather)?.id;
-      const [results, lead] = await Promise.all([
+      const [results, lead, depth] = await Promise.all([
         identifyOverlays(
           '',
           parts && !parts.layers && !parts.explanations
@@ -548,10 +552,12 @@ export function useOverlayIdentify(
           (meta) => overlaysRef.current.find((o) => o.meta.id === meta.id)?.options,
         ),
         leadingRef.current?.(at).catch(() => []) ?? Promise.resolve([]),
+        depthAtRef.current?.(at) ?? null,
       ]);
       const answers = [
         ...lead.map((group) => (weatherId ? { ...group, layerId: weatherId } : group)),
         ...local,
+        ...(depth ? [depth] : []),
         ...results,
       ];
       const groups = parts ? chartIdentifyGroups(answers, parts, metas) : answers;

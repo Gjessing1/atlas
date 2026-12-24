@@ -1,5 +1,7 @@
 import {
+  useBoatDepth,
   useOverlayPreferences,
+  type BoatDepth,
   type OverlayEntry,
   type OverlayPreferences,
 } from '@atlas/app-hooks';
@@ -18,6 +20,7 @@ import {
   PUBLIC_TOILETS_ID,
   readSetting,
   SATELLITES_ID,
+  SHALLOW_WATER_ID,
   STARLINK_ID,
   type LayerMeta,
   type LayersResponse,
@@ -50,6 +53,7 @@ const RENDERABLE_VECTOR_IDS = new Set([
   WEATHER_WARNINGS_ID,
   LIGHTNING_OBSERVATIONS_ID,
   AVALANCHE_DANGER_ID,
+  SHALLOW_WATER_ID,
 ]);
 
 /**
@@ -106,6 +110,8 @@ export interface OverlaysController extends OverlayPreferences {
   /** Full cached/live catalog; profile settings configure inactive profiles from it. */
   allCatalog: LayerMeta[];
   overlays: ActiveOverlay[];
+  /** The boat below the waterline: what the depths are shaded and judged by. */
+  depth: BoatDepth;
 }
 
 /**
@@ -175,6 +181,7 @@ export function useOverlays(
     [allLayers],
   );
 
+  const depth = useBoatDepth(data);
   const preferences = useOverlayPreferences(data, {
     catalog: renderableLayers,
     profileId,
@@ -209,5 +216,5 @@ export function useOverlays(
     [preferences.overlays, origin, liveTick],
   );
 
-  return { ...preferences, allCatalog: renderableLayers, overlays };
+  return { ...preferences, allCatalog: renderableLayers, overlays, depth };
 }

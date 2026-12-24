@@ -6,6 +6,7 @@ import {
   useLayerFilters,
   useBoatCruise,
   useBoatMode,
+  useDepthWatch,
   useMapProfile,
   useMapProfilePreferences,
   useMapStyleEditor,
@@ -45,7 +46,7 @@ import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-c
 import { AnchorChip } from './src/boat/AnchorChip';
 import { BoatResumeCard } from './src/boat/BoatResumeCard';
 import { BoatScreen } from './src/boat/BoatScreen';
-import { useBoatSession } from './src/boat/useBoatSession';
+import { sayAboard, useBoatSession } from './src/boat/useBoatSession';
 import { useBoatView } from './src/boat/useBoatView';
 import { useMapOverlays } from './src/layers/useMapOverlays';
 import { useOverlayLabels } from './src/layers/useOverlayLabels';
@@ -54,6 +55,7 @@ import { usePois } from './src/layers/usePois';
 import { DEFAULT_VIEW, MapScene } from './src/map/MapScene';
 import { useBootCamera } from './src/map/useBootCamera';
 import { useMapPress } from './src/map/useMapPress';
+import { useDepths } from './src/depth/useDepths';
 import { useMapStyle } from './src/map/useMapStyle';
 import { useMyPosition } from './src/map/useMyPosition';
 import { useRouteFraming } from './src/map/useRouteFraming';
@@ -315,6 +317,16 @@ function AppInner() {
   const mapOverlays = useMapOverlays(overlays, serverOrigin, mapViewport);
   const { timeDockOn } = mapOverlays;
   const [weatherDockHeight, setWeatherDockHeight] = useState(0);
+  const depths = useDepths(overlaysCtl, packs, serverOrigin, camera.viewCenter, mapViewport);
+  const { depth } = overlaysCtl;
+  const depthWatch = useDepthWatch({
+    on: boat.phase === 'on',
+    live: boat.status.state === 'live',
+    fix: boat.fix,
+    source: depths.source,
+    depth,
+    speak: sayAboard,
+  });
   const satellites = useSatelliteView(overlays, serverOrigin, revealPuck);
 
   // Category candidates via the online explore endpoint with the downloaded
@@ -365,7 +377,7 @@ function AppInner() {
     ? { top: topInset + 8, left: boatView.viewport.map.left + 8 }
     : navView.attributionPosition;
   const { landscape } = navView.viewport;
-  useRouteFraming(
+  const showOnPlan = useRouteFraming(
     cameraRef,
     nav,
     planning && !transit.plan.enabled ? route.paths?.[route.selectedPath] : undefined,
@@ -474,6 +486,7 @@ function AppInner() {
     poiResults: pois.results,
     pickPoi: onPickPoi,
     leadingIdentify: mapOverlays.weatherAtTap,
+    depthAt: depths.depthAt,
     chart: overlaysCtl.chart,
   });
   // A tool that owns the map must own both gestures, or the other one drops a
@@ -715,6 +728,9 @@ function AppInner() {
         overlayLabels={overlayLabels}
         {...mapOverlays.scene}
         overlayOrigin={serverOrigin}
+        depthDraw={depths.draw}
+        safeDepthM={depth.safeM}
+        dark={appearance.colorScheme === 'dark'}
         fishingLake={hunt.lake.lake}
         satellites={satellites.satellites}
         starlink={satellites.starlink}
@@ -796,6 +812,8 @@ function AppInner() {
 
           <BoatScreen
             view={boatView}
+            depth={depth}
+            depthWatch={depthWatch}
             insets={insets}
             target={destination}
             onCloseTarget={dest.clear}
@@ -910,6 +928,7 @@ function AppInner() {
               // The POI list stands where these menus would open.
               menuLift={poiMenuLift}
               oldChart={oldChart}
+              depthDates={depths.dates}
               profile={profiles}
               visibleProfiles={profilePreferences.visibleProfiles}
               overlays={overlaysCtl}
@@ -1106,6 +1125,7 @@ function AppInner() {
             }}
             keepOffline={keepOffline.controls}
             chartOffline={chartOffline}
+            depthDates={depths.dates}
             overlays={overlaysCtl}
             profilePreferences={profilePreferences}
             activeProfileId={profiles.profile.id}
@@ -1149,6 +1169,9 @@ function AppInner() {
             <RoutePanel
               route={route}
               cruise={boatCruise}
+              depth={depth}
+              depthSource={depths.source}
+              onShowPlace={showOnPlan}
               onShowChart={
                 overlaysCtl.chart ||
                 !overlaysCtl.catalog.some((meta) => meta.id === NAUTICAL_CHART_ID)

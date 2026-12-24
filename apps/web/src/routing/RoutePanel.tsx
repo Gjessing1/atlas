@@ -1,4 +1,9 @@
-import type { BoatCruise, SavedRouteMetadata } from '@atlas/app-hooks';
+import {
+  useRouteDepths,
+  type BoatDepth,
+  type BoatCruise,
+  type SavedRouteMetadata,
+} from '@atlas/app-hooks';
 import {
   altChipLabel,
   fmtDistanceM,
@@ -22,7 +27,7 @@ import {
   type StopGeocodeFn,
 } from '@atlas/app-hooks';
 import { buildGpx, type TrackData } from '@atlas/gpx';
-import { boatLegs } from '@atlas/navigation';
+import { boatLegs, type DepthSource } from '@atlas/navigation';
 import type { GarminState } from '@atlas/app-hooks';
 import {
   pathViaLabels,
@@ -58,6 +63,7 @@ import {
   TrainIcon,
 } from '../icons.js';
 import { GarminCourseEditBar, GarminReplaceConfirm } from '../settings/GarminCourseEdit.js';
+import { RouteDepths } from '../depth/RouteDepths.js';
 import { BoatLegLine, BoatTotals, CruiseSpeed } from './BoatPlan.js';
 import { TransitResults } from './TransitResults.js';
 import { useGeocode } from './useGeocode.js';
@@ -280,10 +286,15 @@ function AlongRouteStops({
   );
 }
 
+const NO_LEGS: readonly number[] = [];
+
 /** Route-planning panel: profile, stops, round trip, result stats, GPX export. */
 export function RoutePanel({
   route,
   cruise,
+  depth,
+  depthSource,
+  onShowPlace,
   onShowChart,
   transit,
   places,
@@ -303,6 +314,10 @@ export function RoutePanel({
   route: RoutePlanner;
   /** The speed a boat plan is timed at. */
   cruise: BoatCruise;
+  /** What a boat plan is checked against: the draft, and the charted depths where there are any. */
+  depth: BoatDepth;
+  depthSource: DepthSource | null;
+  onShowPlace: (at: LatLng) => void;
   /** Put the nautical chart on the map; absent while it is on, or not to be had. */
   onShowChart?: (() => void) | undefined;
   /** Public transport for the same plan — a travel mode beside the road profiles. */
@@ -409,6 +424,19 @@ export function RoutePanel({
   const plan = useMemo(
     () => (boat ? boatLegs(route.waypoints, cruise.kn) : null),
     [boat, route.waypoints, cruise.kn],
+  );
+  const boatLines = useMemo(
+    () =>
+      boat
+        ? stops.slice(1).map((to, i) => [stops[i]!.pos, ...(stops[i]!.trackAfter ?? []), to.pos])
+        : null,
+    [boat, stops],
+  );
+  const routeDepths = useRouteDepths(
+    depthSource,
+    boatLines,
+    plan?.legs.map((leg) => leg.distanceM) ?? NO_LEGS,
+    depth.safeM,
   );
   const pointTitle = (w: (typeof stops)[number], i: number) =>
     boat ? (w.name ?? `Point ${i + 1}`) : stopTitle(w);
@@ -1228,9 +1256,20 @@ export function RoutePanel({
         )}
 
         {boat && (
+          <RouteDepths
+            depths={routeDepths}
+            depth={depth}
+            onShowPlace={(at) => {
+              // Pulled right up, the sheet hides the place it is asked to show.
+              if (sheet.snap === 'full') sheet.setSnap('half');
+              onShowPlace(at);
+            }}
+          />
+        )}
+        {boat && (
           <div className="boat-plan-note">
-            Legs are straight and go exactly where you put the points. Atlas does not check them for
-            land or shallow water.
+            Legs are straight and go exactly where you put the points.
+            {!depthSource && ' Atlas does not check them for land or shallow water.'}
             {onShowChart && (
               <button type="button" onClick={onShowChart}>
                 Show the nautical chart

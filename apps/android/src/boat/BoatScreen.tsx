@@ -1,18 +1,21 @@
-import { boatRoute } from '@atlas/navigation';
+import type { BoatDepth, DepthWatch } from '@atlas/app-hooks';
+import { boatRoute, noticesInOrder } from '@atlas/navigation';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { DepthWatchSettings } from '../depth/DepthControls';
 import type { DestinationTarget } from '../ui/DestinationCard';
 import { NavArrowIcon } from '../ui/icons';
 import type { ScreenInsets } from '../ui/insets';
 import { LucideIcon } from '../ui/LucideIcon';
+import { Pressable } from '../ui/Pressable';
 import { AnchorChip } from './AnchorChip';
 import { AnchorFooter, AnchorRunning, AnchorSetup, AnchorStopAsk } from './AnchorPanel';
 import { BoatDock } from './BoatDock';
 import { BoatNotices } from './BoatNotices';
 import { BoatBody, BoatHead } from './BoatPanel';
-import { Ask, BoatButton, MobButton, useBoatColors } from './boatParts';
+import { Ask, BOAT_TOUCH, BoatButton, BoatText, MobButton, useBoatColors } from './boatParts';
 import { BOAT_BOX, BOAT_COLOR, HULL_INNER_PATH, HULL_PATH } from './boatShape';
 import { BoatTapCard } from './BoatTapCard';
 import { MobBody, MobCalls, MobHead } from './MobPanel';
@@ -20,6 +23,8 @@ import type { BoatView } from './useBoatView';
 
 export interface BoatScreenProps {
   view: BoatView;
+  depth: BoatDepth;
+  depthWatch: DepthWatch;
   insets: ScreenInsets;
   /** The spot last tapped on the chart. */
   target: DestinationTarget | null;
@@ -27,7 +32,14 @@ export interface BoatScreenProps {
 }
 
 /** Everything the boat screen and the anchor watch draw over the map. */
-export function BoatScreen({ view, insets, target, onCloseTarget }: BoatScreenProps) {
+export function BoatScreen({
+  view,
+  depth,
+  depthWatch,
+  insets,
+  target,
+  onCloseTarget,
+}: BoatScreenProps) {
   const { boat, anchor, on, anchorOpen, owns, viewport, camera, ask, setAsk } = view;
   if (!owns) return null;
   const { map } = viewport;
@@ -44,7 +56,7 @@ export function BoatScreen({ view, insets, target, onCloseTarget }: BoatScreenPr
           pointerEvents="box-none"
         >
           {anchorOpen ? null : <AnchorChip anchor={anchor} />}
-          {mob ? null : <BoatNotices notices={boat.notices} />}
+          {mob ? null : <BoatNotices notices={noticesInOrder(boat.notices, depthWatch.notices)} />}
         </View>
       ) : null}
       <View
@@ -99,6 +111,8 @@ export function BoatScreen({ view, insets, target, onCloseTarget }: BoatScreenPr
       </View>
       <Panel
         view={view}
+        depth={depth}
+        depthWatch={depthWatch}
         bottomInset={insets.bottom}
         ask={ask === 'steer' && !target ? null : ask}
         setAsk={setAsk}
@@ -165,8 +179,43 @@ function BoatMarker({ view }: { view: BoatView }) {
   );
 }
 
+/** What is looked for ahead, and the way to change it. A watch nobody can see is not trusted. */
+function DepthLine({ watch, onOpen }: { watch: DepthWatch; onOpen: () => void }) {
+  const colors = useBoatColors();
+  if (!watch.line) return null;
+  return (
+    <Pressable
+      onPress={onOpen}
+      style={({ pressed }) => [
+        styles.depthLine,
+        { borderColor: colors.line },
+        pressed && styles.pressed,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={`Depth warnings. ${watch.line}${watch.caveat ? `. ${watch.caveat}` : ''}. Change.`}
+      testID="boat-depth-line"
+    >
+      <View style={styles.fill}>
+        <BoatText size={15} lines={3}>
+          {watch.line}
+        </BoatText>
+        {watch.caveat ? (
+          <BoatText quiet size={13} lines={3}>
+            {watch.caveat}
+          </BoatText>
+        ) : null}
+      </View>
+      <BoatText bold size={15} color={colors.accent}>
+        Change
+      </BoatText>
+    </Pressable>
+  );
+}
+
 function Panel({
   view,
+  depth,
+  depthWatch,
   bottomInset,
   ask,
   setAsk,
@@ -174,6 +223,8 @@ function Panel({
   onCloseTarget,
 }: {
   view: BoatView;
+  depth: BoatDepth;
+  depthWatch: DepthWatch;
   bottomInset: number;
   ask: BoatView['ask'];
   setAsk: BoatView['setAsk'];
@@ -339,6 +390,19 @@ function Panel({
             },
           ]}
         />
+      ) : ask === 'depth' ? (
+        <>
+          {/* Beside the heading: under the settings it is off the bottom of the panel. */}
+          <View style={styles.settingsHead}>
+            <BoatText bold size={20}>
+              Shallow water
+            </BoatText>
+            <BoatButton kind="accent" onPress={close} testID="boat-depth-done">
+              Done
+            </BoatButton>
+          </View>
+          <DepthWatchSettings depth={depth} />
+        </>
       ) : ask === 'trip' ? (
         <Ask
           title="Set the trip to zero?"
@@ -355,7 +419,10 @@ function Panel({
           ]}
         />
       ) : (
-        <BoatBody boat={boat} onTrip={() => setAsk('trip')} />
+        <>
+          <DepthLine watch={depthWatch} onOpen={() => setAsk('depth')} />
+          <BoatBody boat={boat} onTrip={() => setAsk('trip')} />
+        </>
       )}
     </BoatDock>
   );
@@ -370,6 +437,23 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
+  settingsHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  depthLine: {
+    minHeight: BOAT_TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  pressed: { opacity: 0.7 },
   floating: { borderRadius: 16, elevation: 5 },
   dot: {
     position: 'absolute',

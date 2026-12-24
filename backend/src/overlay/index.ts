@@ -73,7 +73,7 @@ export function registerOverlayApi(app: FastifyInstance, opts: OverlayApiOptions
   // derived from the upstream here rather than duplicated in `meta`, so a layer
   // can never advertise labels it has no source for. Vector extras (opts.extraMeta)
   // ride along at the end — panel display order puts the curated rasters first.
-  app.get('/api/layers', () => ({
+  app.get('/api/layers', async () => ({
     layers: [
       ...layers.map((l) => {
         const labels = l.upstream.kind === 'wms' ? l.upstream.labels : undefined;
@@ -84,6 +84,7 @@ export function registerOverlayApi(app: FastifyInstance, opts: OverlayApiOptions
         };
       }),
       ...(opts.extraMeta ?? []),
+      ...((await opts.liveMeta?.()) ?? []),
     ],
   }));
 

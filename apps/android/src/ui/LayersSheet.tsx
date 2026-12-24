@@ -6,6 +6,8 @@ import {
   NAUTICAL_CHART_ID,
   optionChoiceSections,
   searchLayerGroups,
+  SHALLOW_WATER_ID,
+  type DepthDates,
   type LayerMeta,
   type LayerOption,
 } from '@atlas/core';
@@ -13,6 +15,7 @@ import { useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Pressable } from './Pressable';
 
+import { DepthLayerDetails } from '../depth/DepthControls';
 import type { OverlaysController } from '../layers/useOverlays';
 import type { ChartOffline } from '../regions/useChartOffline';
 import { BottomSheet } from './BottomSheet';
@@ -204,8 +207,11 @@ export function LayersContent({
   overlays,
   keepOffline,
   chartOffline,
+  depthDates,
 }: {
   overlays: OverlaysController;
+  /** Of the depths drawn where the map is looking; the server's where that is not known. */
+  depthDates?: DepthDates | null;
   /** Omitted by Settings → Map, which has no viewport to keep. */
   keepOffline?: KeepOfflineControls;
   /** Omitted by Settings → Map, like `keepOffline`. */
@@ -275,6 +281,12 @@ export function LayersContent({
         {on && meta.id === NAUTICAL_CHART_ID ? <ChartSwitchRows overlays={overlays} /> : null}
         {on && meta.id === NAUTICAL_CHART_ID && chartOffline?.offered ? (
           <KeepChart offline={chartOffline} />
+        ) : null}
+        {on && meta.id === SHALLOW_WATER_ID ? (
+          <DepthLayerDetails
+            depth={overlays.depth}
+            dates={depthDates ?? meta.vectorTiles ?? null}
+          />
         ) : null}
         {on ? <DerivedLegend meta={meta} /> : null}
         {on && meta.derived && keepOffline ? (
@@ -410,6 +422,7 @@ export function LayersSheet({
   overlays,
   keepOffline,
   chartOffline,
+  depthDates,
   bottomInset = 0,
 }: {
   visible: boolean;
@@ -419,6 +432,7 @@ export function LayersSheet({
   overlays: OverlaysController;
   keepOffline?: KeepOfflineControls;
   chartOffline?: ChartOffline;
+  depthDates: DepthDates | null;
   /** System nav-bar inset — keeps the Close button clear of it (edge-to-edge). */
   bottomInset?: number;
 }) {
@@ -433,7 +447,12 @@ export function LayersSheet({
     >
       <Text style={styles.heading}>Map layers</Text>
       <ScrollView style={styles.scroll}>
-        <LayersContent overlays={overlays} keepOffline={keepOffline} chartOffline={chartOffline} />
+        <LayersContent
+          overlays={overlays}
+          keepOffline={keepOffline}
+          chartOffline={chartOffline}
+          depthDates={depthDates}
+        />
       </ScrollView>
       <Button style={styles.closeButton} onPress={onClose} testID="layers-close">
         Close

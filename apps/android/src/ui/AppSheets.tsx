@@ -12,7 +12,7 @@ import type {
   LibraryMatches,
 } from '@atlas/app-hooks';
 import { libraryPlaceName, libraryTrackStart } from '@atlas/app-hooks';
-import type { CollectionRevealTarget, LatLng, LngLatBbox } from '@atlas/core';
+import type { CollectionRevealTarget, DepthDates, LatLng, LngLatBbox } from '@atlas/core';
 import type { TrackRecord } from '@atlas/storage';
 
 import type { OverlaysController } from '../layers/useOverlays';
@@ -60,6 +60,8 @@ interface AppSheetsProps {
   /** "Keep this area offline" for the switched-on derived surface. */
   keepOffline?: KeepOfflineControls;
   chartOffline: ChartOffline;
+  /** Of the charted depths where the map is looking. */
+  depthDates: DepthDates | null;
   /** Overlay catalog + per-device state for the Layers sheet. */
   overlays: OverlaysController;
   profilePreferences: MapProfilePreferencesController;
@@ -126,6 +128,7 @@ export function AppSheets({
   onShowSavedTrack,
   keepOffline,
   chartOffline,
+  depthDates,
   overlays,
   profilePreferences,
   activeProfileId,
@@ -241,6 +244,7 @@ export function AppSheets({
         overlays={overlays}
         keepOffline={keepOffline}
         chartOffline={chartOffline}
+        depthDates={depthDates}
         bottomInset={bottomInset}
       />
       <SettingsSheet

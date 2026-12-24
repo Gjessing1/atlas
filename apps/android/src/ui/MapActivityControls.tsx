@@ -8,6 +8,8 @@ import {
   groupLayerCatalog,
   MODELLED_LAYER_LABEL,
   NAUTICAL_CHART_ID,
+  SHALLOW_WATER_ID,
+  type DepthDates,
   searchLayerGroups,
   type LayerMeta,
   type MapProfile,
@@ -24,6 +26,7 @@ import {
 } from 'react-native';
 import { Pressable } from './Pressable';
 
+import { DepthLayerDetails } from '../depth/DepthControls';
 import type { OverlaysController } from '../layers/useOverlays';
 import { useSideInsets } from './insets';
 import {
@@ -87,6 +90,7 @@ export function MapActivityControls({
   bottom,
   menuLift = 0,
   oldChart = null,
+  depthDates,
   onPickProfile,
   onCustomizeProfiles,
 }: {
@@ -116,6 +120,8 @@ export function MapActivityControls({
   menuLift?: number;
   /** The kept chart under the map, when it is older than the chart's own rhythm. */
   oldChart?: OldChart | null;
+  /** Of the depths drawn where the map is looking. */
+  depthDates: DepthDates | null;
   onPickProfile: (id: string) => void;
   /** Open Settings at the profile editor (order, visibility, own profiles). */
   onCustomizeProfiles: () => void;
@@ -220,6 +226,16 @@ export function MapActivityControls({
         <SwitchTrack on={on} />
       </Pressable>
     );
+    if (on && meta.id === SHALLOW_WATER_ID) {
+      return (
+        <View key={testID}>
+          {row}
+          <View style={styles.depths}>
+            <DepthLayerDetails depth={overlays.depth} dates={depthDates} short />
+          </View>
+        </View>
+      );
+    }
     if (!on || meta.id !== NAUTICAL_CHART_ID || !chart) return row;
     return (
       <View key={testID}>
@@ -776,6 +792,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  depths: { paddingHorizontal: 12 },
   chartSwitches: { marginLeft: 16, borderLeftWidth: 2, borderLeftColor: theme.border },
   oldChartLabel: { flex: 1, fontSize: 13, fontWeight: '600', color: theme.warning },
   countBadgeOld: { backgroundColor: theme.warning },

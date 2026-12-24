@@ -3,31 +3,12 @@ import type { MapBox } from '@atlas/transit';
 import type maplibregl from 'maplibre-gl';
 import { useCallback, useEffect, useRef } from 'react';
 
+import { openMapPadding, showInOpenMap } from './openMap.js';
+
 /**
  * What the two public transport views share on the map: the stops of the open list
  * (`useNearbyStopLayers`) and one service's route (`useServiceRouteLayers`).
  */
-
-/** What the open sheet leaves of the map, measured as it really is. */
-function openMapPadding(map: maplibregl.Map): Required<maplibregl.PaddingOptions> {
-  const view = map.getContainer().getBoundingClientRect();
-  const sheet = document
-    .querySelector('.transit-sheet:not([data-hidden])')
-    ?.getBoundingClientRect();
-  const bar = document.querySelector('.topbar')?.getBoundingClientRect();
-  const controls = document.querySelector('.map-control-grid')?.getBoundingClientRect();
-  const edge = 40;
-  const wide = sheet !== undefined && sheet.width >= view.width * 0.6;
-  // A sheet pulled right up leaves no map: frame for its half height instead.
-  const below = wide ? Math.min(view.bottom - sheet.top, view.height * 0.55) : 0;
-  return {
-    top: edge + (bar && bar.width >= view.width * 0.6 ? bar.bottom - view.top : 0),
-    // The control column stands beside a docked sheet; a phone's sheet lies over it.
-    right: edge + (controls?.width && !wide ? view.right - controls.left : 0),
-    bottom: edge + below,
-    left: edge + (sheet && !wide ? sheet.right - view.left : 0),
-  };
-}
 
 export interface MapDrawing {
   source: string;
@@ -155,14 +136,7 @@ export function useMapFraming(
   return useCallback(
     (at) => {
       if (!map) return;
-      // An offset, not `padding`: the map would keep that and skew every later move.
-      const open = openMapPadding(map);
-      map.easeTo({
-        center: [at.lng, at.lat],
-        zoom: Math.max(map.getZoom(), 14),
-        offset: [(open.left - open.right) / 2, (open.top - open.bottom) / 2],
-        duration: 500,
-      });
+      showInOpenMap(map, at);
     },
     [map],
   );

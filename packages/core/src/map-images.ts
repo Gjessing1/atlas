@@ -23,6 +23,14 @@ export const ATLAS_IMAGES = {
   flowLight: `${ATLAS_IMAGE_PREFIX}flow-light`,
   flowDark: `${ATLAS_IMAGE_PREFIX}flow-dark`,
   shootingRange: `${ATLAS_IMAGE_PREFIX}shooting-range`,
+  depthShallow: `${ATLAS_IMAGE_PREFIX}depth-shallow`,
+  depthUnknownLight: `${ATLAS_IMAGE_PREFIX}depth-unknown-light`,
+  depthUnknownDark: `${ATLAS_IMAGE_PREFIX}depth-unknown-dark`,
+  depthPoorLight: `${ATLAS_IMAGE_PREFIX}depth-poor-light`,
+  depthPoorDark: `${ATLAS_IMAGE_PREFIX}depth-poor-dark`,
+  depthRock: `${ATLAS_IMAGE_PREFIX}depth-rock`,
+  depthWreck: `${ATLAS_IMAGE_PREFIX}depth-wreck`,
+  depthFoul: `${ATLAS_IMAGE_PREFIX}depth-foul`,
 } as const;
 
 /** Raw RGBA pixels, in the shape MapLibre GL JS's `addImage` accepts. */
@@ -192,6 +200,68 @@ function shootingRange(id: string): AtlasMapImage {
   ]);
 }
 
+/** Diagonal lines across a square tile; `rising` leans them the other way. */
+function hatch(
+  id: string,
+  size: number,
+  width: number,
+  color: Rgba,
+  rising = false,
+): AtlasMapImage {
+  const y = rising ? [size, 0] : [0, size];
+  return rasterise(
+    id,
+    size,
+    size,
+    [{ kind: 'stroke', x1: 0, y1: y[0]!, x2: size, y2: y[1]!, width, color }],
+    true,
+  );
+}
+
+/** Two dots per tile, half a tile apart, so the repeat reads as a stipple. */
+function stipple(id: string, size: number, r: number, color: Rgba): AtlasMapImage {
+  const dot = (at: number): Shape => ({
+    kind: 'circle',
+    cx: at,
+    cy: at,
+    r,
+    width: 0,
+    fill: true,
+    color,
+  });
+  return rasterise(id, size, size, [dot(size / 4), dot((size * 3) / 4)], true);
+}
+
+type Line = readonly [x1: number, y1: number, x2: number, y2: number];
+
+/** A chart symbol of plain strokes, dark on a pale outline so it reads on any water. */
+function chartSymbol(id: string, size: number, lines: readonly Line[]): AtlasMapImage {
+  const strokes = (width: number, color: Rgba): Shape[] =>
+    lines.map(([x1, y1, x2, y2]) => ({ kind: 'stroke', x1, y1, x2, y2, width, color }));
+  return rasterise(id, size, size, [
+    ...strokes(4, hex('#ffffff', 0.92)),
+    ...strokes(1.8, hex('#5b1a02', 1)),
+  ]);
+}
+
+/** Paper-chart signs: a cross for a rock, a crossed hull for a wreck, a # for foul ground. */
+const ROCK: readonly Line[] = [
+  [8, 3, 8, 13],
+  [3, 8, 13, 8],
+];
+const WRECK: readonly Line[] = [
+  [2.5, 9, 17.5, 9],
+  [6, 6, 6, 12],
+  [10, 4.5, 10, 13.5],
+  [14, 6, 14, 12],
+];
+const FOUL: readonly Line[] = [
+  [6, 3, 5, 13],
+  [11, 3, 10, 13],
+  [3, 6, 13, 6],
+  [3, 10, 13, 10],
+];
+
 const RENDERERS: Record<string, () => AtlasMapImage> = {
   [ATLAS_IMAGES.marshLight]: () => marsh(ATLAS_IMAGES.marshLight, hex('#3f7f7c', 0.62)),
   [ATLAS_IMAGES.marshDark]: () => marsh(ATLAS_IMAGES.marshDark, hex('#8cc2bb', 0.55)),
@@ -200,6 +270,18 @@ const RENDERERS: Record<string, () => AtlasMapImage> = {
   [ATLAS_IMAGES.flowDark]: () =>
     flowArrow(ATLAS_IMAGES.flowDark, hex('#a5d2ee', 1), hex('#1d2427', 0.85)),
   [ATLAS_IMAGES.shootingRange]: () => shootingRange(ATLAS_IMAGES.shootingRange),
+  [ATLAS_IMAGES.depthShallow]: () => hatch(ATLAS_IMAGES.depthShallow, 9, 1.4, hex('#5b1a02', 0.9)),
+  [ATLAS_IMAGES.depthUnknownLight]: () =>
+    hatch(ATLAS_IMAGES.depthUnknownLight, 16, 2.2, hex('#5d566b', 0.8), true),
+  [ATLAS_IMAGES.depthUnknownDark]: () =>
+    hatch(ATLAS_IMAGES.depthUnknownDark, 16, 2.2, hex('#b9b0cc', 0.82), true),
+  [ATLAS_IMAGES.depthPoorLight]: () =>
+    stipple(ATLAS_IMAGES.depthPoorLight, 18, 1.1, hex('#3c3547', 0.82)),
+  [ATLAS_IMAGES.depthPoorDark]: () =>
+    stipple(ATLAS_IMAGES.depthPoorDark, 18, 1.1, hex('#d6cfe4', 0.82)),
+  [ATLAS_IMAGES.depthRock]: () => chartSymbol(ATLAS_IMAGES.depthRock, 16, ROCK),
+  [ATLAS_IMAGES.depthWreck]: () => chartSymbol(ATLAS_IMAGES.depthWreck, 20, WRECK),
+  [ATLAS_IMAGES.depthFoul]: () => chartSymbol(ATLAS_IMAGES.depthFoul, 16, FOUL),
 };
 
 const cache = new Map<string, AtlasMapImage>();

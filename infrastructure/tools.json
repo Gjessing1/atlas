@@ -22,6 +22,12 @@
     "tag": "ghcr.io/onthegomap/planetiler:latest",
     "version": "0.9.3"
   },
+  "_gdal": "Reads Kartverket's depth and wreck files and prepares them for the tiler (depth/prepare.py).",
+  "gdal": {
+    "image": "ghcr.io/osgeo/gdal@sha256:a97524e685975a301cc38024dd48565991adc303eb081e07170965e974ee8008",
+    "tag": "ghcr.io/osgeo/gdal:alpine-normal-3.12.0",
+    "version": "3.12.0"
+  },
   "_cleanup": "Only ever runs `rm -rf` over root-owned build leftovers the Valhalla container wrote through the work mount.",
   "cleanup": {
     "image": "alpine@sha256:51183f2cfa6320055da30872f211093f9ff1d3cf06f39a0bdb212314c5dc7375",

@@ -3,11 +3,13 @@ import {
   MODELLED_LAYER_LABEL,
   NAUTICAL_CHART_ID,
   searchLayerGroups,
+  SHALLOW_WATER_ID,
   type LayerGroup,
   type LayerMeta,
 } from '@atlas/core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronIcon, CloseIcon, LayerGroupIcon, LayersIcon, SearchIcon } from '../icons.js';
+import { DepthQuickDetails } from '../depth/DepthControls.js';
 import { ChartQuickSwitches } from './ChartSwitches.js';
 import type { LayerCatalog } from './useLayerCatalog.js';
 import { useDismiss } from '../useDismiss.js';
@@ -69,6 +71,14 @@ function LayerRow({
       />
     </button>
   );
+  if (on && meta.id === SHALLOW_WATER_ID) {
+    return (
+      <>
+        {row}
+        <DepthQuickDetails depth={layers.depth} meta={meta} />
+      </>
+    );
+  }
   if (!on || meta.id !== NAUTICAL_CHART_ID) return row;
   return (
     <>

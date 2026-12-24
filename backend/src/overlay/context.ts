@@ -16,6 +16,8 @@ export interface OverlayApiOptions {
    * the raster registry only lists them and never probes or proxies them.
    */
   extraMeta?: LayerMeta[];
+  /** Rows that come and go, or change, while the server runs; asked on every catalog read. */
+  liveMeta?: () => Promise<LayerMeta[]>;
   /** Test seam: upstream HTTP. */
   fetchImpl?: typeof fetch;
   /** Test seam: env for token gating / URL substitution. */

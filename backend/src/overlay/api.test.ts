@@ -4,7 +4,7 @@ import path from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BASEMAP_STATE_ID, MAP_PROFILES, POI_STATE_ID } from '@atlas/core';
+import { BASEMAP_STATE_ID, MAP_PROFILES, POI_STATE_ID, SHALLOW_WATER_ID } from '@atlas/core';
 import { avalancheDangerLayerMeta } from '../avalanche-api.js';
 import { chartSources } from '../chart-pack.js';
 import { iceObservationLayerMeta } from '../ice-observations-api.js';
@@ -817,7 +817,7 @@ describe('layer catalog', () => {
     // against the *real* catalog, which the core test cannot. Rolling Regobs and
     // Varsom are catalog-injected by their own routes rather than in
     // `norwegianLayers`; add those always-present rows here. Speed cameras and live DATEX traffic are
-    // data/config-gated, so allow them.
+    // data/config-gated, as is the depth archive, so allow them.
     const byId = new Map(
       [
         ...norwegianLayers().map((l) => l.meta),
@@ -827,7 +827,7 @@ describe('layer catalog', () => {
     );
     for (const profile of MAP_PROFILES) {
       for (const id of profile.defaultLayers ?? []) {
-        if (id === 'speed-cameras' || id === 'traffic') continue;
+        if (id === 'speed-cameras' || id === 'traffic' || id === SHALLOW_WATER_ID) continue;
         const meta = byId.get(id);
         expect(meta, `${profile.id} default layer ${id} missing from catalog`).toBeDefined();
       }

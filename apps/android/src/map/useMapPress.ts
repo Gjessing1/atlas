@@ -119,6 +119,8 @@ export interface MapPressOptions {
    * layer is on — with a weather map up, that is the question being asked.
    */
   leadingIdentify?: (at: LatLng) => Promise<OverlayIdentifyGroup[]>;
+  /** What the charted depths say here; null while that layer is off. */
+  depthAt: ((at: LatLng) => Promise<OverlayIdentifyGroup>) | null;
   /** The nautical chart's switches while it is on: the card follows them too. */
   chart: ChartParts | null;
 }
@@ -166,10 +168,13 @@ export function useMapPress({
   poiResults,
   pickPoi,
   leadingIdentify,
+  depthAt,
   chart,
 }: MapPressOptions): MapPressHandlers {
   const leadingRef = useRef(leadingIdentify);
   leadingRef.current = leadingIdentify;
+  const depthAtRef = useRef(depthAt);
+  depthAtRef.current = depthAt;
   // Identify is a network round trip, so a second tap can land before the first
   // answers. Only the newest tap's answer may reach the card — otherwise the
   // rows would describe a point the user has already moved away from.
@@ -375,6 +380,7 @@ export function useMapPress({
               lightningHits,
               avalancheHits,
               leading,
+              depthHere,
             ] = await Promise.all([
               identifyOverlays(
                 origin,
@@ -400,10 +406,12 @@ export function useMapPress({
               query(vectorOn(LIGHTNING_OBSERVATIONS_ID), LIGHTNING_LAYER_IDS),
               query(vectorOn(AVALANCHE_DANGER_ID), AVALANCHE_DANGER_LAYER_IDS),
               leadingRef.current?.({ lat, lng }).catch(() => []) ?? Promise.resolve([]),
+              depthAtRef.current?.({ lat, lng }),
             ]);
             // Local groups lead: they are what the user aimed at, and the
             // server rows are ambient context for the same point.
             const groups = [
+              ...(depthHere ? [depthHere] : []),
               ...leading.map((group) => (weatherId ? { ...group, layerId: weatherId } : group)),
               ...iceObservationsIdentify((iceHits ?? []).map((hit) => hit.properties)).map(
                 (group) => fromLayer('ice-observations', group),

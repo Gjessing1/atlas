@@ -5,6 +5,7 @@ import fastifyRateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import {
   APP_NAME,
+  DEPTH_ARCHIVE,
   parseAddressQuery,
   photonFeatureToSearchResult,
   photonSearchResults,
@@ -32,6 +33,7 @@ import {
 } from './overlay/index.js';
 import { NvdbStore } from './nvdb-db.js';
 import { chartSources } from './chart-pack.js';
+import { createDepthCatalog, depthArchivePath } from './depth.js';
 import { registerPacksApi } from './packs-api.js';
 import { registerPlaceContentApi, type PlaceContentApiOptions } from './place-content-api.js';
 import {
@@ -187,7 +189,10 @@ export interface AppOptions {
 async function basemapDetail(tilesDir: string): Promise<string | null> {
   let names: string[];
   try {
-    names = (await readdir(tilesDir)).filter((n) => n.endsWith('.pmtiles'));
+    // The depth archive is no basemap, and carries a date of its own.
+    names = (await readdir(tilesDir)).filter(
+      (n) => n.endsWith('.pmtiles') && n !== `${DEPTH_ARCHIVE}.pmtiles`,
+    );
   } catch {
     return null; // no tiles dir at all
   }
@@ -795,6 +800,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       ...weatherLayerMetas(opts.weatherMapsApi?.frostClientId),
       ...derivedLayerMetas(),
     ],
+    liveMeta: createDepthCatalog(depthArchivePath(opts.dataDir)),
     identifyExtras: {
       'ice-weak': (at, bounds) => iceObservations.reportRowsNear(at, bounds),
       'nautical-chart': async (at) => {

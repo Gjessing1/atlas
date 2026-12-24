@@ -1,5 +1,7 @@
 import {
+  useBoatDepth,
   useOverlayPreferences,
+  type BoatDepth,
   type OverlayPreferences,
   type SettingsAccess,
 } from '@atlas/app-hooks';
@@ -15,6 +17,8 @@ import { useEffect, useState } from 'react';
 export interface LayerCatalog extends OverlayPreferences {
   /** Full server catalog; profile settings use it to configure inactive profiles. */
   allCatalog: LayerMeta[];
+  /** The draft and margin: what the depths are shaded by, and what the warnings go by. */
+  depth: BoatDepth;
 }
 
 /**
@@ -56,5 +60,7 @@ export function useLayerCatalog(
     customizedLayers,
   });
 
-  return { ...preferences, allCatalog: allLayers };
+  const depth = useBoatDepth(userData);
+
+  return { ...preferences, allCatalog: allLayers, depth };
 }

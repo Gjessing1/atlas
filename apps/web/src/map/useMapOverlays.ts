@@ -11,6 +11,7 @@ import { DAYLIGHT_ID } from '@atlas/core';
 import type maplibregl from 'maplibre-gl';
 import { useMemo, type RefObject } from 'react';
 
+import { useDepthLayers } from '../depth/useDepthLayers.js';
 import type { LayerCatalog } from '../layers/useLayerCatalog.js';
 import type { FishHunt } from '../potential/useFishHunt.js';
 import { useAvalancheDangerLayer } from './useAvalancheDangerLayer.js';
@@ -49,6 +50,7 @@ export function useMapOverlays(
   viewport: PotentialView | null,
   hunt: FishHunt,
   blockPassiveClicks: RefObject<boolean>,
+  dark: boolean,
 ) {
   const { readyKey } = hunt;
   const overlays = useMemo(
@@ -59,6 +61,7 @@ export function useMapOverlays(
     [layers.overlays, readyKey],
   );
   useOverlayLayers(map, overlays);
+  useDepthLayers(map, overlays, layers.depth.safeM, dark);
   useLakeDepthLayer(map, overlays);
   useFishingLakeOutline(map, hunt.lake.lake);
   useOverlayLabels(map, overlays);

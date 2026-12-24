@@ -3,7 +3,7 @@ import type { LatLng, LngLatBbox } from '@atlas/core';
 import { BoatPlanFraming } from '@atlas/navigation';
 import type { RoutePath } from '@atlas/routing';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
-import { useEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useWindowDimensions } from 'react-native';
 
 import type { ScreenInsets } from '../ui/insets';
@@ -39,7 +39,7 @@ export function useRouteFraming(
   viewport: { bbox: LngLatBbox } | null,
   landscape: boolean,
   insets: ScreenInsets,
-): void {
+): (at: LatLng) => void {
   const { width, height } = useWindowDimensions();
   const { top, bottom, side } = insets;
 
@@ -64,6 +64,25 @@ export function useRouteFraming(
     });
   }, [cameraRef, choice, top, bottom, side, landscape, width]);
 
+  /** The map that stays open above or beside the planner. */
+  const besidePlanner = useMemo(
+    () =>
+      landscape
+        ? {
+            top: top + 40,
+            right: side.right + 40,
+            bottom: bottom + 40,
+            left: side.left + Math.min(430, Math.round(width * 0.5)),
+          }
+        : {
+            top: top + 40,
+            right: side.right + 36,
+            bottom: bottom + Math.min(390, Math.round(height * 0.48)),
+            left: side.left + 36,
+          },
+    [landscape, top, bottom, side, width, height],
+  );
+
   // Keep the selected route in the map that remains above/beside the planner,
   // instead of fitting it to pixels hidden behind the sheet.
   const boatFraming = useRef(new BoatPlanFraming());
@@ -82,26 +101,27 @@ export function useRouteFraming(
       if (!boatFraming.current.shouldFrame(boat.boatPoints, inView)) return;
     }
     cameraRef.current?.fitBounds(bounds, {
-      padding: landscape
-        ? {
-            top: top + 40,
-            right: side.right + 40,
-            bottom: bottom + 40,
-            left: side.left + Math.min(430, Math.round(width * 0.5)),
-          }
-        : {
-            top: top + 40,
-            right: side.right + 36,
-            bottom: bottom + Math.min(390, Math.round(height * 0.48)),
-            left: side.left + 36,
-          },
+      padding: besidePlanner,
       duration: 650,
     });
-  }, [cameraRef, planned, landscape, top, bottom, side, width, height]);
+  }, [cameraRef, planned, besidePlanner]);
 
   // A single point has no path, so the effect above never sees it.
   useEffect(() => {
     if (boatPoints && boatPoints.length < 2)
       boatFraming.current.shouldFrame(boatPoints, () => true);
   }, [boatPoints]);
+
+  return useCallback(
+    (at: LatLng) => {
+      // A box round the place rather than its centre, so that the padding applies.
+      const lat = 0.0035;
+      const lng = lat / Math.cos((at.lat * Math.PI) / 180);
+      cameraRef.current?.fitBounds([at.lng - lng, at.lat - lat, at.lng + lng, at.lat + lat], {
+        padding: besidePlanner,
+        duration: 500,
+      });
+    },
+    [cameraRef, besidePlanner],
+  );
 }

@@ -161,8 +161,15 @@ describe('keeping an area of the nautical chart', () => {
   const HARBOUR = { sw: { lat: 60.38, lng: 5.28 }, ne: { lat: 60.42, lng: 5.36 } };
   const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 
-  async function chartApp(answer: (url: string, nth: number) => Response) {
+  async function chartApp(
+    answer: (url: string, nth: number) => Response,
+    depths: 'none' | 'there' | 'broken' = 'none',
+  ) {
     const dataDir = await mkdtemp(path.join(tmpdir(), 'atlas-chart-jobs-'));
+    if (depths !== 'none') {
+      await mkdir(path.join(dataDir, 'tiles'), { recursive: true });
+      await writeFile(path.join(dataDir, 'tiles', 'depth.pmtiles'), 'every depth');
+    }
     const asked: string[] = [];
     const app = await buildApp({
       dataDir,
@@ -171,6 +178,10 @@ describe('keeping an area of the nautical chart', () => {
         chartGapMs: 0,
         fetchImpl: ((url: string) => Promise.resolve(answer(url, asked.push(url)))) as typeof fetch,
         convert: async (input, output) => copyFile(input, output),
+        extract: async (_input, output, bbox) => {
+          if (depths === 'broken') throw new Error('no such tool');
+          await writeFile(output, `depths for ${bbox.sw.lat}`);
+        },
       },
     });
     cleanup.push(async () => {
@@ -231,6 +242,33 @@ describe('keeping an area of the nautical chart', () => {
         .get(Number(z), Number(x), 2 ** Number(z) - 1 - Number(y)),
     ).toEqual({ n: 1 });
     db.close();
+  });
+
+  it('keeps the charted depths of the same area beside it', async () => {
+    const { app, post, settled } = await chartApp(ok, 'there');
+    const job = await settled((await post(request)).json<RegionPackJob>().id);
+    const [chart, depth, ...rest] = job.manifest!.files.layers!;
+    expect(rest).toEqual([]);
+    expect(chart?.kind).toBe('imagery');
+    const cut = 'depths for 60.38';
+    expect(depth).toMatchObject({
+      kind: 'depth',
+      layer: 'shallow-water',
+      bytes: cut.length,
+      sha256: createHash('sha256').update(cut).digest('hex'),
+      maxzoom: 13,
+    });
+    const file = await app.inject({ url: `/region-jobs/files/${job.id}/${depth!.path}` });
+    expect(file.body).toBe(cut);
+  });
+
+  it('is kept without the depths when there are none, or they cannot be cut', async () => {
+    for (const depths of ['none', 'broken'] as const) {
+      const { post, settled } = await chartApp(ok, depths);
+      const job = await settled((await post(request)).json<RegionPackJob>().id);
+      expect(job.status).toBe('done');
+      expect(job.manifest!.files.layers!.map(({ kind }) => kind)).toEqual(['imagery']);
+    }
   });
 
   it('gives a refreshed copy the id of the one it replaces', async () => {

@@ -10,6 +10,15 @@ const LOCATION_OFF = 'Location is switched off on this phone.';
 /** No position for this long: ask the phone whether the user turned location off. */
 const QUIET_MS = 10_000;
 
+/** Says it aloud where the phone can. */
+export function sayAboard(text: string): void {
+  try {
+    speak(text);
+  } catch {
+    // No speech engine on this phone: the panel says the same thing.
+  }
+}
+
 const PLATFORM: BoatPlatform = {
   watchFixes: async (onFix, onError) => {
     // Only the ordinary permission: the display stays on, so the settings page that
@@ -50,13 +59,7 @@ const PLATFORM: BoatPlatform = {
     void activateKeepAwakeAsync('atlas-boat').catch(() => undefined);
     return () => void deactivateKeepAwake('atlas-boat').catch(() => undefined);
   },
-  speak: (text) => {
-    try {
-      speak(text);
-    } catch {
-      // No speech engine on this phone: the panel says the same thing.
-    }
-  },
+  speak: sayAboard,
 };
 
 /** The shared boat screen state on this phone's sensors. */

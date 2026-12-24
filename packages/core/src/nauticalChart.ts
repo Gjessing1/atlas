@@ -1,3 +1,4 @@
+import { SHALLOW_WATER_ID } from './depth.js';
 import type { BBox } from './geo.js';
 import { DAYLIGHT_ID, type LayerMeta, type OverlayIdentifyGroup } from './layers.js';
 import type { OverlayStateMap } from './layers.js';
@@ -56,7 +57,10 @@ export const ATLAS_EXPLANATIONS_TITLE = 'Atlas explanations';
 /** Which switch a layer belongs to. */
 export function chartPartOf(meta: Pick<LayerMeta, 'id' | 'derived'>): ChartPart {
   if (meta.id === NAUTICAL_CHART_ID) return 'official';
-  return meta.derived !== undefined || meta.id === DAYLIGHT_ID ? 'explanations' : 'layers';
+  // The depths are Kartverket's, but which of them are too shallow is Atlas's reading.
+  return meta.derived !== undefined || meta.id === DAYLIGHT_ID || meta.id === SHALLOW_WATER_ID
+    ? 'explanations'
+    : 'layers';
 }
 
 /**

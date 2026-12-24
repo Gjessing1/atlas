@@ -10,7 +10,7 @@ import { boatViewport, type BoatViewport } from './boatViewport';
 import { useAnchorWatch, type AnchorWatchView } from './useAnchorWatch';
 import { useBoatCamera, type BoatCamera } from './useBoatCamera';
 
-export type BoatAsk = 'end' | 'mob' | 'trip' | 'anchor-stop' | 'steer' | null;
+export type BoatAsk = 'end' | 'mob' | 'trip' | 'anchor-stop' | 'steer' | 'depth' | null;
 
 /** The boat on the map when the camera does not hold it at one place on the screen. */
 export interface BoatMark {

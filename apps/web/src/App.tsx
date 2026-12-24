@@ -4,6 +4,7 @@ import {
   useExploreArea,
   useGarmin,
   useBoatCruise,
+  useDepthWatch,
   useBoatMode,
   useMapProfile,
   useMapProfilePreferences,
@@ -55,10 +56,12 @@ import { useLayerCatalog } from './layers/useLayerCatalog.js';
 import { MapControls } from './layout/MapControls.js';
 import { Topbar } from './layout/Topbar.js';
 import { usePanels } from './layout/usePanels.js';
+import { showInOpenMap } from './map/openMap.js';
 import { useCameraPersistence } from './map/useCameraPersistence.js';
 import { useExploreLayer } from './map/useExploreLayer.js';
 import { useMapOverlays } from './map/useMapOverlays.js';
 import { useMapViewport } from './map/useMapViewport.js';
+import { useDepths } from './depth/useDepths.js';
 import { useOverlayIdentify } from './map/useOverlayLayers.js';
 import { usePinLabelLayer } from './map/usePinLabelLayer.js';
 import { usePoiLayer } from './map/usePoiLayer.js';
@@ -70,6 +73,7 @@ import { MapView } from './MapView.js';
 import { MeasureTool } from './MeasureTool.js';
 import { NavOverlay } from './nav/NavOverlay.js';
 import { NavResumeCard } from './nav/NavResumeCard.js';
+import { speak } from './nav/browserPlatform.js';
 import { fetchNearbyStops, useNavView } from './nav/useNavView.js';
 import { useWebNavigation } from './nav/useWebNavigation.js';
 import { PlaceEditDialog } from './place/PlaceEditDialog.js';
@@ -172,6 +176,7 @@ export function App() {
   cameraHeldRef.current = boatOn;
   // A plan left open when the boat screen came up (a mark found on launch) waits behind it.
   const planning = route.active && !boatOn;
+  const showPlace = useCallback((at: LatLng) => map && showInOpenMap(map, at), [map]);
   // The place card's hand-off into the planner (seeds "My location" as start).
   const directions = useDirections(route);
   const nav = useWebNavigation();
@@ -238,8 +243,24 @@ export function App() {
     userAt,
   });
   const hunt = useFishHunt(layers, viewport, data, place);
-  const mapOverlays = useMapOverlays(map, layers, viewport, hunt, blockPassiveClicksRef);
+  const mapOverlays = useMapOverlays(
+    map,
+    layers,
+    viewport,
+    hunt,
+    blockPassiveClicksRef,
+    appearance.colorScheme === 'dark',
+  );
   const { overlays } = mapOverlays;
+  const depths = useDepths(layers, overlays);
+  const depthWatch = useDepthWatch({
+    on: boatOn,
+    live: boat.status.state === 'live',
+    fix: boat.fix,
+    source: depths.source,
+    depth: layers.depth,
+    speak,
+  });
   const satellites = useSatelliteView(map, overlays, setUserAt);
   const navView = useNavView(map, nav, route, data, profiles, clearPlace, boat.start);
   const { setTarget: setWeatherTarget } = place.weatherAt;
@@ -319,6 +340,7 @@ export function App() {
           hunt.lake.select(at);
         }
       : undefined,
+    depths.depthAt,
     layers.chart,
   );
   // A place selection supersedes an orbit selection; this also covers POIs
@@ -453,7 +475,15 @@ export function App() {
       ) : (
         idle && <NavResumeCard resume={navView.resume} />
       )}
-      {boatOn && <BoatScreen boat={boat} camera={boatView.camera} panelRef={boatView.panelRef} />}
+      {boatOn && (
+        <BoatScreen
+          boat={boat}
+          depth={layers.depth}
+          depthWatch={depthWatch}
+          camera={boatView.camera}
+          panelRef={boatView.panelRef}
+        />
+      )}
       {boatView.asked && (
         <BoatDialog
           title={`Steer for ${place.target?.name ?? 'this point'} instead?`}
@@ -593,6 +623,9 @@ export function App() {
           <RoutePanel
             route={route}
             cruise={boatCruise}
+            depth={layers.depth}
+            depthSource={depths.source}
+            onShowPlace={showPlace}
             onShowChart={
               layers.chart || !layers.catalog.some((meta) => meta.id === NAUTICAL_CHART_ID)
                 ? undefined

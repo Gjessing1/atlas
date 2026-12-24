@@ -105,19 +105,31 @@ export function useRouteLayers(
     const paths = route.active && !hideLine ? (route.paths ?? []) : [];
     const data = routeCollection(paths, route.selectedPath);
     let cancelled = false;
+    let shown: maplibregl.GeoJSONSource | undefined;
 
     const sync = () => {
-      if (cancelled || !map.isStyleLoaded()) return; // re-runs on style.load/idle
+      if (cancelled) return;
+      // Not gated on isStyleLoaded(): that is false while any tile is on its way,
+      // which left the line a point behind for as long as the overlays loaded.
+      // getStyle() fails only before a style exists; style.load comes then.
+      try {
+        if (!map.getStyle()) return;
+      } catch {
+        return;
+      }
       if (paths.length === 0) {
         for (const id of ROUTE_LAYERS) if (map.getLayer(id)) map.removeLayer(id);
         if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
         return;
       }
       const source = map.getSource(SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
-      if (source) {
-        source.setData(data);
-      } else {
+      if (!source) {
         map.addSource(SOURCE_ID, { type: 'geojson', data });
+        shown = map.getSource(SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
+      } else if (source !== shown) {
+        // Once per source: setting it again on every idle would cause the next idle.
+        source.setData(data);
+        shown = source;
       }
       if (!map.getLayer(ALT_CASING)) {
         const line = { 'line-cap': 'round', 'line-join': 'round' } as const;

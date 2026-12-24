@@ -303,6 +303,20 @@ export interface LayerMeta {
   vector?: boolean;
   /** Current clients draw GeoJSON; the raster and identify routes serve older bundles. */
   vectorFeatures?: boolean;
+  /**
+   * Present (with `vector`) when the layer is an Atlas-built tile archive, served
+   * at `/api/tiles/<archive>` and styled by the client. The dates are when the
+   * source cut its files, which is what the user is shown as the data's age.
+   */
+  vectorTiles?: {
+    archive: string;
+    minzoom: number;
+    maxzoom: number;
+    /** `YYYY-MM-DD`. */
+    dataDate: string;
+    /** The wrecks are a file of their own, updated on another rhythm. */
+    wreckDate?: string;
+  };
   /** Rolling raster data should be remounted on this cadence to fetch a fresh snapshot. */
   refreshSeconds?: number;
   /**
