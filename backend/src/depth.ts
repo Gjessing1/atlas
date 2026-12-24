@@ -2,6 +2,7 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import {
   DEPTH_ARCHIVE,
+  depthDatesLabel,
   DEPTH_MAXZOOM,
   DEPTH_MINZOOM,
   parseDepthDates,
@@ -10,6 +11,7 @@ import {
   type LayerMeta,
 } from '@atlas/core';
 import { PMTiles } from 'pmtiles';
+import type { StatusRegistry } from './status.js';
 import { NodeFileSource } from './tiles-api.js';
 
 /**
@@ -81,5 +83,40 @@ export function createDepthCatalog(archive: string): () => Promise<LayerMeta[]> 
     } finally {
       await source.dispose();
     }
+  };
+}
+
+const DEPTH_STATUS_ID = 'depth';
+/** The source is cut about weekly and fetched weekly, so this is several missed runs. */
+const STALE_AFTER_DAYS = 35;
+
+/**
+ * Says in the status list how old the depths are, and warns once the weekly build
+ * (infrastructure/depth/install-refresh-cron.sh) has evidently stopped: it runs on
+ * the host, so nobody would see it fail. No archive, no row, as in the catalog.
+ */
+export function createDepthReporter(
+  catalog: () => Promise<LayerMeta[]>,
+  now: () => number = Date.now,
+): (status: StatusRegistry) => Promise<void> {
+  return async (status) => {
+    const [meta] = await catalog();
+    const { dataDate, wreckDate } = meta?.vectorTiles ?? {};
+    if (!dataDate) {
+      if (status.has(DEPTH_STATUS_ID))
+        status.record(DEPTH_STATUS_ID, false, 'the depth archive is gone or cannot be read');
+      return;
+    }
+    status.register(DEPTH_STATUS_ID, 'Charted depths (Kartverket)', 'Map data');
+    status.record(DEPTH_STATUS_ID, true);
+    status.setDetail(
+      DEPTH_STATUS_ID,
+      depthDatesLabel({ dataDate, ...(wreckDate ? { wreckDate } : {}) }),
+    );
+    const days = Math.floor((now() - Date.parse(dataDate)) / 86_400_000);
+    status.warn(
+      DEPTH_STATUS_ID,
+      days > STALE_AFTER_DAYS ? `Charted depths are ${days} days old` : null,
+    );
   };
 }

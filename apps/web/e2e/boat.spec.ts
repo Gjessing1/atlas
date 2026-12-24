@@ -29,6 +29,15 @@ test('the boat screen shows the boat, and a man overboard survives a reload', as
   await expect(screen).toContainText(/\d\.\d\s*kn/);
   await page.screenshot({ path: test.info().outputPath('boat.png') });
 
+  // Some tens of metres by now, and from zero again after the question.
+  const trip = screen.getByRole('button', { name: /^Trip: / });
+  await expect(trip).toContainText(/Trip\s*[1-9]\d* m$/);
+  await trip.click();
+  await page.screenshot({ path: test.info().outputPath('trip-question.png') });
+  await page.getByRole('button', { name: 'Set to zero', exact: true }).click();
+  await expect(trip).toContainText(/Trip\s*0 m$/);
+  await expect(trip).toBeFocused();
+
   await screen.getByRole('button', { name: 'Man overboard', exact: true }).click();
   await expect(screen).toContainText('VHF 16');
   await expect(screen.getByRole('link', { name: /120/ })).toHaveAttribute('href', 'tel:120');

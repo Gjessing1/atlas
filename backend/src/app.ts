@@ -33,7 +33,7 @@ import {
 } from './overlay/index.js';
 import { NvdbStore } from './nvdb-db.js';
 import { chartSources } from './chart-pack.js';
-import { createDepthCatalog, depthArchivePath } from './depth.js';
+import { createDepthCatalog, createDepthReporter, depthArchivePath } from './depth.js';
 import { registerPacksApi } from './packs-api.js';
 import { registerPlaceContentApi, type PlaceContentApiOptions } from './place-content-api.js';
 import {
@@ -311,6 +311,10 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   // atomic replacement and refreshes the source-age line without a restart.
   const reportPois = registerPoiApi(app, { dataDir: opts.dataDir, ...opts.poiApi }, status);
 
+  // The charted depths are a local file too, rebuilt by a weekly job on the host.
+  const depthCatalog = createDepthCatalog(depthArchivePath(opts.dataDir));
+  const reportDepth = createDepthReporter(depthCatalog);
+
   /** Local, free checks: basemap freshness, the derived cells, a Postgres ping. */
   const refreshLocalStatus = async (): Promise<void> => {
     const detail = await basemapDetail(path.join(opts.dataDir, 'tiles'));
@@ -321,6 +325,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     await reportCells(status);
     await reportRoutingRevision(status);
     reportPois();
+    await reportDepth(status);
     if (syncStores) {
       try {
         await syncStores.ping();
@@ -805,7 +810,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       ...weatherLayerMetas(opts.weatherMapsApi?.frostClientId),
       ...derivedLayerMetas(),
     ],
-    liveMeta: createDepthCatalog(depthArchivePath(opts.dataDir)),
+    liveMeta: depthCatalog,
     identifyExtras: {
       'ice-weak': (at, bounds) => iceObservations.reportRowsNear(at, bounds),
       'nautical-chart': async (at) => {

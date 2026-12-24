@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Sourced by the producers that run from cron (POI, NVDB). Makes sure the `node`
+# Sourced by the producers that run from cron (POI, NVDB, depth). Makes sure the `node`
 # on PATH can import node:sqlite (Node >= 22.5), and fails fast if none can.
 #
 # Why this exists: cron's PATH is /usr/bin:/bin, and the node there is the

@@ -80,6 +80,18 @@ it('says a lost position with its age, and offers another try when the browser s
   expect(boat.retry).toHaveBeenCalledOnce();
 });
 
+it('sets the trip to zero after a question', () => {
+  const boat = show();
+  press('Trip: 3.2 nm. Set to zero.');
+  press('Keep it');
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(boat.resetTrip).not.toHaveBeenCalled();
+  press('Trip: 3.2 nm. Set to zero.');
+  press('Set to zero');
+  expect(boat.resetTrip).toHaveBeenCalledOnce();
+  expect(boat.stop).not.toHaveBeenCalled();
+});
+
 it('marks a person overboard on one press', () => {
   const boat = show(steering);
   press('Man overboard');

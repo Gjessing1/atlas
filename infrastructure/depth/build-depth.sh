@@ -4,7 +4,8 @@
 #
 # Kartverket cuts the depth files anew about once a week. The script asks for the
 # files' dates first and stops there when neither has changed, so it can run from
-# a weekly timer. The backend notices a replaced archive by itself.
+# cron every week (install-refresh-cron.sh). The backend notices a replaced archive
+# by itself.
 #
 # Usage:
 #   ./build-depth.sh           # build when the source is newer than the archive
@@ -43,27 +44,44 @@ mkdir -p "$WORK/source" "$WORK/build"
 exec 8>"$WORK/.lock"
 flock -n 8 || { echo "!! another depth build is running" >&2; exit 1; }
 
-# Fetches a file unless the copy here is the source's newest. Says whether it did.
+# The check at the end runs on Node with the built packages. Cron's own Node is too
+# old, and without this it would say so only after half an hour of work.
+# shellcheck source=../lib/require-node.sh
+source "$SCRIPT_DIR/../lib/require-node.sh"
+atlas_require_node
+(cd "$SCRIPT_DIR" && node --input-type=module -e 'await import("@atlas/core"); await import("@atlas/navigation"); await import("pmtiles");') || {
+  echo "!! the depth check cannot start; run: npm run build:packages" >&2
+  exit 1
+}
+
+# Fetches a file unless the copy here is the source's newest. Call it on a line of
+# its own: in a condition bash ignores `set -e`, and a broken download would take
+# the good file's place.
 fetch() { # url
-  local file headers stamp
+  local file headers stamp size
   file="$WORK/source/$(basename "$1")"
   headers="$(curl -fsSI --retry 3 -A atlas-maps/1.0 "$1")"
   stamp="$(sed -n 's/^last-modified: *//Ip; s/^content-length: *//Ip' <<<"$headers" | tr -d '\r')"
-  [[ -n "$stamp" ]] || { echo "!! no date on $1" >&2; exit 1; }
+  size="$(grep -xE '[0-9]+' <<<"$stamp" || true)"
+  [[ -n "$size" && "$stamp" != "$size" ]] || { echo "!! no date or size on $1" >&2; exit 1; }
   if [[ -f "$file" && -f "$file.stamp" && "$(cat "$file.stamp")" == "$stamp" ]]; then
-    return 1
+    return 0
   fi
   echo ">> fetching $(basename "$1")"
   curl -fsS --retry 3 -A atlas-maps/1.0 -o "$file.part" "$1"
+  [[ "$(stat -c %s "$file.part")" == "$size" ]] || {
+    echo "!! $(basename "$1") is not the size it was announced with; the next run fetches it again" >&2
+    exit 1
+  }
   mv -f "$file.part" "$file"
   printf '%s\n' "$stamp" >"$file.stamp"
 }
 
-fetch "$DEPTH_URL" && fresh=1 || fresh=0
-fetch "$WRECK_URL" && fresh=1 || true
+fetch "$DEPTH_URL"
+fetch "$WRECK_URL"
 built="$WORK/source/.built"
 wanted="$(cat "$WORK/source/"*.stamp | sha256sum)"
-if [[ "${1:-}" != --force && "$fresh" == 0 && -f "$OUTPUT" && -f "$built" && "$(cat "$built")" == "$wanted" ]]; then
+if [[ "${1:-}" != --force && -f "$OUTPUT" && -f "$built" && "$(cat "$built")" == "$wanted" ]]; then
   echo ">> the archive is already built from the newest files"
   exit 0
 fi

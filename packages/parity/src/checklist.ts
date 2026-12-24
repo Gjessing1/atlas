@@ -1494,6 +1494,14 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     note: 'Same words and numbers: the shared hook writes them, the clients only draw. The web tab must stay in front, as a browser allows no more.',
   },
   {
+    id: 'boat-trip-reset',
+    surface: 'navigation',
+    capability: 'Set the trip distance on the boat screen to zero, after a question',
+    hook: 'useBoat',
+    web: { file: 'apps/web/src/boat/BoatScreen.tsx', contains: 'boat.resetTrip' },
+    android: { file: 'apps/android/src/boat/BoatScreen.tsx', contains: 'boat.resetTrip()' },
+  },
+  {
     id: 'boat-next-point',
     surface: 'navigation',
     capability: 'Steer a sea route: next point, distance off the line and arrival time',

@@ -4,7 +4,8 @@ import path from 'node:path';
 import { LAYER_GROUPS, SHALLOW_WATER_ID, type LayerMeta } from '@atlas/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
-import { createDepthCatalog, depthArchivePath } from './depth.js';
+import { createDepthCatalog, createDepthReporter, depthArchivePath } from './depth.js';
+import { StatusRegistry } from './status.js';
 
 /** The smallest archive that carries metadata: a header, an empty directory and JSON. */
 function archive(metadata: object): Buffer {
@@ -74,5 +75,37 @@ describe('the depth archive in the catalog', () => {
     expect(await createDepthCatalog(file)()).toEqual([]);
     await writeFile(file, 'not an archive');
     expect(await createDepthCatalog(file)()).toEqual([]);
+  });
+});
+
+describe('the age of the depths in the status list', () => {
+  const DAY = 86_400_000;
+
+  it('warns when the weekly build has stopped, and clears once it runs again', async () => {
+    const file = depthArchivePath(dataDir);
+    let now = Date.parse('2026-12-24T09:00:00Z');
+    const status = new StatusRegistry(() => now);
+    const report = createDepthReporter(createDepthCatalog(file), () => now);
+    const row = () => status.toStatus().find(({ id }) => id === 'depth');
+
+    await report(status);
+    expect(row()).toBeUndefined();
+
+    await writeFile(file, archive({ dataDate: '2026-12-21', wreckDate: '2026-05-15' }));
+    await report(status);
+    expect(row()).toMatchObject({
+      health: 'ok',
+      detail: 'Depths from 21 Dec 2026, wrecks from 15 May 2026',
+      alert: null,
+    });
+
+    now += 40 * DAY;
+    await report(status);
+    expect(row()).toMatchObject({ health: 'degraded', alert: 'Charted depths are 43 days old' });
+
+    await writeFile(`${file}.next`, archive({ dataDate: '2027-01-25', note: 'new' }));
+    await rename(`${file}.next`, file);
+    await report(status);
+    expect(row()).toMatchObject({ health: 'ok', alert: null });
   });
 });

@@ -247,7 +247,7 @@ export function BoatScreen({
   /** Measured, so the boat is kept in the part of the map the panel leaves open. */
   panelRef: (el: HTMLElement | null) => void;
 }) {
-  const [asking, setAsking] = useState<'end' | 'end-mob' | 'depth' | null>(null);
+  const [asking, setAsking] = useState<'end' | 'end-mob' | 'depth' | 'trip' | null>(null);
   const { panel, fix, status, mob, speedLimit } = boat;
   const live = status.state === 'live';
   const limitLine = speedLimit && speedLimitLine(speedLimit);
@@ -294,9 +294,15 @@ export function BoatScreen({
               >
                 End
               </button>
-              <dl>
-                <Reading label="Trip" value={panel.trip} />
-              </dl>
+              <button
+                type="button"
+                className="boat-button boat-trip"
+                aria-label={`Trip: ${panel.trip}. Set to zero.`}
+                onClick={() => setAsking('trip')}
+              >
+                <small>Trip</small>
+                <strong>{panel.trip}</strong>
+              </button>
               <button
                 type="button"
                 className="boat-button danger boat-mob-button"
@@ -313,6 +319,14 @@ export function BoatScreen({
         <BoatDialog title="Shallow water" keepLabel="Done" onClose={close}>
           <DepthWatchSettings depth={depth} />
         </BoatDialog>
+      )}
+      {asking === 'trip' && (
+        <BoatDialog
+          title="Set the trip to zero?"
+          actions={[{ label: 'Set to zero', onPick: boat.resetTrip }]}
+          keepLabel="Keep it"
+          onClose={close}
+        />
       )}
       {asking === 'end' && (
         <BoatDialog

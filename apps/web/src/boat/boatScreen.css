@@ -236,13 +236,27 @@
   gap: 14px;
 }
 
-.boat-foot dl {
+/* A reading that is also a button: pressed, it asks to start from zero. */
+.boat-trip {
   flex: 1;
-  text-align: center;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  padding: 0 6px;
+  background: transparent;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
-.boat-foot .boat-reading dd {
+.boat-trip small {
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.boat-trip strong {
   font-size: 20px;
+  font-weight: 720;
 }
 
 .boat-mob-button {
@@ -552,7 +566,8 @@ main[data-boat] .place-card {
   }
 
   .boat-reading dt,
-  .boat-next small {
+  .boat-next small,
+  .boat-trip small {
     font-size: 13px;
   }
 }
