@@ -2244,10 +2244,14 @@ export function SettingsSheet({
   useEffect(() => {
     if (!visible) return;
     setSection(requestedSection ?? null);
-    setQuery('');
-    setTarget(null);
-    menuOffset.current = 0;
-    return () => leaving.current?.();
+    // On the way out, not in: the page reads where to start as it is drawn, before this runs.
+    return () => {
+      leaving.current?.();
+      setSection(null);
+      setTarget(null);
+      setQuery('');
+      menuOffset.current = 0;
+    };
   }, [visible, requestedSection]);
   const hits = useMemo(
     () =>
