@@ -22,6 +22,17 @@ export {
   type ShoreSurface,
 } from './models/shore.js';
 
+export { describeSkarvSignal, SKARV_FEEDING_M, skarvSurface } from './models/skarv.js';
+export {
+  SKARV_ACCESS_NOTE,
+  SKARV_ACT_URL,
+  SKARV_RULES_END,
+  SKARV_RULES_ENDED,
+  SKARV_SEASON_URL,
+  skarvRule,
+  type SkarvRule,
+} from './skarvRules.js';
+
 /**
  * `@atlas/potential` — the Fish & Hunt derived-potential engine
  * (design in docs/FISH-HUNT-ENGINE.md).
@@ -168,6 +179,9 @@ export {
   seaSpecies,
   seasonAt,
   signalMeta,
+  SKARV_SIGNALS,
+  SKARV_SPECIES,
+  skarvSpecies,
   weightsCaption,
   type BeaverMode,
   type BeaverSignalKey,
@@ -183,6 +197,8 @@ export {
   type SeaSpecies,
   type Season,
   type SignalMeta,
+  type SkarvSignalKey,
+  type SkarvSpecies,
 } from './species.js';
 
 export { explainPoint, type ExplainContext, type PotentialExplanation } from './explain.js';

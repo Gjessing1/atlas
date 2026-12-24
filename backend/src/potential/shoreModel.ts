@@ -90,10 +90,10 @@ const OUT_OF_REACH: PotentialScopeReason = {
   label: 'Beyond a cast',
   text: 'Too far from shore to cast to. This surface reads only what can be reached from land.',
 };
-const UNCHARTED: PotentialScopeReason = {
+export const UNCHARTED: PotentialScopeReason = {
   key: 'uncharted',
   label: 'Not charted',
-  text: 'Kartverket’s sea chart has a gap here, so this water is not modelled. That says nothing about the fishing.',
+  text: 'Kartverket’s sea chart has a gap here, so this water is not modelled. That is no verdict on it.',
 };
 const ISLET: PotentialScopeReason = {
   key: 'islet',
@@ -138,7 +138,7 @@ function closedWater(inputs: CellInputs, closure: FishingClosure): Mask {
  * Holes in the charted sea. The chart also leaves out lakes and everything well inland, so a blank
  * counts only when it borders the sea, and is too big to be a seam between two areas.
  */
-function chartGaps(kind: Uint8Array, sea: Mask): Mask {
+export function chartGaps(kind: Uint8Array, sea: Mask): Mask {
   const { width, height, cellSizeM } = sea;
   const gaps = createMask(width, height, cellSizeM);
   const seen = new Uint8Array(kind.length);

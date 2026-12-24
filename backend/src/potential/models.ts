@@ -19,6 +19,7 @@ import { huntModel } from './hunt.js';
 import { lakeModel } from './lake.js';
 import { riverModel } from './river.js';
 import { shoreModel } from './shoreModel.js';
+import { skarvModel } from './skarv.js';
 import {
   STREAM_FICTITIOUS,
   STREAM_REAL_CHANNEL,
@@ -118,7 +119,7 @@ export interface ModelResult {
    * derive pipeline store it without learning quarry arithmetic.
    */
   readonly standPlan?: HuntStandPlan;
-  /** Shore fishing: why unscored water is unscored, and the best cast (see the manifest). */
+  /** Along the shore: why unscored water is unscored, and for fishing the best cast (see the manifest). */
   readonly shorePlan?: ShorePlan;
   /** Derive again after this (epoch ms): the inputs include something that goes out of date. */
   readonly validUntil?: number;
@@ -241,6 +242,7 @@ export const DERIVE_MODELS: readonly DeriveModel[] = [
   shoreModel,
   huntModel,
   beaverModel,
+  skarvModel,
   diagnosticModel,
 ];
 

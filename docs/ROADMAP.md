@@ -35,16 +35,10 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
   terrain at both ends: 23 (1.2 %) clearly run uphill (over 3 m), about 1 % of streams and 4 % of
   rivers, so some 6,000 of 503,000. Turning them in the tile build (as `orientDownstream` does for
   Elvenett) needs a national terrain model on this host; worth it only if one is there anyway.
-- Artskart publishes no precision for about 77 % of gjørs records (2,531 of 3,276, 2026-12-21).
-  The loader now keeps that as unknown, but the gjørs lake gate still accepts such records as
-  precise. Decide whether they are good enough to say a lake holds gjørs; rejecting them would
-  blank most gjørs lakes.
 - A web page restored from the back/forward cache once showed no Collections content for 30 s after
   the other window closed (`persistence.spec.ts` "a BFCache page hands storage over", 2026-12-22,
   one failure in about 40 runs of v0.301.1, none in 8 of v0.301.0). Not reproduced; save the page
   snapshot when it recurs.
-- Skarv as a hunting target on the shore surface's inputs (sea chart, skerries, sounds). It needs its
-  own season, permission and protected-area rules, so it is not a row in the fishing table.
 - Check the shore fishing weights in the field: a few evenings with catches and blanks noted against
   the ranked spots, for sjøørret and lyr first. Notes in
   [shore-fishing-saltwater.md](./notes/shore-fishing-saltwater.md).

@@ -197,7 +197,7 @@ function expiredNote(manifests: readonly PotentialCellManifest[]): string | null
   const expired = manifests.filter((m) => m.validUntil !== undefined && m.validUntil < Date.now());
   if (expired.length === 0) return null;
   const built = Math.min(...expired.map((m) => m.derivedAt));
-  return `Closed areas were last checked ${new Date(built).toISOString().slice(0, 10)} and may have changed. Check the rules before you fish.`;
+  return `Closed areas were last checked ${new Date(built).toISOString().slice(0, 10)} and may have changed. Check the rules before you go.`;
 }
 
 /** A tap and its cell context, read from the same planes as the map and shortlist. */
@@ -477,7 +477,14 @@ function describeCandidate(
       : // Where to cast first: a list row has room for two lines and cuts the rest.
         [
           castSentence(manifest, blob, candidate.sx, candidate.sy),
-          capitalise(explanation.factors[0]?.detail ?? explanation.summary),
+          capitalise(
+            // Habitat rows plan nothing, so their places often share the strongest reason; the
+            // second one tells them apart.
+            explanation.factors
+              .slice(0, manifest.vocabulary === 'habitat' ? 2 : 1)
+              .map((factor) => factor.detail)
+              .join('; ') || explanation.summary,
+          ),
         ]
           .filter(Boolean)
           .join(' '),

@@ -390,7 +390,9 @@ export const lakeModel: DeriveModel = {
     let painted = paintLakes(raster, lakes);
     let observed = observedLakes(raster, painted, inputs.observations);
 
-    // A presence-gated target is scored only in lakes with a precise record.
+    // A presence-gated target is scored only in lakes with a record. One that states no precision
+    // counts: Artskart leaves it out of three in four gjørs records, and refusing those would blank
+    // most lakes known to hold them. The note says how many there are.
     // Artskart not answering fails the cell rather than leaving it blank: an
     // immutable cell that says "no gjørs here" because of a network blip would
     // keep saying it.
@@ -404,7 +406,7 @@ export const lakeModel: DeriveModel = {
         return {
           score: empty,
           notes: [
-            `No lake here has a precise Artskart record of ${species.nameNo.toLowerCase()}, so nothing is scored. ` +
+            `No lake here has a usable Artskart record of ${species.nameNo.toLowerCase()}, so nothing is scored. ` +
               'It is scored only where it has been recorded; an unrecorded lake is not proof it holds none.',
           ],
         };
@@ -550,12 +552,14 @@ function describeCell(
   }
 
   if (observed.observations.length > 0) {
+    const unstated = observed.observations.filter((o) => o.precisionM === null).length;
     const years = observed.observations
       .map((observation) => observation.observedYear)
       .filter((year): year is number => year !== null);
     const newest = years.length > 0 ? Math.max(...years) : null;
     notes.push(
-      `Artskart has ${observed.observations.length} precise ${species.nameNo.toLowerCase()} record${observed.observations.length === 1 ? '' : 's'} inside ${observed.indexes.size} lake${observed.indexes.size === 1 ? '' : 's'} here${newest ? ` (newest ${newest})` : ''}. This confirms presence; an unrecorded lake would not prove absence.`,
+      `Artskart has ${observed.observations.length} ${unstated > 0 ? '' : 'precise '}${species.nameNo.toLowerCase()} record${observed.observations.length === 1 ? '' : 's'} inside ${observed.indexes.size} lake${observed.indexes.size === 1 ? '' : 's'} here${newest ? ` (newest ${newest})` : ''}` +
+        `${unstated > 0 ? `, ${unstated} without a stated precision, so possibly from another lake nearby` : ''}. This ${unstated < observed.observations.length ? 'confirms' : 'suggests'} presence; an unrecorded lake would not prove absence.`,
     );
   } else if (species.presenceTaxonId && inputFailed(inputs, 'observations')) {
     notes.push('Artskart did not answer, so target plausibility uses the altitude fallback only.');

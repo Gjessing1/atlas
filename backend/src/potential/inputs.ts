@@ -1272,6 +1272,7 @@ export const SMALL_GAME_HARVEST_CODES: Readonly<Record<string, string>> = {
   ringdue: '05',
   rugde: '11',
   bever: '18',
+  storskarv: '16.2',
   hare: '20.1',
   rodrev: '22',
 };
@@ -2178,7 +2179,7 @@ export async function gatherInputs(
         null,
         // v3 added jerpe, ringdue, rugde and rødrev to the small-game query;
         // v4 added bever.
-        'harvest-v4',
+        'harvest-v5',
       )
     : null;
 

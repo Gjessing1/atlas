@@ -436,7 +436,7 @@ function describeRange(quarry: Quarry, areas: readonly VillreinArea[]): string[]
 }
 
 /** Name the protected areas and link the forskrift that actually governs each. */
-function describeProtection(areas: readonly ProtectedArea[]): string {
+export function describeProtection(areas: readonly ProtectedArea[]): string {
   const named = areas.slice(0, 3).map((a) => {
     const kind = a.kind ? ` (${a.kind.toLowerCase()})` : '';
     return `${a.name ?? 'unnamed area'}${kind}${a.regulationUrl ? ` — ${a.regulationUrl}` : ''}`;

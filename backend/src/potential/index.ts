@@ -466,7 +466,9 @@ export async function registerPotentialApi(
               log: ctx.log,
               // The nearest road to a shore is often across the water, where a straight-line
               // walk would be a swim.
-              ...(model.layer === SHORE_FISHING_LAYER ? { pathsOnlyWithinM: 40 } : {}),
+              ...(model.layer === SHORE_FISHING_LAYER || model.layer === 'skarv'
+                ? { pathsOnlyWithinM: 40 }
+                : {}),
               ...(model.vocabulary === 'hunt'
                 ? {
                     assessApproach: (

@@ -242,7 +242,13 @@ function castFrom(inputs: ShoreInputs, x0: number, y0: number, band: Band): Cast
  * out at both ends. The second half is what tells a sound from a bay, which is as narrow but has
  * nowhere for the tide to go, and from a long even fjord arm, which squeezes nothing.
  */
-function narrowsAt(inputs: ShoreInputs, sea: Mask, toDry: Grid, x0: number, y0: number): number {
+export function narrowsAt(
+  inputs: Pick<ShoreInputs, 'width' | 'height' | 'cellSizeM'>,
+  sea: Mask,
+  toDry: Grid,
+  x0: number,
+  y0: number,
+): number {
   const { width, height, cellSizeM } = inputs;
   const water = (x: number, y: number) =>
     x >= 0 && y >= 0 && x < width && y < height && sea.data[y * width + x] === 1;
@@ -297,7 +303,7 @@ function narrowsAt(inputs: ShoreInputs, sea: Mask, toDry: Grid, x0: number, y0: 
 }
 
 /** Land pixels belonging to skerries: components under `ISLET_MAX_M2` wholly inside the raster. */
-function findIslets(land: Mask): Mask {
+export function findIslets(land: Mask): Mask {
   const { width, height, cellSizeM } = land;
   const islets = createMask(width, height, cellSizeM);
   const seen = new Uint8Array(land.data.length);

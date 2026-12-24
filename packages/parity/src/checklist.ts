@@ -172,11 +172,15 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
   {
     id: 'map-habitat-surface',
     surface: 'map',
-    capability: 'Rank beaver dam habitat along streams and list the best reaches in view',
+    capability:
+      'Rank beaver dam habitat along streams and skarv places along the coast, and list the best in view',
     hook: 'useBestSpots',
     web: { file: 'apps/web/src/potential/SpotsPanel.tsx', contains: 'Best habitat in view' },
     android: { file: 'apps/android/src/ui/SpotsSheet.tsx', contains: 'Best habitat in view' },
-    routes: [{ file: 'backend/src/potential/beaver.ts', contains: "vocabulary: 'habitat'" }],
+    routes: [
+      { file: 'backend/src/potential/beaver.ts', contains: "vocabulary: 'habitat'" },
+      { file: 'backend/src/potential/skarv.ts', contains: "vocabulary: 'habitat'" },
+    ],
     note: 'A habitat surface says where an animal could live and plans nothing on top of it, so both clients drop the forecast window, the stand board and the wind for it and keep only the list, the walk-in and the explanation.',
   },
   {

@@ -11,6 +11,7 @@ import { huntModel } from './hunt.js';
 import { lakeModel } from './lake.js';
 import { diagnosticModel, DERIVE_MODELS } from './models.js';
 import { riverModel } from './river.js';
+import { skarvModel } from './skarv.js';
 
 describe('derived layers in the catalog', () => {
   it('offers the models with an opinion and withholds the diagnostic one', () => {
@@ -76,6 +77,15 @@ describe('derived layers in the catalog', () => {
     }
     expect(hunt.find((c) => c.value === 'ringdue')!.caption).toMatch(/not the crop/);
     expect(hunt.find((c) => c.value === 'villrein')!.caption).toMatch(/24 villrein areas/);
+  });
+
+  it('offers skarv as habitat, with both species and what the surface cannot know', () => {
+    const meta = derivedLayerMeta(skarvModel);
+    expect(derivedLayerMetas().map((m) => m.id)).toContain('skarv');
+    expect(meta.derived?.vocabulary).toBe('habitat');
+    const { choices } = meta.options!.find((o) => o.key === 'target')!;
+    expect(choices.map((c) => c.label)).toEqual(['Storskarv', 'Toppskarv']);
+    expect(choices[0]!.caption).toMatch(/resting rocks and diving depth .*not where birds are/);
   });
 
   it('offers beaver as habitat, never as a stand plan or fishing water', () => {

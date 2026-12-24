@@ -335,10 +335,23 @@ describe('the lake adapter', () => {
     expect(recorded.manifest.coverage).toBeGreaterThan(0);
     expect(recorded.manifest.notes.join('\n')).toContain('precise gjørs record');
 
+    // Artskart states no precision for most gjørs records: enough to score, never called precise.
+    const vague = await deriveCell(
+      path.join(dataDir, 'vague'),
+      lakeModel,
+      'gjors',
+      CELL,
+      context({ observations: [{ ...zander, Precision: null }] }),
+    );
+    expect(vague.manifest.coverage).toBeGreaterThan(0);
+    expect(vague.manifest.notes.join('\n')).toMatch(
+      /1 gjørs record .*1 without a stated precision.* This suggests presence/,
+    );
+
     const unrecorded = await deriveCell(dataDir, lakeModel, 'gjors', CELL, context());
     expect(unrecorded.manifest.coverage).toBe(0);
     expect(unrecorded.manifest.notes.join(' ')).toMatch(
-      /No lake here has a precise Artskart record of gjørs/,
+      /No lake here has a usable Artskart record of gjørs/,
     );
   });
 

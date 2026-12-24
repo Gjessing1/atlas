@@ -160,6 +160,26 @@ export const SEA_SIGNALS = [
 
 export type SeaSignalKey = (typeof SEA_SIGNALS)[number]['key'];
 
+/**
+ * Cormorant signals (`models/skarv.ts`), beside the points and narrows the shore
+ * surface already reads.
+ */
+export const SKARV_SIGNALS = [
+  {
+    key: 'skarv-rest',
+    label: 'Resting rocks',
+    about: 'Skerries and rocks where they dry their wings and roost',
+  },
+  {
+    key: 'skarv-depth',
+    label: 'Diving depth',
+    about: 'Share of the water around it where they can reach the bottom',
+  },
+] as const satisfies readonly SignalMeta[];
+
+export type SkarvSignalKey =
+  (typeof SKARV_SIGNALS)[number]['key'] | Extract<SeaSignalKey, 'sea-point' | 'sea-narrows'>;
+
 /** Look up a signal's metadata across every registry. */
 export function signalMeta(key: string): SignalMeta | undefined {
   return [
@@ -168,6 +188,7 @@ export function signalMeta(key: string): SignalMeta | undefined {
     ...HUNT_SIGNALS,
     ...BEAVER_SIGNALS,
     ...SEA_SIGNALS,
+    ...SKARV_SIGNALS,
   ].find((s) => s.key === key);
 }
 
@@ -1159,4 +1180,54 @@ export const BEAVER_MODES: readonly BeaverMode[] = [
 
 export function beaverMode(id: string): BeaverMode | undefined {
   return BEAVER_MODES.find((mode) => mode.id === id);
+}
+
+/** One of the two cormorants on the coast, as a habitat target. */
+export interface SkarvSpecies {
+  readonly id: 'storskarv' | 'toppskarv';
+  readonly nameNo: string;
+  readonly nameEn: string;
+  /** Picker heading, like a species' `group`. */
+  readonly group: string;
+  /** Depth they dive to the bottom in, metres below chart datum. */
+  readonly depthBandM: Band;
+  /** Key of the kommune harvest figure (SSB 14380), or null where too few report one. */
+  readonly harvestKey: string | null;
+  /** p90 of that figure over the kommuner with any bag, as `Quarry.strongHarvest`. */
+  readonly strongHarvest: number | null;
+  readonly modelNote: string;
+  readonly weights: Readonly<Record<SkarvSignalKey, number>>;
+}
+
+const SKARV_NOTE = 'Reads the shape of the coast and the charted depth, not where birds are today.';
+
+export const SKARV_SPECIES: readonly SkarvSpecies[] = [
+  {
+    id: 'storskarv',
+    group: 'Seabirds',
+    nameNo: 'Storskarv',
+    nameEn: 'Great cormorant',
+    depthBandM: { min: 0, peakMin: 2, peakMax: 12, max: 30 },
+    harvestKey: 'storskarv',
+    strongHarvest: 130,
+    modelNote: SKARV_NOTE,
+    weights: { 'skarv-rest': 1, 'skarv-depth': 0.8, 'sea-point': 0.5, 'sea-narrows': 0.4 },
+  },
+  {
+    id: 'toppskarv',
+    group: 'Seabirds',
+    nameNo: 'Toppskarv',
+    nameEn: 'European shag',
+    // Feeds on the bottom in and below the kelp, clearly deeper than storskarv.
+    depthBandM: { min: 2, peakMin: 8, peakMax: 35, max: 60 },
+    // Five kommuner report any at all (2024-2025), too few to say what a good bag is.
+    harvestKey: null,
+    strongHarvest: null,
+    modelNote: SKARV_NOTE,
+    weights: { 'skarv-rest': 1, 'skarv-depth': 0.9, 'sea-point': 0.6, 'sea-narrows': 0.3 },
+  },
+];
+
+export function skarvSpecies(id: string): SkarvSpecies | undefined {
+  return SKARV_SPECIES.find((species) => species.id === id);
 }
