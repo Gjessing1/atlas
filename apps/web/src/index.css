@@ -59,6 +59,7 @@
 @import './sidebar/library.css';
 @import './styles/floating.css';
 @import './settings/settingsPages.css';
+@import './settings/settingsSearch.css';
 @import './sidebar/libraryRows.css';
 @import './searchQuickAccess.css';
 @import './sidebar/quickTiles.css';

@@ -49,6 +49,7 @@ export * from './routelabels.js';
 export * from './sea/index.js';
 export * from './search.js';
 export * from './settings.js';
+export * from './settings-search.js';
 export * from './share.js';
 export * from './stands.js';
 export * from './terrain.js';

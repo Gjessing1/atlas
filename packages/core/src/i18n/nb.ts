@@ -668,6 +668,7 @@ export const NB: Messages = {
   'Clear filter': 'Fjern filter',
   'Clear layer search': 'Tøm lagsøket',
   'Clear recent': 'Tøm nylige',
+  'Clear search': 'Tøm søket',
   'Clear {label} filter': 'Fjern filteret {label}',
   'Clearance cairns': 'Rydningsrøyser',
   'Click the map to add start and destination.': 'Klikk i kartet for å legge til start og mål.',
@@ -1790,6 +1791,7 @@ export const NB: Messages = {
   'Many seats available': 'Mange ledige seter',
   Map: 'Kart',
   'Map centre': 'Midten av kartet',
+  'Map colours': 'Kartfarger',
   'Map colours & labels': 'Kartfarger og navn',
   'Map has north up. Switch to course up.': 'Kartet har nord opp. Bytt til kursen opp.',
   'Map layers': 'Kartlag',
@@ -2074,6 +2076,7 @@ export const NB: Messages = {
     'Ingen lagrede steder ennå. Trykk lenge i kartet for å lagre et, eller importer en GPX- eller KML-fil.',
   'No saved stands yet — plan stands in view and star the ones worth keeping.':
     'Ingen lagrede poster ennå – planlegg poster i utsnittet og stjernemerk dem du vil beholde.',
+  'No settings match “{query}”.': 'Ingen innstillinger passer med «{query}».',
   'No signed height is recorded; this is the measured clearance, not a posted limit.':
     'Ingen skiltet høyde er registrert; dette er den målte høyden, ikke en skiltet grense.',
   'No single direction named: it depends on current and depth':
@@ -2131,6 +2134,8 @@ export const NB: Messages = {
     'Bare norske offentlige veier. Et tall med ≈ er den målte høyden, ikke en skiltet grense, og registeret er ikke komplett – at en markør mangler, er ikke bevis for at det er plass nok.',
   'Norwegian roads only; an internet connection is required. Pictures refresh about once a minute, and a camera Vegvesen reports out of order shows no picture.':
     'Bare norske veier; krever nett. Bildene oppdateres omtrent hvert minutt, og et kamera Vegvesenet melder ute av drift viser ikke noe bilde.',
+  'Norwegian, English, norsk, engelsk, språk, translation, voice':
+    'norsk, engelsk, English, language, oversettelse, stemme',
   'Not accepting passengers': 'Tar ikke med passasjerer',
   'Not accurate enough': 'Ikke nøyaktig nok',
   'Not assessed': 'Ikke vurdert',
@@ -2342,6 +2347,9 @@ export const NB: Messages = {
     'For det aller meste *funn*, ikke gruver: 24 av de 26 punktene som ble sjekket er en registrert forekomst noen har notert, og de fleste er «ikke vurdert» når det gjelder betydning. Å finne metall her gir ikke lov til å grave – staten gir rettighetene til metallene, og grunnen er grunneierens.',
   'Own bike': 'Egen sykkel',
   'POI categories': 'Kategorier for interessepunkter',
+  'POI, icons, symbols, bigger, larger, smaller': 'POI, ikoner, symboler, større, mindre',
+  'POI, places, shops, groceries, food, museums, services':
+    'POI, steder, butikker, dagligvarer, mat, museer, tjenester',
   POIs: 'Interessepunkter',
   'POIs in map view': 'Interessepunkter i kartutsnittet',
   'Packing this area…': 'Pakker dette området …',
@@ -2915,6 +2923,7 @@ export const NB: Messages = {
   'Search results': 'Søketreff',
   'Search routes': 'Søk i ruter',
   'Search saved places': 'Søk i lagrede steder',
+  'Search settings': 'Søk i innstillinger',
   'Search unavailable right now.': 'Søket er utilgjengelig akkurat nå.',
   'Search unavailable — tap a place on the map instead.':
     'Søket er utilgjengelig – trykk på et sted i kartet i stedet.',
@@ -3093,6 +3102,7 @@ export const NB: Messages = {
   'Site type': 'Type lokalitet',
   'Six-hourly forecast — read as a day, not an hour.':
     'Varsel for seks timer om gangen – les det som en dag, ikke en time.',
+  'Size of points of interest': 'Størrelse på interessepunkter',
   Sjørøye: 'Sjørøye',
   Sjøørret: 'Sjøørret',
   'Skarv along the coast': 'Skarv langs kysten',
@@ -3822,8 +3832,11 @@ export const NB: Messages = {
   'a few steps': 'noen få skritt',
   'a track needs two points to follow': 'et spor må ha to punkter for å kunne følges',
   'about {depth} m deep': 'omtrent {depth} m dypt',
+  'account, security': 'konto, sikkerhet',
   activities: 'aktiviteter',
   'activities on the map': 'aktiviteter i kartet',
+  'address, URL, self-hosted': 'adresse, URL, egen server, tjener',
+  'aerial, photo, download, delete': 'flyfoto, bilder, last ned, nedlasting, slett',
   'ahead on the left': 'forfra på venstre side',
   'ahead on the right': 'forfra på høyre side',
   'altitude m': 'høyde m',
@@ -3834,6 +3847,9 @@ export const NB: Messages = {
   'at your speed, {speed}': 'i din fart, {speed}',
   'at {km}': 'ved {km}',
   'awaiting first use': 'venter på første bruk',
+  'background, roads, land, historic map': 'bakgrunnskart, grunnkart, veier, land, historisk kart',
+  'backup, copy, save, file, download, places, folders, tracks':
+    'sikkerhetskopi, backup, lagre, fil, last ned, steder, mapper, spor',
   'base map': 'bakgrunnskart',
   beacon: 'båke',
   'behind on the left': 'bakfra på venstre side',
@@ -3843,20 +3859,35 @@ export const NB: Messages = {
   'brighter flash': 'sterkere blink',
   'brighter flashes': 'sterkere blink',
   buoy: 'bøye',
+  'bus, train, tram, stops, walk, own bike, city bike, access':
+    'buss, tog, trikk, holdeplass, stopp, gå, egen sykkel, bysykkel',
   'by {latestTime} the day before': 'innen {latestTime} dagen før',
   'by {latestTime} the same day': 'innen {latestTime} samme dag',
   'by {latestTime}, {days} days ahead': 'innen {latestTime}, {days} dager i forveien',
   cairn: 'varde',
   cancelled: 'innstilt',
+  'car, height, width, cruising speed, motorhome, camper, caravan, van, truck, low bridge':
+    'bil, høyde, bredde, marsjfart, bobil, campingvogn, varebil, lastebil, lav bru',
   'checked {age}': 'sjekket {age}',
   'checksum mismatch — the download was corrupt, tap again to retry':
     'kontrollsummen stemmer ikke – nedlastingen var ødelagt, trykk igjen for å prøve på nytt',
   'climb m': 'stigning m',
+  'cloud, icon, downloaded': 'sky, ikon, nedlastet, uten nett',
+  'compass, GPS course, heading, position': 'kompass, GPS-kurs, retning, posisjon',
+  'connection, change, margin, minutes, public transport':
+    'overgang, bytte, margin, minutter, kollektivtransport',
+  'connections, changes, public transport': 'overganger, bytter, kollektivtransport',
   'cool enough for sustained movement.': 'kjølig nok til at viltet holder seg i bevegelse.',
+  'create, add, own, custom, activity': 'opprett, lag, legg til, egen, aktivitet',
   'crosswind — check locally': 'sidevind – sjekk på stedet',
   'current password': 'nåværende passord',
+  'cycling, quick, safer, flatter, public transport':
+    'sykling, rask, tryggere, flatere, kollektivtransport',
+  'dark mode, light mode, night, day, colours, colors':
+    'mørk modus, lys modus, natt, dag, farger, dark mode',
   'dark sky': 'mørk himmel',
   daylight: 'dagslys',
+  'default, original, undo': 'standard, opprinnelig, angre',
   'departure boards are available within Norway only':
     'avgangstavler er bare tilgjengelige i Norge',
   'depth data could not be read': 'dybdedata kunne ikke leses',
@@ -3867,6 +3898,10 @@ export const NB: Messages = {
   'do not use': 'ikke bruk',
   'download incomplete — tap again to retry':
     'nedlastingen er ufullstendig – trykk igjen for å prøve på nytt',
+  'download, area, rectangle, offline map':
+    'last ned, nedlasting, område, rektangel, kart uten nett, offline',
+  'download, offline map, storage, update, delete':
+    'last ned, nedlasting, kart uten nett, offline, lagring, oppdater, slett',
   'e.g. Elgvaldet': 'f.eks. Elgvaldet',
   'e.g. Hvaler': 'f.eks. Hvaler',
   'e.g. Jotunheimen trip': 'f.eks. Jotunheimen-tur',
@@ -3926,7 +3961,10 @@ export const NB: Messages = {
   left: 'venstre',
   'less than an hour': 'under en time',
   'less than {chartDepthText}, rocks and wrecks': 'mindre enn {chartDepthText}, skjær og vrak',
+  'less walking, distance, public transport': 'gange, avstand, kollektivtransport',
   'level with the surrounding ground': 'på høyde med terrenget rundt',
+  'licence plate, license, car, look up, vehicle':
+    'bilskilt, skilt, regnummer, bil, kjøretøy, slå opp',
   light: 'lykt',
   'light buoy': 'lysbøye',
   'light with floodlit mark': 'lykt med flombelyst merke',
@@ -3934,7 +3972,12 @@ export const NB: Messages = {
   'line {code}': 'linje {code}',
   'line. The tide is not included.': 'linjen. Tidevannet er ikke medregnet.',
   live: 'sanntid',
+  'log, diagnostics, support, send': 'logg, diagnostikk, support, send',
+  'log, trips, support, problem, clear logs':
+    'logg, diagnostikk, turer, support, feil, slett logger',
   'map centre': 'midten av kartet',
+  'map style, colors, land, water, roads, paths, tracks':
+    'kartstil, farger, land, vann, veier, stier, spor',
   mark: 'merke',
   'missed by {commuteDurationLabel}': 'mistet med {commuteDurationLabel}',
   'moving slowly': 'går sakte',
@@ -3971,9 +4014,12 @@ export const NB: Messages = {
   one: 'ett',
   'one||digit': 'en',
   'online search unavailable': 'nettsøket er utilgjengelig',
+  'online, streaming, mobile data, downloaded': 'på nett, strømming, mobildata, nedlastet',
   'or ': 'eller ',
   orange: 'oransje',
   password: 'passord',
+  'picture-in-picture, PiP, floating, keep guiding when you leave Atlas':
+    'bilde-i-bilde, PiP, flytende, fortsett veiledningen når du forlater Atlas',
   place: 'sted',
   places: 'steder',
   'plat. {code}': 'plf. {code}',
@@ -3988,21 +4034,27 @@ export const NB: Messages = {
     'kollektivtransport er bare tilgjengelig for reiser i Norge',
   'push body rejected as too large': 'sendingen ble avvist som for stor',
   rain: 'regn',
+  'readouts, speed, arrival, ETA, altitude, distance, guidance':
+    'felter, widgeter, fart, ankomst, høyde, avstand, veiledning',
   recent: 'nylige',
   recording: 'logges nå',
   red: 'rød',
   'rejected by server as too large': 'avvist av serveren som for stor',
+  'remove, close, erase': 'fjern, avslutt, slett',
   right: 'høyre',
   route: 'ruten',
   routes: 'ruter',
   'routes on the map': 'ruter i kartet',
   'saved plans': 'lagrede planer',
   scheduled: 'rutetid',
+  'sea, boat, download, refresh, delete': 'sjø, båt, last ned, nedlasting, oppdater, slett',
   'sector light': 'sektorlykt',
   'sensor unreliable (near freezing in warm air)':
     'upålitelig sensor (nær frysepunktet i varm luft)',
   'session expired or unauthorized': 'økten er utløpt eller ikke godkjent',
   seven: 'sju',
+  'sign in, sign out, log in, log out, register, email, invite code, server':
+    'logg inn, logg ut, innlogging, registrer, e-post, invitasjonskode, server',
   six: 'seks',
   source: 'kilde',
   south: 'sør',
@@ -4011,6 +4063,9 @@ export const NB: Messages = {
   southeast: 'sørøst',
   southwest: 'sørvest',
   'spar buoy': 'stake',
+  'speed, fast, slow, public transport': 'fart, hastighet, rask, langsom, kollektivtransport',
+  'status, health, services, down, problem, version':
+    'status, tilstand, tjenester, nede, feil, versjon',
   'straight line {km}': 'rett linje {km}',
   sunlit: 'solbelyst',
   'sunlit after dark': 'solbelyst etter mørkets frembrudd',
@@ -4019,6 +4074,8 @@ export const NB: Messages = {
   'tap ↻ to import': 'trykk ↻ for å importere',
   'terrain and canopy close this stand inside {standLaneMinM} m':
     'terreng og trekroner stenger denne posten innenfor {standLaneMinM} m',
+  'text size, font, place names, bigger, larger, smaller':
+    'skriftstørrelse, stedsnavn, navn, større, mindre',
   'that is too large an area to read depths for at once':
     'det er et for stort område å lese dybder for på én gang',
   'the 24 villrein areas': 'de 24 villreinområdene',
@@ -4033,6 +4090,9 @@ export const NB: Messages = {
   'this week': 'denne uken',
   three: 'tre',
   today: 'i dag',
+  'toll class, price, cost, weight, fuel, petrol, diesel, hybrid, electric, hydrogen':
+    'bom, takstgruppe, pris, kostnad, vekt, drivstoff, bensin, diesel, hybrid, elbil, elektrisk, hydrogen',
+  'toll, discount': 'bom, bompenger, bombrikke, rabatt',
   'touch the chart to inspect': 'trykk på grafen for å se detaljer',
   track: 'spor',
   trail: 'stien',
@@ -4045,14 +4105,18 @@ export const NB: Messages = {
   'use this lane': 'bruk dette feltet',
   'vantage {value}{vantageM} m.': 'utsikt {value}{vantageM} m.',
   'verify wind and backstop on site': 'sjekk vind og kulefang på stedet',
+  'version, upgrade, new, install, restart': 'versjon, oppgrader, ny, installer, start på nytt',
   'via {places}': 'via {places}',
   'warm; shaded edges and the cooler hours improve the sit.':
     'varmt; skyggefulle kanter og de kjøligere timene er best.',
+  'watch, courses, activities, import, disconnect':
+    'klokke, løyper, aktiviteter, importer, koble fra',
   'waves under 0.1 m': 'bølger under 0,1 m',
   'waves up to {waveText}': 'bølger opptil {waveText}',
   west: 'vest',
   'where you are': 'der du er',
   white: 'hvit',
+  'wifi, automatic, download, regions': 'wifi, trådløst, automatisk, nedlasting, områder',
   'wind against current, steeper sea': 'vind mot strøm, krappere sjø',
   'wind carries scent away from habitat': 'vinden bærer lukt bort fra viltet',
   'wind carries scent toward habitat — avoid': 'vinden bærer lukt mot viltet – unngå',
@@ -4213,6 +4277,8 @@ export const NB: Messages = {
   '{n} record(s) from backup': '{n} element(er) fra sikkerhetskopi',
   '{n} reroute': '{n} omberegning',
   '{n} reroutes': '{n} omberegninger',
+  '{n} result': '{n} treff',
+  '{n} results': '{n} treff',
   '{n} setting': '{n} innstilling',
   '{n} settings': '{n} innstillinger',
   '{n} space': '{n} plass',

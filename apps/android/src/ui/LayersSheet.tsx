@@ -2,6 +2,7 @@ import {
   trData,
   CHART_PARTS,
   groupLayerCatalog,
+  layerSettingId,
   MODELLED_LAYER_LABEL,
   mapProfile,
   NAUTICAL_CHART_ID,
@@ -22,6 +23,7 @@ import type { OverlaysController } from '../layers/useOverlays';
 import type { ChartOffline } from '../regions/useChartOffline';
 import { BottomSheet } from './BottomSheet';
 import { Button } from './controls';
+import { SettingAnchor } from './SettingsSearch';
 import { theme } from './theme';
 
 /** Opacity choices as chips — no native slider dependency, OTA-friendly. */
@@ -253,7 +255,7 @@ export function LayersContent({
     const on = overlays.isOn(meta.id);
     const opacity = overlays.opacityFor(meta.id);
     return (
-      <View key={`${keyPrefix}${meta.id}`} style={styles.row}>
+      <SettingAnchor key={`${keyPrefix}${meta.id}`} id={layerSettingId(meta.id)} style={styles.row}>
         <Pressable
           style={styles.toggleRow}
           onPress={() => overlays.toggle(meta.id)}
@@ -332,7 +334,7 @@ export function LayersContent({
             ))}
           </View>
         ) : null}
-      </View>
+      </SettingAnchor>
     );
   };
 
@@ -365,7 +367,7 @@ export function LayersContent({
         />
       ) : null}
       {note ? <Text style={styles.profileNote}>{note}</Text> : null}
-      <View style={styles.row}>
+      <SettingAnchor id="poi-layer" style={styles.row}>
         <Pressable
           style={styles.toggleRow}
           onPress={() => overlays.setPoiOn(!overlays.poiOn)}
@@ -381,13 +383,13 @@ export function LayersContent({
             'Show OSM places, then filter them from the map with pills for groceries, shops, museums, food, services and outdoor destinations — this profile only.',
           )}
         </Text>
-      </View>
+      </SettingAnchor>
       {/* The map the overlays are drawn on, above the overlays themselves. Off
           is how a raster with holes in it — a 1826 amtskart sheet, the edge of a
           bathymetry survey — is read honestly: today's coloured land fills those
           holes and the eye takes it for part of the old map. Web twin in
           LayersPanel. */}
-      <View style={styles.row}>
+      <SettingAnchor id="base-map" style={styles.row}>
         <Pressable
           style={styles.toggleRow}
           onPress={() => overlays.setBasemapOn(!overlays.basemapOn)}
@@ -403,7 +405,7 @@ export function LayersContent({
             'Roads, land and place names under the overlays. Turn it off to read a historic map or any overlay with gaps on its own — this profile only.',
           )}
         </Text>
-      </View>
+      </SettingAnchor>
       {visibleActiveLayers.length > 0 ? (
         <View style={styles.activeSection}>
           <Text style={styles.groupHeading}>{tr('Active')}</Text>

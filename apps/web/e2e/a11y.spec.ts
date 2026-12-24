@@ -134,6 +134,11 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
   'the route planner': (page) => openRoutePlannerAt(page, 59.912, 10.75),
   'the layer switcher': (page) => page.getByRole('button', { name: /^Map layers/ }).click(),
   'the profile switcher': (page) => page.getByRole('button', { name: /^Map profile/ }).click(),
+  'Settings › search results': async (page) => {
+    await page.getByRole('button', { name: /^Settings/ }).click();
+    await page.getByRole('searchbox', { name: 'Search settings' }).fill('transfer');
+    await page.getByRole('button', { name: /^Maximum transfers/ }).waitFor();
+  },
   'Settings › Appearance': settings('Appearance'),
   'Settings › Activity profiles': settings('Activity profiles'),
   'Settings › Navigation': settings('Navigation'),

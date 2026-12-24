@@ -361,12 +361,12 @@ async function openMenuItem(id) {
 }
 
 /**
- * Open Settings on one section. While the backend raises a status alert, the
+ * Open Settings on its section list. While the backend raises a status alert, the
  * menu badge points at System and Settings opens straight on it; otherwise it
  * opens on the section list. Before the fixture this reads the live backend,
- * whose alerts come and go, so reach the list from either and pick from there.
+ * whose alerts come and go, so reach the list from either.
  */
-async function openSettingsSection(section) {
+async function openSettingsList() {
   await openMenuItem('open-settings');
   const xml = await waitFor('Settings to open on its list or a section', hierarchy, (value) =>
     Boolean(visibleNode(value, 'settings-back') || visibleNode(value, 'settings-open-appearance')),
@@ -375,6 +375,10 @@ async function openSettingsSection(section) {
     await tap('settings-back');
     await waitForId('settings-back', false);
   }
+}
+
+async function openSettingsSection(section) {
+  await openSettingsList();
   await tapAfterScroll(`settings-open-${section}`, 'settings-sheet');
 }
 
@@ -1127,6 +1131,29 @@ async function relaunchThenWrite() {
   if (!isChecked(theme)) throw new Error(`Dark theme did not persist: ${theme}`);
 }
 
+/**
+ * Find a setting by a word and land on its control. The diagnostics switch is at the foot of the
+ * longest section, so it is on screen only if the page was scrolled to it.
+ */
+async function findSetting() {
+  await openSettingsList();
+  await replaceText('settings-search', 'diagnostics');
+  await waitForSettled('settings-hit-nav-diagnostics');
+  keepScreenshot('settings-hits.png');
+  await tap('settings-hit-nav-diagnostics');
+  await waitForSettled('nav-diagnostics');
+  keepScreenshot('settings-found.png');
+  if (keyboardShown()) throw new Error('The keyboard stayed up over the setting that was found');
+
+  // Back leads to the other hits, then to the sections, and only then out of Settings.
+  pressBack();
+  await waitForId('settings-hit-nav-diagnostics');
+  pressBack();
+  await waitForId('settings-open-appearance');
+  pressBack();
+  await waitForId('settings-sheet', false);
+}
+
 /** Choose Norwegian, restart into it, find it kept by a cold start, and go back to English. */
 async function switchLanguage() {
   const menuReads = async (word) => {
@@ -1499,6 +1526,11 @@ export const SCENARIOS = [
     about: 'the update relaunch, and a setting written straight after it',
     seed: { place: true },
     run: relaunchThenWrite,
+  },
+  {
+    name: 'settings-search',
+    about: 'typed search in Settings, the control it leads to, and Back',
+    run: findSetting,
   },
   {
     name: 'language',

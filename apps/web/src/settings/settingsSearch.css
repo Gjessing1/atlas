@@ -1,0 +1,110 @@
+/* ---- Settings: search across every section ---- */
+.settings-search {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  margin: 10px var(--panel-pad);
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.settings-search:focus-within {
+  border-color: var(--accent);
+}
+
+.settings-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+/* The rule under the field: the list beside the page has none of its own. */
+.settings-search + .settings-layout {
+  border-top: 1px solid var(--border);
+}
+
+.settings-hits {
+  margin: 0;
+  padding: 8px 0 0;
+  list-style: none;
+}
+
+.settings-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-hit:hover {
+  background: var(--surface-muted);
+}
+
+.settings-hit-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settings-hit-detail {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.settings-tab-body .settings-no-hits {
+  padding-top: 14px;
+  font-size: 13px;
+}
+
+/* The control a hit led to. The margin keeps the heading above it in view. */
+[data-setting] {
+  scroll-margin-top: 56px;
+}
+
+/* The mark says where the focus went; the ring is for controls. */
+[data-setting][tabindex='-1']:focus-visible,
+.settings-tab-body:focus-visible {
+  outline: none;
+}
+
+[data-setting-found] {
+  border-radius: 6px;
+  animation: setting-found 2.5s ease-out forwards;
+}
+
+@keyframes setting-found {
+  0%,
+  60% {
+    background: var(--surface-selected);
+    box-shadow: 0 0 0 6px var(--surface-selected);
+  }
+  100% {
+    background: transparent;
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-setting-found] {
+    animation: none;
+    background: var(--surface-selected);
+    box-shadow: 0 0 0 6px var(--surface-selected);
+  }
+}

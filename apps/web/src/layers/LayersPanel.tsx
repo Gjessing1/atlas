@@ -1,6 +1,7 @@
 import {
   trData,
   groupLayerCatalog,
+  layerSettingId,
   MODELLED_LAYER_LABEL,
   mapProfile,
   NAUTICAL_CHART_ID,
@@ -125,7 +126,7 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
     const on = layers.isOn(meta.id);
     const opacity = layers.opacityFor(meta.id);
     return (
-      <div key={key} className="layer-row">
+      <div key={key} className="layer-row" data-setting={layerSettingId(meta.id)}>
         <label className="layer-toggle">
           <span className="layer-name">
             {meta.title}
@@ -207,7 +208,7 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
         />
       )}
       {note && <p className="layers-profile-note">{note}</p>}
-      <div className="layer-row">
+      <div className="layer-row" data-setting="poi-layer">
         <label className="layer-toggle">
           <span className="layer-name">{tr('Points of interest')}</span>
           <input
@@ -227,7 +228,7 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
           Switching it off is the honest way to read a raster with holes in it —
           a 1826 amtskart sheet, a bathymetry survey's edge — because today's
           coloured land fills those holes and reads as part of the old map. */}
-      <div className="layer-row">
+      <div className="layer-row" data-setting="base-map">
         <label className="layer-toggle">
           <span className="layer-name">{tr('Base map')}</span>
           <input

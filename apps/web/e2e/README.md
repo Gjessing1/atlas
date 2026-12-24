@@ -99,6 +99,9 @@ Locator traps (v0.222.0):
   `radio` rows exist only while the switcher is open, so `getByRole('radio', { name: 'Hike' })`
   on a closed map waits out the 60 s timeout. Use `pickProfile(page, 'Hike & Run')` from `helpers.ts`.
   Eight `core.spec.ts` tests sat broken this way until v0.261.0 because nobody ran that spec.
+- **Settings has a search field** (v0.317.0), a `searchbox` named `Search settings`. While it holds a query
+  its hits replace the page: no tab is selected and no section is drawn. A control a hit can lead to
+  carries `data-setting="<id>"`.
 - **Settings covers the bottom-right control column** (it always has: both are anchored right).
   A test that needs the profile or layer switcher with a drawer open must use Collections, on the
   left — a click through Settings fails with "settings-panel subtree intercepts pointer events".
@@ -126,6 +129,9 @@ and passed alone on 2026-10-31.
 Known flake: `core.spec.ts` "day and night shades the map" reads the shade bands once, right after
 the sun marker appears, and found none on 2026-12-22 with another browser running beside it. It
 passed alone.
+
+Known flake: `core.spec.ts` "Curiosities draws public toilets" found no card text on 2026-12-24 with a
+second container running specs beside it. It passed four times out of four alone, on both builds.
 
 **Never reload on a timer after changing a setting.** The map is usable before the database has
 opened, and until v0.301.1 a setting changed in that window was dropped, which read here as a flake

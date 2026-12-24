@@ -956,6 +956,17 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     note: 'Web renders the list as a tab strip, Android as a drill-down menu; `SETTINGS_SECTIONS` in @atlas/core owns the sections themselves.',
   },
   {
+    id: 'settings-search',
+    surface: 'settings',
+    capability: 'Search every setting, overlay and activity profile, and go to its control',
+    web: { file: 'apps/web/src/settings/SettingsPanel.tsx', contains: "searchSettings('web'" },
+    android: {
+      file: 'apps/android/src/ui/SettingsSheet.tsx',
+      contains: "searchSettings('android'",
+    },
+    note: '`SETTINGS_ENTRIES` in @atlas/core is the list both search; settings-search.test.ts here checks that each entry is on a control in the client that offers it.',
+  },
+  {
     id: 'settings-vehicle',
     surface: 'settings',
     capability: 'Describe a taller or slower vehicle, and route and time trips for it',

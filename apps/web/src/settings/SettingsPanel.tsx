@@ -34,7 +34,10 @@ import {
   MAX_PROFILE_LABEL,
   type MapProfileIcon,
   NAV_WIDGETS,
+  profileSettingId,
+  searchSettings,
   settingsSectionsFor,
+  type SettingsHit,
   type SettingsSectionId,
   type SystemStatus,
   type UpstreamStatus,
@@ -47,12 +50,13 @@ import {
   registrySummary,
   vehicleFromRegistry,
 } from '@atlas/routing';
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ArrowDownIcon, ArrowUpIcon, mapProfileIcon } from '../icons.js';
 import { LayersPanel } from '../layers/LayersPanel.js';
 import type { LayerCatalog } from '../layers/useLayerCatalog.js';
 import { AccountPanel } from '../sync/AccountPanel.js';
 import { GarminPanel } from './GarminPanel.js';
+import { SettingsSearchField, SettingsSearchResults, useRevealSetting } from './SettingsSearch.js';
 import type { SyncState } from '../sync/useSync.js';
 import { savedLanguageChoice, saveLanguageChoice } from '../language.js';
 
@@ -109,7 +113,7 @@ const THEME_NAMES = { system: tr('System'), light: tr('Light||theme'), dark: tr(
 function LanguageSection() {
   const [choice, setChoice] = useState(savedLanguageChoice);
   return (
-    <section className="settings-group">
+    <section className="settings-group" data-setting="language">
       <h3>{tr('Language')}</h3>
       <div className="theme-options" role="radiogroup" aria-label={tr('Language')}>
         {LANGUAGE_CHOICES.map((option) => (
@@ -141,7 +145,7 @@ function LanguageSection() {
 function MapStyleSection({ editor }: { editor: MapStyleEditorController }) {
   return (
     <div className="map-style-editor">
-      <div className="style-color-grid">
+      <div className="style-color-grid" data-setting="map-colours">
         {STYLE_COLORS.map(([key, label, fallback]) => {
           const custom = editor.value[key];
           return (
@@ -166,7 +170,7 @@ function MapStyleSection({ editor }: { editor: MapStyleEditorController }) {
           );
         })}
       </div>
-      <label className="style-range">
+      <label className="style-range" data-setting="label-size">
         <span>{tr('Label size')}</span>
         <input
           type="range"
@@ -178,7 +182,7 @@ function MapStyleSection({ editor }: { editor: MapStyleEditorController }) {
         />
         <output>{Math.round(editor.value.labelScale * 100)}%</output>
       </label>
-      <label className="style-range">
+      <label className="style-range" data-setting="poi-size">
         <span>{tr('Points of interest')}</span>
         <input
           type="range"
@@ -190,7 +194,12 @@ function MapStyleSection({ editor }: { editor: MapStyleEditorController }) {
         />
         <output>{Math.round(editor.value.poiScale * 100)}%</output>
       </label>
-      <button type="button" className="link-button" onClick={editor.reset}>
+      <button
+        type="button"
+        className="link-button"
+        data-setting="map-style-reset"
+        onClick={editor.reset}
+      >
         {tr('Reset map style')}
       </button>
       <p className="settings-note">
@@ -350,6 +359,7 @@ function ProfileSettings({
               className={`profile-settings-card${visible ? '' : ' profile-settings-card-hidden'}`}
               key={profile.id}
               aria-label={profile.label}
+              data-setting={profileSettingId(profile.id)}
             >
               <div className="profile-settings-head">
                 <span className="profile-settings-name">
@@ -509,6 +519,7 @@ function ProfileSettings({
         <button
           type="button"
           className="profile-button profile-settings-add"
+          data-setting="new-profile"
           disabled={preferences.value.custom.length >= MAX_CUSTOM_PROFILES}
           onClick={() => setCreating(true)}
         >
@@ -518,6 +529,7 @@ function ProfileSettings({
       <button
         type="button"
         className="link-button"
+        data-setting="reset-profiles"
         onClick={() => {
           if (
             preferences.value.custom.length > 0 &&
@@ -693,6 +705,7 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
       <h3>{tr('Vehicle')}</h3>
       <form
         className="vehicle-lookup"
+        data-setting="vehicle-plate"
         onSubmit={(e) => {
           e.preventDefault();
           void runLookup();
@@ -731,53 +744,55 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
           {lookup.text}
         </p>
       )}
-      {radio(
-        tr('Vehicle type'),
-        [
-          [false, tr('Ordinary car')],
-          [true, tr('Taller or slower')],
-        ] as const,
-        Boolean(current),
-        (described) => {
-          setDraft(null);
-          vehicle.setVehicle(described ? { heightM: 2.8, widthM: 2.2, topSpeedKph: 80 } : null);
-        },
-      )}
-      {current && (
-        <div className="vehicle-fields">
-          {(
-            [
-              ['heightM', tr('Height (m)'), 2.8, 0.05],
-              ['widthM', tr('Width (m)'), 2.2, 0.05],
-              ['topSpeedKph', tr('Cruising speed (km/h)'), 80, 5],
-            ] as const
-          ).map(([key, label, fallback, step]) => (
-            <label className="vehicle-field" key={key}>
-              <span>{label}</span>
-              <input
-                type="number"
-                inputMode="decimal"
-                step={step}
-                value={value(key, fallback)}
-                onChange={(e) => {
-                  const next = {
-                    heightM: value('heightM', 2.8),
-                    widthM: value('widthM', 2.2),
-                    topSpeedKph: value('topSpeedKph', 80),
-                    [key]: e.target.value,
-                  };
-                  setDraft(next);
-                }}
-                onBlur={() => {
-                  if (!draft) return;
-                  commit(draft);
-                  setDraft(null);
-                }}
-              />
-            </label>
-          ))}
-        </div>
-      )}
+      <div data-setting="vehicle-type">
+        {radio(
+          tr('Vehicle type'),
+          [
+            [false, tr('Ordinary car')],
+            [true, tr('Taller or slower')],
+          ] as const,
+          Boolean(current),
+          (described) => {
+            setDraft(null);
+            vehicle.setVehicle(described ? { heightM: 2.8, widthM: 2.2, topSpeedKph: 80 } : null);
+          },
+        )}
+        {current && (
+          <div className="vehicle-fields">
+            {(
+              [
+                ['heightM', tr('Height (m)'), 2.8, 0.05],
+                ['widthM', tr('Width (m)'), 2.2, 0.05],
+                ['topSpeedKph', tr('Cruising speed (km/h)'), 80, 5],
+              ] as const
+            ).map(([key, label, fallback, step]) => (
+              <label className="vehicle-field" key={key}>
+                <span>{label}</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step={step}
+                  value={value(key, fallback)}
+                  onChange={(e) => {
+                    const next = {
+                      heightM: value('heightM', 2.8),
+                      widthM: value('widthM', 2.2),
+                      topSpeedKph: value('topSpeedKph', 80),
+                      [key]: e.target.value,
+                    };
+                    setDraft(next);
+                  }}
+                  onBlur={() => {
+                    if (!draft) return;
+                    commit(draft);
+                    setDraft(null);
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
       <p className="settings-note">
         {current
           ? tr(
@@ -787,26 +802,28 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
               'Set a height and cruising speed if you drive something taller or slower than a car.',
             )}
       </p>
-      <h4>{tr('Tolls')}</h4>
-      {radio(
-        tr('Toll class'),
-        [
-          ['small', tr('Up to 3.5 t')],
-          ['large', tr('Over 3.5 t')],
-        ] as const,
-        toll.size,
-        (size) => vehicle.setTollVehicle({ ...toll, size, heavyM1: false }),
-      )}
-      {radio(
-        tr('Fuel'),
-        [
-          ['fossil', tr('Petrol / diesel / hybrid')],
-          ['electric', tr('Electric / hydrogen')],
-        ] as const,
-        toll.fuel,
-        (fuel) => vehicle.setTollVehicle({ ...toll, fuel }),
-      )}
-      <label className="settings-check">
+      <div data-setting="tolls">
+        <h4>{tr('Tolls')}</h4>
+        {radio(
+          tr('Toll class'),
+          [
+            ['small', tr('Up to 3.5 t')],
+            ['large', tr('Over 3.5 t')],
+          ] as const,
+          toll.size,
+          (size) => vehicle.setTollVehicle({ ...toll, size, heavyM1: false }),
+        )}
+        {radio(
+          tr('Fuel'),
+          [
+            ['fossil', tr('Petrol / diesel / hybrid')],
+            ['electric', tr('Electric / hydrogen')],
+          ] as const,
+          toll.fuel,
+          (fuel) => vehicle.setTollVehicle({ ...toll, fuel }),
+        )}
+      </div>
+      <label className="settings-check" data-setting="autopass">
         <input
           type="checkbox"
           checked={toll.autopass}
@@ -848,9 +865,29 @@ export function SettingsPanel({
 }: SettingsPanelProps) {
   const transferring = useTransferActive(transfer);
   const [tab, setTab] = useState<SettingsSectionId>(section ?? 'appearance');
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState<Pick<SettingsHit, 'target'> | null>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const searching = query.trim() !== '';
+  const hits = useMemo(
+    () =>
+      searchSettings('web', query, {
+        layers: layers.catalog,
+        profiles: profilePreferences.profiles,
+      }),
+    [query, layers.catalog, profilePreferences.profiles],
+  );
+  const openHit = (hit: SettingsHit) => {
+    setTab(hit.section);
+    setQuery('');
+    setFound({ target: hit.target });
+  };
+  useRevealSetting(page, found);
   // Do not wake every upstream status row until the user opens System.
   const status = useStatus('', tab === 'system');
 
+  /** The section on the page: none while a search has taken its place. */
+  const open = searching ? null : tab;
   const current = TABS.find((item) => item.id === tab) ?? TABS[0]!;
 
   return (
@@ -866,6 +903,13 @@ export function SettingsPanel({
           ✕
         </button>
       </div>
+      <SettingsSearchField
+        query={query}
+        onQuery={setQuery}
+        onSubmit={() => {
+          if (hits[0]) openHit(hits[0]);
+        }}
+      />
       {/* A vertical category list beside the page on a desktop-width panel; a
           scrolling strip above it on a narrow one (CSS decides, same markup). */}
       <div className="settings-layout">
@@ -879,10 +923,15 @@ export function SettingsPanel({
             <button
               type="button"
               role="tab"
-              aria-selected={tab === item.id}
+              aria-selected={!searching && tab === item.id}
               aria-controls="settings-page"
-              className={tab === item.id ? 'settings-tab settings-tab-on' : 'settings-tab'}
-              onClick={() => setTab(item.id)}
+              className={
+                !searching && tab === item.id ? 'settings-tab settings-tab-on' : 'settings-tab'
+              }
+              onClick={() => {
+                setTab(item.id);
+                setQuery('');
+              }}
               title={item.hint}
               key={item.id}
             >
@@ -901,15 +950,20 @@ export function SettingsPanel({
           className="settings-tab-body"
           id="settings-page"
           role="tabpanel"
-          aria-label={current.label}
+          aria-label={searching ? tr('Search results') : current.label}
+          ref={page}
         >
-          <header className="settings-page-head">
-            <h2>{current.label}</h2>
-            <p>{current.hint}</p>
-          </header>
-          {tab === 'appearance' && (
+          {searching ? (
+            <SettingsSearchResults query={query} hits={hits} onPick={openHit} />
+          ) : (
+            <header className="settings-page-head">
+              <h2>{current.label}</h2>
+              <p>{current.hint}</p>
+            </header>
+          )}
+          {open === 'appearance' && (
             <>
-              <section className="settings-group">
+              <section className="settings-group" data-setting="theme">
                 <h3>{tr('Theme')}</h3>
                 <div className="theme-options" role="radiogroup" aria-label={tr('Theme')}>
                   {(['system', 'light', 'dark'] as const).map((mode) => (
@@ -939,13 +993,13 @@ export function SettingsPanel({
             </>
           )}
 
-          {tab === 'layers' && (
+          {open === 'layers' && (
             <section className="settings-group settings-group-plain">
               <LayersPanel layers={layers} mapZoom={mapZoom} />
             </section>
           )}
 
-          {tab === 'profiles' && (
+          {open === 'profiles' && (
             <section className="settings-group settings-group-plain">
               <ProfileSettings
                 preferences={profilePreferences}
@@ -956,7 +1010,7 @@ export function SettingsPanel({
             </section>
           )}
 
-          {tab === 'navigation' && (
+          {open === 'navigation' && (
             <>
               <section className="settings-group">
                 <h3>{tr('Public transport')}</h3>
@@ -967,6 +1021,7 @@ export function SettingsPanel({
                   className="theme-options"
                   role="radiogroup"
                   aria-label={tr('Access to public transport')}
+                  data-setting="public-transport"
                 >
                   {(
                     [
@@ -991,7 +1046,7 @@ export function SettingsPanel({
                     </button>
                   ))}
                 </div>
-                <label className="style-range">
+                <label className="style-range" data-setting="walking-pace">
                   <span>{tr('Walking pace')}</span>
                   <input
                     type="range"
@@ -1005,7 +1060,7 @@ export function SettingsPanel({
                   />
                   <output>{transitPreferences.value.walkSpeedMps.toFixed(1)} m/s</output>
                 </label>
-                <label className="style-range">
+                <label className="style-range" data-setting="transfer-buffer">
                   <span>{tr('Transfer buffer')}</span>
                   <input
                     type="range"
@@ -1027,7 +1082,7 @@ export function SettingsPanel({
                     })}
                   </output>
                 </label>
-                <label className="style-range">
+                <label className="style-range" data-setting="walking-tolerance">
                   <span>{tr('Walking tolerance')}</span>
                   <input
                     type="range"
@@ -1047,7 +1102,7 @@ export function SettingsPanel({
                         : tr('Minimal')}
                   </output>
                 </label>
-                <label className="style-range">
+                <label className="style-range" data-setting="maximum-transfers">
                   <span>{tr('Maximum transfers')}</span>
                   <input
                     type="range"
@@ -1070,6 +1125,7 @@ export function SettingsPanel({
                       className="theme-options"
                       role="radiogroup"
                       aria-label={tr('Bicycle route preference')}
+                      data-setting="bike-route"
                     >
                       {(
                         [
@@ -1106,6 +1162,7 @@ export function SettingsPanel({
                   className="theme-options"
                   role="radiogroup"
                   aria-label={tr('Direction arrow source')}
+                  data-setting="direction-arrow"
                 >
                   {(
                     [
@@ -1140,6 +1197,7 @@ export function SettingsPanel({
                   className="theme-options nav-widget-options"
                   role="group"
                   aria-label={tr('Navigation widgets')}
+                  data-setting="nav-widgets"
                 >
                   {NAV_WIDGETS.map((widget) => {
                     const selected = navPrefs.widgets.includes(widget.id);
@@ -1165,18 +1223,18 @@ export function SettingsPanel({
             </>
           )}
 
-          {tab === 'account' && (
+          {open === 'account' && (
             <>
-              <section className="settings-group">
+              <section className="settings-group" data-setting="account">
                 <h3>{tr('Account & sync')}</h3>
                 <AccountPanel sync={sync} storage={storage} />
               </section>
               {sync.email && (
-                <section className="settings-group">
+                <section className="settings-group" data-setting="garmin">
                   <GarminPanel garmin={garmin} />
                 </section>
               )}
-              <section className="settings-group">
+              <section className="settings-group" data-setting="export">
                 {/* Also on the Collections header. Two homes on purpose: Android
                 keeps it here, and a user who learned it there should find it
                 here too (rule 5 is about the data, not one route to it). */}
@@ -1196,8 +1254,8 @@ export function SettingsPanel({
             </>
           )}
 
-          {tab === 'system' && (
-            <section className="settings-group">
+          {open === 'system' && (
+            <section className="settings-group" data-setting="data-sources">
               <div className="settings-section-head">
                 <h3>{tr('Data sources')}</h3>
                 <button

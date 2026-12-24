@@ -19,7 +19,10 @@ import {
   type MapProfileIcon,
   NAV_WIDGETS,
   packFileEntries,
+  profileSettingId,
+  searchSettings,
   settingsSectionsFor,
+  type SettingsHit,
   type RegionPackJob,
   type RegionPackManifest,
   type SettingsSectionId,
@@ -55,12 +58,11 @@ import {
   registrySummary,
   vehicleFromRegistry,
 } from '@atlas/routing';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Keyboard,
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -86,11 +88,18 @@ import type { SyncState } from '../sync/useSync';
 import type { GarminState } from '@atlas/app-hooks';
 import { useAppUpdate } from '../update/useAppUpdate';
 import { relaunchIntoUpdate, JS_VERSION, useOtaUpdate } from '../update/useOtaUpdate';
-import { BottomSheet } from './BottomSheet';
+import { BottomSheet, type BottomSheetHandle } from './BottomSheet';
 import { ChevronLeftIcon, ChevronRightIcon } from './icons';
+import { afterKeyboardHides } from './keyboardLeave';
 import { LayersContent } from './LayersSheet';
 import { mapProfileIcon } from './modeIcons';
 import { Button } from './controls';
+import {
+  SettingAnchor,
+  SettingsPage,
+  SettingsSearchField,
+  SettingsSearchResults,
+} from './SettingsSearch';
 import { theme } from './theme';
 import { deviceLanguage } from '../deviceLanguage';
 import { savedLanguageChoice, saveLanguageChoice } from '../language';
@@ -622,19 +631,23 @@ function RegionsSection({
           'Draw any rectangle on the map. Atlas extracts its map tiles in the background and adds routing and search from the smallest published region that fully contains it.',
         )}
       </Text>
-      <View style={styles.buttonRow}>
-        <Button onPress={onDrawRegion} testID="region-draw">
-          {tr('Draw custom region')}
-        </Button>
-      </View>
-      <View style={styles.switchRow}>
-        <Text style={styles.rowText}>{tr('Auto-update on Wi-Fi')}</Text>
-        <Switch
-          value={offlinePrefs.autoUpdate}
-          onValueChange={offlinePrefs.setAutoUpdate}
-          testID="region-auto-update"
-        />
-      </View>
+      <SettingAnchor id="draw-region">
+        <View style={styles.buttonRow}>
+          <Button onPress={onDrawRegion} testID="region-draw">
+            {tr('Draw custom region')}
+          </Button>
+        </View>
+      </SettingAnchor>
+      <SettingAnchor id="region-auto-update">
+        <View style={styles.switchRow}>
+          <Text style={styles.rowText}>{tr('Auto-update on Wi-Fi')}</Text>
+          <Switch
+            value={offlinePrefs.autoUpdate}
+            onValueChange={offlinePrefs.setAutoUpdate}
+            testID="region-auto-update"
+          />
+        </View>
+      </SettingAnchor>
       <Text style={styles.muted}>
         {tr(
           'Downloads keep running when you leave Atlas, and continue where they stopped if the connection drops. Rebuilt regions are fetched again automatically over Wi-Fi.',
@@ -644,55 +657,61 @@ function RegionsSection({
       {jobs.error ? <Text style={styles.error}>{jobs.error}</Text> : null}
       {chartOffline.offered || chartRows.length > 0 || pendingCharts.length > 0 ? (
         <>
-          <Text style={styles.subheading}>{tr('Nautical charts')}</Text>
-          <Text style={styles.muted}>
-            {tr(
-              'Turn on Nautical chart, frame the water you want, and choose “Keep this area’s chart offline” in Map layers. Kartverket updates the chart every two weeks.',
-            )}
-          </Text>
-          {pendingCharts.map(jobRow)}
-          {chartRows.map(packRow)}
+          <SettingAnchor id="offline-charts">
+            <Text style={styles.subheading}>{tr('Nautical charts')}</Text>
+            <Text style={styles.muted}>
+              {tr(
+                'Turn on Nautical chart, frame the water you want, and choose “Keep this area’s chart offline” in Map layers. Kartverket updates the chart every two weeks.',
+              )}
+            </Text>
+            {pendingCharts.map(jobRow)}
+            {chartRows.map(packRow)}
+          </SettingAnchor>
         </>
       ) : null}
-      <Text style={styles.subheading}>{tr('Satellite imagery')}</Text>
-      <Text style={styles.muted}>
-        {tr(
-          'Online, the satellite layer streams Esri’s detailed imagery, which may not be stored. For when there is no connection, keep Kartverket’s 10 m Sentinel-2 mosaic of mainland Norway — the sharpest imagery Atlas is allowed to save — and the layer falls back to it by itself.',
-        )}
-      </Text>
-      {imageryRows.map(packRow)}
-      {imageryRows.length === 0 && regions !== null && !regionsError ? (
-        <Text style={styles.muted}>{tr('Not published on this server yet.')}</Text>
-      ) : null}
-      <Text style={styles.subheading}>{tr('Regions')}</Text>
-      {pendingJobs.map(jobRow)}
-      {unlistedDownloads.map((job) => (
-        <View key={job.id} style={styles.regionRow}>
-          <View style={styles.regionInfo}>
-            <Text style={styles.rowText}>{job.name}</Text>
-            <Text style={job.phase === 'failed' ? styles.error : styles.muted}>
-              {packJobLabel(job)}
-            </Text>
-          </View>
-          {packJobAction(job) === 'cancel' ? (
-            <Button
-              kind="tonal"
-              onPress={() => downloads.cancel(job.id)}
-              testID={`region-cancel-${job.id}`}
-            >
-              {tr('Cancel')}
-            </Button>
-          ) : (
-            <ActivityIndicator />
-          )}
-        </View>
-      ))}
-      {regionRows.length === 0 && pendingJobs.length === 0 && !regionsError ? (
+      <SettingAnchor id="offline-imagery">
+        <Text style={styles.subheading}>{tr('Satellite imagery')}</Text>
         <Text style={styles.muted}>
-          {regions === null ? tr('Loading…') : tr('No regions published.')}
+          {tr(
+            'Online, the satellite layer streams Esri’s detailed imagery, which may not be stored. For when there is no connection, keep Kartverket’s 10 m Sentinel-2 mosaic of mainland Norway — the sharpest imagery Atlas is allowed to save — and the layer falls back to it by itself.',
+          )}
         </Text>
-      ) : null}
-      {regionRows.map(packRow)}
+        {imageryRows.map(packRow)}
+        {imageryRows.length === 0 && regions !== null && !regionsError ? (
+          <Text style={styles.muted}>{tr('Not published on this server yet.')}</Text>
+        ) : null}
+      </SettingAnchor>
+      <SettingAnchor id="offline-regions">
+        <Text style={styles.subheading}>{tr('Regions')}</Text>
+        {pendingJobs.map(jobRow)}
+        {unlistedDownloads.map((job) => (
+          <View key={job.id} style={styles.regionRow}>
+            <View style={styles.regionInfo}>
+              <Text style={styles.rowText}>{job.name}</Text>
+              <Text style={job.phase === 'failed' ? styles.error : styles.muted}>
+                {packJobLabel(job)}
+              </Text>
+            </View>
+            {packJobAction(job) === 'cancel' ? (
+              <Button
+                kind="tonal"
+                onPress={() => downloads.cancel(job.id)}
+                testID={`region-cancel-${job.id}`}
+              >
+                {tr('Cancel')}
+              </Button>
+            ) : (
+              <ActivityIndicator />
+            )}
+          </View>
+        ))}
+        {regionRows.length === 0 && pendingJobs.length === 0 && !regionsError ? (
+          <Text style={styles.muted}>
+            {regions === null ? tr('Loading…') : tr('No regions published.')}
+          </Text>
+        ) : null}
+        {regionRows.map(packRow)}
+      </SettingAnchor>
     </View>
   );
 }
@@ -981,14 +1000,16 @@ function UpdateSection() {
 function TilesSection({ tiles }: { tiles: TileSource }) {
   return (
     <View>
-      <View style={styles.switchRow}>
-        <Text style={styles.rowText}>{tr('Always stream map tiles')}</Text>
-        <Switch
-          value={tiles.preferOnline}
-          onValueChange={tiles.setPreferOnline}
-          testID="prefer-online-tiles"
-        />
-      </View>
+      <SettingAnchor id="stream-tiles">
+        <View style={styles.switchRow}>
+          <Text style={styles.rowText}>{tr('Always stream map tiles')}</Text>
+          <Switch
+            value={tiles.preferOnline}
+            onValueChange={tiles.setPreferOnline}
+            testID="prefer-online-tiles"
+          />
+        </View>
+      </SettingAnchor>
       <Text style={styles.muted}>
         {tiles.preferOnline
           ? tr(
@@ -1000,14 +1021,16 @@ function TilesSection({ tiles }: { tiles: TileSource }) {
               })
             : tr('Downloaded regions are used automatically wherever they cover the map.')}
       </Text>
-      <View style={styles.switchRow}>
-        <Text style={styles.rowText}>{tr('Show offline map badge')}</Text>
-        <Switch
-          value={tiles.showOfflineBadge}
-          onValueChange={tiles.setShowOfflineBadge}
-          testID="offline-badge-toggle"
-        />
-      </View>
+      <SettingAnchor id="offline-badge">
+        <View style={styles.switchRow}>
+          <Text style={styles.rowText}>{tr('Show offline map badge')}</Text>
+          <Switch
+            value={tiles.showOfflineBadge}
+            onValueChange={tiles.setShowOfflineBadge}
+            testID="offline-badge-toggle"
+          />
+        </View>
+      </SettingAnchor>
       <Text style={styles.muted}>
         {tr('A small cloud icon beside map contributions while downloaded tiles are in use.')}
       </Text>
@@ -1131,26 +1154,28 @@ function LanguageSection() {
   const next = resolveLanguage(choice, deviceLanguage());
   return (
     <>
-      <Text style={styles.heading}>{tr('Language')}</Text>
-      <View style={styles.themeRow} accessibilityRole="radiogroup">
-        {LANGUAGE_CHOICES.map((option) => (
-          <Pressable
-            key={option}
-            style={[styles.themeOption, choice === option && styles.themeOptionOn]}
-            onPress={() => {
-              saveLanguageChoice(option);
-              setChoice(option);
-            }}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: choice === option }}
-            testID={`language-${option}`}
-          >
-            <Text style={[styles.themeOptionText, choice === option && styles.themeOptionTextOn]}>
-              {option === 'system' ? tr('System') : LANGUAGE_NAMES[option]}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <SettingAnchor id="language">
+        <Text style={styles.heading}>{tr('Language')}</Text>
+        <View style={styles.themeRow} accessibilityRole="radiogroup">
+          {LANGUAGE_CHOICES.map((option) => (
+            <Pressable
+              key={option}
+              style={[styles.themeOption, choice === option && styles.themeOptionOn]}
+              onPress={() => {
+                saveLanguageChoice(option);
+                setChoice(option);
+              }}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: choice === option }}
+              testID={`language-${option}`}
+            >
+              <Text style={[styles.themeOptionText, choice === option && styles.themeOptionTextOn]}>
+                {option === 'system' ? tr('System') : LANGUAGE_NAMES[option]}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </SettingAnchor>
       {next === getLanguage() ? null : (
         <Pressable
           style={styles.themeOption}
@@ -1208,26 +1233,34 @@ function MapStyleSection({ editor }: { editor: MapStyleEditorController }) {
   return (
     <View>
       <Text style={styles.muted}>{tr('Pick a swatch or enter any #RRGGBB colour.')}</Text>
-      {STYLE_COLORS.map(([key, label]) => (
-        <StyleColorInput key={key} editor={editor} colorKey={key} label={label} />
-      ))}
-      <ScaleChoices
-        label={tr('Label size')}
-        value={editor.value.labelScale}
-        choices={[0.75, 1, 1.25, 1.5]}
-        onChange={editor.setLabelScale}
-      />
-      <ScaleChoices
-        label={tr('Points of interest')}
-        value={editor.value.poiScale}
-        choices={[0.5, 1, 1.25, 1.5]}
-        onChange={editor.setPoiScale}
-      />
-      <View style={styles.buttonRow}>
-        <Button kind="tonal" onPress={editor.reset}>
-          {tr('Reset map style')}
-        </Button>
-      </View>
+      <SettingAnchor id="map-colours">
+        {STYLE_COLORS.map(([key, label]) => (
+          <StyleColorInput key={key} editor={editor} colorKey={key} label={label} />
+        ))}
+      </SettingAnchor>
+      <SettingAnchor id="label-size">
+        <ScaleChoices
+          label={tr('Label size')}
+          value={editor.value.labelScale}
+          choices={[0.75, 1, 1.25, 1.5]}
+          onChange={editor.setLabelScale}
+        />
+      </SettingAnchor>
+      <SettingAnchor id="poi-size">
+        <ScaleChoices
+          label={tr('Points of interest')}
+          value={editor.value.poiScale}
+          choices={[0.5, 1, 1.25, 1.5]}
+          onChange={editor.setPoiScale}
+        />
+      </SettingAnchor>
+      <SettingAnchor id="map-style-reset">
+        <View style={styles.buttonRow}>
+          <Button kind="tonal" onPress={editor.reset}>
+            {tr('Reset map style')}
+          </Button>
+        </View>
+      </SettingAnchor>
     </View>
   );
 }
@@ -1368,7 +1401,11 @@ function ProfileSection({
         const offered = layersForProfile(overlays.allCatalog, profile.id);
         const base = mapProfile(profile.base);
         return (
-          <View style={styles.profileCard} key={profile.id}>
+          <SettingAnchor
+            id={profileSettingId(profile.id)}
+            style={styles.profileCard}
+            key={profile.id}
+          >
             <View style={styles.profileHead}>
               <View style={[styles.profileName, !visible && styles.profileNameHidden]}>
                 <Icon color={theme.icon} size={21} />
@@ -1511,7 +1548,7 @@ function ProfileSection({
                 </>
               ) : null}
             </View>
-          </View>
+          </SettingAnchor>
         );
       })}
       {creating ? (
@@ -1539,37 +1576,41 @@ function ProfileSection({
       ) : null}
       <View style={styles.buttonRow}>
         {!creating ? (
-          <Button
-            disabled={preferences.value.custom.length >= MAX_CUSTOM_PROFILES}
-            onPress={() => setCreating(true)}
-            testID="profile-new"
-          >
-            {tr('New profile')}
-          </Button>
+          <SettingAnchor id="new-profile">
+            <Button
+              disabled={preferences.value.custom.length >= MAX_CUSTOM_PROFILES}
+              onPress={() => setCreating(true)}
+              testID="profile-new"
+            >
+              {tr('New profile')}
+            </Button>
+          </SettingAnchor>
         ) : null}
-        <Button
-          kind="tonal"
-          onPress={() => {
-            const resetAll = () => {
-              for (const profile of all) applyDefaults(profile.id);
-              if (preferences.value.custom.some((custom) => custom.id === activeProfileId)) {
-                onPickProfile(mapProfile(activeProfileId).id);
+        <SettingAnchor id="reset-profiles">
+          <Button
+            kind="tonal"
+            onPress={() => {
+              const resetAll = () => {
+                for (const profile of all) applyDefaults(profile.id);
+                if (preferences.value.custom.some((custom) => custom.id === activeProfileId)) {
+                  onPickProfile(mapProfile(activeProfileId).id);
+                }
+                preferences.reset();
+              };
+              if (preferences.value.custom.length === 0) {
+                resetAll();
+                return;
               }
-              preferences.reset();
-            };
-            if (preferences.value.custom.length === 0) {
-              resetAll();
-              return;
-            }
-            Alert.alert(tr('Reset every profile'), tr('Your own profiles will be deleted.'), [
-              { text: tr('Cancel'), style: 'cancel' },
-              { text: tr('Reset'), style: 'destructive', onPress: resetAll },
-            ]);
-          }}
-          testID="profile-reset-all"
-        >
-          {tr('Reset all profiles')}
-        </Button>
+              Alert.alert(tr('Reset every profile'), tr('Your own profiles will be deleted.'), [
+                { text: tr('Cancel'), style: 'cancel' },
+                { text: tr('Reset'), style: 'destructive', onPress: resetAll },
+              ]);
+            }}
+            testID="profile-reset-all"
+          >
+            {tr('Reset all profiles')}
+          </Button>
+        </SettingAnchor>
       </View>
     </View>
   );
@@ -1694,33 +1735,37 @@ function NavigationDiagnosticsSection({
 
   return (
     <View>
-      <View style={styles.switchRow}>
-        <Text style={styles.rowText}>{tr('Record navigation diagnostics')}</Text>
-        <Switch
-          value={diagnostics.enabled}
-          onValueChange={(on) => {
-            setMessage(null);
-            diagnostics.setEnabled(on);
-          }}
-          testID="nav-diagnostics"
-        />
-      </View>
+      <SettingAnchor id="nav-diagnostics">
+        <View style={styles.switchRow}>
+          <Text style={styles.rowText}>{tr('Record navigation diagnostics')}</Text>
+          <Switch
+            value={diagnostics.enabled}
+            onValueChange={(on) => {
+              setMessage(null);
+              diagnostics.setEnabled(on);
+            }}
+            testID="nav-diagnostics"
+          />
+        </View>
+      </SettingAnchor>
       <Text style={styles.muted}>
         {tr(
           'Saves raw GPS fixes, accuracy, speed and heading; the calculated route and maneuvers; route matching, dead reckoning, service handoffs, reroutes and the voice prompts you hear. One log per trip, kept until the list below fills up. Long-press the guidance banner while driving to mark a moment. The switches sync with your account; the logs stay on this phone.',
         )}
       </Text>
-      <View style={styles.switchRow}>
-        <Text style={styles.rowText}>{tr('Upload finished trips automatically')}</Text>
-        <Switch
-          value={diagnostics.autoUpload}
-          onValueChange={(on) => {
-            setMessage(null);
-            diagnostics.setAutoUpload(on);
-          }}
-          testID="nav-diagnostics-auto-upload"
-        />
-      </View>
+      <SettingAnchor id="diagnostics-upload">
+        <View style={styles.switchRow}>
+          <Text style={styles.rowText}>{tr('Upload finished trips automatically')}</Text>
+          <Switch
+            value={diagnostics.autoUpload}
+            onValueChange={(on) => {
+              setMessage(null);
+              diagnostics.setAutoUpload(on);
+            }}
+            testID="nav-diagnostics-auto-upload"
+          />
+        </View>
+      </SettingAnchor>
       <Text style={styles.muted}>
         {tr(
           'Sends each trip to Atlas when it ends — including a trip you end before arriving. A trip that could not be sent (no coverage) is retried at the next trip or app start.',
@@ -1856,28 +1901,30 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
   return (
     <>
       <Text style={styles.heading}>{tr('Vehicle')}</Text>
-      <Text style={styles.muted}>{tr('Registration number (Norway)')}</Text>
-      <View style={styles.buttonRow}>
-        <TextInput
-          style={[styles.input, styles.plateInput]}
-          value={plate}
-          onChangeText={setPlate}
-          placeholder="AB 12345"
-          autoCapitalize="characters"
-          autoCorrect={false}
-          returnKeyType="search"
-          onSubmitEditing={() => void runLookup()}
-          accessibilityLabel={tr('Registration number')}
-          testID="vehicle-plate"
-        />
-        <Button
-          disabled={lookup?.state === 'busy' || !plate.trim()}
-          onPress={() => void runLookup()}
-          testID="vehicle-lookup"
-        >
-          {lookup?.state === 'busy' ? tr('Looking up…') : tr('Look up')}
-        </Button>
-      </View>
+      <SettingAnchor id="vehicle-plate">
+        <Text style={styles.muted}>{tr('Registration number (Norway)')}</Text>
+        <View style={styles.buttonRow}>
+          <TextInput
+            style={[styles.input, styles.plateInput]}
+            value={plate}
+            onChangeText={setPlate}
+            placeholder="AB 12345"
+            autoCapitalize="characters"
+            autoCorrect={false}
+            returnKeyType="search"
+            onSubmitEditing={() => void runLookup()}
+            accessibilityLabel={tr('Registration number')}
+            testID="vehicle-plate"
+          />
+          <Button
+            disabled={lookup?.state === 'busy' || !plate.trim()}
+            onPress={() => void runLookup()}
+            testID="vehicle-lookup"
+          >
+            {lookup?.state === 'busy' ? tr('Looking up…') : tr('Look up')}
+          </Button>
+        </View>
+      </SettingAnchor>
       {lookup?.state === 'done' ? (
         <View testID="vehicle-lookup-result">
           <Text style={styles.rowText}>{lookup.text}</Text>
@@ -1885,50 +1932,52 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
         </View>
       ) : null}
       {lookup?.state === 'failed' ? <Text style={styles.error}>{lookup.text}</Text> : null}
-      {radio(
-        tr('Vehicle type'),
-        [
-          [false, tr('Ordinary car')],
-          [true, tr('Taller or slower')],
-        ] as const,
-        Boolean(current),
-        (described) => {
-          setDraft(null);
-          vehicle.setVehicle(described ? { heightM: 2.8, widthM: 2.2, topSpeedKph: 80 } : null);
-        },
-      )}
-      {current ? (
-        <View style={styles.vehicleFields}>
-          {(
-            [
-              ['heightM', tr('Height (m)'), 2.8],
-              ['widthM', tr('Width (m)'), 2.2],
-              ['topSpeedKph', tr('Cruising speed (km/h)'), 80],
-            ] as const
-          ).map(([key, label, fallback]) => (
-            <View style={styles.vehicleField} key={key}>
-              <Text style={styles.muted}>{label}</Text>
-              <TextInput
-                style={styles.input}
-                keyboardType="decimal-pad"
-                value={value(key, fallback)}
-                onChangeText={(text) =>
-                  setDraft({
-                    heightM: value('heightM', 2.8),
-                    widthM: value('widthM', 2.2),
-                    topSpeedKph: value('topSpeedKph', 80),
-                    [key]: text,
-                  })
-                }
-                onBlur={() => {
-                  if (draft) commit(draft);
-                }}
-                accessibilityLabel={label}
-              />
-            </View>
-          ))}
-        </View>
-      ) : null}
+      <SettingAnchor id="vehicle-type">
+        {radio(
+          tr('Vehicle type'),
+          [
+            [false, tr('Ordinary car')],
+            [true, tr('Taller or slower')],
+          ] as const,
+          Boolean(current),
+          (described) => {
+            setDraft(null);
+            vehicle.setVehicle(described ? { heightM: 2.8, widthM: 2.2, topSpeedKph: 80 } : null);
+          },
+        )}
+        {current ? (
+          <View style={styles.vehicleFields}>
+            {(
+              [
+                ['heightM', tr('Height (m)'), 2.8],
+                ['widthM', tr('Width (m)'), 2.2],
+                ['topSpeedKph', tr('Cruising speed (km/h)'), 80],
+              ] as const
+            ).map(([key, label, fallback]) => (
+              <View style={styles.vehicleField} key={key}>
+                <Text style={styles.muted}>{label}</Text>
+                <TextInput
+                  style={styles.input}
+                  keyboardType="decimal-pad"
+                  value={value(key, fallback)}
+                  onChangeText={(text) =>
+                    setDraft({
+                      heightM: value('heightM', 2.8),
+                      widthM: value('widthM', 2.2),
+                      topSpeedKph: value('topSpeedKph', 80),
+                      [key]: text,
+                    })
+                  }
+                  onBlur={() => {
+                    if (draft) commit(draft);
+                  }}
+                  accessibilityLabel={label}
+                />
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </SettingAnchor>
       <Text style={styles.muted}>
         {current
           ? tr(
@@ -1938,33 +1987,37 @@ function VehicleSection({ vehicle }: { vehicle: VehicleProfileController }) {
               'Set a height and cruising speed if you drive something taller or slower than a car.',
             )}
       </Text>
-      <Text style={styles.subheading}>{tr('Tolls')}</Text>
-      {radio(
-        tr('Toll class'),
-        [
-          ['small', tr('Up to 3.5 t')],
-          ['large', tr('Over 3.5 t')],
-        ] as const,
-        toll.size,
-        (size) => vehicle.setTollVehicle({ ...toll, size, heavyM1: false }),
-      )}
-      {radio(
-        tr('Fuel'),
-        [
-          ['fossil', tr('Petrol / diesel')],
-          ['electric', tr('Electric')],
-        ] as const,
-        toll.fuel,
-        (fuel) => vehicle.setTollVehicle({ ...toll, fuel }),
-      )}
-      <View style={styles.switchRow}>
-        <Text style={styles.rowText}>{tr('AutoPASS agreement and tag')}</Text>
-        <Switch
-          value={toll.autopass}
-          onValueChange={(autopass) => vehicle.setTollVehicle({ ...toll, autopass })}
-          testID="vehicle-autopass"
-        />
-      </View>
+      <SettingAnchor id="tolls">
+        <Text style={styles.subheading}>{tr('Tolls')}</Text>
+        {radio(
+          tr('Toll class'),
+          [
+            ['small', tr('Up to 3.5 t')],
+            ['large', tr('Over 3.5 t')],
+          ] as const,
+          toll.size,
+          (size) => vehicle.setTollVehicle({ ...toll, size, heavyM1: false }),
+        )}
+        {radio(
+          tr('Fuel'),
+          [
+            ['fossil', tr('Petrol / diesel')],
+            ['electric', tr('Electric')],
+          ] as const,
+          toll.fuel,
+          (fuel) => vehicle.setTollVehicle({ ...toll, fuel }),
+        )}
+      </SettingAnchor>
+      <SettingAnchor id="autopass">
+        <View style={styles.switchRow}>
+          <Text style={styles.rowText}>{tr('AutoPASS agreement and tag')}</Text>
+          <Switch
+            value={toll.autopass}
+            onValueChange={(autopass) => vehicle.setTollVehicle({ ...toll, autopass })}
+            testID="vehicle-autopass"
+          />
+        </View>
+      </SettingAnchor>
       <Text style={styles.muted}>
         {tr(
           'Driving routes show an estimated toll total from the road authority’s published rates, timed for leaving now. With an agreement a small vehicle pays 20 % less; electric cars usually pay less again, but most schemes do not publish that rate, so the estimate says when it used the petrol price instead. Hybrids pay as petrol; hydrogen as electric.',
@@ -2177,19 +2230,54 @@ export function SettingsSheet({
 }) {
   const transferring = useTransferActive(transfer);
   const [section, setSection] = useState<SettingsSectionId | null>(null);
+  /** The control a search led to in that section. */
+  const [target, setTarget] = useState<string | null>(null);
+  // Kept while a hit is open, so that Back returns to the other hits.
+  const [query, setQuery] = useState('');
+  const sheet = useRef<BottomSheetHandle>(null);
+  const searchInput = useRef<TextInput>(null);
+  /** Cancels a section that is waiting for the keyboard to go. */
+  const leaving = useRef<() => void>(undefined);
   // Only on the way *in*: while the sheet is up the user owns the drill-down,
   // so a re-render must not yank them back to where they were sent.
   useEffect(() => {
-    if (visible) setSection(requestedSection ?? null);
+    if (!visible) return;
+    setSection(requestedSection ?? null);
+    setQuery('');
+    setTarget(null);
+    return () => leaving.current?.();
   }, [visible, requestedSection]);
+  const hits = useMemo(
+    () =>
+      searchSettings('android', query, {
+        layers: overlays.catalog,
+        profiles: profilePreferences.profiles,
+      }),
+    [query, overlays.catalog, profilePreferences.profiles],
+  );
+  const searching = query.trim() !== '';
+  const open = (next: SettingsSectionId, control: string | null = null) => {
+    leaving.current?.();
+    searchInput.current?.blur();
+    leaving.current = afterKeyboardHides(() => {
+      setSection(next);
+      setTarget(control);
+    });
+  };
+  const back = () => {
+    setSection(null);
+    setTarget(null);
+  };
   const active = SETTINGS_SECTIONS.find((s) => s.id === section);
   return (
     <BottomSheet
+      ref={sheet}
       visible={visible}
       onClose={onClose}
       onBack={() => {
-        if (section === null) return onBack();
-        setSection(null);
+        if (section !== null) back();
+        else if (query) setQuery('');
+        else return onBack();
         return true;
       }}
       initialSnap="half"
@@ -2199,7 +2287,7 @@ export function SettingsSheet({
       {active ? (
         <Pressable
           style={styles.sectionHeader}
-          onPress={() => setSection(null)}
+          onPress={back}
           accessibilityRole="button"
           accessibilityLabel={tr('Back to settings menu')}
           testID="settings-back"
@@ -2208,15 +2296,33 @@ export function SettingsSheet({
           <Text style={[styles.title, styles.headerTitle]}>{active.label}</Text>
         </Pressable>
       ) : (
-        <Text style={styles.title}>{tr('Settings')}</Text>
+        <>
+          <Text style={styles.title}>{tr('Settings')}</Text>
+          <SettingsSearchField
+            input={searchInput}
+            query={query}
+            onQuery={setQuery}
+            onFocus={() => sheet.current?.snapTo('full')}
+            onSubmit={() => {
+              if (hits[0]) open(hits[0].section, hits[0].target);
+            }}
+          />
+        </>
       )}
-      <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">
-        {section === null
+      <SettingsPage key={section ?? 'menu'} target={target}>
+        {section === null && searching ? (
+          <SettingsSearchResults
+            query={query}
+            hits={hits}
+            onPick={(hit: SettingsHit) => open(hit.section, hit.target)}
+          />
+        ) : null}
+        {section === null && !searching
           ? SETTINGS_SECTIONS.map((item) => (
               <Pressable
                 key={item.id}
                 style={styles.menuRow}
-                onPress={() => setSection(item.id)}
+                onPress={() => open(item.id)}
                 accessibilityRole="button"
                 testID={`settings-open-${item.id}`}
               >
@@ -2230,28 +2336,30 @@ export function SettingsSheet({
           : null}
         {section === 'appearance' ? (
           <>
-            <Text style={styles.heading}>{tr('Theme')}</Text>
-            <View style={styles.themeRow} accessibilityRole="radiogroup">
-              {(['system', 'light', 'dark'] as const).map((mode) => (
-                <Pressable
-                  key={mode}
-                  style={[styles.themeOption, appearance.mode === mode && styles.themeOptionOn]}
-                  onPress={() => appearance.setMode(mode)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: appearance.mode === mode }}
-                  testID={`theme-${mode}`}
-                >
-                  <Text
-                    style={[
-                      styles.themeOptionText,
-                      appearance.mode === mode && styles.themeOptionTextOn,
-                    ]}
+            <SettingAnchor id="theme">
+              <Text style={styles.heading}>{tr('Theme')}</Text>
+              <View style={styles.themeRow} accessibilityRole="radiogroup">
+                {(['system', 'light', 'dark'] as const).map((mode) => (
+                  <Pressable
+                    key={mode}
+                    style={[styles.themeOption, appearance.mode === mode && styles.themeOptionOn]}
+                    onPress={() => appearance.setMode(mode)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: appearance.mode === mode }}
+                    testID={`theme-${mode}`}
                   >
-                    {THEME_NAMES[mode]}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+                    <Text
+                      style={[
+                        styles.themeOptionText,
+                        appearance.mode === mode && styles.themeOptionTextOn,
+                      ]}
+                    >
+                      {THEME_NAMES[mode]}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </SettingAnchor>
             <Text style={styles.muted}>
               {tr('System follows this device’s light or dark setting.')}
             </Text>
@@ -2276,131 +2384,146 @@ export function SettingsSheet({
             <Text style={styles.muted}>
               {tr('How to reach stops and how cautious connections should be.')}
             </Text>
-            <View style={styles.themeRow} accessibilityRole="radiogroup">
-              {(
-                [
-                  ['foot', tr('Walk')],
-                  ['bicycle', tr('Own bike')],
-                  ['bike_rental', tr('City bike')],
-                ] as const
-              ).map(([mode, label]) => (
-                <Pressable
-                  key={mode}
-                  style={[
-                    styles.themeOption,
-                    transitPreferences.value.accessMode === mode && styles.themeOptionOn,
-                  ]}
-                  onPress={() => void transitPreferences.patch({ accessMode: mode })}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: transitPreferences.value.accessMode === mode }}
-                  testID={`transit-access-${mode}`}
-                >
-                  <Text
+            <SettingAnchor id="public-transport">
+              <View style={styles.themeRow} accessibilityRole="radiogroup">
+                {(
+                  [
+                    ['foot', tr('Walk')],
+                    ['bicycle', tr('Own bike')],
+                    ['bike_rental', tr('City bike')],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <Pressable
+                    key={mode}
                     style={[
-                      styles.themeOptionText,
-                      transitPreferences.value.accessMode === mode && styles.themeOptionTextOn,
+                      styles.themeOption,
+                      transitPreferences.value.accessMode === mode && styles.themeOptionOn,
                     ]}
+                    onPress={() => void transitPreferences.patch({ accessMode: mode })}
+                    accessibilityRole="radio"
+                    accessibilityState={{
+                      checked: transitPreferences.value.accessMode === mode,
+                    }}
+                    testID={`transit-access-${mode}`}
                   >
-                    {label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text style={styles.subheading}>{tr('Walking pace')}</Text>
-            <View style={styles.themeRow} accessibilityRole="radiogroup">
-              {(
-                [
-                  [1, tr('Relaxed')],
-                  [1.3, tr('Normal')],
-                  [1.6, tr('Fast')],
-                ] as const
-              ).map(([speed, label]) => (
-                <Pressable
-                  key={speed}
-                  style={[
-                    styles.themeOption,
-                    transitPreferences.value.walkSpeedMps === speed && styles.themeOptionOn,
-                  ]}
-                  onPress={() => void transitPreferences.patch({ walkSpeedMps: speed })}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: transitPreferences.value.walkSpeedMps === speed }}
-                >
-                  <Text style={styles.themeOptionText}>{label}</Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text style={styles.subheading}>{tr('Transfer buffer')}</Text>
-            <View style={styles.themeRow} accessibilityRole="radiogroup">
-              {(
-                [
-                  [0, tr('None')],
-                  [120, tr('2 min')],
-                  [300, tr('5 min')],
-                ] as const
-              ).map(([seconds, label]) => (
-                <Pressable
-                  key={seconds}
-                  style={[
-                    styles.themeOption,
-                    transitPreferences.value.transferSlackSeconds === seconds &&
-                      styles.themeOptionOn,
-                  ]}
-                  onPress={() => void transitPreferences.patch({ transferSlackSeconds: seconds })}
-                  accessibilityRole="radio"
-                  accessibilityState={{
-                    checked: transitPreferences.value.transferSlackSeconds === seconds,
-                  }}
-                >
-                  <Text style={styles.themeOptionText}>{label}</Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text style={styles.subheading}>{tr('Walking tolerance')}</Text>
-            <View style={styles.themeRow} accessibilityRole="radiogroup">
-              {(
-                [
-                  [2, tr('Flexible')],
-                  [4, tr('Less')],
-                  [8, tr('Minimal')],
-                ] as const
-              ).map(([reluctance, label]) => (
-                <Pressable
-                  key={reluctance}
-                  style={[
-                    styles.themeOption,
-                    transitPreferences.value.walkReluctance === reluctance && styles.themeOptionOn,
-                  ]}
-                  onPress={() => void transitPreferences.patch({ walkReluctance: reluctance })}
-                  accessibilityRole="radio"
-                  accessibilityState={{
-                    checked: transitPreferences.value.walkReluctance === reluctance,
-                  }}
-                >
-                  <Text style={styles.themeOptionText}>{label}</Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text style={styles.subheading}>{tr('Maximum transfers')}</Text>
-            <View style={styles.themeRow} accessibilityRole="radiogroup">
-              {[1, 2, 4].map((count) => (
-                <Pressable
-                  key={count}
-                  style={[
-                    styles.themeOption,
-                    transitPreferences.value.maximumTransfers === count && styles.themeOptionOn,
-                  ]}
-                  onPress={() => void transitPreferences.patch({ maximumTransfers: count })}
-                  accessibilityRole="radio"
-                  accessibilityState={{
-                    checked: transitPreferences.value.maximumTransfers === count,
-                  }}
-                >
-                  <Text style={styles.themeOptionText}>{count}</Text>
-                </Pressable>
-              ))}
-            </View>
+                    <Text
+                      style={[
+                        styles.themeOptionText,
+                        transitPreferences.value.accessMode === mode && styles.themeOptionTextOn,
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </SettingAnchor>
+            <SettingAnchor id="walking-pace">
+              <Text style={styles.subheading}>{tr('Walking pace')}</Text>
+              <View style={styles.themeRow} accessibilityRole="radiogroup">
+                {(
+                  [
+                    [1, tr('Relaxed')],
+                    [1.3, tr('Normal')],
+                    [1.6, tr('Fast')],
+                  ] as const
+                ).map(([speed, label]) => (
+                  <Pressable
+                    key={speed}
+                    style={[
+                      styles.themeOption,
+                      transitPreferences.value.walkSpeedMps === speed && styles.themeOptionOn,
+                    ]}
+                    onPress={() => void transitPreferences.patch({ walkSpeedMps: speed })}
+                    accessibilityRole="radio"
+                    accessibilityState={{
+                      checked: transitPreferences.value.walkSpeedMps === speed,
+                    }}
+                  >
+                    <Text style={styles.themeOptionText}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </SettingAnchor>
+            <SettingAnchor id="transfer-buffer">
+              <Text style={styles.subheading}>{tr('Transfer buffer')}</Text>
+              <View style={styles.themeRow} accessibilityRole="radiogroup">
+                {(
+                  [
+                    [0, tr('None')],
+                    [120, tr('2 min')],
+                    [300, tr('5 min')],
+                  ] as const
+                ).map(([seconds, label]) => (
+                  <Pressable
+                    key={seconds}
+                    style={[
+                      styles.themeOption,
+                      transitPreferences.value.transferSlackSeconds === seconds &&
+                        styles.themeOptionOn,
+                    ]}
+                    onPress={() => void transitPreferences.patch({ transferSlackSeconds: seconds })}
+                    accessibilityRole="radio"
+                    accessibilityState={{
+                      checked: transitPreferences.value.transferSlackSeconds === seconds,
+                    }}
+                  >
+                    <Text style={styles.themeOptionText}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </SettingAnchor>
+            <SettingAnchor id="walking-tolerance">
+              <Text style={styles.subheading}>{tr('Walking tolerance')}</Text>
+              <View style={styles.themeRow} accessibilityRole="radiogroup">
+                {(
+                  [
+                    [2, tr('Flexible')],
+                    [4, tr('Less')],
+                    [8, tr('Minimal')],
+                  ] as const
+                ).map(([reluctance, label]) => (
+                  <Pressable
+                    key={reluctance}
+                    style={[
+                      styles.themeOption,
+                      transitPreferences.value.walkReluctance === reluctance &&
+                        styles.themeOptionOn,
+                    ]}
+                    onPress={() => void transitPreferences.patch({ walkReluctance: reluctance })}
+                    accessibilityRole="radio"
+                    accessibilityState={{
+                      checked: transitPreferences.value.walkReluctance === reluctance,
+                    }}
+                  >
+                    <Text style={styles.themeOptionText}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </SettingAnchor>
+            <SettingAnchor id="maximum-transfers">
+              <Text style={styles.subheading}>{tr('Maximum transfers')}</Text>
+              <View style={styles.themeRow} accessibilityRole="radiogroup">
+                {[1, 2, 4].map((count) => (
+                  <Pressable
+                    key={count}
+                    style={[
+                      styles.themeOption,
+                      transitPreferences.value.maximumTransfers === count && styles.themeOptionOn,
+                    ]}
+                    onPress={() => void transitPreferences.patch({ maximumTransfers: count })}
+                    accessibilityRole="radio"
+                    accessibilityState={{
+                      checked: transitPreferences.value.maximumTransfers === count,
+                    }}
+                  >
+                    <Text style={styles.themeOptionText}>{count}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </SettingAnchor>
             {transitPreferences.value.accessMode !== 'foot' ? (
-              <>
+              <SettingAnchor id="bike-route">
                 <Text style={styles.subheading}>{tr('Bicycle route to stops')}</Text>
                 <View style={styles.themeRow} accessibilityRole="radiogroup">
                   {(
@@ -2426,80 +2549,86 @@ export function SettingsSheet({
                     </Pressable>
                   ))}
                 </View>
-              </>
+              </SettingAnchor>
             ) : null}
             <VehicleSection vehicle={vehicle} />
-            <Text style={styles.heading}>{tr('Direction arrow')}</Text>
-            <View style={styles.themeRow} accessibilityRole="radiogroup">
-              {(
-                [
-                  ['auto', tr('Auto')],
-                  ['compass', tr('Compass')],
-                  ['gps', tr('GPS course')],
-                ] as const
-              ).map(([source, label]) => (
-                <Pressable
-                  key={source}
-                  style={[
-                    styles.themeOption,
-                    navPrefs.headingSource === source && styles.themeOptionOn,
-                  ]}
-                  onPress={() => navPrefs.setHeadingSource(source)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: navPrefs.headingSource === source }}
-                  testID={`heading-source-${source}`}
-                >
-                  <Text
+            <SettingAnchor id="direction-arrow">
+              <Text style={styles.heading}>{tr('Direction arrow')}</Text>
+              <View style={styles.themeRow} accessibilityRole="radiogroup">
+                {(
+                  [
+                    ['auto', tr('Auto')],
+                    ['compass', tr('Compass')],
+                    ['gps', tr('GPS course')],
+                  ] as const
+                ).map(([source, label]) => (
+                  <Pressable
+                    key={source}
                     style={[
-                      styles.themeOptionText,
-                      navPrefs.headingSource === source && styles.themeOptionTextOn,
+                      styles.themeOption,
+                      navPrefs.headingSource === source && styles.themeOptionOn,
                     ]}
+                    onPress={() => navPrefs.setHeadingSource(source)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: navPrefs.headingSource === source }}
+                    testID={`heading-source-${source}`}
                   >
-                    {label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+                    <Text
+                      style={[
+                        styles.themeOptionText,
+                        navPrefs.headingSource === source && styles.themeOptionTextOn,
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </SettingAnchor>
             <Text style={styles.muted}>
               {tr('Auto uses the compass while still and the steadier travel course once moving.')}
             </Text>
-            <Text style={styles.heading}>{tr('Navigation widgets')}</Text>
-            <View style={styles.widgetOptions}>
-              {NAV_WIDGETS.map((widget) => {
-                const selected = navPrefs.widgets.includes(widget.id);
-                return (
-                  <Pressable
-                    key={widget.id}
-                    style={[styles.themeOption, selected && styles.themeOptionOn]}
-                    disabled={!selected && navPrefs.widgets.length >= MAX_NAV_WIDGETS}
-                    onPress={() => navPrefs.toggleWidget(widget.id)}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{
-                      checked: selected,
-                      disabled: !selected && navPrefs.widgets.length >= MAX_NAV_WIDGETS,
-                    }}
-                    testID={`nav-widget-${widget.id}`}
-                  >
-                    <Text style={[styles.themeOptionText, selected && styles.themeOptionTextOn]}>
-                      {widget.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <SettingAnchor id="nav-widgets">
+              <Text style={styles.heading}>{tr('Navigation widgets')}</Text>
+              <View style={styles.widgetOptions}>
+                {NAV_WIDGETS.map((widget) => {
+                  const selected = navPrefs.widgets.includes(widget.id);
+                  return (
+                    <Pressable
+                      key={widget.id}
+                      style={[styles.themeOption, selected && styles.themeOptionOn]}
+                      disabled={!selected && navPrefs.widgets.length >= MAX_NAV_WIDGETS}
+                      onPress={() => navPrefs.toggleWidget(widget.id)}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{
+                        checked: selected,
+                        disabled: !selected && navPrefs.widgets.length >= MAX_NAV_WIDGETS,
+                      }}
+                      testID={`nav-widget-${widget.id}`}
+                    >
+                      <Text style={[styles.themeOptionText, selected && styles.themeOptionTextOn]}>
+                        {widget.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </SettingAnchor>
             <Text style={styles.muted}>
               {tr('Choose up to three readouts for active guidance.')}
             </Text>
-            <Text style={styles.heading}>{tr('Mini window')}</Text>
-            <View style={styles.switchRow}>
-              <Text style={styles.rowText}>{tr('Keep guiding when you leave Atlas')}</Text>
-              <Switch
-                value={pip.enabled && pip.available}
-                onValueChange={pip.setEnabled}
-                disabled={!pip.available}
-                testID="nav-pip"
-              />
-            </View>
+            <SettingAnchor id="mini-window">
+              <Text style={styles.heading}>{tr('Mini window')}</Text>
+              <View style={styles.switchRow}>
+                <Text style={styles.rowText}>{tr('Keep guiding when you leave Atlas')}</Text>
+                <Switch
+                  value={pip.enabled && pip.available}
+                  onValueChange={pip.setEnabled}
+                  disabled={!pip.available}
+                  testID="nav-pip"
+                />
+              </View>
+            </SettingAnchor>
             <Text style={styles.muted}>
               {pip.blockedByUser
                 ? tr('Turned off for Atlas in Android settings.')
@@ -2535,37 +2664,47 @@ export function SettingsSheet({
         ) : null}
         {section === 'account' ? (
           <>
-            <Text style={styles.heading}>{tr('Account & sync')}</Text>
-            <AccountSection sync={sync} storage={storageState} />
-            {sync.email ? <GarminSection garmin={garmin} /> : null}
-            <Text style={styles.heading}>{tr('Your data')}</Text>
-            <Text style={styles.muted}>
-              {tr('Export everything (places, folders, tracks) as a file.')}
-            </Text>
-            <View style={styles.buttonRow}>
-              <Button disabled={transferring} onPress={onExportAll} testID="export-all">
-                {tr('Export all data')}
-              </Button>
-            </View>
+            <SettingAnchor id="account">
+              <Text style={styles.heading}>{tr('Account & sync')}</Text>
+              <AccountSection sync={sync} storage={storageState} />
+            </SettingAnchor>
+            {sync.email ? (
+              <SettingAnchor id="garmin">
+                <GarminSection garmin={garmin} />
+              </SettingAnchor>
+            ) : null}
+            <SettingAnchor id="export">
+              <Text style={styles.heading}>{tr('Your data')}</Text>
+              <Text style={styles.muted}>
+                {tr('Export everything (places, folders, tracks) as a file.')}
+              </Text>
+              <View style={styles.buttonRow}>
+                <Button disabled={transferring} onPress={onExportAll} testID="export-all">
+                  {tr('Export all data')}
+                </Button>
+              </View>
+            </SettingAnchor>
             <TransferProgress transfer={transfer} />
           </>
         ) : null}
         {section === 'system' ? (
           <>
-            <Text style={styles.heading}>{tr('App')}</Text>
-            <UpdateSection />
-            <Text style={styles.heading}>{tr('Data sources')}</Text>
-            <StatusSection visible={visible && section === 'system'} />
-            <Text style={styles.heading}>{tr('Server')}</Text>
-            <ServerSection storage={storage} />
+            <SettingAnchor id="app-updates">
+              <Text style={styles.heading}>{tr('App')}</Text>
+              <UpdateSection />
+            </SettingAnchor>
+            <SettingAnchor id="data-sources">
+              <Text style={styles.heading}>{tr('Data sources')}</Text>
+              <StatusSection visible={visible && section === 'system'} />
+            </SettingAnchor>
+            <SettingAnchor id="server">
+              <Text style={styles.heading}>{tr('Server')}</Text>
+              <ServerSection storage={storage} />
+            </SettingAnchor>
           </>
         ) : null}
-      </ScrollView>
-      <Button
-        style={styles.closeButton}
-        onPress={active ? () => setSection(null) : onClose}
-        testID="settings-close"
-      >
+      </SettingsPage>
+      <Button style={styles.closeButton} onPress={active ? back : onClose} testID="settings-close">
         {active ? tr('Back') : tr('Close')}
       </Button>
     </BottomSheet>
@@ -2573,7 +2712,6 @@ export function SettingsSheet({
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
   title: { fontSize: 18, fontWeight: '800', color: theme.text, marginBottom: 8 },
   sectionHeader: {
     flexDirection: 'row',
