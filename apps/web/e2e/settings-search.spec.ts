@@ -47,6 +47,20 @@ test('an overlay is found by name, and a synonym finds what it means', async ({ 
   await expect(row).toBeInViewport();
   await expect(row.getByRole('checkbox', { name: 'Hillshade' })).toBeVisible();
 
+  // Far down the longest page only the page may scroll, never the panel with the search field.
+  const places = await settings.evaluate((panel) =>
+    [...panel.querySelectorAll<HTMLElement>('[data-setting^="layer:"]')].map(
+      (element) => element.dataset.setting!,
+    ),
+  );
+  const last = settings.locator(`[data-setting="${places.at(-1)}"]`);
+  await search.fill((await last.locator('.layer-name').innerText()).trim());
+  await settings.locator('.settings-hit').first().click();
+  await expect(last).toBeInViewport();
+  await expect(search).toBeInViewport({ ratio: 1 });
+  await last.getByRole('checkbox').focus();
+  await expect(search).toBeInViewport({ ratio: 1 });
+
   await search.fill('dark mode');
   await expect(settings.locator('.settings-hit').first()).toContainText('Theme');
   await search.fill('qwxz');

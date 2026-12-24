@@ -87,6 +87,8 @@ export function SettingsSearchResults({
   );
 }
 
+/** Leaves the heading above the control in view. */
+const HEADING_ROOM = 56;
 /** Long enough to find the marked control after the page has moved under the reader. */
 const MARKED_MS = 2500;
 
@@ -114,7 +116,9 @@ export function useRevealSetting(
       body.scrollTop = 0;
       return;
     }
-    control.scrollIntoView({ block: 'start' });
+    // Not scrollIntoView, which also scrolls the panel around the page, search field and all.
+    body.scrollTop +=
+      control.getBoundingClientRect().top - body.getBoundingClientRect().top - HEADING_ROOM;
     control.dataset.settingFound = '';
     const clear = () => delete control.dataset.settingFound;
     const timer = window.setTimeout(clear, MARKED_MS);

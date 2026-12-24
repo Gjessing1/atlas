@@ -1,22 +1,13 @@
 import type { SettingsHit } from '@atlas/core';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useRef, useState } from 'react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { SettingsSearchField, SettingsSearchResults, useRevealSetting } from './SettingsSearch.js';
 
 const HITS: SettingsHit[] = [
   { id: 'theme', section: 'appearance', label: 'Theme', detail: 'Appearance', target: 'theme' },
   { id: 'tolls', section: 'navigation', label: 'Tolls', detail: 'Navigation', target: 'tolls' },
 ];
-
-const scrolled = vi.fn();
-beforeEach(() => {
-  scrolled.mockClear();
-  // jsdom does no layout and has no scrolling.
-  Element.prototype.scrollIntoView = function (this: HTMLElement) {
-    scrolled(this.dataset.setting);
-  };
-});
 
 function Panel({ hits = HITS }: { hits?: SettingsHit[] }) {
   const [query, setQuery] = useState('t');
@@ -48,7 +39,6 @@ it('goes to the control of the hit that was pressed, and marks it for a moment',
   render(<Panel />);
   fireEvent.click(screen.getByRole('button', { name: /Theme/ }));
   const control = screen.getByText('Theme controls');
-  expect(scrolled).toHaveBeenCalledExactlyOnceWith('theme');
   expect(document.activeElement).toBe(control);
   expect(control).toHaveProperty('dataset.settingFound', '');
   act(() => void vi.advanceTimersByTime(3000));
@@ -59,14 +49,13 @@ it('goes to the control of the hit that was pressed, and marks it for a moment',
 it('opens the page at its top when the control is not on it', () => {
   render(<Panel />);
   fireEvent.click(screen.getByRole('button', { name: /Tolls/ }));
-  expect(scrolled).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(screen.getByTestId('page'));
 });
 
 it('takes the best hit on Enter', () => {
   render(<Panel />);
   fireEvent.keyDown(field(), { key: 'Enter' });
-  expect(scrolled).toHaveBeenCalledExactlyOnceWith('theme');
+  expect(document.activeElement).toBe(screen.getByText('Theme controls'));
 });
 
 it('moves between the field and the hits with the arrow keys', () => {

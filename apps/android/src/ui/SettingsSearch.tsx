@@ -160,20 +160,24 @@ export function SettingAnchor({
 
 /**
  * The scrolling part of Settings: one section, or the menu. Mount a new one (`key`) per page, so
- * that each starts at its top wherever the one before it was left.
+ * that a section starts at its top wherever the page before it was left.
  */
 export function SettingsPage({
   target: initialTarget,
+  offset,
   children,
 }: {
   /** The {@link SettingAnchor} to open on; null for the top. */
   target: string | null;
+  /** Where to start, and kept up to date: for the menu, which Back returns to as it was left. */
+  offset?: RefObject<number>;
   children: ReactNode;
 }) {
   const scroller = useRef<ScrollView>(null);
   const content = useRef<View>(null);
   const [target, setTarget] = useState(initialTarget);
   const [marked, setMarked] = useState(true);
+  const [start] = useState(() => ({ x: 0, y: offset?.current ?? 0 }));
   useEffect(() => {
     const timer = setTimeout(() => setMarked(false), MARKED_MS);
     return () => clearTimeout(timer);
@@ -189,6 +193,11 @@ export function SettingsPage({
     <ScrollView
       ref={scroller}
       style={styles.page}
+      contentOffset={start}
+      onScroll={(event) => {
+        if (offset) offset.current = event.nativeEvent.contentOffset.y;
+      }}
+      scrollEventThrottle={32}
       keyboardShouldPersistTaps="handled"
       // From the first touch the page is the reader's.
       onTouchStart={() => setTarget(null)}

@@ -102,6 +102,9 @@ Locator traps (v0.222.0):
 - **Settings has a search field** (v0.317.0), a `searchbox` named `Search settings`. While it holds a query
   its hits replace the page: no tab is selected and no section is drawn. A control a hit can lead to
   carries `data-setting="<id>"`.
+- **A control in view does not mean the panel around it stayed put.** v0.317.0's first build scrolled the
+  whole Settings panel with `scrollIntoView`: the control was in view and the search field was not. A test
+  of a jump inside a panel also checks something that must not move.
 - **Settings covers the bottom-right control column** (it always has: both are anchored right).
   A test that needs the profile or layer switcher with a drawer open must use Collections, on the
   left — a click through Settings fails with "settings-panel subtree intercepts pointer events".

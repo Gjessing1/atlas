@@ -2234,6 +2234,7 @@ export function SettingsSheet({
   const [target, setTarget] = useState<string | null>(null);
   // Kept while a hit is open, so that Back returns to the other hits.
   const [query, setQuery] = useState('');
+  const menuOffset = useRef(0);
   const sheet = useRef<BottomSheetHandle>(null);
   const searchInput = useRef<TextInput>(null);
   /** Cancels a section that is waiting for the keyboard to go. */
@@ -2245,6 +2246,7 @@ export function SettingsSheet({
     setSection(requestedSection ?? null);
     setQuery('');
     setTarget(null);
+    menuOffset.current = 0;
     return () => leaving.current?.();
   }, [visible, requestedSection]);
   const hits = useMemo(
@@ -2309,7 +2311,11 @@ export function SettingsSheet({
           />
         </>
       )}
-      <SettingsPage key={section ?? 'menu'} target={target}>
+      <SettingsPage
+        key={section ?? 'menu'}
+        target={target}
+        offset={section === null ? menuOffset : undefined}
+      >
         {section === null && searching ? (
           <SettingsSearchResults
             query={query}

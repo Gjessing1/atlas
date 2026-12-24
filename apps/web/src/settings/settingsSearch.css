@@ -73,9 +73,10 @@
   font-size: 13px;
 }
 
-/* The control a hit led to. The margin keeps the heading above it in view. */
-[data-setting] {
-  scroll-margin-top: 56px;
+/* A switch's own checkbox is out of sight at an absolute place. Measured from the panel, those of a
+   long page made the panel itself scroll when one took the focus, search field and all. */
+.settings-tab-body {
+  position: relative;
 }
 
 /* The mark says where the focus went; the ring is for controls. */

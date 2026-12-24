@@ -1136,6 +1136,13 @@ async function relaunchThenWrite() {
  * longest section, so it is on screen only if the page was scrolled to it.
  */
 async function findSetting() {
+  // The list is longer than the half sheet; Back returns to where it was left.
+  await openSettingsSection('system');
+  await waitForId('settings-back');
+  pressBack();
+  await waitForId('settings-open-system');
+  await closeSettings();
+
   await openSettingsList();
   await replaceText('settings-search', 'diagnostics');
   await waitForSettled('settings-hit-nav-diagnostics');
@@ -1265,8 +1272,8 @@ async function useNauticalChart() {
   );
   keepScreenshot('chart-settings.png');
   pressBack();
-  // The list keeps its scroll, so its first row may be out of view.
-  await waitForId('settings-open-offline');
+  // Settings opened on this section, so its list has not been scrolled and starts at the top.
+  await waitForId('settings-open-appearance');
   pressBack();
   await waitFor('the way back to the map', hierarchy, (xml) => {
     if (windowStrings(xml).some((text) => /^Map layers.*kept chart is old/.test(text))) return true;
