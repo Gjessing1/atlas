@@ -228,7 +228,8 @@ describe('shore model', () => {
     );
     expect(open.contrast.standout).toBe(true);
     expect(open.notes.join(' ')).toMatch(/close from 1 January to 30 April: Testgrunnen/);
-    expect(open.validUntil).toBe(Date.UTC(2027, 0, 1));
+    // Midnight in Norway, not on the server's UTC clock.
+    expect(open.validUntil).toBe(Date.parse('2027-01-01T00:00+01:00'));
     const due = (now: number) => repairVerdict(open, () => 'ok', now).repair;
     expect(due(Date.UTC(2026, 11, 31))).toBe(false);
     expect(due(Date.UTC(2027, 0, 2))).toBe(true);
