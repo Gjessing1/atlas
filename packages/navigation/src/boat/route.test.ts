@@ -1,4 +1,11 @@
-import { knotsToMps, NM_M, rhumbDestination, rhumbDistanceM, type LatLng } from '@atlas/core';
+import {
+  knotsToMps,
+  NM_M,
+  rhumbBearingDeg,
+  rhumbDestination,
+  rhumbDistanceM,
+  type LatLng,
+} from '@atlas/core';
 import { describe, expect, it } from 'vitest';
 
 import type { BoatFix } from './fix.js';
@@ -104,6 +111,13 @@ describe('advanceProgress', () => {
     const done = advanceProgress(route, heading(2), fixAt(rhumbDestination(C, 270, 50)));
     expect(done).toEqual({ next: 2, arrived: true, held: false });
     expect(advanceProgress(route, done, fixAt(A))).toBe(done);
+  });
+
+  it('has not arrived when it sets out from far beyond the last point', () => {
+    const beyond = (m: number) => fixAt(rhumbDestination(C, rhumbBearingDeg(B, C), m));
+    expect(startProgress(route, beyond(2_000))).toMatchObject({ next: 2, arrived: false });
+    expect(advanceProgress(route, heading(2), beyond(2_000)).arrived).toBe(false);
+    expect(advanceProgress(route, heading(2), beyond(300)).arrived).toBe(true);
   });
 
   it('decides nothing on a position too coarse to say', () => {

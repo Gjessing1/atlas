@@ -81,6 +81,7 @@ import { PlaceOverlay } from './place/PlaceOverlay.js';
 import { usePlaceActions } from './place/usePlaceActions.js';
 import { usePlaceSelection } from './place/usePlaceSelection.js';
 import { PoiViewportPanel } from './poi/PoiViewportPanel.js';
+import { SeaGaps } from './map/SeaGaps.js';
 import { PotentialBar } from './potential/PotentialBar.js';
 import { useFishHunt } from './potential/useFishHunt.js';
 import { getMyLocation } from './routing/geolocate.js';
@@ -496,6 +497,7 @@ export function App() {
       {idle && !panels.leftOpen && (
         <PotentialBar hunt={hunt} saveEnabled={data.status === 'ready'} />
       )}
+      {idle && <SeaGaps gaps={mapOverlays.seaGaps} />}
       {/* The weather layer's scale and timeline: present exactly while a
           weather field is switched on, like a layer's own controls. */}
       {dockOn && idle && (

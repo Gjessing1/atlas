@@ -16,6 +16,7 @@ import {
 } from '@atlas/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BackHandler,
   Keyboard,
   ScrollView,
   StyleSheet,
@@ -285,9 +286,27 @@ export function MapActivityControls({
     setFiltersOpen(false);
   };
 
+  // The menus are plain views, so Android does not know there is something to close:
+  // without this, Back leaves the app.
+  const menuOpen = layersOpen || profilesOpen || targetsOpen || filtersOpen;
+  const goBack = useRef(closeMenus);
+  // An open category goes back to all layers first, as its own back row does. A search covers it.
+  goBack.current =
+    layersOpen && layerCategory !== null && layerQuery === ''
+      ? () => setLayerCategory(null)
+      : closeMenus;
+  useEffect(() => {
+    if (!menuOpen) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      goBack.current();
+      return true;
+    });
+    return () => back.remove();
+  }, [menuOpen]);
+
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      {layersOpen || profilesOpen || targetsOpen || filtersOpen ? (
+      {menuOpen ? (
         <Pressable
           style={styles.backdrop}
           onPress={closeMenus}

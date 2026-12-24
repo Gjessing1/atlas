@@ -62,6 +62,131 @@
   text-align: right;
 }
 
+.boat-leg small {
+  grid-column: 1 / -1;
+  margin-top: -5px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* -- the sea on the way -- */
+
+.boat-sea {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.boat-sea h3,
+.boat-sea p,
+.boat-sea ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.boat-sea h3 {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.boat-sea .boat-sea-headline {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.boat-sea ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.boat-sea details {
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+
+.boat-sea [data-level='warning'] details {
+  background: var(--warning-bg);
+}
+
+.boat-sea summary {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 44px;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.boat-sea summary {
+  position: relative;
+  padding-right: 30px;
+}
+
+.boat-sea summary::after {
+  content: '';
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  transform: rotate(45deg);
+}
+
+.boat-sea details[open] summary::after {
+  top: 18px;
+  transform: rotate(-135deg);
+}
+
+.boat-sea [data-level='warning'] summary strong {
+  color: var(--warning);
+}
+
+.boat-sea summary span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.boat-sea details p {
+  padding: 0 10px 10px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.boat-sea-gaps li {
+  padding-left: 10px;
+  border-left: 3px solid var(--warning);
+  overflow-wrap: anywhere;
+}
+
+.boat-sea-more {
+  align-self: flex-start;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.boat-sea .boat-sea-source {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
 .route-panel-boat .route-summary-time {
   display: flex;
   align-items: baseline;

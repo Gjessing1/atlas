@@ -1,5 +1,6 @@
 import {
   useBoat,
+  useBoatSea,
   type BoatController,
   type BoatCruise,
   type BoatPlatform,
@@ -62,5 +63,5 @@ const PLATFORM: BoatPlatform = { watchFixes: watchBoatFixes, keepAwake, speak };
 
 /** The boat screen's state in a browser (`useBoat`). */
 export function useWebBoat(settings: SettingsAccess, cruise: BoatCruise): BoatController {
-  return useBoat(PLATFORM, settings, cruise);
+  return useBoatSea(useBoat(PLATFORM, settings, cruise), '');
 }

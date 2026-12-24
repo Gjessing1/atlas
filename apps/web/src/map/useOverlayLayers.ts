@@ -21,7 +21,7 @@ import {
   roadCamerasIdentify,
   roadWeatherIdentify,
 } from '@atlas/core';
-import type { OverlayEntry } from '@atlas/app-hooks';
+import { identifySeaLayers, type OverlayEntry } from '@atlas/app-hooks';
 import {
   AVALANCHE_DANGER_ID,
   avalancheDangerIdentify,
@@ -535,6 +535,11 @@ export function useOverlayIdentify(
           avalancheDangerIdentify(drawn(AVALANCHE_DANGER_IDENTIFY_LAYERS)),
         ),
         fromLayer(LIGHTNING_OBSERVATIONS_ID, lightningIdentify(drawn(LIGHTNING_IDENTIFY_LAYERS))),
+        ...(
+          await identifySeaLayers(overlaysRef.current, (ids) =>
+            hits(ids).map((feature) => feature.properties),
+          )
+        ).map(({ layerId: id, group }) => fromLayer(id, group)),
       ].filter((group): group is OverlayIdentifyGroup => group !== null);
       // Served same-origin, so the shared helper needs no origin prefix. The
       // options ride along so a filtered layer answers for what it draws.

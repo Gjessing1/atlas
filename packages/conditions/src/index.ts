@@ -1,4 +1,5 @@
 export { tideMovement, type TideEvent, type TideMovement } from './tide.js';
+export * from './sea-weather.js';
 export type { WeatherForecast, WeatherPoint } from './weather.js';
 export {
   asWeatherMapLayerId,

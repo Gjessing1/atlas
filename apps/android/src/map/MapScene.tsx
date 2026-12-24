@@ -3,6 +3,7 @@ import {
   type NavController,
   type NearbyTransitRoute,
   type NearbyTransitStops,
+  type SeaLayerData,
 } from '@atlas/app-hooks';
 import {
   bboxOutlinesFeatureCollection,
@@ -70,6 +71,7 @@ import {
   LIGHTNING_DOT_LAYER_ID,
   LightningLayers,
 } from './LightningLayers';
+import { SeaLayersOnMap } from './SeaLayersOnMap';
 import {
   fishingLakeOutline,
   spotsFeatureCollection,
@@ -432,6 +434,8 @@ interface MapSceneProps {
   daylight: VectorOverlayData | null;
   /** NVE Varsom's avalanche danger regions while that layer is on. */
   avalancheDanger: VectorOverlayData | null;
+  /** The switched-on "At sea" layers, drawn from their shared specs. */
+  seaLayers: readonly SeaLayerData[];
   /** How far the weather dock lifts the scale bar and compass off the bottom edge. */
   chromeLift: number;
   /** Numbered "best spots in view" markers; empty while the shortlist is closed. */
@@ -548,6 +552,7 @@ export function MapScene({
   weatherWarnings,
   daylight,
   avalancheDanger,
+  seaLayers,
   chromeLift,
   spots,
   fishingLake,
@@ -1522,6 +1527,7 @@ export function MapScene({
             />
           </GeoJSONSource>
         ) : null}
+        {!inPip ? <SeaLayersOnMap layers={seaLayers} /> : null}
         {/* Frost lightning, drawn by strike age (see LightningLayers). */}
         {!inPip && lightning ? <LightningLayers lightning={lightning} /> : null}
         {/* Orbital elements arrive only on refresh; every position between

@@ -1,4 +1,4 @@
-import type { BoatCruise } from '@atlas/app-hooks';
+import type { BoatCruise, SeaRouteBrief, SeaRouteItem } from '@atlas/app-hooks';
 import {
   CRUISE_KN_LIMITS,
   fmtClock,
@@ -8,9 +8,11 @@ import {
   fmtSetKnots,
 } from '@atlas/core';
 import type { BoatLeg } from '@atlas/navigation';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../ui/controls';
+import { Glyph } from '../ui/LucideIcon';
 import { Pressable } from '../ui/Pressable';
 import { theme } from '../ui/theme';
 import { stepCruiseKn } from './boatSteps';
@@ -20,25 +22,93 @@ import { spokenReading } from './boatWords';
 const SAME_DAY_MS = 20 * 3_600_000;
 
 /** The legs of a boat plan, in the order they are sailed (docs/BOAT.md B11). */
-export function BoatLegs({ legs }: { legs: readonly BoatLeg[] }) {
+export function BoatLegs({
+  legs,
+  sea,
+}: {
+  legs: readonly BoatLeg[];
+  /** Wind, waves and current on each leg, worded. */
+  sea: SeaRouteBrief['legs'];
+}) {
   return (
     <View style={styles.legs} testID="boat-legs">
       {legs.map((leg, i) => (
         <View
           key={i}
-          style={styles.leg}
           accessible
-          accessibilityLabel={`Leg ${i + 1} to ${leg.to}: ${spokenReading(leg.bearing)}, ${spokenReading(leg.distance)}, ${fmtDuration(leg.timeMs)}`}
+          accessibilityLabel={[
+            `Leg ${i + 1} to ${leg.to}: ${spokenReading(leg.bearing)}, ${spokenReading(leg.distance)}, ${fmtDuration(leg.timeMs)}`,
+            sea[i],
+          ]
+            .filter(Boolean)
+            .join('. ')}
           testID={`boat-leg-${i}`}
         >
-          <Text style={styles.to} numberOfLines={1}>
-            {i + 1} → {leg.to}
-          </Text>
-          <Text style={styles.bearing}>{leg.bearing}</Text>
-          <Text style={styles.figure}>{leg.distance}</Text>
-          <Text style={styles.figure}>{fmtDuration(leg.timeMs)}</Text>
+          <View style={styles.leg}>
+            <Text style={styles.to} numberOfLines={1}>
+              {i + 1} → {leg.to}
+            </Text>
+            <Text style={styles.bearing}>{leg.bearing}</Text>
+            <Text style={styles.figure}>{leg.distance}</Text>
+            <Text style={styles.figure}>{fmtDuration(leg.timeMs)}</Text>
+          </View>
+          {sea[i] ? <Text style={styles.detail}>{sea[i]}</Text> : null}
         </View>
       ))}
+    </View>
+  );
+}
+
+/** More than this pushes the plan itself out of sight. */
+const SHOWN = 3;
+
+function SeaItem({ item }: { item: SeaRouteItem }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Pressable
+      style={[styles.item, item.level === 'warning' && styles.itemWarning]}
+      onPress={() => setOpen((now) => !now)}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      testID={`boat-sea-item-${item.id}`}
+    >
+      <View style={styles.itemHead}>
+        <Text style={styles.itemTitle}>{item.title}</Text>
+        <Glyph name={open ? 'chevron-up' : 'chevron-down'} size={18} color={theme.icon} />
+      </View>
+      <Text style={styles.detail}>{item.where}</Text>
+      {item.reason ? <Text style={styles.detail}>{item.reason}</Text> : null}
+      {open ? <Text style={styles.itemText}>{item.detail}</Text> : null}
+    </Pressable>
+  );
+}
+
+/** What the sea is like on the way, what to look out for, and what nobody could say. */
+export function SeaOnTheWay({ sea }: { sea: SeaRouteBrief }) {
+  const [all, setAll] = useState(false);
+  const { loading, headline, items, clear, gaps } = sea;
+  const shown = all ? items : items.slice(0, SHOWN);
+  return (
+    <View style={styles.sea} testID="boat-sea">
+      <Text style={styles.detail}>On the way</Text>
+      <Text style={styles.headline} accessibilityLiveRegion="polite" testID="boat-sea-headline">
+        {headline ?? (loading ? 'Reading the forecast and the warnings…' : 'No forecast')}
+      </Text>
+      {shown.map((item) => (
+        <SeaItem key={item.id} item={item} />
+      ))}
+      {shown.length < items.length ? (
+        <Button kind="tonal" onPress={() => setAll(true)} testID="boat-sea-more">
+          {`Show ${items.length - shown.length} more`}
+        </Button>
+      ) : null}
+      {clear ? <Text style={styles.detail}>No warnings or notices found along it.</Text> : null}
+      {gaps.map((gap) => (
+        <Text key={gap} style={styles.gap} testID="boat-sea-gap">
+          {gap}
+        </Text>
+      ))}
+      <Text style={styles.source}>MET Norway · Kystverket · Kartverket</Text>
     </View>
   );
 }
@@ -161,6 +231,30 @@ const styles = StyleSheet.create({
   },
   stepOff: { opacity: 0.4 },
   stepText: { color: theme.text, fontSize: 24, fontWeight: '700' },
+  sea: { gap: 6 },
+  headline: { color: theme.text, fontSize: 16, fontWeight: '700' },
+  item: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: theme.outlineVariant,
+    backgroundColor: theme.surfaceActive,
+  },
+  itemWarning: { borderLeftColor: theme.warning },
+  itemHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  itemTitle: { flex: 1, color: theme.text, fontSize: 15, fontWeight: '700' },
+  itemText: { color: theme.text, fontSize: 14, lineHeight: 20, marginTop: 6 },
+  gap: {
+    paddingLeft: 10,
+    borderLeftWidth: 3,
+    borderLeftColor: theme.warning,
+    color: theme.text,
+    fontSize: 13,
+  },
+  source: { color: theme.textMuted, fontSize: 11 },
   note: { gap: 8, alignItems: 'flex-start' },
   noteText: { color: theme.textMuted, fontSize: 13, lineHeight: 18 },
 });

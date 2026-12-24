@@ -1,10 +1,18 @@
-import { useBoat, type BoatController, type BoatCruise, type BoatPlatform } from '@atlas/app-hooks';
+import {
+  useBoat,
+  useBoatSea,
+  type BoatController,
+  type BoatCruise,
+  type BoatPlatform,
+} from '@atlas/app-hooks';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
 
 import { speak, watchFixes } from '../nav/useNavigation';
+import { useServerOrigin } from '../serverOrigin';
 import type { UserData } from '../useUserData';
 import { oldFixGuard } from './oldFixes';
+import { seaStore } from './seaStore';
 
 const LOCATION_OFF = 'Location is switched off on this phone.';
 /** No position for this long: ask the phone whether the user turned location off. */
@@ -64,5 +72,5 @@ const PLATFORM: BoatPlatform = {
 
 /** The shared boat screen state on this phone's sensors. */
 export function useBoatSession(data: UserData, cruise: BoatCruise): BoatController {
-  return useBoat(PLATFORM, data, cruise);
+  return useBoatSea(useBoat(PLATFORM, data, cruise), useServerOrigin(), seaStore);
 }

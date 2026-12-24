@@ -1,4 +1,4 @@
-import type { BoatCruise } from '@atlas/app-hooks';
+import type { BoatCruise, SeaRouteBrief, SeaRouteItem } from '@atlas/app-hooks';
 import {
   CRUISE_KN_LIMITS,
   fmtClock,
@@ -14,13 +14,68 @@ import { useEffect, useState } from 'react';
 const SAME_DAY_MS = 20 * 3_600_000;
 
 /** One leg of a boat plan, on the line between its two points (docs/BOAT.md B11). */
-export function BoatLegLine({ leg }: { leg: BoatLeg }) {
+export function BoatLegLine({ leg, sea }: { leg: BoatLeg; sea?: string | undefined }) {
   return (
     <p className="boat-leg" aria-label={`Leg to ${leg.to}`} role="group">
       <strong title="True bearing to steer">{leg.bearing}</strong>
       <span>{leg.distance}</span>
       <span>{fmtDuration(leg.timeMs)}</span>
+      {sea && <small>{sea}</small>}
     </p>
+  );
+}
+
+/** More than this pushes the plan itself out of sight. */
+const SHOWN = 3;
+
+function SeaItem({ item }: { item: SeaRouteItem }) {
+  return (
+    <li data-level={item.level}>
+      <details>
+        <summary>
+          <strong>{item.title}</strong>
+          <span>{item.where}</span>
+          {item.reason && <span>{item.reason}</span>}
+        </summary>
+        <p>{item.detail}</p>
+      </details>
+    </li>
+  );
+}
+
+/** What the sea is like on the way, what to look out for, and what nobody could say. */
+export function SeaOnTheWay({ sea }: { sea: SeaRouteBrief }) {
+  const [all, setAll] = useState(false);
+  const { loading, headline, items, clear, gaps } = sea;
+  const hidden = all ? 0 : Math.max(0, items.length - SHOWN);
+  return (
+    <section className="boat-sea" aria-label="On the way">
+      <h3>On the way</h3>
+      <p className="boat-sea-headline" role="status">
+        {headline ?? (loading ? 'Reading the forecast and the warnings…' : 'No forecast')}
+      </p>
+      {items.length > 0 && (
+        <ul>
+          {items.slice(0, items.length - hidden).map((item) => (
+            <SeaItem key={item.id} item={item} />
+          ))}
+        </ul>
+      )}
+      {hidden > 0 && (
+        <button type="button" className="boat-sea-more" onClick={() => setAll(true)}>
+          Show {hidden} more
+        </button>
+      )}
+      {clear && <p>No warnings or notices found along it.</p>}
+      {gaps.length > 0 && (
+        <ul className="boat-sea-gaps" aria-label="Not known">
+          {gaps.map((gap) => (
+            <li key={gap}>{gap}</li>
+          ))}
+        </ul>
+      )}
+      <p className="boat-sea-source">MET Norway · Kystverket · Kartverket</p>
+    </section>
   );
 }
 

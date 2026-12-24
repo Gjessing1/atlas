@@ -31,9 +31,10 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 ## Inbox — untriaged
 
 - Waterway flow chevrons trust OSM line direction blindly; a stream digitised upstream draws
-  backwards arrows. Terrain already decides direction for the river model (`orientDownstream`
-  on Elvenett) — check OSM waterways the same way (DTM at both ends) in the tile build, or at
-  least report the mismatches.
+  backwards arrows. Measured 2026-12-24 on 1,990 random waterways over 200 m, with Kartverket's
+  terrain at both ends: 23 (1.2 %) clearly run uphill (over 3 m), about 1 % of streams and 4 % of
+  rivers, so some 6,000 of 503,000. Turning them in the tile build (as `orientDownstream` does for
+  Elvenett) needs a national terrain model on this host; worth it only if one is there anyway.
 - Artskart publishes no precision for about 77 % of gjørs records (2,531 of 3,276, 2026-12-21).
   The loader now keeps that as unknown, but the gjørs lake gate still accepts such records as
   precise. Decide whether they are good enough to say a lake holds gjørs; rejecting them would
@@ -42,41 +43,11 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
   the other window closed (`persistence.spec.ts` "a BFCache page hands storage over", 2026-12-22,
   one failure in about 40 runs of v0.301.1, none in 8 of v0.301.0). Not reproduced; save the page
   snapshot when it recurs.
-- Let the publish scripts accept a recent full device pass instead of repeating it (about 12 min).
-  Only when every scenario passed in one run, on the same APK (SHA-256) and the same source; a
-  partial (`--only`) or failed run never counts, and anything else runs the regression as today.
-- Android: Back with the layer or profile menu open leaves the app instead of closing the menu.
 - Skarv as a hunting target on the shore surface's inputs (sea chart, skerries, sounds). It needs its
   own season, permission and protected-area rules, so it is not a row in the fishing table.
 - Check the shore fishing weights in the field: a few evenings with catches and blanks noted against
   the ranked spots, for sjøørret and lyr first. Notes in
   [shore-fishing-saltwater.md](./notes/shore-fishing-saltwater.md).
-
----
-
-Aim of the boat batch below: a strong second screen on a slow boat by summer 2027, beside a
-plotter or app with updated charts. Design rules: BOAT.md. The boat screen, sea routes, anchor alarm,
-man overboard and shallow water have shipped.
-
-## Batch 1 — What is happening at sea
-
-*Why together:* live or changing sea information, each a layer or a line in the route summary. *Ships
-as:* backend + OTA.
-
-- [ ] **Chart corrections and warnings** from Etterretninger for sjøfarende: temporary and preliminary
-      notices, corrections, firing exercises, warnings. On the map and along a route.
-- [ ] **Lights and marks to tap:** Kystverket's lights with sectors, leading lines, buoys and beacons.
-- [ ] **Sea weather along a route:** wind, waves and current at the time the boat gets there, plus
-      Kartverket's areas with dangerous waves and which wind sets them off.
-- [ ] **Speed limit where the boat is**, on the boat screen, with a notice when over it. A blank area
-      says "none registered".
-- [ ] **Ship traffic** from the open AIS feed (free, needs a BarentsWatch client; key on the server only).
-      It omits leisure craft under 45 m and fishing boats under 15 m; the layer says so, and it gives no
-      collision warnings.
-- [ ] **Guest harbours** with berths, fuel, water and shore power. Measure OSM's marinas first;
-      Kartverket's harbour data is non-commercial and covers only the larger ports.
-- [ ] **Den norske los** (Kartverket's pilot guide) for the place tapped.
-- [ ] **Kystverket's reference routes** as an optional layer, labelled as made for ships of 70–150 m.
 
 ---
 

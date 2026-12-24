@@ -1,6 +1,7 @@
 import type { BoatController, BoatDepth, DepthWatch } from '@atlas/app-hooks';
 import { noticesInOrder } from '@atlas/navigation';
 import { knotsValue } from '@atlas/core';
+import { speedLimitLine } from '@atlas/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { DepthWatchSettings } from '../depth/DepthControls.js';
@@ -249,6 +250,7 @@ export function BoatScreen({
   const [asking, setAsking] = useState<'end' | 'end-mob' | 'depth' | null>(null);
   const { panel, fix, status, mob, speedLimit } = boat;
   const live = status.state === 'live';
+  const limitLine = speedLimit && speedLimitLine(speedLimit);
   const close = () => setAsking(null);
   return (
     <div className="boat-screen" data-testid="boat-screen">
@@ -273,13 +275,14 @@ export function BoatScreen({
                 </dd>
               </div>
               <Reading label="Course" value={panel.course} className="boat-course" />
-              {speedLimit && (
+              {speedLimit && speedLimit.knots !== null && (
                 <div className="boat-limit" data-exceeded={speedLimit.exceeded}>
-                  <dt>{speedLimit.exceeded ? 'Over the limit' : 'Limit'}</dt>
+                  <dt>{speedLimit.exceeded ? 'Over the limit' : 'Speed limit'}</dt>
                   <dd>{speedLimit.text}</dd>
                 </div>
               )}
             </dl>
+            {limitLine && <p className="boat-limit-line">{limitLine}</p>}
             <RouteReadings boat={boat} />
             <DepthLine watch={depthWatch} onOpen={() => setAsking('depth')} />
             <BoatResumeCard boat={boat} />

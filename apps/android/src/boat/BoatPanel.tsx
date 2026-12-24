@@ -1,4 +1,5 @@
 import type { BoatController } from '@atlas/app-hooks';
+import { speedLimitLine } from '@atlas/navigation';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Glyph } from '../ui/LucideIcon';
@@ -22,6 +23,7 @@ import { boatRouteTitle } from './boatWords';
 export function BoatHead({ boat, compact = false }: { boat: BoatController; compact?: boolean }) {
   const { panel, status, error, speedLimit } = boat;
   const dim = status.state !== 'live';
+  const limitLine = speedLimit && speedLimitLine(speedLimit);
   return (
     <>
       {error ? (
@@ -57,8 +59,15 @@ export function BoatHead({ boat, compact = false }: { boat: BoatController; comp
           dim={dim}
           testID="boat-course"
         />
-        {speedLimit ? <LimitSign limit={speedLimit} /> : null}
+        {speedLimit && speedLimit.knots !== null ? <LimitSign limit={speedLimit} /> : null}
       </View>
+      {limitLine ? (
+        <View testID="boat-speed-limit-line">
+          <BoatText quiet size={14} lines={2}>
+            {limitLine}
+          </BoatText>
+        </View>
+      ) : null}
     </>
   );
 }

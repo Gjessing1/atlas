@@ -1,4 +1,9 @@
-import type { BoatCruise, BoatDepth, SavedRouteMetadata } from '@atlas/app-hooks';
+import {
+  useSeaRoute,
+  type BoatCruise,
+  type BoatDepth,
+  type SavedRouteMetadata,
+} from '@atlas/app-hooks';
 import {
   altChipLabel,
   fmtDistanceM,
@@ -61,11 +66,13 @@ import {
 import { Pressable } from './Pressable';
 
 import { RouteDepths } from '../depth/RouteDepths';
-import { BoatLegs, BoatPlanNote, BoatTotals, CruiseSpeed } from '../boat/BoatPlan';
+import { BoatLegs, BoatPlanNote, BoatTotals, CruiseSpeed, SeaOnTheWay } from '../boat/BoatPlan';
+import { seaStore } from '../boat/seaStore';
 import type { LocalPack } from '../regions/packs';
 import type { RoutePlanner } from '../routing/useRoute';
 import type { TransitPlan } from '../routing/useTransit';
 import type { SearchBias } from '../search/geoSearch';
+import { useServerOrigin } from '../serverOrigin';
 import { BottomSheet, type BottomSheetHandle } from './BottomSheet';
 import { ElevationChart } from './ElevationChart';
 import { FolderPicker } from './FolderPicker';
@@ -435,6 +442,13 @@ export function RoutePanel({
   const plan = useMemo(
     () => (boat ? boatLegs(route.waypoints, cruise.kn) : null),
     [boat, route.waypoints, cruise.kn],
+  );
+  const sea = useSeaRoute(
+    useServerOrigin(),
+    boat ? route.waypoints : null,
+    cruise.kn,
+    Date.now(),
+    seaStore,
   );
   const boatLines = useMemo(
     () =>
@@ -1200,7 +1214,7 @@ export function RoutePanel({
                 in already says what is being started; the accessibility label
                 keeps the full sentence. */}
             </View>
-            {plan && plan.legs.length > 0 ? <BoatLegs legs={plan.legs} /> : null}
+            {plan && plan.legs.length > 0 ? <BoatLegs legs={plan.legs} sea={sea.legs} /> : null}
             {boat ? (
               <RouteDepths
                 depths={routeDepths}
@@ -1212,6 +1226,7 @@ export function RoutePanel({
                 }}
               />
             ) : null}
+            {plan && plan.legs.length > 0 ? <SeaOnTheWay sea={sea} /> : null}
             {boat ? <CruiseSpeed cruise={cruise} /> : null}
             {boat ? (
               <BoatPlanNote depthsChecked={depthSource !== null} onShowChart={onShowChart} />

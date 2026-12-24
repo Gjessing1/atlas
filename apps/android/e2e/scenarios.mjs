@@ -200,6 +200,12 @@ async function verifyOnePrimarySurface() {
     await tap('search-close');
     await waitForId('search-sheet', false);
   }
+  // The map's own menus are plain views: Back has to close them, not the app.
+  await tap('map-profile-toggle');
+  await waitForId('map-profile-boat');
+  pressBack();
+  await waitForId('map-profile-boat', false);
+  await waitForId('map-profile-toggle');
 }
 
 /**
@@ -1270,8 +1276,9 @@ async function sailABoat() {
   }
   await waitForIdAfterScroll('boat-cruise-up', 'route-scroll');
   await tap('boat-cruise-up');
+  // In the plan's own line: the figure between the buttons may be under the sheet's edge.
   await waitFor('the cruising speed to rise', hierarchy, (xml) =>
-    windowStrings(xml).includes('6.5 kn'),
+    windowStrings(xml).some((text) => text.includes('6.5 kn')),
   );
   keepScreenshot('boat-plan.png');
 

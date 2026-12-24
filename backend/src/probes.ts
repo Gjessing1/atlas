@@ -5,6 +5,7 @@ import { rasterBandAtZoom, type OverlayLayer, type PointFeedUpstream } from './o
 import { fetchPointFeed } from './overlay/features.js';
 import { optionGetMapParams } from './overlay/options.js';
 import { substituteEnv, tileCoords, wmsBaseParams } from './overlay/wms.js';
+import { seaProbes } from './sea/probes.js';
 import type { StatusRegistry } from './status.js';
 
 /**
@@ -1248,7 +1249,7 @@ export function allProbes(
     const year = yearSuccessorProbe(layer);
     if (year) specs.push(year);
   }
-  return [...specs, regobsProbe(), transitVehiclesProbe(), ...inputProbes(env)];
+  return [...specs, regobsProbe(), transitVehiclesProbe(), ...seaProbes(), ...inputProbes(env)];
 }
 
 /**

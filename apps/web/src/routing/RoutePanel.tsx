@@ -1,5 +1,6 @@
 import {
   useRouteDepths,
+  useSeaRoute,
   type BoatDepth,
   type BoatCruise,
   type SavedRouteMetadata,
@@ -64,7 +65,7 @@ import {
 } from '../icons.js';
 import { GarminCourseEditBar, GarminReplaceConfirm } from '../settings/GarminCourseEdit.js';
 import { RouteDepths } from '../depth/RouteDepths.js';
-import { BoatLegLine, BoatTotals, CruiseSpeed } from './BoatPlan.js';
+import { BoatLegLine, BoatTotals, CruiseSpeed, SeaOnTheWay } from './BoatPlan.js';
 import { TransitResults } from './TransitResults.js';
 import { useGeocode } from './useGeocode.js';
 import type { RoutePlanner } from './useRoute.js';
@@ -425,6 +426,7 @@ export function RoutePanel({
     () => (boat ? boatLegs(route.waypoints, cruise.kn) : null),
     [boat, route.waypoints, cruise.kn],
   );
+  const sea = useSeaRoute('', boat ? route.waypoints : null, cruise.kn, Date.now());
   const boatLines = useMemo(
     () =>
       boat
@@ -842,7 +844,7 @@ export function RoutePanel({
                       )}
                     </>
                   )}
-                  {leg && <BoatLegLine leg={leg} />}
+                  {leg && <BoatLegLine leg={leg} sea={sea.legs[i]} />}
                 </li>
               );
             })}
@@ -1204,6 +1206,7 @@ export function RoutePanel({
                 the full sentence. */}
             </div>
             {boat && <CruiseSpeed cruise={cruise} />}
+            {plan && plan.legs.length > 0 && <SeaOnTheWay sea={sea} />}
             {/* A ferry is timetabled and, on foot or by bike, the one stretch you
               cannot simply set off along. Non-car routes avoid ferries where a
               land route exists, so if one survived, it is the only way across

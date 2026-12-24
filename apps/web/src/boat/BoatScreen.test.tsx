@@ -136,6 +136,11 @@ it('has room for warnings and the speed limit when there are any', () => {
   ).toBeTruthy();
 });
 
+it('says why there is no speed limit instead of leaving the place empty', () => {
+  show({ speedLimit: { knots: null, text: 'Not loaded', exceeded: false } });
+  expect(screen.getByText('Speed limit: not loaded')).toBeTruthy();
+});
+
 it('offers back a route left behind', () => {
   const boat = show({ resumable: steering.route! });
   expect(screen.getByTestId('boat-resume-card').textContent).toContain('To Drøbak');

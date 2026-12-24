@@ -45,6 +45,7 @@ export * from './recent-searches.js';
 export * from './lucide-icons.js';
 export * from './search-shortcuts.js';
 export * from './routelabels.js';
+export * from './sea/index.js';
 export * from './search.js';
 export * from './settings.js';
 export * from './share.js';

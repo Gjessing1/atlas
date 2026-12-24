@@ -23,6 +23,7 @@ export const ATLAS_IMAGES = {
   flowLight: `${ATLAS_IMAGE_PREFIX}flow-light`,
   flowDark: `${ATLAS_IMAGE_PREFIX}flow-dark`,
   shootingRange: `${ATLAS_IMAGE_PREFIX}shooting-range`,
+  ship: `${ATLAS_IMAGE_PREFIX}ship`,
   depthShallow: `${ATLAS_IMAGE_PREFIX}depth-shallow`,
   depthUnknownLight: `${ATLAS_IMAGE_PREFIX}depth-unknown-light`,
   depthUnknownDark: `${ATLAS_IMAGE_PREFIX}depth-unknown-dark`,
@@ -200,6 +201,21 @@ function shootingRange(id: string): AtlasMapImage {
   ]);
 }
 
+/** A ship from above, bow up: a slim solid arrowhead, turned by its course on the map. */
+function ship(id: string): AtlasMapImage {
+  const body = (width: number, color: Rgba): Shape[] =>
+    [4.4, 6.2, 8, 9.8, 11.6].map((x2) => ({
+      kind: 'stroke',
+      x1: 8,
+      y1: 3.4,
+      x2,
+      y2: 16.6,
+      width,
+      color,
+    }));
+  return rasterise(id, 16, 20, [...body(4.4, hex('#ffffff', 1)), ...body(2.2, hex('#6b2fa0', 1))]);
+}
+
 /** Diagonal lines across a square tile; `rising` leans them the other way. */
 function hatch(
   id: string,
@@ -270,6 +286,7 @@ const RENDERERS: Record<string, () => AtlasMapImage> = {
   [ATLAS_IMAGES.flowDark]: () =>
     flowArrow(ATLAS_IMAGES.flowDark, hex('#a5d2ee', 1), hex('#1d2427', 0.85)),
   [ATLAS_IMAGES.shootingRange]: () => shootingRange(ATLAS_IMAGES.shootingRange),
+  [ATLAS_IMAGES.ship]: () => ship(ATLAS_IMAGES.ship),
   [ATLAS_IMAGES.depthShallow]: () => hatch(ATLAS_IMAGES.depthShallow, 9, 1.4, hex('#5b1a02', 0.9)),
   [ATLAS_IMAGES.depthUnknownLight]: () =>
     hatch(ATLAS_IMAGES.depthUnknownLight, 16, 2.2, hex('#5d566b', 0.8), true),

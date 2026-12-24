@@ -22,7 +22,7 @@ APP_DIR="$ROOT/apps/android"
 # into the update feed. A caller that already built this exact source may hand
 # its candidate APK in to avoid rebuilding it.
 if [ -n "${ATLAS_ANDROID_REGRESSION_APK:-}" ]; then
-  "$APP_DIR/e2e/run-regression.sh" --apk "$ATLAS_ANDROID_REGRESSION_APK"
+  "$APP_DIR/e2e/run-regression.sh" --apk "$ATLAS_ANDROID_REGRESSION_APK" --reuse-pass
 else
   "$APP_DIR/e2e/run-regression.sh"
 fi

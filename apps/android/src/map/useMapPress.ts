@@ -1,4 +1,4 @@
-import type { NavController } from '@atlas/app-hooks';
+import { identifySeaLayers, type NavController } from '@atlas/app-hooks';
 import {
   haversineM,
   huntingFieldIdentify,
@@ -379,6 +379,7 @@ export function useMapPress({
               warningHits,
               lightningHits,
               avalancheHits,
+              seaGroups,
               leading,
               depthHere,
             ] = await Promise.all([
@@ -405,6 +406,9 @@ export function useMapPress({
               query(vectorOn(WEATHER_WARNINGS_ID), WEATHER_WARNING_LAYER_IDS),
               query(vectorOn(LIGHTNING_OBSERVATIONS_ID), LIGHTNING_LAYER_IDS),
               query(vectorOn(AVALANCHE_DANGER_ID), AVALANCHE_DANGER_LAYER_IDS),
+              identifySeaLayers(overlays, async (ids) =>
+                ((await query(true, ids)) ?? []).map((hit) => hit.properties),
+              ),
               leadingRef.current?.({ lat, lng }).catch(() => []) ?? Promise.resolve([]),
               depthAtRef.current?.({ lat, lng }),
             ]);
@@ -431,6 +435,7 @@ export function useMapPress({
               fromLayer(WEATHER_WARNINGS_ID, weatherWarningIdentify(hitProps(warningHits))),
               fromLayer(LIGHTNING_OBSERVATIONS_ID, lightningIdentify(hitProps(lightningHits))),
               fromLayer(AVALANCHE_DANGER_ID, avalancheDangerIdentify(hitProps(avalancheHits))),
+              ...seaGroups.map(({ layerId, group }) => fromLayer(layerId, group)),
               ...serverGroups,
             ].filter((group): group is OverlayIdentifyGroup => group !== null);
             const answers = chart ? chartIdentifyGroups(groups, chart, metas) : groups;

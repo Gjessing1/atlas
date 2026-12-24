@@ -5,6 +5,8 @@
 #   ./e2e/run-regression.sh --apk path.apk  # test an already-built candidate
 #   ./e2e/run-regression.sh --apk path.apk --only road,transit   # only these scenarios
 #   ./e2e/run-regression.sh --list          # the scenarios' names
+#   ./e2e/run-regression.sh --apk path.apk --reuse-pass   # publish scripts: skip the run when
+#                                           # device-pass.mjs holds a full pass that still stands
 #
 # --only is an argument and never an environment variable, so a publish script, which passes
 # none, cannot be made to accept a partial run.
@@ -23,6 +25,7 @@ sdk_root="${ANDROID_HOME:-$HOME/android-sdk}"
 adb="${ADB:-$sdk_root/platform-tools/adb}"
 apk=""
 scenarios=()
+reuse_pass=""
 backend="${ATLAS_ANDROID_BACKEND:-auto}"
 worker="${ATLAS_ANDROID_WORKER:-$HOME/projects/tooling/sysadmin/ally-x-worker/bin/ally-x-android}"
 # A worker session exits 75 when the worker was unusable before anything ran on it.
@@ -45,6 +48,10 @@ while (($#)); do
       scenarios=(--only "${2:?--only needs scenario names, comma-separated}")
       shift 2
       ;;
+    --reuse-pass)
+      reuse_pass=1
+      shift
+      ;;
     --list)
       exec node --disable-warning=ExperimentalWarning "$app_dir/e2e/regression.mjs" --list
       ;;
@@ -54,6 +61,11 @@ while (($#)); do
       ;;
   esac
 done
+
+if [[ -n "$reuse_pass" && -n "$apk" && ${#scenarios[@]} -eq 0 ]] &&
+  node "$app_dir/e2e/device-pass.mjs" check "$apk"; then
+  exit 0
+fi
 
 case "$backend" in
   auto | ally-x | local) ;;
@@ -110,6 +122,10 @@ if [[ ! -f "$apk" ]]; then
   exit 1
 fi
 
+# Only a run of every scenario, with every check strict, is worth recording.
+tested_source=""
+((${#scenarios[@]})) || [[ "${ATLAS_ANDROID_STRICT_SEARCH_IME:-1}" == 0 ]] || tested_source="$(node "$app_dir/e2e/device-pass.mjs" source)"
+
 fixture_log="$(mktemp)"
 emulator_log="$(mktemp)"
 fixture_pid=""
@@ -139,6 +155,9 @@ cleanup() {
     result=passed
     ((status == 0)) || result="failed (exit $status)"
     echo "Android regression backend: $used_backend — $result after $((SECONDS - run_started)) s"
+    if ((status == 0)) && [[ -n "$tested_source" ]]; then
+      node "$app_dir/e2e/device-pass.mjs" record "$apk" "$tested_source" || true
+    fi
   fi
   rm -f "$fixture_log" "$emulator_log"
   exit "$status"

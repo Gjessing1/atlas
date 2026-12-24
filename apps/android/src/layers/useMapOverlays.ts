@@ -1,4 +1,10 @@
-import { useDaylight, useSkyLayers, useWeatherAtTap, type PotentialView } from '@atlas/app-hooks';
+import {
+  useDaylight,
+  useSeaLayers,
+  useSkyLayers,
+  useWeatherAtTap,
+  type PotentialView,
+} from '@atlas/app-hooks';
 import { AURORA_FORECAST_ID, LIGHTNING_OBSERVATIONS_ID } from '@atlas/conditions';
 import {
   DAYLIGHT_ID,
@@ -69,6 +75,7 @@ export function useMapOverlays(
     [daylightOverlay, daylight.features],
   );
   const transitVehicles = useTransitVehicles(overlays, serverOrigin, viewport);
+  const sea = useSeaLayers(serverOrigin, overlays, viewport);
   const weatherAtTap = useWeatherAtTap(serverOrigin, weather.maps);
 
   return {
@@ -88,7 +95,10 @@ export function useMapOverlays(
       weatherWarnings,
       daylight: daylightLayer,
       avalancheDanger,
+      seaLayers: sea.layers,
     },
+    /** What the sea layers cannot show right now. */
+    seaGaps: sea.gaps,
     weatherAtTap,
     /** What the time dock drives. */
     maps: weather.maps,

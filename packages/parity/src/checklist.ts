@@ -463,6 +463,22 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     note: 'Both clients draw the same server-normalized regions (EAWS colours, level badge) and word a tap with the shared avalancheDangerIdentify. An unrated region is an outline whose tap says why, never a blank that reads as safe.',
   },
   {
+    id: 'map-at-sea',
+    surface: 'map',
+    capability:
+      'See and tap sea notices, lights and marks, harbours, dangerous waves, the pilot guide, ships and ship routes',
+    hook: 'useSeaLayers',
+    web: { file: 'apps/web/src/map/useSeaLayersOnMap.ts', contains: 'useSeaLayersOnMap' },
+    android: { file: 'apps/android/src/map/SeaLayersOnMap.tsx', contains: 'SeaLayersOnMap' },
+    routes: [
+      { file: 'backend/src/sea/sea-api.ts', contains: '/api/overlay/${SEA_NOTICES_ID}/features' },
+      { file: 'backend/src/sea/sea-api.ts', contains: '/api/overlay/${SEA_MARKS_ID}/features' },
+      { file: 'backend/src/sea/sea-api.ts', contains: '/api/overlay/${HARBOURS_ID}/features' },
+      { file: 'backend/src/sea/sea-api.ts', contains: '/api/overlay/${SHIP_TRAFFIC_ID}/features' },
+    ],
+    note: 'One spec in @atlas/core (SEA_LAYERS) says how each is fetched, drawn and worded; the clients only add the layers. A feed that failed or is old says so in a pill on the map (SeaGaps): blank water must not read as safe. Ships leave out small craft and are never a collision warning.',
+  },
+  {
     id: 'map-lightning-observations',
     surface: 'map',
     capability: 'See and identify Frost lightning over selectable 1 h, 12 h or 24 h windows',
@@ -1543,6 +1559,39 @@ export const PARITY_CHECKLIST: readonly ParityCapability[] = [
     web: { file: 'apps/web/src/routing/BoatPlan.tsx', contains: 'Cruising speed in knots' },
     android: { file: 'apps/android/src/boat/BoatPlan.tsx', contains: 'boat-legs' },
     note: 'Opened from a button beside the map controls on the web and from the menu on a phone, in the Boat profile. Worked out on the device, so it needs no coverage.',
+  },
+  {
+    id: 'boat-plan-sea',
+    surface: 'planner',
+    capability:
+      'Wind, waves and current on each leg, dangerous waves and notices along a sea route, and what is not known',
+    hook: 'useSeaRoute',
+    web: { file: 'apps/web/src/routing/BoatPlan.tsx', contains: 'SeaOnTheWay' },
+    android: { file: 'apps/android/src/boat/BoatPlan.tsx', contains: 'testID="boat-sea"' },
+    routes: [
+      { file: 'backend/src/ocean-api.ts', contains: '/api/weather/ocean' },
+      { file: 'backend/src/sea/sea-api.ts', contains: '/api/sea/notices' },
+    ],
+    note: 'The hook words every line, the gaps too. Three items show, the rest on request.',
+  },
+  {
+    id: 'boat-speed-limit',
+    surface: 'navigation',
+    capability:
+      'The speed limit where the boat is, with "none registered" and "not loaded" kept apart',
+    hook: 'useBoatSea',
+    web: { file: 'apps/web/src/boat/BoatScreen.tsx', contains: 'Over the limit' },
+    android: { file: 'apps/android/src/boat/BoatPanel.tsx', contains: 'testID="boat-speed-limit"' },
+    routes: [{ file: 'backend/src/sea/sea-api.ts', contains: '/api/sea/speed-limits/:x/:y' }],
+    note: 'Android keeps the cells it has read as files; a browser has only its cache.',
+  },
+  {
+    id: 'boat-sea-notices',
+    surface: 'navigation',
+    capability: 'Warnings and firing areas within a mile of the boat, on the boat screen',
+    hook: 'useBoatSea',
+    web: { file: 'apps/web/src/boat/useWebBoat.ts', contains: 'useBoatSea' },
+    android: { file: 'apps/android/src/boat/useBoatSession.ts', contains: 'useBoatSea' },
   },
   {
     id: 'boat-anchor-alarm',

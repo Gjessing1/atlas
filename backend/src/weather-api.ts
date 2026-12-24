@@ -1,5 +1,6 @@
 import type { WeatherForecast, WeatherPoint } from '@atlas/conditions';
 import type { FastifyInstance } from 'fastify';
+import { registerOceanApi } from './ocean-api.js';
 import type { StatusRegistry } from './status.js';
 import {
   failureReason,
@@ -10,6 +11,7 @@ import {
   UpstreamBusyError,
   UpstreamGate,
   UpstreamHttpError,
+  upstreamReporter,
   type UpstreamGateOptions,
 } from './upstream.js';
 
@@ -147,6 +149,12 @@ export function registerWeatherApi(app: FastifyInstance, opts: WeatherApiOptions
     baseBackoffMs: 15_000,
     maxBackoffMs: 10 * 60_000,
     ...opts.upstream,
+  });
+  registerOceanApi(app, {
+    fetchImpl,
+    userAgent,
+    gate,
+    report: upstreamReporter(status, WEATHER_PROBE, gate),
   });
 
   async function refresh(

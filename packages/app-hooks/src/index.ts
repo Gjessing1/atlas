@@ -468,3 +468,14 @@ export { useNoticeExpiry } from './useNotices.js';
 export { useSavePermit } from './useSavePermit.js';
 export { useWeatherAtTap } from './useWeatherAtTap.js';
 export { usePoiBrowse, type PoiBrowse } from './usePoiBrowse.js';
+export {
+  identifySeaLayers,
+  useSeaLayers,
+  type SeaLayerData,
+  type SeaLayerFeatures,
+  type SeaLayersState,
+} from './useSeaLayers.js';
+export { useSeaSpeedLimit } from './useSeaSpeedLimit.js';
+export { useSeaNotices, type SeaNoticesState, type SeaStore } from './useSeaNotices.js';
+export { useSeaRoute, type SeaRouteBrief, type SeaRouteItem } from './useSeaRoute.js';
+export { useBoatSea } from './useBoatSea.js';

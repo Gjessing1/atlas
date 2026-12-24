@@ -81,6 +81,7 @@ import {
   type TransitApiOptions,
 } from './transit-api.js';
 import { registerParkingApi, type ParkingApiOptions } from './parking-api.js';
+import { registerSeaApi, type SeaApiOptions } from './sea/sea-api.js';
 import { registerTrafficApi, type TrafficApiOptions } from './traffic-api.js';
 import { registerVehicleApi, type VehicleApiOptions } from './vehicle-api.js';
 import { registerWeatherApi, type WeatherApiOptions } from './weather-api.js';
@@ -155,6 +156,7 @@ export interface AppOptions {
   /** Test seams for the Vegvesen vehicle-register lookup (key: VEGVESEN_VEHICLE_API_KEY). */
   vehicleApi?: VehicleApiOptions;
   parkingApi?: ParkingApiOptions;
+  seaApi?: SeaApiOptions;
   /** Test seams for the iNatur permit-boundary resolver. */
   inaturApi?: InaturApiOptions;
   /** Test seams for the public NVE Regobs ice-observation feed. */
@@ -737,6 +739,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   // Vegvesen's open parking register: a country-sized list for the map, and
   // each area's counts fetched only when someone taps it.
   const parkingAreas = registerParkingApi(app, { status, ...opts.parkingApi });
+  // Notices, lights, harbours, ships and speed limits as shapes, for a boat.
+  const sea = registerSeaApi(app, { status, dataDir: opts.dataDir, ...opts.seaApi });
 
   // Map tiles, two ways:
   // - /api/tiles/<area>/{z}/{x}/{y}.pbf — merged endpoint the map style uses:
@@ -791,6 +795,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       ...(nvdb?.hasCameraData ? [speedCameraLayerMeta()] : []),
       ...traffic.metas,
       parkingAreas,
+      ...sea.metas,
       transitVehicleLayerMeta(),
       iceObservationLayerMeta(),
       avalancheDangerLayerMeta(),

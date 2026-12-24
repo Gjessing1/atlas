@@ -1,5 +1,6 @@
 import {
   useDaylight,
+  useSeaLayers,
   useSkyLayers,
   useWeatherAtTap,
   useWeatherGrid,
@@ -26,6 +27,7 @@ import { useParkingAreasLayer } from './useParkingAreasLayer.js';
 import { usePublicToiletsLayer } from './usePublicToiletsLayer.js';
 import { useRoadCamerasLayer } from './useRoadCamerasLayer.js';
 import { useRoadWeatherLayer } from './useRoadWeatherLayer.js';
+import { useSeaLayersOnMap } from './useSeaLayersOnMap.js';
 import { useSpeedCameraLayer } from './useSpeedCameraLayer.js';
 import { useSpotLayer } from './useSpotLayer.js';
 import { useTrafficLayer } from './useTrafficLayer.js';
@@ -102,10 +104,14 @@ export function useMapOverlays(
   useIceObservationsLayer(map, overlays);
   usePublicToiletsLayer(map, overlays);
   useHeightRestrictionsLayer(map, overlays);
+  const sea = useSeaLayers('', overlays, viewport);
+  useSeaLayersOnMap(map, sea);
 
   return {
     overlays,
     weatherAtTap,
+    /** What the sea layers cannot show right now. */
+    seaGaps: sea.gaps,
     /** What the time dock drives. */
     maps,
     title: field?.meta.title ?? '',

@@ -115,6 +115,8 @@ export {
   type NavLogRoute,
   type NavLogTrip,
 } from './navlog.js';
+export * from './boat/speedLimit.js';
+export * from './boat/notices.js';
 export {
   decodeDepthTile,
   type DepthArea,
@@ -194,7 +196,12 @@ export {
   type MobMark,
   type MobView,
 } from './boat/mob.js';
-export { noticesInOrder, type BoatNotice, type BoatSpeedLimit } from './boat/notice.js';
+export {
+  noticesInOrder,
+  speedLimitLine,
+  type BoatNotice,
+  type BoatSpeedLimit,
+} from './boat/notice.js';
 export {
   ANCHOR_RADIUS_M,
   anchorFeatures,

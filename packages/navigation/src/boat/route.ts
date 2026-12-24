@@ -173,7 +173,9 @@ function reached(route: BoatRoute, next: number, boat: LatLng): boolean {
   const lengthM = rhumbDistanceM(from, to);
   if (distanceM <= Math.min(ARRIVE_M, lengthM / 3)) return true;
   const { alongM, rightM } = alongLeg(from, to, boat);
-  return alongM >= lengthM && Math.abs(rightM) <= ABEAM_M;
+  // Far beyond the last point is not there: a boat that sets out from there is on its way.
+  const beyondM = next === points.length - 1 ? ABEAM_M : Infinity;
+  return alongM >= lengthM && alongM - lengthM <= beyondM && Math.abs(rightM) <= ABEAM_M;
 }
 
 /** Move on past every point the boat has reached (B13). The same object when nothing changed. */

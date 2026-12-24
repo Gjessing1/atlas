@@ -43,6 +43,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Appearance, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { SeaGaps } from './src/layers/SeaGaps';
 import { AnchorChip } from './src/boat/AnchorChip';
 import { BoatResumeCard } from './src/boat/BoatResumeCard';
 import { BoatScreen } from './src/boat/BoatScreen';
@@ -949,6 +950,14 @@ function AppInner() {
           <Notices data={data} insets={insets} />
           <FishHuntControls hunt={hunt} insets={insets} mapFree={mapFree} />
           <UpdateNotices storage={data.storage} topInset={topInset} />
+          {showIdleChrome ? (
+            <SeaGaps
+              gaps={mapOverlays.seaGaps}
+              top={insets.top + 60}
+              left={insets.side.left + 12}
+              right={insets.side.right + 72}
+            />
+          ) : null}
 
           <FishHuntLists
             hunt={hunt}

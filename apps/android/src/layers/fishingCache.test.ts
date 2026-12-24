@@ -71,4 +71,5 @@ it('preserves two writes across a restart and crops only within saved fishing vi
   expect(await restored.read({ ...frame, bbox: [10.41, 59.82, 10.44, 59.85] })).toBeNull();
   expect(await restored.read({ ...frame, origin: 'https://other.example' })).toBeNull();
   expect(await restored.read({ ...frame, target: 'abbor' })).toBeNull();
-});
+  // About a second of real raster work, several on a busy host.
+}, 30_000);

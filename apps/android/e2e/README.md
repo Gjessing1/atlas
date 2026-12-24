@@ -33,6 +33,11 @@ starting the device. **When a run fails and you change only the files in this fo
 not changed, so rebuilding it buys nothing. On 2026-09-17 three retries that each fixed only the
 script rebuilt an identical APK, 10 min apiece.
 
+**A full pass counts once more, for a day.** After a run in which every scenario passed, `device-pass.mjs`
+records the APK's SHA-256 and the committed source. A publish script given that same APK from that same source
+then skips the run and says so; so a regression can run while CI builds. A partial or failed run, uncommitted
+files, `ATLAS_ANDROID_STRICT_SEARCH_IME=0` or any change since means the regression runs as always.
+
 ## Scenarios
 
 The regression is a list of independent scenarios (`run-regression.sh --list`). Each starts from a

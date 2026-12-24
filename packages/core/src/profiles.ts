@@ -586,6 +586,7 @@ export const LAYER_GROUPS = [
   'Terrain & geology',
   'Nature & property',
   'Water & depth',
+  'At sea',
   'Trails',
   'History',
   'Imagery',

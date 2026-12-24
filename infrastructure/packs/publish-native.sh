@@ -51,7 +51,7 @@ if [[ "$head_sha" != "$deployed_sha" ]]; then
   exit 1
 fi
 
-"$app_dir/e2e/run-regression.sh" --apk "$apk"
+"$app_dir/e2e/run-regression.sh" --apk "$apk" --reuse-pass
 
 # Build both artifacts before announcing either one. The APK's version.json is
 # written last, so devices cannot discover a release with no OTA baseline.
