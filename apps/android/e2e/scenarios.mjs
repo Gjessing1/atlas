@@ -419,10 +419,12 @@ async function configureFixtureServer() {
   await waitFor(
     'the system status to finish loading',
     hierarchy,
-    (value) => Boolean(nodeForId(value, 'status-check')) && !value.includes('text="Loading…"'),
+    // The summary beside Refresh, not the button under it: a source that is down puts its warning
+    // above them, and then that button is below the sheet's edge.
+    (value) => windowStrings(value).some((text) => text.startsWith('Atlas is ')),
     30_000,
   );
-  await waitForSettled('status-check');
+  await waitForSettled('status-refresh');
   await tapAfterScroll('server-origin', 'settings-sheet');
   await replaceText('server-origin', FIXTURE_ORIGIN);
   // The keyboard can clip Save behind the sheet's sticky Back button.

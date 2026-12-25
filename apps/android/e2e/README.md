@@ -425,6 +425,9 @@ before that destination. Also:
   `Could not bring settings-open-system into view` on a correct app: the live backend was raising
   "POI data is 85 days old". Open Settings through `openSettingsSection(id)`, which steps back to the
   list when it lands inside a section; never tap `settings-open-*` right after `open-settings`.
+- **A source that is down lengthens System.** Its warning pushed `status-check` below the sheet's edge, so
+  0.319.0's first run timed out at "the system status to finish loading" with the status plainly loaded
+  (2026-12-25, ship traffic unreachable). The step now waits for the summary beside Refresh.
 - **A pulled-up sheet does not unmount the map chrome under it.** UiAutomator still lists the
   scale bar and the bottom-right controls beneath the POI list, inside the list's bounds. v0.287.0's
   first run failed `POI row showed an unformatted distance: 100 m, 3D` on a correct app: the new
@@ -628,7 +631,9 @@ The worker builds **tracked files only** (`git ls-files`): `git add` new files f
 without them. Stopping `build-apk-ally-x.sh` halfway leaves its Gradle running on the worker for a few
 minutes, which then reports busy. CI uses the worker too, so a build started right after a push can
 answer `WORKER BUSY` although `ally-x-job --check` just said it was free: wait and start it again
-(2026-12-23).
+(2026-12-23). It goes the other way too, and then the deploy is what fails: a regression started right after
+the push of 0.319.0 took the worker, and CI stopped with `Ally-X build failed` after 38 s (2026-12-25).
+After a push, leave the worker alone until `/api/health` shows the new commit.
 
 An ad-hoc session on the worker finds the app as the last one left it: the AVD keeps its data, so the
 server, layers and view are still set, and a script that taps a layer's switch turns it off. Read the
