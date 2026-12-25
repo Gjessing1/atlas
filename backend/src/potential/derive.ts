@@ -1,25 +1,46 @@
 import {
   CAST_LABELS,
   createGrid,
+  flatLakeReason,
+  lakeHeat,
+  lakeReferences,
   mapValues,
+  mergeReferences,
+  packReference,
+  qualityTier,
+  QUALITY_TIER_LABELS,
+  refineHeat,
+  renderHeat,
   SHORE_CAST_M,
   SIGNAL_NODATA,
   SIGNAL_PIXELS,
   renderRamp,
+  smoothWithinLakes,
   STAND_DIRECTIONS,
   STAND_MAX_RANGE_M,
   summariseSurface,
+  unpackReference,
   type Grid,
+  type LakeReference,
+  type OwnerIndex,
   type PotentialCellManifest,
 } from '@atlas/potential';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { PNG } from 'pngjs';
-import { CELL_MAX_TILE_ZOOM, CELL_PIXELS, CELL_ZOOM, cellRaster, type Cell } from './cells.js';
+import {
+  CELL_MAX_TILE_ZOOM,
+  CELL_PIXELS,
+  CELL_ZOOM,
+  cellId,
+  cellRaster,
+  type Cell,
+} from './cells.js';
 import { gatherInputs, type PotentialContext } from './inputs.js';
-import { resolveTarget, type DeriveModel } from './models.js';
+import { LAKE_REFRESH_MS } from './lakeBodies.js';
+import { resolveTarget, type DeriveModel, type LakeSurfacePlan } from './models.js';
 
 /**
  * One cell, derived: fetch the inputs, run the model, rank the surface, emit the
@@ -42,6 +63,13 @@ export { SIGNAL_PIXELS, readPlane, readSignal } from '@atlas/potential';
 /** Reserved plane name for the ranked surface itself. */
 const RANK_PLANE = 'rank';
 
+/** Which lake each sample belongs to. */
+const LAKE_PLANE = 'lake';
+
+/** Surveyed lake depth. Half-metre steps; deeper water than this reads as the ceiling. */
+const DEPTH_PLANE = 'depth';
+const LAKE_MAX_DEPTH_M = 120;
+
 /**
  * A derived cell's manifest. **The shape is the wire contract** — the same type
  * the clients read from `/api/potential/…/cell/x/y.json` and carry in a prepare
@@ -50,8 +78,22 @@ const RANK_PLANE = 'rank';
 export type CellManifest = PotentialCellManifest;
 
 /** Where a derived layer's artefacts live under the data dir. */
-export function cellDir(dataDir: string, model: DeriveModel, target: string): string {
-  return path.join(dataDir, 'potential', model.layer, target, `v${model.rev}.${ENGINE_REV}`);
+export function cellDir(
+  dataDir: string,
+  model: DeriveModel,
+  target: string,
+  variant = currentVariant(model),
+): string {
+  const root = path.join(dataDir, 'potential', model.layer, target, `v${model.rev}.${ENGINE_REV}`);
+  return variant ? path.join(root, variant) : root;
+}
+
+/**
+ * What a model's scores depend on besides target and place: the season, for a lake. It is part of
+ * every path, so asking for a cell finds this season's or none, and never last season's.
+ */
+export function currentVariant(model: DeriveModel, now = Date.now()): string | undefined {
+  return model.variantAt?.(now);
 }
 
 export function tilePath(
@@ -61,8 +103,9 @@ export function tilePath(
   z: number,
   x: number,
   y: number,
+  variant = currentVariant(model),
 ): string {
-  return path.join(cellDir(dataDir, model, target), String(z), String(x), `${y}.png`);
+  return path.join(cellDir(dataDir, model, target, variant), String(z), String(x), `${y}.png`);
 }
 
 export function manifestPath(
@@ -70,8 +113,14 @@ export function manifestPath(
   model: DeriveModel,
   target: string,
   cell: Cell,
+  variant = currentVariant(model),
 ): string {
-  return path.join(cellDir(dataDir, model, target), 'cell', String(cell.x), `${cell.y}.json`);
+  return path.join(
+    cellDir(dataDir, model, target, variant),
+    'cell',
+    String(cell.x),
+    `${cell.y}.json`,
+  );
 }
 
 /** Where a cell's quantised signal planes live — beside its manifest. */
@@ -80,8 +129,14 @@ export function signalsPath(
   model: DeriveModel,
   target: string,
   cell: Cell,
+  variant = currentVariant(model),
 ): string {
-  return path.join(cellDir(dataDir, model, target), 'cell', String(cell.x), `${cell.y}.signals.gz`);
+  return path.join(
+    cellDir(dataDir, model, target, variant),
+    'cell',
+    String(cell.x),
+    `${cell.y}.signals.gz`,
+  );
 }
 
 /**
@@ -157,10 +212,11 @@ export async function readManifest(
   model: DeriveModel,
   target: string,
   cell: Cell,
+  variant = currentVariant(model),
 ): Promise<CellManifest | null> {
   try {
     return JSON.parse(
-      await readFile(manifestPath(dataDir, model, target, cell), 'utf8'),
+      await readFile(manifestPath(dataDir, model, target, cell, variant), 'utf8'),
     ) as CellManifest;
   } catch {
     return null;
@@ -190,14 +246,20 @@ export function cropToCell(grid: Grid, pad: number): Grid {
 }
 
 /**
- * One 256² tile of a cell's ranked surface.
+ * One 256² tile of a cell's ranked surface, coloured by `render`.
  *
  * Ranks are averaged over the block a tile pixel covers and *then* coloured,
  * never the other way round: the ramp is stepped so that the legend's words mean
  * exactly what the pixels mean, and averaging colours would invent shades that
  * are on no band. Blocks with no valid rank stay NaN and render transparent.
  */
-export function tileFromRank(rank: Grid, offsetX: number, offsetY: number, scale: number): Buffer {
+export function tileFromRank(
+  rank: Grid,
+  offsetX: number,
+  offsetY: number,
+  scale: number,
+  render: (tile: Grid) => Uint8ClampedArray = renderRamp,
+): Buffer {
   const tile = createGrid(256, 256, rank.cellSizeM * scale);
   const step = Math.max(1, Math.round(scale));
   for (let ty = 0; ty < 256; ty++) {
@@ -221,8 +283,173 @@ export function tileFromRank(rank: Grid, offsetX: number, offsetY: number, scale
     }
   }
   const png = new PNG({ width: 256, height: 256 });
-  png.data = Buffer.from(renderRamp(tile));
+  png.data = Buffer.from(render(tile));
   return PNG.sync.write(png);
+}
+
+/** The owner index without the raster's margin. */
+function cropOwner(owner: OwnerIndex, size: number, pad: number): OwnerIndex {
+  const out = new Int32Array(CELL_PIXELS * CELL_PIXELS);
+  for (let y = 0; y < CELL_PIXELS; y++) {
+    const from = (y + pad) * size + pad;
+    out.set(owner.subarray(from, from + CELL_PIXELS), y * CELL_PIXELS);
+  }
+  return out;
+}
+
+interface CountedCell {
+  readonly score: Grid;
+  readonly owner: OwnerIndex;
+  readonly references: readonly LakeReference[];
+}
+
+/** Smooth a lake score, cut the margin off and count each lake's distribution. */
+function countLakes(raw: Grid, plan: LakeSurfacePlan, pad: number): CountedCell {
+  const score = cropToCell(smoothWithinLakes(raw, plan.owner), pad);
+  const owner = cropOwner(plan.owner, raw.width, pad);
+  return { score, owner, references: lakeReferences(score, owner, plan.bodies.length) };
+}
+
+type StoredReferences = Record<string, [number, number][]>;
+
+function referencesPath(
+  dataDir: string,
+  model: DeriveModel,
+  target: string,
+  cell: Cell,
+  variant: string | undefined,
+): string {
+  return path.join(
+    cellDir(dataDir, model, target, variant),
+    'lakes',
+    String(cell.x),
+    `${cell.y}.json`,
+  );
+}
+
+/** The distributions of the lakes that reach out of a cell, for the cells they reach into. */
+function sharedReferences(
+  plan: LakeSurfacePlan,
+  references: readonly LakeReference[],
+): StoredReferences {
+  return Object.fromEntries(
+    plan.bodies.flatMap((body, i) =>
+      body.cells ? [[body.key, packReference(references[i]!)] as const] : [],
+    ),
+  );
+}
+
+/** Neighbours being scored right now, so two cells side by side do not both do it. */
+const scoring = new Map<string, Promise<StoredReferences | null>>();
+
+/**
+ * How the lakes shared with `cell` are distributed there, scoring that cell first if nobody has.
+ * Null when it cannot be read; the caller then ranks the lake on the part it has.
+ */
+async function neighbourReferences(
+  dataDir: string,
+  model: DeriveModel,
+  target: string,
+  cell: Cell,
+  now: number,
+  ctx: PotentialContext,
+): Promise<StoredReferences | null> {
+  const file = referencesPath(dataDir, model, target, cell, currentVariant(model, now));
+  const running = scoring.get(file);
+  if (running) return running;
+  const work = (async () => {
+    const fresh = await stat(file)
+      .then((s) => now - s.mtimeMs < LAKE_REFRESH_MS)
+      .catch(() => false);
+    const stored = fresh ? await readFile(file, 'utf8').catch(() => null) : null;
+    if (stored) return JSON.parse(stored) as StoredReferences;
+    const raster = cellRaster(cell);
+    const inputs = await gatherInputs(raster, inputsFor(model, target), ctx);
+    const result = model.run(inputs, target, now);
+    if (!result.lakePlan) return null;
+    const { references } = countLakes(result.score, result.lakePlan, raster.pad);
+    const shared = sharedReferences(result.lakePlan, references);
+    // Counted with an input missing: good enough for now, not to be kept.
+    if (inputs.records.every((r) => r.ok)) await writeAtomic(file, JSON.stringify(shared));
+    return shared;
+  })()
+    .catch((err: unknown) => {
+      ctx.log.warn({ err, cell: cellId(cell) }, 'could not score a lake’s neighbouring cell');
+      return null;
+    })
+    .finally(() => scoring.delete(file));
+  scoring.set(file, work);
+  return work;
+}
+
+const inputsFor = (model: DeriveModel, target: string) =>
+  model.targetInputs ? { ...model.inputs, ...model.targetInputs(target) } : model.inputs;
+
+/** Codes 0–253 fit a plane beside its nodata value. */
+const MAX_LAKE_CODES = 250;
+
+/** Rank every lake against the whole of itself, and say what each one amounts to. */
+async function summariseLakes(
+  dataDir: string,
+  model: DeriveModel,
+  target: string,
+  cell: Cell,
+  raw: Grid,
+  plan: LakeSurfacePlan,
+  pad: number,
+  now: number,
+  ctx: PotentialContext,
+) {
+  const { score, owner, references } = countLakes(raw, plan, pad);
+  const self = cellId(cell);
+  const whole = await Promise.all(
+    plan.bodies.map(async (body, i) => {
+      const own = references[i]!;
+      // Even a sliver is drawn beside the rest of its lake, so it takes the whole lake's scale too.
+      if (!body.cells || own.count === 0) return own;
+      const parts = await Promise.all(
+        body.cells.map(async (other) => {
+          if (cellId(other) === self) return own;
+          const shared = await neighbourReferences(dataDir, model, target, other, now, ctx);
+          const packed = shared?.[body.key];
+          return packed ? unpackReference(packed) : null;
+        }),
+      );
+      const merged = mergeReferences(parts.filter((part) => part !== null));
+      return merged.count > 0 ? merged : own;
+    }),
+  );
+  const { heat, contrasts } = lakeHeat(
+    score,
+    owner,
+    plan.bodies.map((body, i) => ({ reference: whole[i]!, quality: body.quality })),
+    cropToCell(plan.fade, pad),
+  );
+
+  const coded = plan.bodies
+    .map((_, i) => i)
+    .filter((i) => references[i]!.count > 0)
+    .sort((a, b) => references[b]!.count - references[a]!.count)
+    .slice(0, MAX_LAKE_CODES);
+  const codeOf = new Map(coded.map((body, code) => [body + 1, code]));
+  const codes = createGrid(CELL_PIXELS, CELL_PIXELS, score.cellSizeM);
+  for (let i = 0; i < codes.data.length; i++) {
+    const code = Number.isFinite(score.data[i]!) ? codeOf.get(owner[i]!) : undefined;
+    if (code !== undefined) codes.data[i] = code;
+  }
+  return {
+    score,
+    heat,
+    codes,
+    lakes: coded.map((i) => ({
+      ...(plan.bodies[i]!.name ? { name: plan.bodies[i]!.name } : {}),
+      tier: QUALITY_TIER_LABELS[qualityTier(plan.bodies[i]!.quality)],
+      basis: plan.bodies[i]!.charted ? ('depth' as const) : ('shore' as const),
+      standout: contrasts[i]!.standout,
+      ...(plan.bodies[i]!.flags.length > 0 ? { flags: plan.bodies[i]!.flags } : {}),
+    })),
+    shared: sharedReferences(plan, references),
+  };
 }
 
 export interface DeriveResult {
@@ -257,22 +484,48 @@ export async function deriveCell(
 ): Promise<DeriveResult> {
   const target = resolveTarget(model, requestedTarget);
   const raster = cellRaster(cell);
-  const inputs = await gatherInputs(
-    raster,
-    model.targetInputs ? { ...model.inputs, ...model.targetInputs(target) } : model.inputs,
-    ctx,
-  );
-  const result = model.run(inputs, target);
+  // One moment for the whole derive, so a cell that runs past midnight belongs to one season.
+  const now = Date.now();
+  const variant = currentVariant(model, now);
+  const inputs = await gatherInputs(raster, inputsFor(model, target), ctx);
+  const unanswered = inputs.records.filter((r) => !r.ok);
+  if (model.heat && options.repairAttempt !== undefined && unanswered.length > 0) {
+    // Refreshing a complete surface with an incomplete one would be a step back.
+    const before = await readManifest(dataDir, model, target, cell, variant);
+    if (before?.inputs.every((r) => r.ok)) {
+      throw new Error(`kept the surface already there: no ${unanswered[0]!.id}`);
+    }
+  }
+  const result = model.run(inputs, target, now);
   if (result.score.width !== raster.size || result.score.height !== raster.size) {
     throw new Error(
       `model ${model.layer} returned ${result.score.width}×${result.score.height}, expected ${raster.size}²`,
     );
   }
 
-  const score = cropToCell(result.score, raster.pad);
+  const plan = result.lakePlan;
+  const local = plan
+    ? await summariseLakes(dataDir, model, target, cell, result.score, plan, raster.pad, now, ctx)
+    : null;
+  const score = local?.score ?? cropToCell(result.score, raster.pad);
   // The gate judges the raw score; ranking is what the ramp draws.
   const summary = summariseSurface(score, { absolute: result.absolute });
-  const rank = summary.rank;
+  const rank = local?.heat ?? summary.rank;
+  const contrast =
+    local && local.lakes.length > 0
+      ? {
+          standout: local.lakes.some((lake) => lake.standout),
+          reason: local.lakes.some((lake) => lake.standout)
+            ? summary.contrast.reason
+            : flatLakeReason(),
+        }
+      : summary.contrast;
+  if (local && inputs.records.every((r) => r.ok)) {
+    await writeAtomic(
+      referencesPath(dataDir, model, target, cell, variant),
+      JSON.stringify(local.shared),
+    );
+  }
 
   const etag = createHash('sha256')
     .update(Buffer.from(rank.data.buffer, rank.data.byteOffset, rank.data.byteLength))
@@ -280,14 +533,24 @@ export async function deriveCell(
     .slice(0, 16);
 
   let written = 0;
-  for (let z = CELL_ZOOM; z <= CELL_MAX_TILE_ZOOM; z++) {
+  const maxZoom = model.maxTileZoom ?? CELL_MAX_TILE_ZOOM;
+  for (let z = CELL_ZOOM; z <= maxZoom; z++) {
     const factor = 2 ** (z - CELL_ZOOM);
-    const covered = CELL_PIXELS / factor;
+    // Past the raster's own resolution, draw from one refined to the shoreline.
+    const pixels = Math.max(CELL_PIXELS, factor * 256);
+    const surface = pixels > CELL_PIXELS && plan ? refineHeat(rank, plan.water(pixels)) : rank;
+    const covered = surface.width / factor;
     for (let ty = 0; ty < factor; ty++) {
       for (let tx = 0; tx < factor; tx++) {
-        const png = tileFromRank(rank, tx * covered, ty * covered, covered / 256);
+        const png = tileFromRank(
+          surface,
+          tx * covered,
+          ty * covered,
+          covered / 256,
+          local ? renderHeat : renderRamp,
+        );
         await writeAtomic(
-          tilePath(dataDir, model, target, z, cell.x * factor + tx, cell.y * factor + ty),
+          tilePath(dataDir, model, target, z, cell.x * factor + tx, cell.y * factor + ty, variant),
           png,
         );
         written++;
@@ -321,7 +584,11 @@ export async function deriveCell(
             ...terms.map((t) => t.key),
             ...standPlanes.map((p) => p.name),
             ...(shorePlan ? ['shore-scope', 'cast-bearing', 'cast-depth'] : []),
+            ...(local ? [LAKE_PLANE] : []),
+            ...(plan?.depthM ? [DEPTH_PLANE] : []),
           ],
+          ...(local ? { lake: LAKE_PLANE } : {}),
+          ...(plan?.depthM ? { depth: { plane: DEPTH_PLANE, maxM: LAKE_MAX_DEPTH_M } } : {}),
           terms: terms.map((t) => ({
             key: t.key,
             label: t.label,
@@ -372,9 +639,15 @@ export async function deriveCell(
         ),
       );
     }
+    if (local) planes.push(quantiseCodes(local.codes));
+    if (plan?.depthM) {
+      planes.push(
+        quantisePlane(mapValues(cropToCell(plan.depthM, raster.pad), (v) => v / LAKE_MAX_DEPTH_M)),
+      );
+    }
     const blob = Buffer.alloc(planes.length * SIGNAL_PIXELS * SIGNAL_PIXELS);
     planes.forEach((plane, i) => blob.set(plane, i * SIGNAL_PIXELS * SIGNAL_PIXELS));
-    await writeAtomic(signalsPath(dataDir, model, target, cell), gzipSync(blob));
+    await writeAtomic(signalsPath(dataDir, model, target, cell, variant), gzipSync(blob));
   }
 
   const valid = summary.contrast.validCells / (CELL_PIXELS * CELL_PIXELS);
@@ -388,27 +661,32 @@ export async function deriveCell(
     target,
     rev: model.rev,
     engineRev: ENGINE_REV,
-    derivedAt: Date.now(),
+    derivedAt: now,
     cellSizeM: Math.round(raster.cellSizeM * 100) / 100,
     bounds: raster.cellBounds,
     inputs: inputs.records,
     contrast: {
-      standout: summary.contrast.standout,
+      standout: contrast.standout,
       validCells: summary.contrast.validCells,
       spread: Math.round(summary.contrast.spread * 1000) / 1000,
-      reason: summary.contrast.reason,
+      reason: contrast.reason,
     },
     tier: summary.tierLabel,
+    ...(local ? { lakes: local.lakes } : {}),
     notes: result.notes,
     coverage: Math.round(valid * 1000) / 1000,
     etag,
     ...(repairs > 0 ? { repairs } : {}),
+    ...(result.season ? { season: result.season } : {}),
     ...(result.validUntil === undefined ? {} : { validUntil: result.validUntil }),
     vocabulary: model.vocabulary,
     signals,
   };
   // Written last, so a manifest on disk always means the tiles beside it are
   // complete: the routes treat its presence as "this cell is ready".
-  await writeAtomic(manifestPath(dataDir, model, target, cell), JSON.stringify(manifest, null, 2));
+  await writeAtomic(
+    manifestPath(dataDir, model, target, cell, variant),
+    JSON.stringify(manifest, null, 2),
+  );
   return { manifest, tiles: written };
 }

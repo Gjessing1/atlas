@@ -29,6 +29,7 @@ import {
   chartParts,
   encodePoiCategories,
   layerDefaultsOn,
+  profileLayerOpacity,
   layerIsContextual,
   NAUTICAL_CHART_ID,
   normalizeLayerOptions,
@@ -177,7 +178,7 @@ function resolveOn(
   );
 }
 
-/** The opacity fallback chain: this profile, the legacy global entry, the catalog. */
+/** The opacity fallback chain: the user's choice here, the legacy global entry, the profile's own default, the catalog. */
 function resolveOpacity(
   state: OverlayStateMap,
   catalog: readonly LayerMeta[],
@@ -187,6 +188,7 @@ function resolveOpacity(
   return (
     state[stateKey(profileId, id)]?.opacity ??
     state[id]?.opacity ??
+    profileLayerOpacity(id, profileId) ??
     catalog.find((meta) => meta.id === id)?.defaultOpacity ??
     1
   );

@@ -51,7 +51,17 @@ export const LAKE_SIGNALS = [
     label: tr('Outflow mouth'),
     about: tr('Current and gathered food at the outlet'),
   },
-  { key: 'cove', label: tr('Cove'), about: tr('Bays, narrows and other concave shoreline') },
+  { key: 'cove', label: tr('Cove'), about: tr('Bays and other concave shoreline') },
+  {
+    key: 'narrows',
+    label: tr('Narrows'),
+    about: tr('A short crossing between two wider parts of the lake'),
+  },
+  {
+    key: 'shelter-edge',
+    label: tr('Shelter edge'),
+    about: tr('Where sheltered water meets open water along the bank'),
+  },
   {
     key: 'headland',
     label: tr('Point'),
@@ -299,6 +309,17 @@ export function seasonAt(date: Date): Season {
   return 'autumn';
 }
 
+/** A season inside a sentence. */
+export function seasonName(season: Season): string {
+  const names: Record<Season, string> = {
+    spring: tr('spring'),
+    summer: tr('summer'),
+    autumn: tr('autumn'),
+    winter: tr('winter'),
+  };
+  return names[season];
+}
+
 export interface FishSpecies {
   readonly id: string;
   readonly nameNo: string;
@@ -376,6 +397,8 @@ export const FISH_SPECIES = [
     conditionsSpecies: 'trout',
     group: tr('Salmonids'),
     lakeWeights: {
+      narrows: 0.6,
+      'shelter-edge': 0.4,
       inlet: 1,
       structure: 0.8,
       'nearshore-slope': 0.8,
@@ -410,6 +433,8 @@ export const FISH_SPECIES = [
     conditionsSpecies: 'char',
     group: tr('Salmonids'),
     lakeWeights: {
+      narrows: 0.3,
+      'shelter-edge': 0.2,
       'depth-band': 0.9,
       structure: 0.8,
       'nearshore-slope': 0.8,
@@ -437,6 +462,8 @@ export const FISH_SPECIES = [
     conditionsSpecies: 'trout',
     group: tr('Salmonids'),
     lakeWeights: {
+      narrows: 0.7,
+      'shelter-edge': 0.2,
       outlet: 1,
       inlet: 0.9,
       headland: 0.5,
@@ -471,6 +498,8 @@ export const FISH_SPECIES = [
       'A coarse model: sik feed in open water the shore model cannot see, so this ranks depth and productivity, not where the shoal is.',
     ),
     lakeWeights: {
+      narrows: 0.3,
+      'shelter-edge': 0.2,
       'depth-band': 1,
       productivity: 0.8,
       structure: 0.5,
@@ -494,6 +523,8 @@ export const FISH_SPECIES = [
     conditionsSpecies: 'perch',
     group: tr('Other freshwater'),
     lakeWeights: {
+      narrows: 0.7,
+      'shelter-edge': 0.5,
       cove: 0.9,
       'shore-cover': 0.8,
       structure: 0.7,
@@ -519,6 +550,8 @@ export const FISH_SPECIES = [
     conditionsSpecies: 'pike',
     group: tr('Other freshwater'),
     lakeWeights: {
+      narrows: 0.6,
+      'shelter-edge': 0.5,
       cove: 1,
       'shore-cover': 0.9,
       'depth-band': 0.7,
@@ -547,6 +580,8 @@ export const FISH_SPECIES = [
       'Scored only in lakes with a precise Artskart record: gjørs live in a few lowland lakes.',
     ),
     lakeWeights: {
+      narrows: 0.6,
+      'shelter-edge': 0.4,
       productivity: 1,
       structure: 0.8,
       'depth-band': 0.7,
@@ -573,6 +608,8 @@ export const FISH_SPECIES = [
     conditionsSpecies: 'char',
     group: tr('Other freshwater'),
     lakeWeights: {
+      narrows: 0.3,
+      'shelter-edge': 0.2,
       structure: 1,
       'depth-band': 0.9,
       'nearshore-slope': 0.8,

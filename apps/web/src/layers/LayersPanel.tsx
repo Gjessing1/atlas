@@ -77,6 +77,19 @@ function LayerOptionChips({
 function DerivedLegend({ meta }: { meta: LayerMeta }) {
   const legend = meta.derived?.legend ?? [];
   if (legend.length === 0) return null;
+  const ramp = meta.derived?.ramp;
+  if (ramp) {
+    return (
+      <div className="layer-legend" aria-label={tr('{title} legend', { title: meta.title })}>
+        <span>{tr('Low')}</span>
+        <span
+          className="layer-legend-ramp"
+          style={{ background: `linear-gradient(to right, ${ramp.join(', ')})` }}
+        />
+        <span>{tr('High')}</span>
+      </div>
+    );
+  }
   return (
     <div className="layer-legend" aria-label={tr('{title} legend', { title: meta.title })}>
       {legend.map((band) => (

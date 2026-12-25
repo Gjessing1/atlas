@@ -218,7 +218,6 @@ describe('map profiles', () => {
       'terrain-contours',
       'topo-footpaths',
       'statskog-jaktfelt',
-      'ice-weak',
       'ice-observations',
       'land-cover',
       'rivers',

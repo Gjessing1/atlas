@@ -43,6 +43,43 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
+## Batch 1 — Rivers: the same look as the lakes
+
+*Why together:* one surface, one kind of check. *Ships as:* backend + OTA.
+
+- [ ] **Check the river fishing surface for the problems the lakes had.** Rivers still use the four
+  stepped colours, a tint over all low water, a red like the danger layers' and one ranking per
+  ~10 km cell. Start with screenshots, before changing anything: Åroselva, one large river, one small
+  stream, and two rivers of different quality in the same cell, at z12, z14 and z16. Look for blocky
+  edges, isolated specks, a river left uniformly "Quiet" by a better one nearby, colour jumps where
+  cells meet, and hotspots joined across land between two bends.
+- [ ] **Fix what the check finds,** reusing the lake heatmap (`packages/potential/src/local.ts`) with
+  the river, or a stretch of it, as the unit compared with itself. Smooth along the channel only.
+- [ ] Look at the shore-fishing surface for the same faults while the screenshots are being taken.
+
+## Batch 2 — Fishing: choose the season and the method
+
+*Why together:* both change the score, so both belong in the cache path (`variantAt`), the picker and
+the card. *Ships as:* backend + OTA.
+
+- [ ] **Season setting:** Automatic (default), Spring, Summer, Autumn, Winter. It changes the scoring,
+  and the active season shows on the map. Review the automatic calendar per species, since spring
+  comes later in the mountains and in the north, and never present a depth band as a universal rule.
+- [ ] **Fishing method:** shore, boat, ice. It has to change the score, not only the label. High
+  potential must never read as safe ice, and neither must the absence of a weakened-ice warning.
+
+## Batch 3 — Fishing: compare lakes, and the rest of the card
+
+*Ships as:* backend + OTA.
+
+- [ ] **Which lake to visit:** compare the lakes in view by overall quality, kept apart from the colours
+  inside each lake, with how much data each verdict rests on.
+- [ ] **The reasons on the card in Norwegian.** The server writes the factor sentences in English.
+- [ ] **Accessibility:** a heatmap that can be read without telling its colours apart.
+- [ ] **Check the lake model against real catches.** It has only been checked by eye and against nodemap.
+
+---
+
 ## Waiting on someone else
 
 Not in a batch until the blocker clears; when it does, triage the item into one.

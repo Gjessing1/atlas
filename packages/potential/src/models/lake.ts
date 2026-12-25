@@ -29,12 +29,15 @@ import {
   combine,
   createGrid,
   createMask,
+  distanceToMask,
   fillNearest,
+  focalFraction,
   focalMean,
   mapValues,
   maskFromGrid,
 } from '../raster.js';
 import type { Band } from '../signals.js';
+import { narrowsAt } from './shore.js';
 import {
   boundaryBand,
   dropOffField,
@@ -42,10 +45,10 @@ import {
   membershipGrid,
   mouthMask,
   nearshoreSlopePercent,
-  proximityField,
   shelfField,
   shorelineStructure,
   structureField,
+  waterProximity,
 } from '../signals.js';
 import type { FishSpecies, LakeSignalKey, Season } from '../species.js';
 import { depthBandFor, describeDepthBand, LAKE_SIGNALS } from '../species.js';
@@ -72,6 +75,25 @@ const STRUCTURE_RADIUS_M = 120;
  * narrow enough that "how far from the bank am I" cannot leak into it.
  */
 const SHORE_MEASURE_BAND_M = 30;
+
+/** Width of a lake narrows, and how far each way along it the water has to open out. */
+const NARROWS = {
+  widthM: { min: 5, peakMin: 15, peakMax: 90, max: 240 },
+  axisM: 300,
+  tryTies: true,
+} as const;
+
+/** How far from the bank a narrows is still the reason to fish there. */
+const NARROWS_HALF_M = 60;
+
+/** Window that decides how open the water off a bank is. */
+const EXPOSURE_RADIUS_M = 200;
+
+/** Stretch of bank over which that openness has to change to count as an edge. */
+const SHELTER_EDGE_REACH_M = 60;
+
+/** Change in open water across that stretch. Raster noise on an even bank stays under the floor. */
+const SHELTER_EDGE_CHANGE: Band = { min: 0.08, peakMin: 0.25, peakMax: 1, max: 1.01 };
 
 /** Dry ring just outside the waterline that the drop-off is inferred from. */
 const NEARSHORE_RING_M = 60;
@@ -166,6 +188,16 @@ export interface LakeSurface {
   readonly notes: string[];
 }
 
+/** Signals that describe the bank and are silent out on the water. */
+const BANK_SIGNALS: ReadonlySet<LakeSignalKey> = new Set([
+  'nearshore-slope',
+  'cove',
+  'headland',
+  'narrows',
+  'shelter-edge',
+  'shore-cover',
+]);
+
 const LABELS = new Map(LAKE_SIGNALS.map((s) => [s.key as LakeSignalKey, s.label]));
 
 /** Percentage as a word, so the explain card never reads like a spreadsheet. */
@@ -190,15 +222,23 @@ export function describeLakeSignal(
 ): string {
   switch (key) {
     case 'nearshore-slope':
-      return `the bank is ${strength(value)} steep, so a drop-off is inferred (no depth survey)`;
+      return `the bank is ${strength(value)} steep, so the bottom may fall away quickly here (judged from the bank, not measured)`;
     case 'cove':
       return value > 0.05
-        ? `a ${strength(value)} concave shoreline — a bay or a narrows`
+        ? `a ${strength(value)} concave shoreline — a bay`
         : 'a straight shoreline';
     case 'headland':
       return value > 0.05
         ? `a ${strength(value)} convex shoreline — a point or island`
         : 'a straight shoreline';
+    case 'narrows':
+      return value > 0.05
+        ? `a ${strength(value)} marked narrows between two wider parts of the lake`
+        : 'no narrows here';
+    case 'shelter-edge':
+      return value > 0.05
+        ? `${strength(value)} on the edge between sheltered and open water`
+        : 'even shelter along this bank';
     case 'inlet':
       return `${strength(value)} inside an inflow mouth's cold, food-bearing water`;
     case 'outlet':
@@ -222,6 +262,48 @@ export function describeLakeSignal(
     case 'wind-fetch':
       return `${strength(value)} onto this bank in today's wind`;
   }
+}
+
+/** Narrows and shelter edges, measured at the bank and carried out over the water off it. */
+function shorelineTransitions(water: Mask): { narrows: Grid; shelterEdge: Grid } {
+  const { width, height, cellSizeM } = water;
+  const land = createMask(width, height, cellSizeM);
+  for (let i = 0; i < land.data.length; i++) land.data[i] = water.data[i] === 1 ? 0 : 1;
+  const toDry = distanceToMask(land);
+  // Twice over a smaller window, which comes out nearly round. One square window sees further along
+  // its diagonals, and finds edges on the bank of a plain round pond.
+  const window = Math.max(1, Math.round(EXPOSURE_RADIUS_M / Math.SQRT2 / cellSizeM));
+  const open = focalMean(focalFraction(water, window), window);
+  const reach = Math.max(1, Math.round(SHELTER_EDGE_REACH_M / cellSizeM));
+  const atBank = (i: number): boolean => water.data[i] === 1 && toDry.data[i]! <= cellSizeM * 1.5;
+
+  const narrowsAtBank = createGrid(width, height, cellSizeM);
+  const edgeAtBank = createGrid(width, height, cellSizeM);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      if (!atBank(i)) continue;
+      narrowsAtBank.data[i] = narrowsAt(water, water, toDry, x, y, NARROWS);
+      let low = Infinity;
+      let high = -Infinity;
+      for (let ny = Math.max(0, y - reach); ny <= Math.min(height - 1, y + reach); ny++) {
+        for (let nx = Math.max(0, x - reach); nx <= Math.min(width - 1, x + reach); nx++) {
+          const n = ny * width + nx;
+          if (!atBank(n)) continue;
+          low = Math.min(low, open.data[n]!);
+          high = Math.max(high, open.data[n]!);
+        }
+      }
+      edgeAtBank.data[i] = membership(high - low, SHELTER_EDGE_CHANGE);
+    }
+  }
+  const outward = (field: Grid): Grid =>
+    mapValues(fillNearest(field), (v, x, y) =>
+      water.data[y * width + x] === 1
+        ? v * Math.pow(2, -toDry.data[y * width + x]! / NARROWS_HALF_M)
+        : Number.NaN,
+    );
+  return { narrows: outward(narrowsAtBank), shelterEdge: outward(edgeAtBank) };
 }
 
 /**
@@ -250,6 +332,8 @@ export function lakeSurface(
       label: LABELS.get(key) ?? key,
       weight,
       grid,
+      // Off the bank there is no shoreline to read, which is not the same as not knowing it.
+      ...(BANK_SIGNALS.has(key) ? { exclusive: true } : {}),
       describe: (value) => describeLakeSignal(key, value, { species, season }),
     });
   };
@@ -289,6 +373,15 @@ export function lakeSurface(
   add('cove', alongShore(shape.coves));
   add('headland', alongShore(shape.headlands));
 
+  // Two more readings of the outline, for the ~97 % of lakes that have nothing else: where fish and
+  // current are squeezed between two basins, and where a sheltered bank gives way to an open one.
+  // Both say what the shoreline does. Neither says anything about the bottom.
+  if (weights.narrows || weights['shelter-edge']) {
+    const { narrows, shelterEdge } = shorelineTransitions(water);
+    add('narrows', applyMask(narrows, shoreBand));
+    add('shelter-edge', applyMask(shelterEdge, shoreBand));
+  }
+
   // --- 3. Inflow and outflow mouths: the backbone signal --------------------
   // Elvenett runs every stream straight through its lake, so proximity to the
   // raw network lights a band down the middle of the water. `mouthMask` clips to
@@ -296,7 +389,7 @@ export function lakeSurface(
   // centrelines and the fictitious connectors on `ltema`. Both halves are
   // needed — this is the primary signal of the primary model.
   const mouths = mouthMask(inputs.inflows, water, { ringM: MOUTH_RING_M });
-  const inletProximity = proximityField(mouths, { halfDistanceM: 60, maxDistanceM: 400 });
+  const inletProximity = waterProximity(mouths, water, { halfDistanceM: 60, maxDistanceM: 400 });
   // A 4th-order inflow outranks a trickle, and Strahler gives that for free.
   const inlet = applyMask(
     inputs.inflowMagnitude
@@ -312,10 +405,7 @@ export function lakeSurface(
   add('inlet', inlet);
 
   const outletMouths = mouthMask(inputs.outflows, water, { ringM: MOUTH_RING_M });
-  add(
-    'outlet',
-    applyMask(proximityField(outletMouths, { halfDistanceM: 50, maxDistanceM: 250 }), water),
-  );
+  add('outlet', waterProximity(outletMouths, water, { halfDistanceM: 50, maxDistanceM: 250 }));
 
   // --- 4. Bank land cover: the productivity term ----------------------------
   // The bank's cover is measured on land but has to be *read* from the water.

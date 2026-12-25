@@ -19,6 +19,7 @@ import {
   createGrid,
   createMask,
   distanceToMask,
+  distanceTransform,
   focalFraction,
   focalMean,
   gridQuantile,
@@ -92,6 +93,92 @@ export function proximityField(
     // this cell"), not as nodata — going through mapValues would silently turn
     // the whole field unknown, and unknown drops out of the combine.
     out.data[i] = !Number.isFinite(d) || d > maxDistance ? 0 : Math.pow(2, -d / half);
+  }
+  return out;
+}
+
+/**
+ * `proximityField` measured **through water**: a river mouth feeds the bay it runs into, and not the
+ * one behind the headland however near that is in a straight line. Zero on land.
+ *
+ * A mapped channel often stops a little short of the mapped shoreline, so each mouth starts from its
+ * own water pixels, or from the nearest water when it has none.
+ */
+export function waterProximity(
+  mouths: Mask,
+  water: Mask,
+  opts: { halfDistanceM: number; maxDistanceM: number },
+): Grid {
+  const { width, height, cellSizeM } = water;
+  const distance = new Float32Array(width * height).fill(Infinity);
+  const steps = [-1, 0, 1].flatMap((dy) =>
+    [-1, 0, 1].flatMap((dx) =>
+      dx || dy ? [[dx, dy, Math.hypot(dx, dy) * cellSizeM] as const] : [],
+    ),
+  );
+  // Buckets one pixel wide: distances only ever grow by a pixel or a diagonal.
+  const buckets: number[][] = [];
+  const visit = (i: number, d: number) => {
+    if (d >= distance[i]! || d > opts.maxDistanceM) return;
+    distance[i] = d;
+    (buckets[Math.floor(d / cellSizeM)] ??= []).push(i);
+  };
+
+  const { nearest } = distanceTransform(water);
+  const seen = new Uint8Array(width * height);
+  for (let start = 0; start < mouths.data.length; start++) {
+    if (mouths.data[start] !== 1 || seen[start]) continue;
+    seen[start] = 1;
+    const mouth = [start];
+    for (let k = 0; k < mouth.length; k++) {
+      const x = mouth[k]! % width;
+      const y = Math.floor(mouth[k]! / width);
+      for (const [dx, dy] of steps) {
+        const n = (y + dy) * width + x + dx;
+        if (x + dx < 0 || y + dy < 0 || x + dx >= width || y + dy >= height) continue;
+        if (mouths.data[n] !== 1 || seen[n]) continue;
+        seen[n] = 1;
+        mouth.push(n);
+      }
+    }
+    const wet = mouth.filter((i) => water.data[i] === 1);
+    if (wet.length > 0) for (const i of wet) visit(i, 0);
+    else {
+      const reach = (i: number): number => {
+        const to = nearest[i]!;
+        if (to < 0) return Infinity;
+        return Math.hypot(
+          (to % width) - (i % width),
+          Math.floor(to / width) - Math.floor(i / width),
+        );
+      };
+      const closest = mouth.reduce((a, b) => (reach(b) < reach(a) ? b : a));
+      if (nearest[closest]! >= 0) visit(nearest[closest]!, 0);
+    }
+  }
+
+  for (let b = 0; b < buckets.length; b++) {
+    const bucket = buckets[b] ?? [];
+    for (let k = 0; k < bucket.length; k++) {
+      const i = bucket[k]!;
+      const from = distance[i]!;
+      if (Math.floor(from / cellSizeM) !== b) continue;
+      const x = i % width;
+      const y = Math.floor(i / width);
+      for (const [dx, dy, length] of steps) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        if (water.data[ny * width + nx] !== 1) continue;
+        if (dx && dy && !water.data[y * width + nx] && !water.data[ny * width + x]) continue;
+        visit(ny * width + nx, from + length);
+      }
+    }
+  }
+  const out = createGrid(width, height, cellSizeM, 0);
+  for (let i = 0; i < out.data.length; i++) {
+    if (Number.isFinite(distance[i]!))
+      out.data[i] = Math.pow(2, -distance[i]! / opts.halfDistanceM);
   }
   return out;
 }

@@ -7,7 +7,7 @@ import { writeArrayBuffer } from 'geotiff';
 import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cellRaster, type Cell } from './cells.js';
-import { deriveCell, readSignal, signalsPath } from './derive.js';
+import { deriveCell, readManifest, readSignal, signalsPath } from './derive.js';
 import { artskartYear, gatherInputs, type PotentialContext } from './inputs.js';
 import { registerPotentialApi } from './index.js';
 import { lakeModel } from './lake.js';
@@ -248,7 +248,7 @@ describe('the lake adapter', () => {
 
     // The polygon was *filled*, not merely outlined, so there is water to score.
     expect(result.manifest.coverage).toBeGreaterThan(0);
-    expect(result.tiles).toBe(21);
+    expect(result.tiles).toBe(85); // z11–z14
     // ...and only the shore band of a 0.66 km² lake, not the whole 9.8 km cell.
     expect(result.manifest.coverage).toBeLessThan(0.05);
 
@@ -510,17 +510,13 @@ describe('the explain endpoint', () => {
   });
 });
 
-describe('best spots on water the gate refused to rank', () => {
+describe('best spots on an even lake', () => {
   /**
-   * The stub lake is a plain rectangle with even banks, and the contrast gate
-   * (D5) says so: its hot 5 % is not meaningfully clear of its median. The
-   * shortlist is bound by that verdict — numbering eight points on water the
-   * surface itself declined to rank is exactly the failure the gate exists to
-   * prevent, and "nothing stands out here" has to survive all the way to the
-   * list rather than being quietly overruled by a ranking that always finds a
-   * top decile.
+   * The stub lake is a plain rectangle with even banks, and its own contrast says so. Someone
+   * standing at it still wants to know where to start, so the best places are named, and named as
+   * what they are: never "prime", never in the map's hot colours.
    */
-  it('offers nothing, and says why', async () => {
+  it('offers its best places and says how little sets them apart', async () => {
     const app = Fastify({ logger: false });
     await registerPotentialApi(app, {
       dataDir,
@@ -540,13 +536,145 @@ describe('best spots on water the gate refused to rank', () => {
         url: `/api/potential/lake-fishing/orret/spots?bbox=${bbox.join(',')}`,
       });
       expect(res.statusCode).toBe(200);
-      const body = res.json() as { spots: unknown[]; flat: number; pending: number; note: string };
-      expect(body.spots).toHaveLength(0);
-      expect(body.flat).toBe(1);
+      const body = res.json() as {
+        spots: { band: string; bandLabel: string; reason: string }[];
+        pending: number;
+      };
+      expect(body.spots.length).toBeGreaterThan(0);
       expect(body.pending).toBe(0);
-      expect(body.note).toMatch(/No standout water/);
+      for (const spot of body.spots) {
+        expect(spot.bandLabel).toBe('Best guess, small differences');
+        expect(['prime', 'promising']).not.toContain(spot.band);
+        expect(spot.reason).toBeTruthy();
+      }
     } finally {
       await app.close();
     }
   });
+});
+
+describe('a lake across two cells', () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), 'atlas-lake-seam-'));
+  });
+  afterEach(() => rm(dir, { recursive: true, force: true }));
+
+  it('is ranked as one lake, so the colours agree where the cells meet', async () => {
+    const west = cellRaster(CELL).cellBounds[0];
+    const across = { west: west - 0.006, east: west + 0.004, south: 59.856, north: 59.861 };
+    const fetchImpl = upstreamStub({
+      lakes: [{ ...lakeFeature(), geometry: { type: 'Polygon', coordinates: [ring(across)] } }],
+      streams: [],
+    });
+    const ctx: PotentialContext = {
+      fetchImpl,
+      cacheDir: path.join(dir, 'cache'),
+      userAgent: 'test',
+      record: () => {},
+      log,
+    };
+    // Side by side, as the queue runs them.
+    const left: Cell = { ...CELL, x: CELL.x - 1 };
+    const [a, b] = await Promise.all(
+      [left, CELL].map((cell) => deriveCell(dir, lakeModel, 'orret', cell, ctx)),
+    );
+    expect(a!.manifest.lakes).toHaveLength(1);
+    expect(b!.manifest.lakes).toEqual(a!.manifest.lakes);
+
+    const plane = async (cell: Cell) =>
+      gunzipSync(await readFile(signalsPath(dir, lakeModel, 'orret', cell)));
+    const [pa, pb] = await Promise.all([plane(left), plane(CELL)]);
+    let compared = 0;
+    for (let y = 0; y < 256; y++) {
+      const last = readSignal(pa, 0, 255, y);
+      const first = readSignal(pb, 0, 0, y);
+      if (!Number.isFinite(last) || !Number.isFinite(first)) continue;
+      compared++;
+      expect(Math.abs(last - first)).toBeLessThan(0.15);
+    }
+    expect(compared).toBeGreaterThan(5);
+  }, 60_000);
+
+  it('gives a corner a few pixels wide the verdict of the whole lake', async () => {
+    const west = cellRaster(CELL).cellBounds[0];
+    // A basin with a headland in it, and an arm whose tip just crosses into the next cell.
+    const outline = (
+      [
+        [-0.03, 59.85],
+        [-0.02, 59.85],
+        [-0.019, 59.8555],
+        [-0.018, 59.85],
+        [-0.008, 59.85],
+        [-0.008, 59.856],
+        [0.0004, 59.856],
+        [0.0004, 59.858],
+        [-0.008, 59.858],
+        [-0.008, 59.862],
+        [-0.03, 59.862],
+        [-0.03, 59.85],
+      ] as const
+    ).map(([dx, lat]) => [west + dx, lat]);
+    const ctx: PotentialContext = {
+      fetchImpl: upstreamStub({
+        lakes: [{ ...lakeFeature(), geometry: { type: 'Polygon', coordinates: [outline] } }],
+      }),
+      cacheDir: path.join(dir, 'cache'),
+      userAgent: 'test',
+      record: () => {},
+      log,
+    };
+    const left: Cell = { ...CELL, x: CELL.x - 1 };
+    const [a, b] = await Promise.all(
+      [left, CELL].map((cell) => deriveCell(dir, lakeModel, 'orret', cell, ctx)),
+    );
+    expect(b!.manifest.contrast.validCells).toBeLessThan(64);
+    expect(a!.manifest.lakes![0]!.standout).toBe(true);
+    expect(b!.manifest.lakes).toEqual(a!.manifest.lakes);
+  }, 60_000);
+
+  it('keeps one surface per season and never serves last season’s', async () => {
+    const ctx: PotentialContext = {
+      fetchImpl: upstreamStub(),
+      cacheDir: path.join(dir, 'cache'),
+      userAgent: 'test',
+      record: () => {},
+      log,
+    };
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-02-10T12:00:00Z') });
+    try {
+      const winter = await deriveCell(dir, lakeModel, 'orret', CELL, ctx);
+      expect(winter.manifest.season).toBe('winter');
+      expect(await readManifest(dir, lakeModel, 'orret', CELL)).not.toBeNull();
+
+      vi.setSystemTime(Date.parse('2027-06-10T12:00:00Z'));
+      expect(await readManifest(dir, lakeModel, 'orret', CELL)).toBeNull();
+      const summer = await deriveCell(dir, lakeModel, 'orret', CELL, ctx);
+      expect(summer.manifest.season).toBe('summer');
+
+      // Back in winter the winter surface is still there, until it is due for fresh map data.
+      vi.setSystemTime(Date.parse('2027-02-20T12:00:00Z'));
+      expect((await readManifest(dir, lakeModel, 'orret', CELL))?.season).toBe('winter');
+      expect(winter.manifest.validUntil).toBeLessThan(Date.parse('2027-06-01T00:00:00Z'));
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 60_000);
+
+  it('keeps a complete surface when a refresh is missing an input', async () => {
+    const ctx = (fetchImpl: typeof fetch, cache: string): PotentialContext => ({
+      fetchImpl,
+      cacheDir: path.join(dir, cache),
+      userAgent: 'test',
+      record: () => {},
+      log,
+    });
+    const first = await deriveCell(dir, lakeModel, 'orret', CELL, ctx(upstreamStub(), 'a'));
+    await expect(
+      deriveCell(dir, lakeModel, 'orret', CELL, ctx(upstreamStub({ failAr5: true }), 'b'), {
+        repairAttempt: 1,
+      }),
+    ).rejects.toThrow(/kept the surface/);
+    expect((await readManifest(dir, lakeModel, 'orret', CELL))?.etag).toBe(first.manifest.etag);
+  }, 60_000);
 });

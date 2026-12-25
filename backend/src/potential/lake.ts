@@ -8,19 +8,23 @@ import {
   fillRings,
   FISH_SPECIES,
   fishSpecies,
+  LAKE_MAX_TILE_ZOOM,
   lakeProductivity,
   lakeRegulation,
   lakeSurface,
   LAKE_FISHING_LAYER,
   magnitudeFromStrahler,
   seasonAt,
+  SHORE_BAND_M,
   weightsCaption,
   type FishSpecies,
+  type LakeFlag,
   type Grid,
   type LakeInputs,
   type Mask,
 } from '@atlas/potential';
 import { burnPaths, projectToRaster, type CellRaster } from './cells.js';
+import { LAKE_REFRESH_MS, lakeBodies, referenceCells } from './lakeBodies.js';
 import {
   inputFailed,
   STREAM_REAL_CHANNEL,
@@ -30,7 +34,7 @@ import {
   type SpeciesObservation,
   type StreamFeature,
 } from './inputs.js';
-import type { DeriveModel, ModelResult } from './models.js';
+import type { DeriveModel, LakeSurfacePlan, ModelResult } from './models.js';
 
 /**
  * The adapter between NVE's vectors and `@atlas/potential`'s lake model.
@@ -362,8 +366,11 @@ export const lakeModel: DeriveModel = {
     caption: weightsCaption(s.nameEn, s.lakeWeights, 'shoreline structure', s.modelNote),
     group: s.group,
   })),
-  rev: 2,
+  rev: 3,
   catalog: true,
+  heat: true,
+  variantAt: (now) => seasonAt(new Date(now)),
+  maxTileZoom: LAKE_MAX_TILE_ZOOM,
   inputs: { terrain: true, lakes: true, streams: true, depthContours: true, landCover: true },
   targetInputs(target) {
     const species = fishSpecies(target);
@@ -377,7 +384,7 @@ export const lakeModel: DeriveModel = {
       season: seasonAt(new Date(derivedAt)),
     });
   },
-  run(inputs: CellInputs, target: string): ModelResult {
+  run(inputs: CellInputs, target: string, now: number): ModelResult {
     const { raster } = inputs;
     const species: FishSpecies = fishSpecies(target) ?? LAKE_TARGETS[0]!;
     const empty = createGrid(raster.size, raster.size, raster.cellSizeM);
@@ -456,10 +463,8 @@ export const lakeModel: DeriveModel = {
       regulated: perLakeGrid(raster, painted, (l) => lakeRegulation(l.kind), lakes),
     };
 
-    const surface = lakeSurface(modelInputs, {
-      species,
-      season: seasonAt(new Date()),
-    });
+    const season = seasonAt(new Date(now));
+    const surface = lakeSurface(modelInputs, { species, season });
 
     return {
       score: surface.score,
@@ -469,9 +474,113 @@ export const lakeModel: DeriveModel = {
         ...describeCell(inputs, lakes, species, surveyed, surface.depthBandLabel, observed),
       ],
       terms: surface.terms,
+      lakePlan: lakePlan(raster, lakes, painted, depth, (lake) =>
+        lakeFlags(lake, species, observed, lakes),
+      ),
+      season,
+      validUntil: now + LAKE_REFRESH_MS,
     };
   },
 };
+
+/** What the card should say about one lake, on top of its score. */
+function lakeFlags(
+  lake: LakeFeature,
+  species: FishSpecies,
+  observed: ObservedLakes,
+  lakes: readonly LakeFeature[],
+): LakeFlag[] {
+  const recorded = observed.indexes.has(lakes.indexOf(lake));
+  return [
+    ...(lake.reservoirPurpose?.includes('Vannforsyning') ? (['drinking-water'] as const) : []),
+    ...(recorded ? (['recorded'] as const) : []),
+    ...(lake.elevationM !== null &&
+    !altitudePlausible(species, lake.elevationM, recorded ? true : undefined)
+      ? (['unlikely'] as const)
+      : []),
+  ];
+}
+
+/** Stretch of water over which an uncharted lake's surface fades out towards its middle. */
+const FADE_M = 60;
+
+/**
+ * Everything the derive needs to rank each lake against itself.
+ *
+ * Per connected **body** of water rather than per register entry: an entry can hold several outlines,
+ * and someone standing at one of them is not choosing between them all.
+ */
+function lakePlan(
+  raster: CellRaster,
+  lakes: readonly LakeFeature[],
+  painted: PaintedLakes,
+  depth: Grid | null,
+  flagsOf: (lake: LakeFeature) => LakeFlag[],
+): LakeSurfacePlan {
+  const parts = lakes.flatMap((lake) => {
+    const bodies = lakeBodies(lake);
+    // One register name over several waters is right for one of them, and nothing says which.
+    const name = bodies.length === 1 ? lake.name : null;
+    const flags = flagsOf(lake);
+    return bodies.map((body) => ({ ...body, lake, name, flags }));
+  });
+  const { owner, pixels } = paintLakes(
+    raster,
+    parts.map(({ lake, rings }) => ({ ...lake, rings })),
+  );
+  const charted = new Set<number>();
+  // An uncharted lake is only read within the shore band. Fading over its last stretch says the
+  // reading runs out, where a hard edge would look like something in the water.
+  const land = createMask(raster.size, raster.size, raster.cellSizeM);
+  for (let i = 0; i < land.data.length; i++) land.data[i] = painted.water.data[i] === 1 ? 0 : 1;
+  const toLand = distanceToMask(land);
+  const fade = createGrid(raster.size, raster.size, raster.cellSizeM);
+  for (let i = 0; i < fade.data.length; i++) {
+    if (owner[i] === 0) continue;
+    if (depth && Number.isFinite(depth.data[i]!)) {
+      charted.add(owner[i]!);
+      fade.data[i] = 1;
+    } else {
+      fade.data[i] = Math.max(0, Math.min(1, (SHORE_BAND_M - toLand.data[i]!) / FADE_M));
+    }
+  }
+  return {
+    owner,
+    bodies: parts.map(({ key, rings, lake, name, flags }, index) => ({
+      key,
+      ...(name ? { name } : {}),
+      flags,
+      quality: lakeProductivity(lake) * (0.5 + 0.5 * lakeRegulation(lake.kind)),
+      charted: charted.has(index + 1),
+      cells: pixels[index]! > 0 && lake.vatnlnr !== null ? referenceCells(rings, raster) : null,
+    })),
+    fade,
+    water: (size) => {
+      const mask = createMask(
+        size,
+        size,
+        (raster.cellSizeM * (raster.size - 2 * raster.pad)) / size,
+      );
+      const [west, south, east, north] = raster.cellBounds;
+      for (const { rings } of parts) {
+        fillRings(
+          mask,
+          rings.map((ring) =>
+            ring.map(
+              ([lng, lat]) =>
+                [
+                  ((lng - west) / (east - west)) * size,
+                  ((north - lat) / (north - south)) * size,
+                ] as const,
+            ),
+          ),
+        );
+      }
+      return mask;
+    },
+    depthM: depth,
+  };
+}
 
 /**
  * The cell's absolute water quality, weighted by how much of each lake is

@@ -217,6 +217,58 @@ describe('usePotential', () => {
     await waitFor(() => expect(result.current.readyKey).not.toBe(first));
   });
 
+  it('keeps the drawn tiles when a pan only brings other cells into view', async () => {
+    const other = cell({ cell: '11/1084/596', manifest: manifest({ etag: 'other' }) });
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify(prepared({ cells: [cell({ manifest: manifest() }), other] }))),
+      ),
+    );
+    const keys = new Set<string>();
+    const { result, rerender } = renderHook(
+      ({ v }: { v: PotentialView }) => {
+        const state = usePotential('', selection, v);
+        keys.add(state.readyKey);
+        return state;
+      },
+      { initialProps: { v: view(SEMSVANNET) } },
+    );
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    rerender({ v: view([10.6, 59.84, 10.64, 59.87]) });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(keys.size).toBe(1);
+  });
+
+  it('reloads the tiles once a cell drawn too early lands, or the connection returns', async () => {
+    const answer = (status: PotentialCellState['status']) =>
+      new Response(
+        JSON.stringify(
+          status === 'ready'
+            ? prepared({ cells: [cell({ manifest: manifest() })] })
+            : prepared({ cells: [cell({ status })], ready: 0, working: 1 }),
+        ),
+      );
+    fetchMock.mockResolvedValueOnce(answer('queued')).mockResolvedValueOnce(answer('ready'));
+    const { result, rerender } = renderHook(
+      ({ v }: { v: PotentialView }) => usePotential('', selection, v),
+      { initialProps: { v: view(SEMSVANNET) } },
+    );
+    await waitFor(() => expect(result.current.status).toBe('preparing'));
+    const early = result.current.readyKey;
+    await waitFor(() => expect(result.current.status).toBe('ready'), { timeout: 5000 });
+    const landed = result.current.readyKey;
+    expect(landed).not.toBe(early);
+
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    rerender({ v: view([10.6, 59.84, 10.64, 59.87]) });
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    fetchMock.mockResolvedValue(answer('ready'));
+    rerender({ v: view(SEMSVANNET) });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.readyKey).not.toBe(landed);
+  });
+
   it('can be paused without switching the layer off, and resumed', async () => {
     fetchMock.mockResolvedValue(
       new Response(

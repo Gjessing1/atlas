@@ -1,4 +1,4 @@
-import { tr } from '@atlas/core';
+import { tr, trData } from '@atlas/core';
 /**
  * Per-point explanation — D4 of docs/FISH-HUNT-ENGINE.md: **nothing scores
  * without saying why.**
@@ -15,7 +15,9 @@ import { tr } from '@atlas/core';
  * the model can honestly make.
  */
 import type { ConditionFactor, FactorRating } from '@atlas/conditions';
+import type { PotentialLakeVerdict } from './api.js';
 import type { CombineTerm, Grid } from './raster.js';
+import { seasonName, type Season } from './species.js';
 import type { SurfaceBandKey, SurfaceVocabulary } from './surface.js';
 import { BAND_LABELS, bandForRank } from './surface.js';
 
@@ -57,6 +59,9 @@ function ratingFor(score: number): FactorRating {
 function cap(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
+
+/** The same all over a lake: part of how good the lake is, never a reason for one spot in it. */
+const LAKE_WIDE: ReadonlySet<string> = new Set(['productivity', 'regulated']);
 
 /** Explain one cell of a combined surface. */
 export function explainPoint(
@@ -100,14 +105,15 @@ export function explainPoint(
     .map((f) => ({ ...f, weight: total > 0 ? f.weight / total : 0 }))
     .sort((a, b) => b.weight * b.score - a.weight * a.score);
 
-  const top = factors[0];
+  const top = factors.find((f) => !LAKE_WIDE.has(f.key)) ?? factors[0];
   const missingNote = missing.length
     ? ` No ${missing.map((m) => m.toLowerCase()).join(', ')} data here.`
     : '';
   const summary = !derived
     ? tr('Nothing is derived for this point.')
     : top
-      ? `${bandLabel}. ${cap(top.detail.replace(/\.\s*$/, ''))}.${missingNote}`
+      ? // The card's heading is the band already, so this is the reason alone.
+        `${cap(top.detail.replace(/\.\s*$/, ''))}.${missingNote}`
       : `${bandLabel}.${missingNote}`;
 
   return {
@@ -118,4 +124,67 @@ export function explainPoint(
     missing,
     summary,
   };
+}
+
+/** Shown on a card, at most: past this the factors stop explaining and start listing. */
+const MAX_SHOWN_FACTORS = 4;
+
+/**
+ * The factors that made this point what it is: present here with some strength, strongest first.
+ * A signal that reads close to nothing took part in the sum and explains none of it. What is left
+ * speaks for the point, so a moderate one is marked "fair": red would call a reason a drawback.
+ */
+export function contributingFactors(factors: readonly ConditionFactor[]): ConditionFactor[] {
+  return factors
+    .filter((factor) => factor.score >= 0.25 && !LAKE_WIDE.has(factor.key))
+    .sort((a, b) => b.weight * b.score - a.weight * a.score)
+    .slice(0, MAX_SHOWN_FACTORS)
+    .map((factor) => (factor.rating === 'poor' ? { ...factor, rating: 'fair' } : factor));
+}
+
+/**
+ * What to say about the tapped lake, a sentence each: how the point compares with the lake, how good
+ * the lake is, the depth and season behind it, and how much the reading rests on. How sure the
+ * reading is follows the data behind it, never the score.
+ */
+export function lakeFacts(data: {
+  readonly lake?: PotentialLakeVerdict;
+  readonly depthM?: number;
+  readonly season?: Season;
+}): string[] {
+  const { lake, depthM, season } = data;
+  if (!lake) return [];
+  const name = lake.name ?? tr('This lake');
+  const tier = trData(lake.tier).toLowerCase();
+  const said = [
+    lake.standout
+      ? tr('The colour compares this spot with the rest of the lake.')
+      : tr('No part of this lake stands out, so the difference between spots is small.'),
+    tr('{name} overall, compared with other lakes: {tier}.', { name, tier }),
+  ];
+  if (depthM !== undefined) {
+    said.push(
+      depthM < 1
+        ? tr('Under 1 m deep here, from depth contours.')
+        : tr('About {depthM} m deep here, from depth contours.', { depthM }),
+    );
+  }
+  if (season) said.push(tr('Worked out for {season}.', { season: seasonName(season) }));
+  said.push(
+    lake.basis === 'depth'
+      ? tr('Better founded: read from depth contours and the shoreline.')
+      : tr(
+          'Less certain: this lake has no depth contours, so it is read from the shoreline alone. That does not make it a poor lake.',
+        ),
+  );
+  for (const flag of lake.flags ?? []) {
+    said.push(
+      flag === 'drinking-water'
+        ? tr('A drinking-water reservoir. Fishing and boating are often banned, so check locally.')
+        : flag === 'recorded'
+          ? tr('The species has been recorded in this lake.')
+          : tr('The species is unlikely to live this high up.'),
+    );
+  }
+  return said;
 }

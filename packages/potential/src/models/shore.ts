@@ -248,6 +248,19 @@ export function narrowsAt(
   toDry: Grid,
   x0: number,
   y0: number,
+  /** Widths and reach for the water in question; a lake's narrows are smaller than a sound. */
+  size: {
+    readonly widthM: Band;
+    readonly axisM: number;
+    /**
+     * Try every ray about as short as the shortest, and keep the best. In a narrow channel several
+     * rays cross in the same number of pixels, and the slanted ones look along the bank.
+     */
+    readonly tryTies?: boolean;
+  } = {
+    widthM: NARROWS_WIDTH_M,
+    axisM: NARROWS_AXIS_M,
+  },
 ): number {
   const { width, height, cellSizeM } = inputs;
   const water = (x: number, y: number) =>
@@ -266,39 +279,49 @@ export function narrowsAt(
   const length = Math.hypot(ox, oy);
   if (length === 0) return 0;
 
-  const maxCross = Math.ceil(NARROWS_WIDTH_M.max / cellSizeM);
+  const maxCross = Math.ceil(size.widthM.max / cellSizeM);
   let crossing = Infinity;
   let ray: readonly [number, number] | null = null;
+  const crossings: { readonly step: number; readonly ray: readonly [number, number] }[] = [];
   for (const [dx, dy] of RAYS) {
     if ((dx * ox + dy * oy) / length < 0.75) continue;
-    for (let step = 1; step < Math.min(maxCross, crossing); step++) {
+    const limit = size.tryTies ? crossing + 2 : crossing;
+    for (let step = 1; step < Math.min(maxCross, limit); step++) {
       const x = Math.round(x0 + dx * step);
       const y = Math.round(y0 + dy * step);
       if (x < 0 || y < 0 || x >= width || y >= height) break;
       if (sea.data[y * width + x] === 1) continue;
-      crossing = step;
-      ray = [dx, dy];
+      crossings.push({ step, ray: [dx, dy] });
+      if (step < crossing) {
+        crossing = step;
+        ray = [dx, dy];
+      }
       break;
     }
   }
   if (!ray) return 0;
-  const narrow = membership(crossing * cellSizeM, NARROWS_WIDTH_M);
+  const narrow = membership(crossing * cellSizeM, size.widthM);
   if (narrow === 0) return 0;
 
-  const mx = x0 + (ray[0] * crossing) / 2;
-  const my = y0 + (ray[1] * crossing) / 2;
-  const axisSteps = Math.round(NARROWS_AXIS_M / cellSizeM);
-  const widest = (sign: number) => {
+  const axisSteps = Math.round(size.axisM / cellSizeM);
+  const widest = (sign: number, along: readonly [number, number]) => {
+    const mx = x0 + (along[0] * crossing) / 2;
+    const my = y0 + (along[1] * crossing) / 2;
     let max = 0;
     for (let step = 1; step <= axisSteps; step++) {
-      const x = Math.round(mx - sign * ray[1] * step);
-      const y = Math.round(my + sign * ray[0] * step);
+      const x = Math.round(mx - sign * along[1] * step);
+      const y = Math.round(my + sign * along[0] * step);
       if (!water(x, y)) break;
       max = Math.max(max, toDry.data[y * width + x]!);
     }
     return max;
   };
-  const opens = Math.min(widest(1), widest(-1)) / ((crossing * cellSizeM) / 2);
+  const tried = size.tryTies
+    ? crossings.filter(({ step }) => step <= crossing + 1).map((c) => c.ray)
+    : [ray];
+  const opens =
+    Math.max(...tried.map((along) => Math.min(widest(1, along), widest(-1, along)))) /
+    ((crossing * cellSizeM) / 2);
   return narrow * Math.max(0, Math.min(1, (opens - 1.3) / 1.2));
 }
 

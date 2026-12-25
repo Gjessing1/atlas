@@ -191,6 +191,14 @@
   gap: 4px;
 }
 
+.layer-legend-ramp {
+  flex: 0 1 120px;
+  height: 9px;
+  align-self: center;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+}
+
 .layer-legend-swatch {
   width: 14px;
   height: 9px;

@@ -459,7 +459,6 @@ export const NB: Messages = {
     'Batterisparing slår av posisjonen når skjermen er av.',
   'Battery settings': 'Batteriinnstillinger',
   'Bays and other concave shoreline': 'Viker og annen innoverbuet strandlinje',
-  'Bays, narrows and other concave shoreline': 'Viker, trange sund og annen innoverbuet bredde',
   Bearing: 'Peiling',
   'Bearing back': 'Peiling tilbake',
   'Beaver dams': 'Beverdemninger',
@@ -4132,7 +4131,6 @@ export const NB: Messages = {
   '{altitudeKm} km · {speedKmS} km/h': '{altitudeKm} km · {speedKmS} km/t',
   '{altitude} km · {speed} km/h · {light}': '{altitude} km · {speed} km/t · {light}',
   '{ariaLabel}: matches': '{ariaLabel}: treff',
-  '{bandLabel} · top {value} % here': '{bandLabel} · beste {value} % her',
   '{cap}; {label} is the main limiter.': '{cap}; {label} trekker mest ned.',
   '{chartDepthText} and deeper': '{chartDepthText} og dypere',
   '{clock} arrival · {km}': 'Fremme {clock} · {km}',
@@ -4335,6 +4333,39 @@ export const NB: Messages = {
     '{timing} Jakt på voksen bukk: 10. august til 23. desember der det er åpnet lokalt.',
   '{title} actions': 'Handlinger for {title}',
   '{title} colour scale in {unit}': 'Fargeskala for {title} i {unit}',
+  'A short crossing between two wider parts of the lake':
+    'En kort kryssing mellom to bredere deler av innsjøen',
+  'Shelter edge': 'Overgang fra le',
+  'Where sheltered water meets open water along the bank':
+    'Der vann i le møter åpent vann langs bredden',
+  'No part of this lake stands out — it reads much the same throughout.':
+    'Ingen del av innsjøen skiller seg ut – den er ganske lik overalt.',
+  'No part of this lake stands out, so the difference between spots is small.':
+    'Ingen del av innsjøen skiller seg ut, så forskjellen mellom plassene er liten.',
+  'The colour compares this spot with the rest of the lake.':
+    'Fargen sammenligner plassen med resten av innsjøen.',
+  '{name} overall, compared with other lakes: {tier}.':
+    '{name} samlet, sammenlignet med andre innsjøer: {tier}.',
+  'This lake': 'Innsjøen',
+  'Under 1 m deep here, from depth contours.': 'Under 1 m dypt her, fra dybdekurver.',
+  'About {depthM} m deep here, from depth contours.':
+    'Omtrent {depthM} m dypt her, fra dybdekurver.',
+  'Worked out for {season}.': 'Beregnet for {season}.',
+  'Worked out for {season}, not for the season it is now. Go online to update it before you trust the spots.':
+    'Beregnet for {season}, ikke for årstiden det er nå. Koble til nettet og oppdater før du stoler på plassene.',
+  'Better founded: read from depth contours and the shoreline.':
+    'Bedre grunnlag: lest fra dybdekurver og strandlinje.',
+  'Less certain: this lake has no depth contours, so it is read from the shoreline alone. That does not make it a poor lake.':
+    'Mer usikkert: innsjøen har ingen dybdekurver, så den er bare lest fra strandlinjen. Det betyr ikke at innsjøen er dårlig.',
+  'A drinking-water reservoir. Fishing and boating are often banned, so check locally.':
+    'Drikkevannskilde. Fiske og båt er ofte forbudt, så sjekk lokalt.',
+  'The species has been recorded in this lake.': 'Arten er registrert i innsjøen.',
+  'The species is unlikely to live this high up.': 'Arten lever neppe så høyt til fjells.',
+  'Best guess, small differences': 'Beste gjetning, små forskjeller',
+  spring: 'våren',
+  summer: 'sommeren',
+  autumn: 'høsten',
+  winter: 'vinteren',
   '{title} legend': 'Tegnforklaring for {title}',
   '{title} opacity': 'Dekkevne for {title}',
   '{title} time': 'Tidspunkt for {title}',

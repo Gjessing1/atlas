@@ -530,7 +530,8 @@ export async function registerPotentialApi(
       const z = Number(request.params.z);
       const x = Number(request.params.x);
       const y = Number(request.params.y);
-      const located = Number.isInteger(x) && Number.isInteger(y) ? cellForTile(z, x, y) : null;
+      const located =
+        Number.isInteger(x) && Number.isInteger(y) ? cellForTile(z, x, y, model.maxTileZoom) : null;
       if (!located) return reply.code(400).send({ error: 'invalid tile coordinates' });
       const target = resolveTarget(model, request.params.target);
 

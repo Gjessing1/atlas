@@ -135,15 +135,16 @@ export function projectToRaster(
  * Which cell serves a requested tile, and where inside it.
  *
  * `scale` is how many cell pixels one tile pixel covers (4 at z11, 1 at z13);
- * above `CELL_MAX_TILE_ZOOM` there is no answer and the client overzooms the
- * z13 tile instead of the server inventing detail.
+ * above `maxZoom` there is no answer and the client overzooms the
+ * deepest tile instead of the server inventing detail.
  */
 export function cellForTile(
   z: number,
   x: number,
   y: number,
+  maxZoom: number = CELL_MAX_TILE_ZOOM,
 ): { cell: Cell; offsetX: number; offsetY: number; scale: number } | null {
-  if (!Number.isInteger(z) || z < CELL_ZOOM || z > CELL_MAX_TILE_ZOOM) return null;
+  if (!Number.isInteger(z) || z < CELL_ZOOM || z > maxZoom) return null;
   const steps = z - CELL_ZOOM;
   const factor = 2 ** steps;
   const cell: Cell = { z: CELL_ZOOM, x: Math.floor(x / factor), y: Math.floor(y / factor) };

@@ -42,6 +42,20 @@ const OPACITY_STEPS = [0.25, 0.5, 0.75, 1];
 function DerivedLegend({ meta }: { meta: LayerMeta }) {
   const legend = meta.derived?.legend ?? [];
   if (legend.length === 0) return null;
+  const ramp = meta.derived?.ramp;
+  if (ramp) {
+    return (
+      <View style={styles.legend}>
+        <Text style={styles.legendLabel}>{tr('Low')}</Text>
+        <View style={styles.legendRamp}>
+          {ramp.map((color, i) => (
+            <View key={i} style={{ flex: 1, backgroundColor: color }} />
+          ))}
+        </View>
+        <Text style={styles.legendLabel}>{tr('High')}</Text>
+      </View>
+    );
+  }
   return (
     <View style={styles.legend}>
       {legend.map((band) => (
@@ -533,6 +547,14 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 6 },
   legendBand: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   legendSwatch: { width: 16, height: 10, borderRadius: 2 },
+  legendRamp: {
+    flexDirection: 'row',
+    alignSelf: 'center',
+    width: 120,
+    height: 10,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
   legendLabel: { fontSize: 11, color: theme.textMuted },
   row: { paddingVertical: 8 },
   activeSection: {

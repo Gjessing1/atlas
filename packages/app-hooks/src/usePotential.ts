@@ -45,6 +45,7 @@ import {
   type PotentialPrepareResponse,
   type SurfaceVocabulary,
   explainsPoint,
+  seasonAt,
 } from '@atlas/potential';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -91,16 +92,12 @@ export interface PotentialPrep {
   readonly ready: number;
   readonly total: number;
   /**
-   * A short digest that changes whenever the set of *derived* cells changes.
+   * Changes when tiles the map already holds have gone out of date: a cell it asked for too early has
+   * landed, a cell was derived again, or the connection came back.
    *
-   * Both clients fold it into the raster source's id, so a cell that finishes
-   * building appears instead of waiting behind tiles the map already fetched
-   * and considers done. This is the whole reason a landing cell shows up at all
-   * without a pan.
-   *
-   * Digested rather than raw here because that is what its only use requires:
-   * cell ids and ETags contain slashes and quotes, which have no business in a
-   * MapLibre source id on either platform.
+   * Both clients fold it into the raster source's id, so a cell that finishes building appears
+   * instead of waiting behind tiles the map considers done. That reloads the whole layer, so a cell
+   * merely entering or leaving the view must not change it: the colours would blink out on a pan.
    */
   readonly readyKey: string;
   /** Stop asking, without switching the layer off. */
@@ -124,12 +121,30 @@ const IDLE: PotentialPrep = {
   resume: () => {},
 };
 
-/** An id-safe digest of the ready cells and their ETags (see `readyKey`). */
-function digest(value: string): string {
-  if (value === '') return '';
-  let hash = 0;
-  for (let i = 0; i < value.length; i++) hash = (hash * 31 + value.charCodeAt(i)) | 0;
-  return (hash >>> 0).toString(36);
+/** What the map can have drawn so far, and how often that has gone out of date (see `readyKey`). */
+interface DrawnCells {
+  readonly scope: string;
+  /** Cell id to the ETag it was last seen ready with; empty while it was not. */
+  readonly seen: Readonly<Record<string, string>>;
+  readonly revision: number;
+}
+
+function drawnAfter(
+  previous: DrawnCells,
+  scope: string,
+  cells: readonly PotentialCellState[],
+  recovered: boolean,
+): DrawnCells {
+  const same = previous.scope === scope;
+  const seen: Record<string, string> = same ? { ...previous.seen } : {};
+  let outdated = recovered;
+  for (const cell of cells) {
+    const etag = cell.status === 'ready' ? (cell.manifest?.etag ?? 'ready') : '';
+    const before = seen[cell.cell];
+    if (etag !== '' && before !== undefined && before !== etag) outdated = true;
+    seen[cell.cell] = etag;
+  }
+  return { scope, seen, revision: (same ? previous.revision : 0) + (outdated ? 1 : 0) };
 }
 
 /** "Reading the water · 2 of 4 areas" — the vocabulary follows the surface. */
@@ -170,10 +185,15 @@ export function usePotential(
   // The last request that actually went out, so a settled viewport with nothing
   // outstanding is not asked about again on every pan of a few metres.
   const doneKey = useRef<string | null>(null);
+  const [drawn, setDrawn] = useState<DrawnCells>({ scope: '', seen: {}, revision: 0 });
+  // Tiles asked for while nothing answered have failed, and the map does not retry them by itself.
+  const missed = useRef(false);
 
   const layer = selection?.layer ?? null;
   const target = selection?.target ?? '';
   const zoom = view?.zoom ?? 0;
+  const scope = `${origin}/${layer ?? ''}/${target}`;
+  const readyKey = (drawn.scope === scope ? drawn.revision : 0).toString(36);
 
   // The exact cells the server would derive for this viewport. Recomputed only
   // when the bbox moves, and reduced to a string so every effect below can
@@ -230,10 +250,13 @@ export function usePotential(
         if (cancelled) return;
         setResponse(body);
         setFailed(false);
+        const recovered = missed.current;
+        missed.current = false;
+        setDrawn((previous) => drawnAfter(previous, scope, body.cells, recovered));
         // `repairing` counts cells that are already on screen and being derived
         // again because an upstream they missed came back. Polling through that
         // is what lets the better surface arrive without a pan — the tiles keep
-        // their URLs, so `readyKey` (the ETags) is the only thing that moves —
+        // their URLs, so `readyKey` is the only thing that moves —
         // and the pill deliberately says nothing about it.
         if (body.working > 0 || (body.repairing ?? 0) > 0) {
           timer = setTimeout(() => void ask(), POLL_MS);
@@ -243,6 +266,7 @@ export function usePotential(
         }
       } catch {
         if (cancelled) return;
+        missed.current = true;
         // One failure is not worth a red banner over a map — the surface simply
         // has not arrived. It is retried on the next move.
         setFailed(true);
@@ -254,7 +278,7 @@ export function usePotential(
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [origin, layer, target, requestKey, cellKey, paused, retry, timeoutMs, bbox]);
+  }, [origin, layer, target, requestKey, cellKey, paused, retry, timeoutMs, bbox, scope]);
 
   const pause = useCallback(() => setPaused(true), []);
   const resume = useCallback(() => {
@@ -268,7 +292,7 @@ export function usePotential(
   return useMemo((): PotentialPrep => {
     if (!layer || !view) return IDLE;
     const hunt = vocabulary === 'hunt';
-    const base = { pause, resume, readyKey: '', ready: 0, total: 0 };
+    const base = { pause, resume, readyKey, ready: 0, total: 0 };
     if (zoom < CELL_ZOOM) {
       return {
         ...base,
@@ -288,12 +312,6 @@ export function usePotential(
     const cells = response?.cells ?? [];
     const ready = response?.ready ?? 0;
     const total = cells.length || cellKey.split(' ').length;
-    const readyKey = digest(
-      cells
-        .filter((cell) => cell.status === 'ready')
-        .map((cell) => `${cell.cell}:${cell.manifest?.etag ?? ''}`)
-        .join(','),
-    );
 
     if (paused) {
       return {
@@ -361,6 +379,7 @@ export function usePotential(
     vocabulary,
     pause,
     resume,
+    readyKey,
   ]);
 }
 
@@ -412,7 +431,11 @@ export function usePotentialExplain(
     const update = (state: PotentialExplainState) => {
       if (!cancelled) setAnswer({ url, state });
     };
-    const stored = cache?.read(url).catch(() => null);
+    const stored = cache
+      ?.read(url)
+      // Worked out for another season: better nothing than advice for the wrong time of year.
+      .then((saved) => (saved?.season && saved.season !== seasonAt(new Date()) ? null : saved))
+      .catch(() => null);
     void stored?.then((saved) => {
       if (!live && saved) {
         update(

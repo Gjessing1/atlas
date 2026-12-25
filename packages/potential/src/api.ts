@@ -18,6 +18,7 @@
 import type { ConditionFactor } from '@atlas/conditions';
 import type { LatLng, LngLatBbox, StandProtection } from '@atlas/core';
 import type { PotentialExplanation } from './explain.js';
+import type { Season } from './species.js';
 import type { SurfaceBandKey, SurfaceVocabulary } from './surface.js';
 
 // ---- cell addressing ------------------------------------------------------
@@ -31,6 +32,9 @@ export const CELL_ZOOM = 11;
 
 /** Highest zoom served from a cell's own pixels; above this the client overzooms. */
 export const CELL_MAX_TILE_ZOOM = 13;
+
+/** Highest zoom of a lake surface, whose shoreline is drawn again from the polygon. */
+export const LAKE_MAX_TILE_ZOOM = 14;
 
 export const LAKE_FISHING_LAYER = 'lake-fishing';
 export const SHORE_FISHING_LAYER = 'shore-fishing';
@@ -193,6 +197,27 @@ export interface PotentialInputRecord {
 }
 
 /**
+ * - `drinking-water`: a reservoir for it, where fishing is often banned.
+ * - `recorded`: the species has been recorded in the lake.
+ * - `unlikely`: the lake lies higher than the species is likely to live.
+ */
+export type LakeFlag = 'drinking-water' | 'recorded' | 'unlikely';
+
+/** What one lake says about itself, apart from where in it to fish. */
+export interface PotentialLakeVerdict {
+  /** The register's name, when it stands for this one body of water. */
+  readonly name?: string;
+  /** How good the lake is at all, compared with other lakes. */
+  readonly tier: string;
+  /** Read from depth contours as well as the shoreline, or from the shoreline alone. */
+  readonly basis: 'depth' | 'shore';
+  /** Does any part of it stand clear of the rest? */
+  readonly standout: boolean;
+  /** Things to know about this lake; the client has the words (`lakeNotes`). */
+  readonly flags?: readonly LakeFlag[];
+}
+
+/**
  * A derived cell's manifest: the coverage verdict and the provenance of every
  * input behind it — what makes a surface auditable months later instead of
  * re-probing and guessing.
@@ -218,6 +243,11 @@ export interface PotentialCellManifest {
   };
   /** Absolute quality tier, or null when the model supplied no prior. */
   readonly tier: string | null;
+  /**
+   * Lake surfaces: one verdict per lake, in the codes of the `signals.lake` plane. Present means the
+   * rank plane holds each lake's own ranking, scaled by the lake's quality (`local.ts`).
+   */
+  readonly lakes?: readonly PotentialLakeVerdict[];
   readonly notes: readonly string[];
   /** Fraction of the cell that carries a score, 0..1. */
   readonly coverage: number;
@@ -235,6 +265,8 @@ export interface PotentialCellManifest {
    * inputs go out of date, such as fishing closures; absent for terrain, which does not.
    */
   readonly validUntil?: number;
+  /** The season the scores were worked out for, when they depend on it. */
+  readonly season?: Season;
   /** Legend vocabulary, so a client renders the right words. */
   readonly vocabulary: SurfaceVocabulary;
   /**
@@ -276,6 +308,10 @@ export interface PotentialCellManifest {
         readonly aim: string;
       }[];
     };
+    /** Plane of codes: n is `lakes[n]` of the manifest. */
+    readonly lake?: string;
+    /** Surveyed depth, a plane of 0..1 of `maxM`; nodata where there are no contours. */
+    readonly depth?: { readonly plane: string; readonly maxM: number };
     /** Shore fishing: why unscored water is unscored, and the best cast from each position. */
     readonly shore?: {
       /** Plane of codes: n is `reasons[n - 1]`; nodata has nothing to explain. */
@@ -367,6 +403,11 @@ export interface PotentialExplainResponse extends PotentialExplanation {
    */
   readonly standout: boolean;
   readonly contrast: string;
+  /** The tapped lake's own verdict, on a surface that ranks each lake against itself. */
+  readonly lake?: PotentialLakeVerdict;
+  /** Depth at the point in metres, only from a survey. */
+  readonly depthM?: number;
+  readonly season?: Season;
   readonly notes: readonly string[];
   readonly inputs: readonly PotentialInputRecord[];
   /** Set on water the model leaves out, with the reason. `band` is null there. */
@@ -460,6 +501,8 @@ export interface PotentialSpot {
   readonly access: PotentialSpotAccess | null;
   /** Present for hunting: the marker is a stand paired with the habitat heatmap. */
   readonly stand: PotentialStandPlan | null;
+  /** Marker colour, where the surface is a heatmap rather than the stepped bands. */
+  readonly color?: string;
 }
 
 /** GET /api/potential/:layer/:target/spots?bbox=w,s,e,n */

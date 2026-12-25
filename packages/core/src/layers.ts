@@ -412,6 +412,11 @@ export interface LayerMeta {
     vocabulary: 'fishing' | 'hunt' | 'habitat';
     /** The ramp, coolest first. */
     legend: { key: string; label: string; color: string }[];
+    /**
+     * Colours from low to high in equal steps, for a surface drawn as a continuous heatmap. The
+     * panel then shows one bar in place of the `legend` words.
+     */
+    ramp?: string[];
   };
 }
 

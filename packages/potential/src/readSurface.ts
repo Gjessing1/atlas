@@ -10,6 +10,7 @@ import {
   type Cell,
   type PotentialCellManifest,
   type PotentialExplainResponse,
+  type PotentialLakeVerdict,
   type PotentialSpot,
   type PotentialSpotsResponse,
   type PotentialStandPlan,
@@ -21,7 +22,8 @@ import {
   type PotentialArea,
   type PotentialPolygons,
 } from './areas.js';
-import { explainPoint, type PotentialExplanation } from './explain.js';
+import { contributingFactors, explainPoint, type PotentialExplanation } from './explain.js';
+import { flatLakeReason, heatColor } from './local.js';
 import { createGrid, localMaxima, percentileRank, type CombineTerm, type Grid } from './raster.js';
 import {
   HUNT_STAND_MIN_SEPARATION_M,
@@ -29,7 +31,7 @@ import {
   SPOT_MIN_SEPARATION_M,
   thinSpots,
 } from './spots.js';
-import { HUNT_PERMISSION_NOTE } from './species.js';
+import { HUNT_PERMISSION_NOTE, seasonAt, seasonName } from './species.js';
 import { decodeStandVantage } from './stands.js';
 import { bandForRank, BAND_LABELS } from './surface.js';
 
@@ -162,6 +164,18 @@ function readCode(
   return raw === undefined || raw === SIGNAL_NODATA ? null : raw;
 }
 
+/** The verdict on the lake at one sample, on a surface that ranks lakes one by one. */
+function lakeVerdict(
+  manifest: PotentialCellManifest,
+  blob: Uint8Array,
+  sx: number,
+  sy: number,
+): PotentialLakeVerdict | null {
+  const plane = manifest.signals?.lake;
+  if (!plane) return null;
+  return manifest.lakes?.[readCode(manifest, blob, plane, sx, sy) ?? -1] ?? null;
+}
+
 /** "Cast west: about 15 m deep within 60 m." Shore fishing only. */
 function castSentence(
   manifest: PotentialCellManifest,
@@ -200,6 +214,8 @@ function unscoredReason(
  * offline download stays as it was, and closures it left open may be closed by now.
  */
 function expiredNote(manifests: readonly PotentialCellManifest[]): string | null {
+  // Lakes expire to pick up new map data. Nothing in them is a rule that could have changed.
+  if (manifests.some((m) => m.lakes)) return null;
   const expired = manifests.filter((m) => m.validUntil !== undefined && m.validUntil < Date.now());
   if (expired.length === 0) return null;
   const built = Math.min(...expired.map((m) => m.derivedAt));
@@ -207,6 +223,34 @@ function expiredNote(manifests: readonly PotentialCellManifest[]): string | null
     'Closed areas were last checked {toISOString} and may have changed. Check the rules before you go.',
     { toISOString: new Date(built).toISOString().slice(0, 10) },
   );
+}
+
+/**
+ * Said when the scores belong to another season than today's. The server keeps one surface per
+ * season, so this is an offline copy, which cannot be worked out again on the phone.
+ */
+function seasonNote(manifests: readonly PotentialCellManifest[]): string | null {
+  const now = seasonAt(new Date());
+  const other = manifests.find((m) => m.season !== undefined && m.season !== now);
+  return other
+    ? tr(
+        'Worked out for {season}, not for the season it is now. Go online to update it before you trust the spots.',
+        { season: seasonName(other.season!) },
+      )
+    : null;
+}
+
+/** Depth from the survey at one sample, or null without one. */
+function depthAt(
+  manifest: PotentialCellManifest,
+  blob: Uint8Array,
+  sx: number,
+  sy: number,
+): number | null {
+  const depth = manifest.signals?.depth;
+  if (!depth) return null;
+  const share = readSignal(blob, planeIndex(manifest, depth.plane), sx, sy);
+  return Number.isFinite(share) ? Math.round(share * depth.maxM) : null;
 }
 
 /** A tap and its cell context, read from the same planes as the map and shortlist. */
@@ -230,6 +274,9 @@ export function explainSurfacePoint(
   const unscored =
     blob && explanation.band === null ? unscoredReason(manifest, blob, sx, sy) : null;
   const expired = expiredNote([manifest]);
+  const lake = blob ? lakeVerdict(manifest, blob, sx, sy) : null;
+  const depthM = blob && lake ? depthAt(manifest, blob, sx, sy) : null;
+  const otherSeason = seasonNote([manifest]);
   const cast = blob && explanation.band !== null ? castSentence(manifest, blob, sx, sy) : null;
   return {
     ...explanation,
@@ -241,9 +288,12 @@ export function explainSurfacePoint(
     layer: manifest.layer,
     target: manifest.target,
     vocabulary: manifest.vocabulary,
-    tier: manifest.tier,
-    standout: manifest.contrast.standout,
-    contrast: manifest.contrast.reason,
+    tier: lake?.tier ?? manifest.tier,
+    ...(lake ? { lake } : {}),
+    ...(depthM === null ? {} : { depthM }),
+    ...(manifest.season ? { season: manifest.season } : {}),
+    standout: lake?.standout ?? manifest.contrast.standout,
+    contrast: lake && !lake.standout ? flatLakeReason() : manifest.contrast.reason,
     // Older derived cells and offline downloads still carry the two generic links.
     notes:
       manifest.layer === 'hunt'
@@ -252,7 +302,11 @@ export function explainSurfacePoint(
             .map((note) =>
               note.startsWith('The map is never permission:') ? HUNT_PERMISSION_NOTE : note,
             )
-        : [...(expired ? [expired] : []), ...manifest.notes],
+        : [
+            ...[otherSeason, expired].filter((note) => note !== null),
+            // The cell's notes count lakes over ~10 km. This card is about one of them.
+            ...(lake ? [] : manifest.notes),
+          ],
     inputs: manifest.inputs,
   };
 }
@@ -303,7 +357,7 @@ function rankInsideView(
  * gate (D5) judges the raw score, and a percentile plane has been flattened by
  * construction — every cell has a top 5 %, including a featureless pond. Asking
  * the rank plane whether it has structure would therefore always say yes, which
- * is precisely the failure the gate exists to prevent.
+ * is precisely the failure the gate exists to prevent. Lake surfaces are the exception: see below.
  */
 function cellCandidates(
   manifest: PotentialCellManifest,
@@ -313,7 +367,9 @@ function cellCandidates(
   limit: number,
   contains?: (point: LatLng) => boolean,
 ): Candidate[] {
-  if (!manifest.contrast.standout || !manifest.signals) return [];
+  // An even lake still has a best place to start, and someone standing at it wants to know which. Its
+  // spots are offered and described as what they are (`describeCandidate`).
+  if (!manifest.signals || !(manifest.contrast.standout || manifest.lakes)) return [];
   const pixels = manifest.signals.pixels;
   // A signal sample covers several derive pixels; separation in metres is what
   // makes it comparable with the cross-cell merge below.
@@ -455,6 +511,14 @@ function standCandidates(
   });
 }
 
+/** A heat's map colour at full strength, for a marker. */
+function heatHex(heat: number): string {
+  return `#${heatColor(Math.max(heat, 0.6))
+    .slice(0, 3)
+    .map((channel) => channel.toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
 function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -467,7 +531,11 @@ function describeCandidate(
   describeSignal?: DescribeSignal,
 ): PotentialSpot {
   const explanation = explainSample(manifest, blob, candidate.sx, candidate.sy, describeSignal);
-  const band = bandForRank(candidate.rank).key;
+  // On a lake surface the heat already weighs the lake's quality, so the word follows it rather than
+  // the place in the list: the best spot in a marginal lake is not "prime" for being first.
+  const heat = manifest.lakes !== undefined;
+  const lake = lakeVerdict(manifest, blob, candidate.sx, candidate.sy);
+  const band = bandForRank(heat ? candidate.cellRank : candidate.rank).key;
   return {
     id: `${cellId(candidate.cell)}/${candidate.sx}/${candidate.sy}`,
     position: candidate.position,
@@ -476,7 +544,11 @@ function describeCandidate(
     cellRank: candidate.cellRank,
     score: Math.round(candidate.rank * 100),
     band,
-    bandLabel: candidate.stand ? tr('Calling stand') : BAND_LABELS[manifest.vocabulary][band],
+    bandLabel: candidate.stand
+      ? tr('Calling stand')
+      : lake && !lake.standout
+        ? tr('Best guess, small differences')
+        : BAND_LABELS[manifest.vocabulary][band],
     // The strongest factor's own sentence. `explainPoint` sorts by weighted
     // contribution, so this is the reason the point is hot, not the first term
     // the model happened to declare. Capitalised here because the model writes
@@ -494,7 +566,7 @@ function describeCandidate(
           capitalise(
             // Habitat rows plan nothing, so their places often share the strongest reason; the
             // second one tells them apart.
-            explanation.factors
+            contributingFactors(explanation.factors)
               .slice(0, manifest.vocabulary === 'habitat' ? 2 : 1)
               .map((factor) => factor.detail)
               .join('; ') || explanation.summary,
@@ -505,6 +577,7 @@ function describeCandidate(
     factors: explanation.factors,
     access: null,
     stand: candidate.stand,
+    ...(heat ? { color: heatHex(candidate.cellRank) } : {}),
   };
 }
 
@@ -594,7 +667,9 @@ export function readShortlist(opts: {
     describeCandidate(candidate, manifest, blob, describeSignal),
   );
   const pending = cells - surfaces.length;
-  const flat = surfaces.filter(({ manifest }) => !manifest.contrast.standout).length;
+  const flat = surfaces.filter(
+    ({ manifest }) => !manifest.contrast.standout && !manifest.lakes,
+  ).length;
   const note = spotsNote({
     spots: spots.length,
     cells,
@@ -619,8 +694,14 @@ export function readShortlist(opts: {
     flat,
     accessAvailable: false,
     note:
-      [expiredNote(surfaces.map((s) => s.manifest)), areaNote, note].filter(Boolean).join(' ') ||
-      null,
+      [
+        seasonNote(surfaces.map((s) => s.manifest)),
+        expiredNote(surfaces.map((s) => s.manifest)),
+        areaNote,
+        note,
+      ]
+        .filter(Boolean)
+        .join(' ') || null,
   };
 }
 

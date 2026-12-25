@@ -82,8 +82,9 @@ export function thinSpots<T extends { position: LatLng; rank: number }>(
   return kept;
 }
 
-/** A spot's marker colour — the ramp's band at full strength, since a pin is not a wash. */
-export function spotColor(spot: Pick<PotentialSpot, 'band'>): string {
+/** A spot's marker colour: its place on the heatmap, or on a stepped surface the ramp's band at full strength, since a pin is not a wash. */
+export function spotColor(spot: Pick<PotentialSpot, 'band' | 'color'>): string {
+  if (spot.color) return spot.color;
   const band = SURFACE_BANDS.find((b) => b.key === spot.band) ?? SURFACE_BANDS[0]!;
   const [r, g, b] = band.color;
   return `rgb(${r}, ${g}, ${b})`;

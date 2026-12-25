@@ -1,5 +1,12 @@
 import type { LayerMeta } from '@atlas/core';
-import { BAND_LABELS, CELL_MAX_TILE_ZOOM, CELL_ZOOM, SURFACE_BANDS } from '@atlas/potential';
+import {
+  BAND_LABELS,
+  CELL_MAX_TILE_ZOOM,
+  CELL_ZOOM,
+  heatColor,
+  heatRamp,
+  SURFACE_BANDS,
+} from '@atlas/potential';
 import { DERIVE_MODELS, type DeriveModel } from './models.js';
 
 /**
@@ -65,15 +72,17 @@ export function derivedLayerMeta(model: DeriveModel): LayerMeta {
     id: model.layer,
     rev: model.rev,
     title: model.label,
-    description:
-      'Where to look, derived from Norwegian government data. Colours rank the water in view ' +
-      'against itself — never an absolute score. Tap the map for the reasoning.',
+    description: model.heat
+      ? 'Where in each lake to fish, derived from Norwegian government data. Colours compare each ' +
+        'lake with itself, so they do not say which lake is better. Tap the water for the reasoning.'
+      : 'Where to look, derived from Norwegian government data. Colours rank the water in view ' +
+        'against itself — never an absolute score. Tap the map for the reasoning.',
     group: POTENTIAL_GROUP,
     attribution: `Derived by Atlas from ${model.attribution ?? '© Kartverket, NVE and NIBIO data'}`,
     // A cell *is* a z11 tile, so below that there is nothing to draw and
     // nothing to prepare; above z13 the client overzooms the cell's own pixels.
     minzoom: CELL_ZOOM,
-    maxzoom: CELL_MAX_TILE_ZOOM,
+    maxzoom: model.maxTileZoom ?? CELL_MAX_TILE_ZOOM,
     // Deliberately not opaque: the surface is an opinion laid over the water,
     // and the shoreline underneath it is the evidence.
     defaultOpacity: 0.7,
@@ -85,11 +94,17 @@ export function derivedLayerMeta(model: DeriveModel): LayerMeta {
     profiles: [POTENTIAL_PROFILE_TAG],
     derived: {
       vocabulary: model.vocabulary,
-      legend: SURFACE_BANDS.map((band) => ({
+      legend: SURFACE_BANDS.map((band, i) => ({
         key: band.key,
         label: BAND_LABELS[model.vocabulary][band.key],
-        color: swatch(band.color),
+        color: swatch(
+          // A client from before the bar still draws the words, in the colours the map now has.
+          model.heat
+            ? heatColor((band.minRank + (SURFACE_BANDS[i + 1]?.minRank ?? 1)) / 2)
+            : band.color,
+        ),
       })),
+      ...(model.heat ? { ramp: heatRamp().map(swatch) } : {}),
     },
     options: [
       {

@@ -147,5 +147,10 @@ describe('cellForTile', () => {
   it('has no answer outside the served pyramid', () => {
     expect(cellForTile(10, 541, 298)).toBeNull();
     expect(cellForTile(14, 17328, 9536)).toBeNull();
+    expect(cellForTile(14, 8664, 4768, 14)).toMatchObject({
+      cell: { x: 1083, y: 596 },
+      scale: 0.5,
+    });
+    expect(cellForTile(15, 17328, 9536, 14)).toBeNull();
   });
 });

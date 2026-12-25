@@ -113,10 +113,13 @@ function parseSurfaces(raw: unknown, models: readonly DeriveModel[]): Surface[] 
   return surfaces;
 }
 
-/** Every tile of the z11–z13 pyramid one cell owns. */
-export function cellTiles(cell: Cell): { z: number; x: number; y: number }[] {
+/** Every tile of the pyramid one cell owns, from z11 to the surface's deepest zoom. */
+export function cellTiles(
+  cell: Cell,
+  maxZoom: number = CELL_MAX_TILE_ZOOM,
+): { z: number; x: number; y: number }[] {
   const tiles: { z: number; x: number; y: number }[] = [];
-  for (let z = CELL_ZOOM; z <= CELL_MAX_TILE_ZOOM; z++) {
+  for (let z = CELL_ZOOM; z <= maxZoom; z++) {
     const factor = 2 ** (z - CELL_ZOOM);
     for (let ty = 0; ty < factor; ty++) {
       for (let tx = 0; tx < factor; tx++) {
@@ -336,7 +339,7 @@ export class PotentialPackBuilder {
           : {}),
       };
       files[`${prefix}.json`] = [Buffer.from(JSON.stringify(result)), { level: 6 }];
-      for (const tile of cellTiles(cell)) {
+      for (const tile of cellTiles(cell, model.maxTileZoom)) {
         const png = await readFile(
           tilePath(this.opts.dataDir, model, target, tile.z, tile.x, tile.y),
         ).catch(() => null);
@@ -359,7 +362,7 @@ export class PotentialPackBuilder {
       layer: model.layer,
       target,
       minzoom: CELL_ZOOM,
-      maxzoom: CELL_MAX_TILE_ZOOM,
+      maxzoom: model.maxTileZoom ?? CELL_MAX_TILE_ZOOM,
       cells: cells.map(cellId),
       offlineResults: 1,
     };

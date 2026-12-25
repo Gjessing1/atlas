@@ -119,6 +119,7 @@ export {
   smoothProfile,
   shiftBand,
   shorelineStructure,
+  waterProximity,
   southness,
   structureField,
   topographicPositionM,
@@ -155,6 +156,28 @@ export {
 } from './surface.js';
 
 export {
+  emptyReference,
+  flatLakeReason,
+  HEAT_STOPS,
+  heatColor,
+  heatRamp,
+  LAKE_MIN_PIXELS,
+  lakeCeiling,
+  lakeContrast,
+  lakeHeat,
+  lakeReferences,
+  mergeReferences,
+  packReference,
+  refineHeat,
+  renderHeat,
+  smoothWithinLakes,
+  unpackReference,
+  type LakeContrast,
+  type LakeReference,
+  type OwnerIndex,
+} from './local.js';
+
+export {
   altitudePlausible,
   BEAVER_MODES,
   BEAVER_SIGNALS,
@@ -178,6 +201,7 @@ export {
   SEA_SPECIES,
   seaSpecies,
   seasonAt,
+  seasonName,
   signalMeta,
   SKARV_SIGNALS,
   SKARV_SPECIES,
@@ -201,7 +225,13 @@ export {
   type SkarvSpecies,
 } from './species.js';
 
-export { explainPoint, type ExplainContext, type PotentialExplanation } from './explain.js';
+export {
+  contributingFactors,
+  explainPoint,
+  lakeFacts,
+  type ExplainContext,
+  type PotentialExplanation,
+} from './explain.js';
 
 export {
   decodeStandVantage,
@@ -218,6 +248,7 @@ export {
 
 export {
   CELL_MAX_TILE_ZOOM,
+  LAKE_MAX_TILE_ZOOM,
   LAKE_FISHING_LAYER,
   SHORE_FISHING_LAYER,
   MAX_POTENTIAL_CELLS,
@@ -243,6 +274,8 @@ export {
   type PotentialCellStatus,
   type PotentialExplainResponse,
   type PotentialInputRecord,
+  type LakeFlag,
+  type PotentialLakeVerdict,
   type PotentialLayerMeta,
   type PotentialLayersResponse,
   type PotentialPrepareRequest,

@@ -1,5 +1,10 @@
 import { tr } from '@atlas/core';
-import type { PotentialExplainResponse, PotentialSpot } from '@atlas/potential';
+import {
+  contributingFactors,
+  lakeFacts,
+  type PotentialExplainResponse,
+  type PotentialSpot,
+} from '@atlas/potential';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
@@ -18,8 +23,8 @@ const DOT: Record<string, string> = {
  * Why this point scores what it does, inside the destination card — the Android
  * twin of the web's PotentialExplain, and bound by the same three rules:
  *
- * - the headline is a **rank within the area on screen**, never a fake absolute;
- * - with no standout from the contrast gate, no rank is quoted at all;
+ * - the headline is a **word** for the spot against the water around it, never a number;
+ * - with no standout from the contrast gate, the card says so;
  * - missing inputs are named as *unknown*, never folded into the score.
  */
 export function PotentialExplainCard({
@@ -31,17 +36,11 @@ export function PotentialExplainCard({
   | { data?: never; spot: Pick<PotentialSpot, 'bandLabel' | 'reason' | 'factors'> }
 ) & { targetLabel?: string }) {
   const [showSources, setShowSources] = useState(false);
-  const rank = data && Number.isFinite(data.score) ? Math.round(data.score) : null;
-  const headline =
-    data?.standout && rank !== null && rank >= 60
-      ? tr('{bandLabel} · top {value} % here', {
-          bandLabel: data.bandLabel,
-          value: Math.max(1, 100 - rank),
-        })
-      : (data ?? spot).bandLabel;
+  const factors = contributingFactors((data ?? spot).factors);
+  const facts = data ? lakeFacts(data) : [];
   const colors = useCardColors();
   const summary = data
-    ? data.standout || data.unscored
+    ? data.standout || data.unscored || data.lake
       ? data.summary
       : data.contrast
     : spot.reason;
@@ -49,17 +48,20 @@ export function PotentialExplainCard({
   return (
     <View style={[styles.card, { backgroundColor: colors.container }]} testID="potential-explain">
       <View style={styles.head}>
-        <Text style={styles.headline}>{headline}</Text>
+        <Text style={styles.headline}>{(data ?? spot).bandLabel}</Text>
         <Text style={styles.target}>{targetLabel ?? data?.target}</Text>
       </View>
       <Text style={styles.summary}>{summary}</Text>
-      {(data ?? spot).factors.map((factor) => (
+      {facts.map((fact) => (
+        <Text key={fact} style={styles.fact}>
+          {fact}
+        </Text>
+      ))}
+      {factors.map((factor) => (
         <View key={factor.key} style={styles.factor}>
           <View style={[styles.dot, { backgroundColor: DOT[factor.rating] ?? theme.textMuted }]} />
           <View style={styles.factorText}>
-            <Text style={styles.factorLabel}>
-              {factor.label} · {Math.round(factor.weight * 100)} %
-            </Text>
+            <Text style={styles.factorLabel}>{factor.label}</Text>
             <Text style={styles.factorDetail}>{factor.detail}</Text>
           </View>
         </View>
@@ -108,6 +110,7 @@ const styles = StyleSheet.create({
   headline: { flexShrink: 1, color: theme.text, fontSize: 14, fontWeight: '800' },
   target: { color: theme.textMuted, fontSize: 11 },
   summary: { color: theme.text, fontSize: 12, lineHeight: 17 },
+  fact: { color: theme.text, fontSize: 12, lineHeight: 17 },
   factor: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   dot: { width: 9, height: 9, borderRadius: 5, marginTop: 4 },
   factorText: { flex: 1 },

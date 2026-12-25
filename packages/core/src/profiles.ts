@@ -54,6 +54,11 @@ export interface MapProfile {
    */
   defaultLayers?: string[];
   /**
+   * Opacities this profile starts its layers at, where the catalog's own would drown what the
+   * profile is for. A default like `defaultLayers`: the user's own setting wins.
+   */
+  layerOpacity?: Readonly<Record<string, number>>;
+  /**
    * A standing caveat about what this profile's map can and cannot tell you,
    * shown above its layer list. Not a coverage note (that belongs on the layer
    * that has the gap) but a statement about the *domain* — the case it exists
@@ -164,9 +169,9 @@ export const MAP_PROFILES: readonly MapProfile[] = [
       'terrain-contours',
       'topo-footpaths',
       'statskog-jaktfelt',
-      'ice-weak',
-      // Live Regobs points sit above NVE's static hydropower hazard polygons:
-      // type by symbol, report age by colour, exact observation time on tap.
+      // Live Regobs points: type by symbol, report age by colour, exact observation time on tap.
+      // NVE's weakened-ice areas (`ice-weak`) are offered but start off: their flat red covers
+      // stream mouths and narrows, where it reads as part of the fishing surface.
       'ice-observations',
       // Land cover is the ground-reading layer of this profile — myr, forest
       // and its species, clear-cut — so it starts on here and nowhere else. It
@@ -179,6 +184,9 @@ export const MAP_PROFILES: readonly MapProfile[] = [
       // declares its floor and the panel shows a zoom hint rather than a blank.
       'rivers',
     ],
+    // The potential surfaces are what this map is read for. Property lines and land cover are the
+    // ground they lie on, so they stay legible without being the strongest thing in the picture.
+    layerOpacity: { property: 0.5, 'land-cover': 0.28, 'terrain-contours': 0.5 },
     // Norway has no national hunting-rights dataset: Statskog covers state land
     // only and Hjorteviltregisteret has no API, so on the private ground where
     // most hunting happens Atlas can draw the *property* but never the rights.
@@ -682,4 +690,9 @@ export function searchLayerGroups(groups: readonly LayerGroup[], query: string):
  */
 export function layerDefaultsOn(layerId: string, profileId: string): boolean {
   return mapProfile(profileId).defaultLayers?.includes(layerId) ?? false;
+}
+
+/** The opacity a profile starts a layer at, or undefined to use the catalog's. */
+export function profileLayerOpacity(layerId: string, profileId: string): number | undefined {
+  return mapProfile(profileId).layerOpacity?.[layerId];
 }

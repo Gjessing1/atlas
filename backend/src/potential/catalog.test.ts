@@ -112,6 +112,8 @@ describe('derived layers in the catalog', () => {
       'Prime',
     ]);
     expect(legend.every((band) => band.color.startsWith('rgba('))).toBe(true);
+    expect(derivedLayerMeta(lakeModel).derived?.ramp?.length).toBeGreaterThan(8);
+    expect(derivedLayerMeta(riverModel).derived?.ramp).toBeUndefined();
   });
 
   it('is drawn from the derive service, not the overlay proxy', () => {
@@ -145,7 +147,9 @@ describe('derived layers in the catalog', () => {
   it('draws only where cells exist, and says so rather than reading as empty', () => {
     const meta = derivedLayerMeta(lakeModel);
     expect(meta.minzoom).toBe(11);
-    expect(meta.maxzoom).toBe(13);
+    // A lake's shoreline is drawn again from its polygon, one zoom past the other surfaces.
+    expect(meta.maxzoom).toBe(14);
+    expect(derivedLayerMeta(riverModel).maxzoom).toBe(13);
     expect(meta.coverageNote).toBeTruthy();
   });
 });

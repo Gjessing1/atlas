@@ -1,5 +1,10 @@
 import { tr } from '@atlas/core';
-import type { PotentialExplainResponse, PotentialSpot } from '@atlas/potential';
+import {
+  contributingFactors,
+  lakeFacts,
+  type PotentialExplainResponse,
+  type PotentialSpot,
+} from '@atlas/potential';
 import { useState } from 'react';
 
 /**
@@ -9,12 +14,11 @@ import { useState } from 'react';
  * Three rules shape what is on screen here, and each is there because the
  * alternative would be a lie of a familiar kind:
  *
- * - **The headline is a rank, never an absolute.** "Prime · top 4 % of this
- *   area" is the only claim the model can honestly make; "78/100" would invent a
- *   national scale that does not exist.
- * - **When the contrast gate found no standout, the rank is not shown at all.**
- *   On a featureless pond every point is in some percentile, and quoting one
- *   would dress noise up as a finding.
+ * - **The headline is a word, never a number.** "Prime" compares the spot with
+ *   the water around it. A percentage would claim a precision the model does
+ *   not have; the scores stay in the response, for working on the model.
+ * - **When the contrast gate found no standout, the card says so** in place of
+ *   the reasoning, or beside it for a lake, which always has a best place to start.
  * - **Missing inputs are named as unknown, never folded into the score.** A
  *   lake with no depth survey is not a bad lake.
  *
@@ -31,36 +35,36 @@ export function PotentialExplain({
   targetLabel?: string;
 }) {
   const [showSources, setShowSources] = useState(false);
-  const rank = data && Number.isFinite(data.score) ? Math.round(data.score) : null;
-  // The gate's verdict is binding on the wording: with no standout the surface
-  // has water worth naming, but no ranking worth quoting. Nor is a rank worth
-  // quoting from the cool end of the ramp — "top 63 %" is not a recommendation.
-  const headline =
-    data?.standout && rank !== null && rank >= 60
-      ? tr('{bandLabel} · top {value} % here', {
-          bandLabel: data.bandLabel,
-          value: Math.max(1, 100 - rank),
-        })
-      : (data ?? spot).bandLabel;
+  const factors = contributingFactors((data ?? spot).factors);
+  const facts = data ? lakeFacts(data) : [];
 
   return (
     <section className="potential-explain">
       <div className="potential-explain-head">
-        <strong>{headline}</strong>
+        <strong>{(data ?? spot).bandLabel}</strong>
         <span className="potential-explain-target">{targetLabel ?? data?.target}</span>
       </div>
       <p className="potential-explain-summary">
-        {data ? (data.standout || data.unscored ? data.summary : data.contrast) : spot.reason}
+        {data
+          ? data.standout || data.unscored || data.lake
+            ? data.summary
+            : data.contrast
+          : spot.reason}
       </p>
-      {(data ?? spot).factors.length > 0 && (
+      {facts.length > 0 && (
+        <ul className="potential-explain-facts">
+          {facts.map((fact) => (
+            <li key={fact}>{fact}</li>
+          ))}
+        </ul>
+      )}
+      {factors.length > 0 && (
         <ul className="factor-list">
-          {(data ?? spot).factors.map((factor) => (
+          {factors.map((factor) => (
             <li key={factor.key}>
               <span className={`factor-dot factor-${factor.rating}`} />
               <div>
-                <span className="factor-label">
-                  {factor.label} · {Math.round(factor.weight * 100)} %
-                </span>
+                <span className="factor-label">{factor.label}</span>
                 <span className="factor-detail">{factor.detail}</span>
               </div>
             </li>

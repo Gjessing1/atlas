@@ -6,14 +6,17 @@ import {
   proximityField,
   slopePercent,
   type CombineTerm,
+  type OwnerIndex,
   type Grid,
   type HuntStandPlan,
+  type LakeFlag,
   type Mask,
   type PotentialScopeReason,
   type PotentialTarget,
+  type Season,
   type SurfaceVocabulary,
 } from '@atlas/potential';
-import { burnPaths } from './cells.js';
+import { burnPaths, type Cell } from './cells.js';
 import { beaverModel } from './beaver.js';
 import { huntModel } from './hunt.js';
 import { lakeModel } from './lake.js';
@@ -64,12 +67,23 @@ export interface DeriveModel {
    * re-derive rather than serving arithmetic that no longer exists.
    */
   readonly rev: number;
+  /** Drawn as a continuous heatmap from `ModelResult.lakePlan`. */
+  readonly heat?: boolean;
+  /** Deepest tile zoom, when the model can draw finer than the derive raster (`LakeSurfacePlan`). */
+  readonly maxTileZoom?: number;
   readonly inputs: InputRequest;
   /** Target-specific inputs such as an Artskart taxon id, merged over `inputs`. */
   readonly targetInputs?: (target: string) => InputRequest;
   /** Vocabulary for the legend words — a fisher casts, a hunter looks. */
   readonly vocabulary: SurfaceVocabulary;
-  run(inputs: CellInputs, target: string): ModelResult;
+  /** Scored for one moment (epoch ms), which decides the season where a model has one. */
+  run(inputs: CellInputs, target: string, now: number): ModelResult;
+  /**
+   * What the scores depend on besides target and place, as one path segment (`winter`). Anything
+   * new that changes a score without being a target belongs in here, or cells made for one choice
+   * are served for another.
+   */
+  readonly variantAt?: (now: number) => string;
   /**
    * The plain-language reason one persisted signal gives at a value.
    *
@@ -121,8 +135,41 @@ export interface ModelResult {
   readonly standPlan?: HuntStandPlan;
   /** Along the shore: why unscored water is unscored, and for fishing the best cast (see the manifest). */
   readonly shorePlan?: ShorePlan;
+  /** Lakes ranked each against itself and drawn as a heatmap, instead of one ranking per cell. */
+  readonly lakePlan?: LakeSurfacePlan;
   /** Derive again after this (epoch ms): the inputs include something that goes out of date. */
   readonly validUntil?: number;
+  /** The season the scores hold for, when they depend on it. */
+  readonly season?: Season;
+}
+
+/** One body of water on the raster. */
+export interface LakeBody {
+  /** The same in every cell the body reaches into. */
+  readonly key: string;
+  /** Absolute 0..1 quality. */
+  readonly quality: number;
+  readonly charted: boolean;
+  readonly name?: string;
+  readonly flags: readonly LakeFlag[];
+  /**
+   * The cells whose scores make up the body's distribution, or null when this cell holds all of it.
+   * Every cell must arrive at the same list, or the colours would jump where two cells meet.
+   */
+  readonly cells: readonly Cell[] | null;
+}
+
+/** What the derive needs to rank lakes one by one. */
+export interface LakeSurfacePlan {
+  /** Index into `bodies` plus one, on the padded raster. */
+  readonly owner: OwnerIndex;
+  readonly bodies: readonly LakeBody[];
+  /** 0..1 fade towards water the model cannot read. */
+  readonly fade: Grid;
+  /** The lake polygons drawn on the unpadded cell at `pixels` × `pixels`. */
+  water(pixels: number): Mask;
+  /** Surveyed depth in metres, padded; null when no lake here has contours. */
+  readonly depthM: Grid | null;
 }
 
 /** Planes the shore model stores beside its signals. */
