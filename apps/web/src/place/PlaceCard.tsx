@@ -34,7 +34,7 @@ import type { NearbyTransit } from '@atlas/app-hooks';
 import type { PlaceRecord } from '@atlas/storage';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Glyph } from '../LucideIcon.js';
-import { PotentialExplain } from '../potential/PotentialExplain.js';
+import { PotentialAbsence, PotentialExplain } from '../potential/PotentialExplain.js';
 import { PictureStrip, PictureViewer } from './PictureViewer.js';
 import { PlaceArticle, WikiBadge } from './PlaceArticle.js';
 import { StandBlock } from './StandBlock.js';
@@ -51,7 +51,9 @@ interface PlaceCardProps {
    * the model does not read — because all three should leave the card unchanged.
    */
   potential?: PotentialExplainResponse | null;
-  /** Display name of the surface's target, e.g. "Ørret". */
+  /** Why the surface has no estimate here, when that is more than "dry land". */
+  potentialAbsence?: { readonly label: string; readonly text: string } | undefined;
+  /** Display name of the surface's target, e.g. "Brown trout". */
   potentialTarget?: string;
   standReview?: {
     spot: PotentialSpot;
@@ -541,6 +543,7 @@ function ShareChooser({
 export function PlaceCard({
   target,
   potential,
+  potentialAbsence,
   potentialTarget,
   standReview,
   saved,
@@ -829,6 +832,7 @@ export function PlaceCard({
         ) : (
           potential && <PotentialExplain data={potential} targetLabel={potentialTarget} />
         )}
+        {!standReview && potentialAbsence && <PotentialAbsence {...potentialAbsence} />}
         {/* And above the overlays' own answers, for the same reason. */}
         <IdentifyBlock groups={target.identify} />
         {/* Ordered by kind, not by category: the one rule in `@atlas/core` says

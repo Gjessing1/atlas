@@ -1,22 +1,20 @@
-import { tr } from '@atlas/core';
 import { PotentialPill, potentialPillVisible } from '../layers/PotentialPill';
 import type { ScreenInsets } from '../ui/insets';
-import { MapPill } from '../ui/controls';
-import { SpotsButton, SpotsSheet } from '../ui/SpotsSheet';
+import { SpotsSheet } from '../ui/SpotsSheet';
 import { StandBoardButton, StandBoardSheet } from '../ui/StandBoardSheet';
 import type { FishHunt } from './useFishHunt';
 
 const ROW = 40;
 
-/** Rows stacked from the top left: the pill, then a button for each list on offer. */
+/** Rows stacked from the top left: the pill, then the saved stands. */
 function rowsOf({ hunt, insets }: { hunt: FishHunt; insets: ScreenInsets }) {
   const pill = potentialPillVisible(hunt.potential) ? ROW : 0;
   return { first: insets.top + 60, afterPill: insets.top + 60 + pill, left: insets.side.left + 12 };
 }
 
 /**
- * What the derive service is doing for the water on screen, and the buttons that open the
- * shortlist and shore fishing.
+ * What the derive service is doing for the water on screen. Everything else about the surface is in
+ * the Fish & Hunt menu beside the layers button.
  *
  * `mapFree`: no planner or trip. Mid-trip this goes with the rest of the idle chrome — a
  * driver is not reading a fishing surface.
@@ -30,8 +28,7 @@ export function FishHuntControls({
   insets: ScreenInsets;
   mapFree: boolean;
 }) {
-  const { derived, sheet, blocked, openShore } = hunt;
-  const { first, afterPill, left } = rowsOf({ hunt, insets });
+  const { first, left } = rowsOf({ hunt, insets });
   return (
     <>
       {mapFree ? (
@@ -41,27 +38,6 @@ export function FishHuntControls({
           left={left}
           right={insets.side.right + 12}
         />
-      ) : null}
-      {/* The shortlist's affordance, stacked under whatever the pill is
-          saying. Absent below z11 and outside Norway, where there is nothing to
-          rank and the pill has already said so. */}
-      {mapFree && derived && sheet !== 'spots' && !blocked ? (
-        <SpotsButton
-          top={afterPill}
-          left={left}
-          onPress={() => hunt.openSheet('spots')}
-          vocabulary={hunt.vocabulary}
-        />
-      ) : null}
-      {mapFree && openShore && sheet === null ? (
-        <MapPill
-          top={afterPill + (derived && !blocked ? ROW : 0) + (hunt.vocabulary === 'hunt' ? ROW : 0)}
-          left={left}
-          onPress={openShore}
-          testID="shore-button"
-        >
-          {tr('Shore fishing')}
-        </MapPill>
       ) : null}
     </>
   );
@@ -89,11 +65,7 @@ export function FishHuntLists({
           same workflow's other half — but it is about places already saved, so
           it does not wait for a prepared cell. */}
       {mapFree && hunt.vocabulary === 'hunt' && sheet === null ? (
-        <StandBoardButton
-          top={afterPill + ROW}
-          left={left}
-          onPress={() => hunt.openSheet('stands')}
-        />
+        <StandBoardButton top={afterPill} left={left} onPress={() => hunt.openSheet('stands')} />
       ) : null}
       <StandBoardSheet
         visible={sheet === 'stands' && sheetShown}

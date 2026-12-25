@@ -31,7 +31,7 @@ import {
   SPOT_MIN_SEPARATION_M,
   thinSpots,
 } from './spots.js';
-import { HUNT_PERMISSION_NOTE, seasonAt, seasonName } from './species.js';
+import { HUNT_PERMISSION_NOTE, seasonAt, seasonName, splitTarget } from './species.js';
 import { decodeStandVantage } from './stands.js';
 import { bandForRank, BAND_LABELS } from './surface.js';
 
@@ -204,9 +204,10 @@ function unscoredReason(
   sx: number,
   sy: number,
 ): PotentialScopeReason | null {
-  const shore = manifest.signals?.shore;
-  if (!shore) return null;
-  return shore.reasons[(readCode(manifest, blob, shore.scope, sx, sy) ?? 0) - 1] ?? null;
+  const { shore, scope } = manifest.signals ?? {};
+  const codes = shore ? { plane: shore.scope, reasons: shore.reasons } : scope;
+  if (!codes) return null;
+  return codes.reasons[(readCode(manifest, blob, codes.plane, sx, sy) ?? 0) - 1] ?? null;
 }
 
 /**
@@ -231,7 +232,9 @@ function expiredNote(manifests: readonly PotentialCellManifest[]): string | null
  */
 function seasonNote(manifests: readonly PotentialCellManifest[]): string | null {
   const now = seasonAt(new Date());
-  const other = manifests.find((m) => m.season !== undefined && m.season !== now);
+  const other = manifests.find(
+    (m) => m.season !== undefined && m.season !== (splitTarget(m.target).season ?? now),
+  );
   return other
     ? tr(
         'Worked out for {season}, not for the season it is now. Go online to update it before you trust the spots.',

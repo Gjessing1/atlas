@@ -1,4 +1,4 @@
-import type { LayerMeta } from '@atlas/core';
+import { localizeCatalog, type LayerMeta } from '@atlas/core';
 import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -46,6 +46,7 @@ function useFakeLayers(
   profileId = 'fishhunt',
 ): PotentialLayerAccess {
   const [on, setOnState] = useState<Record<string, boolean>>({});
+  const [opacity, setOpacityState] = useState<Record<string, number>>({});
   const [options, setOptions] = useState<Record<string, Record<string, string>>>({});
   return {
     catalog,
@@ -58,6 +59,8 @@ function useFakeLayers(
     }),
     setOption: (meta, key, value) =>
       setOptions((cur) => ({ ...cur, [meta.id]: { ...cur[meta.id], [key]: value } })),
+    opacityFor: (id) => opacity[id] ?? 0.9,
+    setOpacity: (id, value) => setOpacityState((cur) => ({ ...cur, [id]: value })),
   };
 }
 
@@ -174,6 +177,40 @@ describe('usePotentialTarget', () => {
     const { result } = renderSwitch([LAKE]);
     act(() => result.current.select('hunt', 'elg'));
     expect(result.current.active).toBeNull();
+  });
+
+  it('sets the season and the opacity of the surface that is drawn', () => {
+    const [lake] = localizeCatalog([
+      {
+        ...LAKE,
+        derived: {
+          vocabulary: 'fishing',
+          legend: [],
+          seasons: [
+            { value: 'summer', label: 'Summer' },
+            { value: 'winter', label: 'Winter' },
+          ],
+        },
+      } as LayerMeta,
+    ]);
+    const { result } = renderSwitch([lake!, HUNT], { 'lake-fishing': true });
+    expect(result.current.season?.value).toBe('auto');
+    expect(result.current.summary).toBe('ORRET');
+    expect(result.current.season?.choices.map((choice) => choice.value)).toEqual([
+      'auto',
+      'summer',
+      'winter',
+    ]);
+    act(() => result.current.season!.set('summer'));
+    act(() => result.current.setOpacity(0.5));
+    expect(result.current.season?.value).toBe('summer');
+    // Said on the map, so a summer reading is not taken for today's.
+    expect(result.current.summary).toBe('ORRET · Summer');
+    expect(result.current.opacity).toBe(0.5);
+
+    // Hunting reads the same all year.
+    act(() => result.current.select('hunt', 'elg'));
+    expect(result.current.season).toBeNull();
   });
 
   it('offers the way to shore fishing until it is drawn', () => {

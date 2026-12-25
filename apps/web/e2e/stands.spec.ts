@@ -75,6 +75,7 @@ test('a stand card keeps the original list, shows wind and saves the plan', asyn
   await page.evaluate(() => window.__atlasMap!.jumpTo({ center: [10.42, 59.86], zoom: 13 }));
   await switchQuickLayer(page, 'Hunt potential');
   await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Fish & game/ }).click();
   await page.getByRole('button', { name: 'Plan stands in view' }).click();
   const phase = page.locator('.spots-phase');
   await expect(phase).toContainText('Late rut');
@@ -112,14 +113,17 @@ test('the quarry menu lists each surface’s animals under their kind', async ({
   const deer = page.getByRole('group', { name: 'Hunt potential: Deer' });
   const grouse = page.getByRole('group', { name: 'Hunt potential: Forest grouse' });
   const otherFish = page.getByRole('group', { name: 'Lake fishing potential: Other freshwater' });
-  await expect(deer.getByRole('radio', { name: 'Villrein' })).toBeVisible();
-  await expect(grouse.getByRole('radio', { name: 'Jerpe' })).toBeVisible();
-  await expect(otherFish.getByRole('radio', { name: 'Gjørs' })).toBeVisible();
+  await expect(deer.getByRole('radio', { name: 'Wild reindeer' })).toBeVisible();
+  await expect(grouse.getByRole('radio', { name: 'Hazel grouse' })).toBeVisible();
+  await expect(otherFish.getByRole('radio', { name: 'Zander' })).toBeVisible();
+  // The first rows of a long list are on the screen, not above it.
+  const lakes = page.getByRole('group', { name: 'Lake fishing potential: Salmonids' });
+  expect((await lakes.boundingBox())!.y).toBeGreaterThanOrEqual(0);
   // A heading is a label, never a choice: it must not be offered as a radio.
   await expect(page.getByRole('radio', { name: 'Forest grouse' })).toHaveCount(0);
 
-  await deer.getByRole('radio', { name: 'Villrein' }).click();
+  await deer.getByRole('radio', { name: 'Wild reindeer' }).click();
   await expect(
-    page.getByRole('button', { name: 'Fish & game: Villrein, Hunt potential' }),
+    page.getByRole('button', { name: 'Fish & game: Wild reindeer, Hunt potential' }),
   ).toBeVisible();
 });

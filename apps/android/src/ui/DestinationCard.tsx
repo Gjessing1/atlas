@@ -47,7 +47,7 @@ import {
   SECTION_HEAD,
   useCardColors,
 } from './PlaceCardParts';
-import { PotentialExplainCard } from './PotentialExplainCard';
+import { PotentialAbsenceCard, PotentialExplainCard } from './PotentialExplainCard';
 import { StandBlock } from './StandBlock';
 import type { NearbyTransit } from '@atlas/app-hooks';
 import { NearbyDepartures } from './NearbyTransit';
@@ -165,6 +165,7 @@ export function DestinationCard({
   savedPlace,
   packs,
   potential,
+  potentialAbsence,
   potentialNote,
   potentialTarget,
   rankedSpotPager,
@@ -191,8 +192,10 @@ export function DestinationCard({
    * read — because all three should leave the card unchanged.
    */
   potential?: PotentialExplainResponse | null;
+  /** Why the surface has no estimate here, when that is more than "dry land". */
+  potentialAbsence?: { readonly label: string; readonly text: string } | undefined;
   potentialNote?: string;
-  /** Display name of the surface's target, e.g. "Ørret". */
+  /** Display name of the surface's target, e.g. "Brown trout". */
   potentialTarget?: string;
   rankedSpotPager?: {
     spot: PotentialSpot;
@@ -530,7 +533,7 @@ export function DestinationCard({
         (potentialNote ? 22 : 0) +
         (identify.length > 0 ? 162 : 0) +
         (pictures.length > 0 ? PICTURE_STRIP_HEIGHT : 0) +
-        (potential || rankedSpotPager ? 200 : 0)
+        (potential || rankedSpotPager ? 200 : potentialAbsence ? 90 : 0)
       }
       bottomInset={bottomInset}
       sheetStyle={
@@ -602,6 +605,8 @@ export function DestinationCard({
           <PotentialExplainCard data={potential} targetLabel={potentialTarget} />
         ) : rankedSpotPager ? (
           <PotentialExplainCard spot={rankedSpotPager.spot} targetLabel={potentialTarget} />
+        ) : potentialAbsence ? (
+          <PotentialAbsenceCard {...potentialAbsence} />
         ) : null}
 
         {identify.length > 0 ? (

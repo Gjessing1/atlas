@@ -339,9 +339,11 @@ export {
   type PotentialView,
 } from './usePotential.js';
 export {
+  potentialSeason,
   usePotentialTarget,
   POTENTIAL_TARGET_KEY,
   type PotentialLayerAccess,
+  type PotentialSeasonChoice,
   type PotentialTargetChoice,
   type PotentialTargetGroup,
   type PotentialTargetSwitch,

@@ -417,6 +417,40 @@ export interface LayerMeta {
      * panel then shows one bar in place of the `legend` words.
      */
     ramp?: string[];
+    /** Seasons the surface can be read for, when they change it. */
+    seasons?: { value: string; label: string }[];
+    /** What the estimates rest on and leave out: a paragraph each, for whoever asks. */
+    about?: string[];
+  };
+}
+
+/** The option a surface's season is chosen under, beside its `target`. */
+export const SEASON_OPTION = 'season';
+export const SEASON_AUTOMATIC = 'auto';
+
+/**
+ * A surface's target as it travels: `orret` for the season it is now, `orret@summer` for a chosen
+ * one (`splitTarget` in the engine reads it back).
+ */
+export function derivedTarget(options: Readonly<Record<string, string | undefined>>): string {
+  const season = options[SEASON_OPTION];
+  const target = options['target'] ?? '';
+  return season && season !== SEASON_AUTOMATIC ? `${target}@${season}` : target;
+}
+
+/**
+ * The season choice as a layer option. Built on the client rather than sent as an option, because an
+ * app from before it would list the choice and ignore it.
+ */
+function seasonOption(seasons: readonly { value: string; label: string }[]): LayerOption {
+  return {
+    key: SEASON_OPTION,
+    label: tr('Season'),
+    defaultValue: SEASON_AUTOMATIC,
+    choices: [
+      { value: SEASON_AUTOMATIC, label: tr('Automatic') },
+      ...seasons.map(({ value, label }) => ({ value, label: trData(label) })),
+    ],
   };
 }
 
@@ -433,16 +467,19 @@ export function localizeCatalog(layers: readonly LayerMeta[]): LayerMeta[] {
     ...(meta.coverageNote ? { coverageNote: trData(meta.coverageNote) } : {}),
     ...(meta.options
       ? {
-          options: meta.options.map((option) => ({
-            ...option,
-            label: trData(option.label),
-            choices: option.choices.map((choice) => ({
-              ...choice,
-              label: trData(choice.label),
-              ...(choice.caption ? { caption: trData(choice.caption) } : {}),
-              ...(choice.group ? { group: trData(choice.group) } : {}),
+          options: [
+            ...meta.options.map((option) => ({
+              ...option,
+              label: trData(option.label),
+              choices: option.choices.map((choice) => ({
+                ...choice,
+                label: trData(choice.label),
+                ...(choice.caption ? { caption: trData(choice.caption) } : {}),
+                ...(choice.group ? { group: trData(choice.group) } : {}),
+              })),
             })),
-          })),
+            ...(meta.derived?.seasons ? [seasonOption(meta.derived.seasons)] : []),
+          ],
         }
       : {}),
     ...(meta.derived
@@ -450,6 +487,7 @@ export function localizeCatalog(layers: readonly LayerMeta[]): LayerMeta[] {
           derived: {
             ...meta.derived,
             legend: meta.derived.legend.map((band) => ({ ...band, label: trData(band.label) })),
+            ...(meta.derived.about ? { about: meta.derived.about.map(trData) } : {}),
           },
         }
       : {}),
@@ -489,7 +527,7 @@ export function overlayTileUrl(
   // usable during an offline start immediately after upgrading.
   const rev = Number.isInteger(meta.rev) && meta.rev > 0 ? meta.rev : 1;
   if (meta.derived) {
-    const target = normalizeLayerOptions(meta.options, chosen)['target'] ?? '';
+    const target = derivedTarget(normalizeLayerOptions(meta.options, chosen));
     return (
       `${origin}/api/potential/${encodeURIComponent(meta.id)}/${encodeURIComponent(target)}` +
       `/{z}/{x}/{y}.png`

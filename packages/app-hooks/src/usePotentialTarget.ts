@@ -1,11 +1,14 @@
 import {
   layerIsContextual,
   optionChoiceSections,
+  SEASON_AUTOMATIC,
+  SEASON_OPTION,
+  tr,
   type LayerMeta,
   type LayerOption,
   type OptionChoiceSection,
 } from '@atlas/core';
-import { SHORE_FISHING_LAYER, type SurfaceVocabulary } from '@atlas/potential';
+import { seasonAt, SHORE_FISHING_LAYER, type SurfaceVocabulary } from '@atlas/potential';
 import { useCallback, useMemo } from 'react';
 
 /**
@@ -36,7 +39,7 @@ export const POTENTIAL_TARGET_KEY = 'target';
 /**
  * The slice of a client's layer controller this needs — web's `LayerCatalog`
  * and Android's `OverlaysController` both satisfy it structurally. Narrow on
- * purpose: a quarry switch has no business with opacity or profile presets.
+ * purpose: a quarry switch has no business with profile presets.
  */
 export interface PotentialLayerAccess {
   /** The whole catalog — every profile offers every layer. */
@@ -52,6 +55,8 @@ export interface PotentialLayerAccess {
   setOn: (id: string, on: boolean) => void;
   optionsFor: (meta: LayerMeta) => Record<string, string>;
   setOption: (meta: LayerMeta, key: string, value: string) => void;
+  opacityFor: (id: string) => number;
+  setOpacity: (id: string, opacity: number) => void;
 }
 
 /** One animal a surface can be tuned for. */
@@ -86,6 +91,34 @@ export interface PotentialTargetGroup {
   readonly sections: readonly OptionChoiceSection<PotentialTargetChoice>[];
 }
 
+/** Automatic, which follows the date, or a season picked to plan for. */
+export interface PotentialSeasonChoice {
+  readonly value: string;
+  readonly choices: readonly { readonly value: string; readonly label: string }[];
+  set: (value: string) => void;
+}
+
+/** The season choice of one surface, with the season Automatic stands for today spelled out. */
+export function potentialSeason(
+  meta: LayerMeta,
+  layers: Pick<PotentialLayerAccess, 'optionsFor' | 'setOption'>,
+): PotentialSeasonChoice | null {
+  const option = meta.options?.find((candidate) => candidate.key === SEASON_OPTION);
+  if (!option) return null;
+  const today = option.choices.find((choice) => choice.value === seasonAt(new Date()));
+  return {
+    value: layers.optionsFor(meta)[SEASON_OPTION] ?? option.defaultValue,
+    choices: option.choices.map(({ value, label }) => ({
+      value,
+      label:
+        value === SEASON_AUTOMATIC && today
+          ? tr('Automatic ({season})', { season: today.label.toLowerCase() })
+          : label,
+    })),
+    set: (value) => layers.setOption(meta, SEASON_OPTION, value),
+  };
+}
+
 export interface PotentialTargetSwitch {
   /**
    * Every derived surface in the active profile's catalog, with its targets.
@@ -100,6 +133,15 @@ export interface PotentialTargetSwitch {
   select: (layer: string, value: string) => void;
   /** Switch to shore fishing; null when it is already drawn or not on offer. */
   selectShore: (() => void) | null;
+  /** What the map's button says: the species, and a season picked instead of today's. */
+  readonly summary: string | null;
+  /** The season the active surface is read for; null when it reads the same all year. */
+  readonly season: PotentialSeasonChoice | null;
+  /** How strongly the active surface is drawn, 0..1; null when none is on. */
+  readonly opacity: number | null;
+  setOpacity: (opacity: number) => void;
+  /** The active surface's catalog row, for its legend and its texts. */
+  readonly surface: LayerMeta | null;
   /** Stop drawing the active surface, leaving the raw overlays alone. */
   clear: () => void;
 }
@@ -109,7 +151,7 @@ function targetOption(meta: LayerMeta): LayerOption | undefined {
 }
 
 export function usePotentialTarget(layers: PotentialLayerAccess): PotentialTargetSwitch {
-  const { catalog, profileId, isOn, setOn, optionsFor, setOption } = layers;
+  const { catalog, profileId, isOn, setOn, optionsFor, setOption, opacityFor, setOpacity } = layers;
 
   // A derived row with no target option would be a surface tuned for nothing,
   // which the engine treats as meaningless (D4); skipping it here keeps the
@@ -190,5 +232,31 @@ export function usePotentialTarget(layers: PotentialLayerAccess): PotentialTarge
     [shoreDefault, activeSurface, select],
   );
 
-  return { groups, active, select, selectShore, clear };
+  const season = useMemo(
+    () => (activeSurface ? potentialSeason(activeSurface, { optionsFor, setOption }) : null),
+    [activeSurface, optionsFor, setOption],
+  );
+  const pickedSeason =
+    season && season.value !== SEASON_AUTOMATIC
+      ? season.choices.find((choice) => choice.value === season.value)?.label
+      : undefined;
+  const setActiveOpacity = useCallback(
+    (opacity: number) => {
+      if (activeSurface) setOpacity(activeSurface.id, opacity);
+    },
+    [activeSurface, setOpacity],
+  );
+
+  return {
+    groups,
+    active,
+    select,
+    selectShore,
+    summary: active && [active.label, pickedSeason].filter(Boolean).join(' · '),
+    season,
+    opacity: activeSurface ? opacityFor(activeSurface.id) : null,
+    setOpacity: setActiveOpacity,
+    surface: activeSurface,
+    clear,
+  };
 }

@@ -1,0 +1,112 @@
+/* One derived surface's settings, in the Fish & Hunt menu and in the layer list. */
+.potential-settings {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 13px;
+}
+
+.potential-settings > label {
+  color: var(--text-muted);
+}
+
+.potential-settings select {
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.potential-opacity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.potential-opacity input {
+  flex: 1;
+  min-width: 0;
+}
+
+.potential-opacity output {
+  min-width: 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.potential-legend {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* The basemap's lake colour in Fish & Hunt. The surface is see-through, so its colours only look
+   like the map's when they lie on the map's water. */
+.potential-legend-water {
+  position: relative;
+  flex: 1;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #a2c8d7;
+}
+
+:root[data-theme='dark'] .potential-legend-water {
+  background: #1d4358;
+}
+
+.potential-legend-swatch {
+  flex: none;
+  width: 16px;
+  border-radius: 3px;
+}
+
+.potential-legend-ramp {
+  position: absolute;
+  inset: 0;
+}
+
+.potential-legend-band {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.potential-about {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.potential-about summary {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.potential-about summary::before {
+  content: '›';
+  width: 14px;
+  font-size: 16px;
+}
+
+.potential-about[open] summary::before {
+  content: '⌄';
+}
+
+.potential-about p {
+  margin: 0 0 8px;
+}

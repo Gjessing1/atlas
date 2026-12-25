@@ -1,3 +1,4 @@
+import { POTENTIAL_TARGET_KEY, potentialSeason } from '@atlas/app-hooks';
 import {
   trData,
   CHART_PARTS,
@@ -22,51 +23,13 @@ import { DepthLayerDetails } from '../depth/DepthControls';
 import type { OverlaysController } from '../layers/useOverlays';
 import type { ChartOffline } from '../regions/useChartOffline';
 import { BottomSheet } from './BottomSheet';
+import { PotentialSettings } from './PotentialSettings';
 import { Button } from './controls';
 import { SettingAnchor } from './SettingsSearch';
 import { theme } from './theme';
 
 /** Opacity choices as chips — no native slider dependency, OTA-friendly. */
 const OPACITY_STEPS = [0.25, 0.5, 0.75, 1];
-
-/**
- * The ramp a derived surface is drawn with, in the model's own words — the web
- * DerivedLegend's twin.
- *
- * A heatmap whose colours are unexplained is a decoration, and these ones carry
- * a specific claim: the bands are percentiles of *what is on screen*, so "Prime"
- * means the top 5 % of this water rather than the best water in Norway. The
- * words and the swatches arrive together from the catalog, so the two clients
- * cannot drift apart on what a colour means.
- */
-function DerivedLegend({ meta }: { meta: LayerMeta }) {
-  const legend = meta.derived?.legend ?? [];
-  if (legend.length === 0) return null;
-  const ramp = meta.derived?.ramp;
-  if (ramp) {
-    return (
-      <View style={styles.legend}>
-        <Text style={styles.legendLabel}>{tr('Low')}</Text>
-        <View style={styles.legendRamp}>
-          {ramp.map((color, i) => (
-            <View key={i} style={{ flex: 1, backgroundColor: color }} />
-          ))}
-        </View>
-        <Text style={styles.legendLabel}>{tr('High')}</Text>
-      </View>
-    );
-  }
-  return (
-    <View style={styles.legend}>
-      {legend.map((band) => (
-        <View key={band.key} style={styles.legendBand}>
-          <View style={[styles.legendSwatch, { backgroundColor: band.color }]} />
-          <Text style={styles.legendLabel}>{band.label}</Text>
-        </View>
-      ))}
-    </View>
-  );
-}
 
 /**
  * A layer's variant picker (`LayerMeta.options`) — the web LayersPanel's twin.
@@ -295,7 +258,17 @@ export function LayersContent({
             </Text>
           ) : null}
         </Text>
-        {on
+        {on && meta.derived ? (
+          <PotentialSettings
+            meta={meta}
+            target={overlays.optionsFor(meta)[POTENTIAL_TARGET_KEY] ?? ''}
+            onTarget={(value) => overlays.setOption(meta, POTENTIAL_TARGET_KEY, value)}
+            season={potentialSeason(meta, overlays)}
+            opacity={opacity}
+            onOpacity={(value) => overlays.setOpacity(meta.id, value)}
+          />
+        ) : null}
+        {on && !meta.derived
           ? meta.options?.map((option) => (
               <LayerOptionChips key={option.key} overlays={overlays} meta={meta} option={option} />
             ))
@@ -310,7 +283,6 @@ export function LayersContent({
             dates={depthDates ?? meta.vectorTiles ?? null}
           />
         ) : null}
-        {on ? <DerivedLegend meta={meta} /> : null}
         {on && meta.derived && keepOffline ? (
           <KeepOffline meta={meta} controls={keepOffline} />
         ) : null}
@@ -325,7 +297,7 @@ export function LayersContent({
         (meta.id !== NAUTICAL_CHART_ID || overlays.chart?.explanations !== false) ? (
           <Text style={styles.hint}>{meta.coverageNote}</Text>
         ) : null}
-        {on ? (
+        {on && !meta.derived ? (
           <View style={styles.opacityRow}>
             {OPACITY_STEPS.map((step) => (
               <Pressable
@@ -544,18 +516,6 @@ const styles = StyleSheet.create({
     borderLeftColor: theme.border,
   },
   chartRow: { minHeight: 44, paddingVertical: 5 },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 6 },
-  legendBand: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  legendSwatch: { width: 16, height: 10, borderRadius: 2 },
-  legendRamp: {
-    flexDirection: 'row',
-    alignSelf: 'center',
-    width: 120,
-    height: 10,
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  legendLabel: { fontSize: 11, color: theme.textMuted },
   row: { paddingVertical: 8 },
   activeSection: {
     marginTop: 6,

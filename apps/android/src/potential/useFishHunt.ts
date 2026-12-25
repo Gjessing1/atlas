@@ -98,7 +98,7 @@ export function useFishHunt(
     serverOrigin,
     derived,
     destination ? { lat: destination.lat, lng: destination.lng } : null,
-    { connection: CONNECTION, cache: cached.explain },
+    { connection: CONNECTION, cache: cached.explain, readyKey },
   );
   // The Fish & Hunt sub-profile: which animal the derived surface is tuned for,
   // and the one-tap way to change it. Also the source of the target's *name*,

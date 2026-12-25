@@ -5,6 +5,7 @@ import {
   CELL_ZOOM,
   heatColor,
   heatRamp,
+  SEASONS,
   SURFACE_BANDS,
 } from '@atlas/potential';
 import { DERIVE_MODELS, type DeriveModel } from './models.js';
@@ -41,18 +42,22 @@ export const POTENTIAL_PROFILE_TAG = 'potential';
  */
 export const POTENTIAL_GROUP = 'Fish & Hunt';
 
-/**
- * What every derived layer says about its own blank areas.
- *
- * "Blank ≠ broken" is doing more work here than on any WMS row: a derived
- * surface is genuinely absent until the cell under the viewport has been built,
- * and it is *permanently* absent on ground the model does not read at all (dry
- * land, for the lake model). A user who reads blank as "no fish here" has been
- * misled by us, not by NVE.
- */
-const COVERAGE_NOTE =
-  'Built per ~10 km area while you look at it, so a fresh area fills in rather than appearing at ' +
-  'once. Ground the model does not read stays empty — that is not a verdict on it.';
+/** What a lake surface rests on. Read by whoever opens "About these estimates", so it can be plain. */
+const ABOUT_LAKES = [
+  'Colours compare each lake with itself, from low to high. They show where in a lake to start, not which lake is better. Tap a lake to see how it compares with others.',
+  'The estimates are worked out from the shoreline, streams in and out, the land around the lake and, where there is one, the depth survey. Without a depth survey they say nothing about the bottom.',
+  'The season moves the depth the species is expected at. Automatic follows today’s date. In a lake without a depth survey the season makes no difference.',
+];
+
+const ABOUT_AREAS = [
+  'Colours compare the places in the area with each other. They are not a score you can compare with another part of the country.',
+  'The estimates are worked out from public Norwegian maps and registers.',
+];
+
+const ABOUT_ALL = [
+  'A new area is worked out the first time someone looks at it. Places without colour can be low, not worked out yet or not covered. Tap one to see which.',
+  'An estimate does not show that the species is there, and it promises no catch. Check the rules and permits before you go.',
+];
 
 /** `rgba()` for the panel's legend swatches. */
 function swatch(color: readonly [number, number, number, number]): string {
@@ -73,24 +78,21 @@ export function derivedLayerMeta(model: DeriveModel): LayerMeta {
     rev: model.rev,
     title: model.label,
     description: model.heat
-      ? 'Where in each lake to fish, derived from Norwegian government data. Colours compare each ' +
-        'lake with itself, so they do not say which lake is better. Tap the water for the reasoning.'
-      : 'Where to look, derived from Norwegian government data. Colours rank the water in view ' +
-        'against itself — never an absolute score. Tap the map for the reasoning.',
+      ? 'Highlights promising fishing locations within each lake. Estimates are based on available geographical and depth data.'
+      : 'Highlights promising places in the area. Estimates are based on available geographical data.',
     group: POTENTIAL_GROUP,
     attribution: `Derived by Atlas from ${model.attribution ?? '© Kartverket, NVE and NIBIO data'}`,
     // A cell *is* a z11 tile, so below that there is nothing to draw and
     // nothing to prepare; above z13 the client overzooms the cell's own pixels.
     minzoom: CELL_ZOOM,
     maxzoom: model.maxTileZoom ?? CELL_MAX_TILE_ZOOM,
-    // Deliberately not opaque: the surface is an opinion laid over the water,
-    // and the shoreline underneath it is the evidence.
-    defaultOpacity: 0.7,
+    // A heatmap carries its own transparency, and fading it further over blue water turns its orange
+    // brown. The stepped surfaces have none, and hide the shoreline they are read against.
+    defaultOpacity: model.heat ? 0.9 : 0.7,
     // The overlay proxy's identify route knows nothing about derived layers;
     // a tap is answered by the explain endpoint, which returns reasoning rather
     // than upstream attributes.
     identify: false,
-    coverageNote: COVERAGE_NOTE,
     profiles: [POTENTIAL_PROFILE_TAG],
     derived: {
       vocabulary: model.vocabulary,
@@ -105,6 +107,15 @@ export function derivedLayerMeta(model: DeriveModel): LayerMeta {
         ),
       })),
       ...(model.heat ? { ramp: heatRamp().map(swatch) } : {}),
+      about: [...(model.heat ? ABOUT_LAKES : ABOUT_AREAS), ...ABOUT_ALL],
+      ...(model.variantAt
+        ? {
+            seasons: SEASONS.map((season) => ({
+              value: season,
+              label: season.charAt(0).toUpperCase() + season.slice(1),
+            })),
+          }
+        : {}),
     },
     options: [
       {

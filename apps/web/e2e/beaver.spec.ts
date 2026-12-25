@@ -48,10 +48,11 @@ test('beaver habitat lists reaches without a stand plan or a bite window', async
   await page.evaluate(() => window.__atlasMap!.jumpTo({ center: [10.42, 59.86], zoom: 13 }));
 
   await page.getByRole('button', { name: /^Fish & game/ }).click();
-  await page.getByRole('radio', { name: 'Bever ▸ demning' }).click();
+  await page.getByRole('radio', { name: 'Beaver ▸ dams' }).click();
   await expect(
-    page.getByRole('button', { name: 'Fish & game: Bever ▸ demning, Beaver habitat' }),
+    page.getByRole('button', { name: 'Fish & game: Beaver ▸ dams, Beaver habitat' }),
   ).toBeVisible();
+  await page.getByRole('button', { name: /^Fish & game/ }).click();
   await expect(page.getByRole('button', { name: 'Plan stands in view' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Best habitat in view' }).click();
@@ -59,6 +60,6 @@ test('beaver habitat lists reaches without a stand plan or a bite window', async
   await expect(panel).toContainText('Best habitat here');
   await expect(panel).toContainText('Mostly deciduous stands');
   await expect(panel.locator('.spots-window, .spots-window-note, .spots-days')).toHaveCount(0);
-  await expect(panel.locator('.spots-save')).toHaveAttribute('title', /Bever ▸ demning spot 1/);
+  await expect(panel.locator('.spots-save')).toHaveAttribute('title', /Beaver ▸ dams spot 1/);
   expect(weather).toBe(0);
 });

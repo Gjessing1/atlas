@@ -1,4 +1,10 @@
-import { packImageryFile, packLayerFile, packUnzipDir, type LatLng } from '@atlas/core';
+import {
+  derivedTarget,
+  packImageryFile,
+  packLayerFile,
+  packUnzipDir,
+  type LatLng,
+} from '@atlas/core';
 import { cellAt, cellId } from '@atlas/potential';
 
 import type { ActiveOverlay } from '../layers/useOverlays';
@@ -158,7 +164,7 @@ export function withLocalSurfaces(
     const template = localSurfaceTemplate(
       packs,
       overlay.meta.id,
-      overlay.options['target'] ?? '',
+      derivedTarget(overlay.options),
       center,
     );
     if (!template) return overlay;

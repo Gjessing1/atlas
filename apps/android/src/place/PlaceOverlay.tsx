@@ -81,6 +81,7 @@ export function PlaceOverlay({
           userAt={userAt}
           packs={packs}
           potential={explain.data}
+          potentialAbsence={pager ? undefined : explain.absence}
           potentialNote={
             explain.saved
               ? tr('Saved explanation')

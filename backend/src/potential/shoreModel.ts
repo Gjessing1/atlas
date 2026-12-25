@@ -201,7 +201,7 @@ export const shoreModel: DeriveModel = {
   label: 'Shore fishing potential',
   targets: SEA_SPECIES.map((s: SeaSpecies) => ({
     value: s.id,
-    label: s.nameNo,
+    label: s.nameEn,
     caption: weightsCaption(s.nameEn, s.weights, 'shoreline structure', s.modelNote),
     group: s.group,
   })),

@@ -173,6 +173,7 @@ test('tapping a lake scopes the shortlist and Anything nearby restores the frame
   await page.evaluate(() => window.__atlasMap!.jumpTo({ center: [10.42, 59.86], zoom: 13 }));
   await switchQuickLayer(page, 'Lake fishing potential');
   await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Fish & game/ }).click();
   await page.getByRole('button', { name: 'Best spots in view' }).click();
   const panel = page.getByRole('complementary', { name: 'Best spots in view' });
   await expect(panel).toContainText('Framed area shortlist.');

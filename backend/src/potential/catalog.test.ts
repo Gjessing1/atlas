@@ -38,8 +38,8 @@ describe('derived layers in the catalog', () => {
       (candidate) => candidate.key === 'target',
     );
     expect(option?.choices.slice(0, 2)).toEqual([
-      expect.objectContaining({ value: 'radyr', label: 'Rådyr ▸ brunst' }),
-      expect.objectContaining({ value: 'radyr-generell', label: 'Rådyr ▸ generell' }),
+      expect.objectContaining({ value: 'radyr', label: 'Roe deer ▸ rut' }),
+      expect.objectContaining({ value: 'radyr-generell', label: 'Roe deer ▸ general' }),
     ]);
   });
 
@@ -84,7 +84,7 @@ describe('derived layers in the catalog', () => {
     expect(derivedLayerMetas().map((m) => m.id)).toContain('skarv');
     expect(meta.derived?.vocabulary).toBe('habitat');
     const { choices } = meta.options!.find((o) => o.key === 'target')!;
-    expect(choices.map((c) => c.label)).toEqual(['Storskarv', 'Toppskarv']);
+    expect(choices.map((c) => c.label)).toEqual(['Great cormorant', 'European shag']);
     expect(choices[0]!.caption).toMatch(/resting rocks and diving depth .*not where birds are/);
   });
 
@@ -99,7 +99,7 @@ describe('derived layers in the catalog', () => {
       'Best habitat here',
     ]);
     const [choice] = meta.options!.find((o) => o.key === 'target')!.choices;
-    expect(choice).toMatchObject({ value: 'demning', label: 'Bever ▸ demning' });
+    expect(choice).toMatchObject({ value: 'demning', label: 'Beaver ▸ dams' });
     expect(choice!.caption).toMatch(/Dam habitat only/);
   });
 
@@ -150,6 +150,15 @@ describe('derived layers in the catalog', () => {
     // A lake's shoreline is drawn again from its polygon, one zoom past the other surfaces.
     expect(meta.maxzoom).toBe(14);
     expect(derivedLayerMeta(riverModel).maxzoom).toBe(13);
-    expect(meta.coverageNote).toBeTruthy();
+    // Said to whoever opens the text about the estimates, not under every switched-on layer.
+    expect(meta.coverageNote).toBeUndefined();
+    expect(meta.derived?.about?.join(' ')).toMatch(/not covered/);
+    expect(meta.derived?.seasons?.map((s) => s.value)).toEqual([
+      'spring',
+      'summer',
+      'autumn',
+      'winter',
+    ]);
+    expect(derivedLayerMeta(riverModel).derived?.seasons).toBeUndefined();
   });
 });

@@ -1,8 +1,4 @@
-import type {
-  LayerFilterSwitch,
-  MapProfileController,
-  PotentialTargetSwitch,
-} from '@atlas/app-hooks';
+import type { LayerFilterSwitch, MapProfileController } from '@atlas/app-hooks';
 import {
   trData,
   CHART_PARTS,
@@ -15,6 +11,8 @@ import {
   type LayerMeta,
   type MapProfile,
   tr,
+  SEASON_AUTOMATIC,
+  SEASON_OPTION,
 } from '@atlas/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -31,6 +29,7 @@ import { Pressable } from './Pressable';
 
 import { DepthLayerDetails } from '../depth/DepthControls';
 import type { OverlaysController } from '../layers/useOverlays';
+import type { FishHunt } from '../potential/useFishHunt';
 import { useSideInsets } from './insets';
 import {
   FilterIcon,
@@ -40,6 +39,8 @@ import {
   mapProfileIcon,
   SlidersIcon,
 } from './modeIcons';
+import { PotentialSettings } from './PotentialSettings';
+import { SPOTS_BUTTON } from './SpotsSheet';
 import { theme } from './theme';
 
 /** A kept chart that is due a refresh, as the map says it. */
@@ -56,6 +57,7 @@ function variantLabel(overlays: OverlaysController, meta: LayerMeta): string | n
   if (!meta.options?.length) return null;
   const chosen = overlays.optionsFor(meta);
   const labels = meta.options
+    .filter((option) => option.key !== SEASON_OPTION || chosen[option.key] !== SEASON_AUTOMATIC)
     .map((option) => option.choices.find((choice) => choice.value === chosen[option.key])?.label)
     .filter((label): label is string => Boolean(label));
   return labels.length > 0 ? labels.join(' · ') : null;
@@ -87,7 +89,7 @@ export function MapActivityControls({
   profile,
   visibleProfiles,
   overlays,
-  targets,
+  hunt,
   filters,
   mapZoom,
   bottom,
@@ -101,11 +103,11 @@ export function MapActivityControls({
   visibleProfiles: readonly MapProfile[];
   overlays: OverlaysController;
   /**
-   * What the derived surface is tuned for. Its trigger is absent outside Fish &
+   * Fish & Hunt: the derived surface and what it is tuned for. Its trigger is absent outside Fish &
    * Hunt, where the catalog carries nothing derived — the row is decided by the
    * data, not by a profile id spelled out a second time here.
    */
-  targets: PotentialTargetSwitch;
+  hunt: FishHunt;
   /**
    * The chips of the layers that are currently drawing (`useLayerFilters`).
    * Absent when none of them has a variant to pick, which is again a fact about
@@ -132,6 +134,8 @@ export function MapActivityControls({
   const [layersOpen, setLayersOpen] = useState(false);
   const [profilesOpen, setProfilesOpen] = useState(false);
   const [targetsOpen, setTargetsOpen] = useState(false);
+  /** The menu shows the species rather than the drawn surface's own controls. */
+  const [picking, setPicking] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [layerCategory, setLayerCategory] = useState<string | null>(null);
   const [layerQuery, setLayerQuery] = useState('');
@@ -155,6 +159,7 @@ export function MapActivityControls({
   }, []);
   const activeProfile = profile.profile;
   const ActiveIcon = mapProfileIcon(activeProfile.icon);
+  const { targets } = hunt;
   const quarry = targets.active;
   // The quarry pill gets a row of its own rather than a third seat in the
   // bottom row: a labelled pill beside two 44 dp circles reaches ~270 dp, which
@@ -384,6 +389,7 @@ export function MapActivityControls({
         <View
           style={[
             styles.quarryMenu,
+            quarry && !picking ? styles.surfaceMenu : null,
             {
               bottom: menuBottom,
               right,
@@ -396,7 +402,15 @@ export function MapActivityControls({
           accessibilityLabel={tr('Fish & game')}
         >
           <ScrollView bounces={false} contentContainerStyle={styles.layerMenuContent}>
-            {targets.groups.map((group) => (
+            {quarry && !picking ? (
+              <SurfaceControls
+                hunt={hunt}
+                onPick={() => setPicking(true)}
+                onDone={() => setTargetsOpen(false)}
+              />
+            ) : null}
+            {!quarry ? <ShoreAction hunt={hunt} onDone={() => setTargetsOpen(false)} /> : null}
+            {(picking || !quarry ? targets.groups : []).map((group) => (
               <View key={group.layer}>
                 <Text style={styles.quarryGroupTitle}>{group.title}</Text>
                 {group.sections.map((section) => (
@@ -430,22 +444,6 @@ export function MapActivityControls({
                 ))}
               </View>
             ))}
-            {quarry ? (
-              // The way back out: without it the only way to stop drawing an
-              // opinion over the map is to find the row in the Layers sheet.
-              <Pressable
-                style={[styles.layerItem, styles.quarryClear]}
-                onPress={() => {
-                  targets.clear();
-                  setTargetsOpen(false);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={tr('Turn the surface off')}
-                testID="quarry-clear"
-              >
-                <Text style={styles.quarryClearLabel}>{tr('Turn the surface off')}</Text>
-              </Pressable>
-            ) : null}
           </ScrollView>
         </View>
       ) : null}
@@ -710,6 +708,7 @@ export function MapActivityControls({
               closeLayerMenu();
               setProfilesOpen(false);
               setFiltersOpen(false);
+              setPicking(!quarry);
               setTargetsOpen((open) => !open);
             }}
             accessibilityRole="button"
@@ -729,7 +728,7 @@ export function MapActivityControls({
               style={[styles.quarryTriggerLabel, quarry && styles.quarryTriggerLabelOn]}
               numberOfLines={1}
             >
-              {quarry ? quarry.label : tr('What to look for')}
+              {targets.summary ?? tr('What to look for')}
             </Text>
           </Pressable>
         </View>
@@ -814,6 +813,86 @@ export function MapActivityControls({
   );
 }
 
+/** Straight to the shore in view: the surface and its ranked places in one tap. */
+function ShoreAction({ hunt: { openShore }, onDone }: { hunt: FishHunt; onDone: () => void }) {
+  if (!openShore) return null;
+  return (
+    <Pressable
+      style={styles.layerItem}
+      onPress={() => {
+        openShore();
+        onDone();
+      }}
+      testID="shore-button"
+    >
+      <Text style={styles.surfaceAction}>{tr('Shore fishing')}</Text>
+    </Pressable>
+  );
+}
+
+/** The drawn surface's controls: what it is tuned for, the shortlist, and how it looks. */
+function SurfaceControls({
+  hunt,
+  onPick,
+  onDone,
+}: {
+  hunt: FishHunt;
+  onPick: () => void;
+  onDone: () => void;
+}) {
+  const { targets, vocabulary = 'fishing' } = hunt;
+  const { active, surface } = targets;
+  if (!active || !surface) return null;
+  return (
+    <>
+      <Pressable style={styles.layerItem} onPress={onPick} testID="quarry-change">
+        <View style={styles.surfaceName}>
+          <Text style={styles.surfaceTitle} numberOfLines={1}>
+            {active.label}
+          </Text>
+          <Text style={styles.surfaceLayer} numberOfLines={1}>
+            {active.layerTitle}
+          </Text>
+        </View>
+        <Text style={styles.quarryTriggerLabelOn}>{tr('Change')}</Text>
+      </Pressable>
+      {/* Too far out, or outside Norway: nothing to rank, and the status pill says so. */}
+      {hunt.sheet !== 'spots' && !hunt.blocked ? (
+        <Pressable
+          style={styles.layerItem}
+          onPress={() => {
+            hunt.openSheet('spots');
+            onDone();
+          }}
+          testID="spots-button"
+        >
+          <Text style={styles.surfaceAction}>{SPOTS_BUTTON[vocabulary]}</Text>
+        </Pressable>
+      ) : null}
+      {vocabulary === 'fishing' ? <ShoreAction hunt={hunt} onDone={onDone} /> : null}
+      <View style={styles.surfaceBlock}>
+        <PotentialSettings
+          meta={surface}
+          target={active.value}
+          season={targets.season}
+          opacity={targets.opacity ?? 1}
+          onOpacity={targets.setOpacity}
+        />
+      </View>
+      <Pressable
+        style={[styles.layerItem, styles.quarryClear]}
+        onPress={() => {
+          targets.clear();
+          onDone();
+        }}
+        testID="quarry-clear"
+      >
+        <Text style={styles.quarryClearLabel}>{tr('Turn the surface off')}</Text>
+      </Pressable>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   backdrop: {
     position: 'absolute',
@@ -888,6 +967,17 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
     textTransform: 'uppercase',
   },
+  surfaceMenu: { width: 270 },
+  surfaceBlock: {
+    marginTop: 4,
+    paddingHorizontal: 9,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: theme.border,
+  },
+  surfaceName: { flex: 1 },
+  surfaceTitle: { color: theme.text, fontSize: 15, fontWeight: '700' },
+  surfaceLayer: { color: theme.textMuted, fontSize: 12 },
+  surfaceAction: { flex: 1, color: theme.accent, fontSize: 14, fontWeight: '600' },
   quarryClear: { marginTop: 4, borderTopWidth: 1, borderTopColor: theme.border },
   quarryClearLabel: { flex: 1, color: theme.textMuted, fontSize: 13 },
   filterMenuContent: { paddingVertical: 2, paddingHorizontal: 5 },

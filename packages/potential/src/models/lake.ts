@@ -447,7 +447,7 @@ export function lakeSurface(
     add('structure', structure);
     add('depth-band', membershipGrid(inputs.depthM, band));
   } else if (inputs.depthM && !band) {
-    notes.push(`${species.nameNo} is a river target, so the depth survey is not read here.`);
+    notes.push(`${species.nameEn} is a river target, so the depth survey is not read here.`);
   }
 
   if (terms.length === 0) {

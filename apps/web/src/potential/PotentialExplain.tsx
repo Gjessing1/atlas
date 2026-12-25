@@ -1,4 +1,4 @@
-import { tr } from '@atlas/core';
+import { tr, trData } from '@atlas/core';
 import {
   contributingFactors,
   lakeFacts,
@@ -6,6 +6,18 @@ import {
   type PotentialSpot,
 } from '@atlas/potential';
 import { useState } from 'react';
+
+/** Why there is no estimate here: on the map it looks just like water that scored low. */
+export function PotentialAbsence({ label, text }: { label: string; text: string }) {
+  return (
+    <section className="potential-explain">
+      <div className="potential-explain-head">
+        <strong>{label}</strong>
+      </div>
+      <p className="potential-explain-summary">{text}</p>
+    </section>
+  );
+}
 
 /**
  * Why this point scores what it does — D4's *nothing scores without saying why*,
@@ -41,13 +53,13 @@ export function PotentialExplain({
   return (
     <section className="potential-explain">
       <div className="potential-explain-head">
-        <strong>{(data ?? spot).bandLabel}</strong>
+        <strong>{trData((data ?? spot).bandLabel ?? '')}</strong>
         <span className="potential-explain-target">{targetLabel ?? data?.target}</span>
       </div>
       <p className="potential-explain-summary">
         {data
           ? data.standout || data.unscored || data.lake
-            ? data.summary
+            ? trData(data.summary)
             : data.contrast
           : spot.reason}
       </p>

@@ -12,6 +12,7 @@ import {
   QUARRIES,
   QUARRY_GROUPS,
   quarry,
+  quarryByLabel,
   RIVER_SIGNALS,
   SEA_GROUPS,
   SEA_SIGNALS,
@@ -47,6 +48,12 @@ describe('signal registries', () => {
     expect(signalMeta('inlet')?.label).toBe('Inflow mouth');
     expect(signalMeta('nope')).toBeUndefined();
   });
+});
+
+it('resolves a stand saved under the old Norwegian names', () => {
+  expect(quarryByLabel('Elg')?.id).toBe(quarryByLabel('Moose')?.id);
+  expect(quarryByLabel('Rådyr ▸ brunst')?.id).toBe('radyr');
+  expect(quarryByLabel('Rådyr ▸ generell')?.id).toBe('radyr-generell');
 });
 
 describe('fish species', () => {
@@ -250,8 +257,8 @@ describe('quarry profiles', () => {
   it('keeps rut calling distinct from the general roe-deer profile', () => {
     const rut = quarry('radyr')!;
     const general = quarry('radyr-generell')!;
-    expect(rut.targetLabel).toBe('Rådyr ▸ brunst');
-    expect(general.targetLabel).toBe('Rådyr ▸ generell');
+    expect(rut.targetLabel).toBe('Roe deer ▸ rut');
+    expect(general.targetLabel).toBe('Roe deer ▸ general');
     expect(rut.conditionsProfile).toBe('roe-rut');
     expect(rut.weights.warmth).toBeUndefined();
     expect(general.weights.warmth).toBeGreaterThan(0);

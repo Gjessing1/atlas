@@ -45,7 +45,7 @@ import {
   type PotentialPrepareResponse,
   type SurfaceVocabulary,
   explainsPoint,
-  seasonAt,
+  targetSeason,
 } from '@atlas/potential';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -390,15 +390,32 @@ export function usePotential(
  * The answer is assembled by the server from the signal planes the derive
  * persisted, so the card cannot drift from the arithmetic that drew the pixels.
  * What this hook adds is the discipline about *when to say nothing*: most map
- * taps are navigation rather than questions, so a point on dry land, in a cell
- * nobody has prepared, or on a surface the contrast gate refused resolves to
- * `none` and the card simply has no potential section. An error does the same —
+ * taps are navigation rather than questions, so a point on dry land resolves to
+ * `none` and the card simply has no potential section. A point nobody has worked
+ * out yet, or outside Norway, is also `none` but says so (`absence`): on the map
+ * it looks exactly like water that scored low. An error says nothing —
  * a failed explain must never become something the user has to dismiss.
  */
 export interface PotentialExplainState {
   readonly status: 'idle' | 'loading' | 'ready' | 'none' | 'connection';
   readonly data: PotentialExplainResponse | null;
   readonly saved?: boolean;
+  /** Why there is no answer, when that says something else than "dry land". */
+  readonly absence?: { readonly label: string; readonly text: string };
+}
+
+function absenceOf(outside: boolean): { label: string; text: string } {
+  return outside
+    ? {
+        label: tr('Not covered'),
+        text: tr('The estimates cover Norway only.'),
+      }
+    : {
+        label: tr('Not worked out yet'),
+        text: tr(
+          'This area has no estimate yet, so nothing is known about the spot. It is worked out while you look at the area.',
+        ),
+      };
 }
 
 const NO_EXPLANATION: PotentialExplainState = { status: 'idle', data: null };
@@ -410,6 +427,8 @@ export function usePotentialExplain(
   options?: {
     readonly connection?: PotentialConnection;
     readonly cache?: PotentialCache<string, PotentialExplainResponse>;
+    /** Changes when an area lands: a point that had no estimate yet is asked for again. */
+    readonly readyKey?: string;
   },
 ): PotentialExplainState {
   const [answer, setAnswer] = useState<{ url: string; state: PotentialExplainState }>();
@@ -423,8 +442,15 @@ export function usePotentialExplain(
       : null;
   const cache = options?.cache;
   const timeoutMs = options?.connection?.timeoutMs;
+  const readyKey = options?.readyKey;
+  const absentUrl = useRef<string | null>(null);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (absentUrl.current !== null) setRetry((count) => count + 1);
+  }, [readyKey]);
 
   useEffect(() => {
+    absentUrl.current = null;
     if (!url) return;
     let cancelled = false;
     let live = false;
@@ -434,7 +460,9 @@ export function usePotentialExplain(
     const stored = cache
       ?.read(url)
       // Worked out for another season: better nothing than advice for the wrong time of year.
-      .then((saved) => (saved?.season && saved.season !== seasonAt(new Date()) ? null : saved))
+      .then((saved) =>
+        saved?.season && saved.season !== targetSeason(target, new Date()) ? null : saved,
+      )
       .catch(() => null);
     void stored?.then((saved) => {
       if (!live && saved) {
@@ -458,7 +486,14 @@ export function usePotentialExplain(
           // A missing cell can coexist with a saved answer from an earlier visit.
           if (await stored) return;
           live = true;
-          update({ status: 'none', data: null });
+          if (cancelled) return;
+          if (res.status === 404) absentUrl.current = url;
+          const { outside } = (await res.json().catch(() => ({}))) as { outside?: boolean };
+          update({
+            status: 'none',
+            data: null,
+            ...(res.status === 404 ? { absence: absenceOf(outside === true) } : {}),
+          });
           return;
         }
         const body = (await res.json()) as PotentialExplainResponse;
@@ -482,7 +517,7 @@ export function usePotentialExplain(
     return () => {
       cancelled = true;
     };
-  }, [url, cache, timeoutMs]);
+  }, [url, target, cache, timeoutMs, retry]);
 
   if (!url) return NO_EXPLANATION;
   return answer?.url === url ? answer.state : { status: 'loading', data: null };

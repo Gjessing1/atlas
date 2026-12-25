@@ -2,6 +2,7 @@ import { tr } from '@atlas/core';
 import type { LayerFilterSwitch as FilterSwitch } from '@atlas/app-hooks';
 import { useRef, useState } from 'react';
 import { FilterIcon } from '../icons.js';
+import { useMenuPlacement } from '../layout/useMenuPlacement.js';
 import { useDismiss } from '../useDismiss.js';
 
 /**
@@ -31,6 +32,7 @@ export function LayerFilterSwitch({ filters }: { filters: FilterSwitch }) {
   const rootRef = useRef<HTMLDivElement>(null);
 
   useDismiss(open, rootRef, () => setOpen(false));
+  const placement = useMenuPlacement(open, rootRef);
 
   // Nothing on the map is filterable: hidden rather than shown empty, and
   // decided by the catalog rather than by naming profiles here.
@@ -40,6 +42,7 @@ export function LayerFilterSwitch({ filters }: { filters: FilterSwitch }) {
     <div className="layer-filters" ref={rootRef}>
       {open && (
         <div
+          style={placement}
           className="layer-filters-menu map-popover"
           role="group"
           aria-label={tr('Layer filters')}

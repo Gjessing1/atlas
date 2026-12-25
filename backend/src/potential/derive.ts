@@ -66,6 +66,9 @@ const RANK_PLANE = 'rank';
 /** Which lake each sample belongs to. */
 const LAKE_PLANE = 'lake';
 
+/** Why water has no estimate (`ModelResult.scope`). */
+const SCOPE_PLANE = 'scope';
+
 /** Surveyed lake depth. Half-metre steps; deeper water than this reads as the ceiling. */
 const DEPTH_PLANE = 'depth';
 const LAKE_MAX_DEPTH_M = 120;
@@ -82,7 +85,7 @@ export function cellDir(
   dataDir: string,
   model: DeriveModel,
   target: string,
-  variant = currentVariant(model),
+  variant = currentVariant(model, target),
 ): string {
   const root = path.join(dataDir, 'potential', model.layer, target, `v${model.rev}.${ENGINE_REV}`);
   return variant ? path.join(root, variant) : root;
@@ -92,8 +95,12 @@ export function cellDir(
  * What a model's scores depend on besides target and place: the season, for a lake. It is part of
  * every path, so asking for a cell finds this season's or none, and never last season's.
  */
-export function currentVariant(model: DeriveModel, now = Date.now()): string | undefined {
-  return model.variantAt?.(now);
+export function currentVariant(
+  model: DeriveModel,
+  target: string,
+  now = Date.now(),
+): string | undefined {
+  return model.variantAt?.(now, target);
 }
 
 export function tilePath(
@@ -103,7 +110,7 @@ export function tilePath(
   z: number,
   x: number,
   y: number,
-  variant = currentVariant(model),
+  variant = currentVariant(model, target),
 ): string {
   return path.join(cellDir(dataDir, model, target, variant), String(z), String(x), `${y}.png`);
 }
@@ -113,7 +120,7 @@ export function manifestPath(
   model: DeriveModel,
   target: string,
   cell: Cell,
-  variant = currentVariant(model),
+  variant = currentVariant(model, target),
 ): string {
   return path.join(
     cellDir(dataDir, model, target, variant),
@@ -129,7 +136,7 @@ export function signalsPath(
   model: DeriveModel,
   target: string,
   cell: Cell,
-  variant = currentVariant(model),
+  variant = currentVariant(model, target),
 ): string {
   return path.join(
     cellDir(dataDir, model, target, variant),
@@ -212,7 +219,7 @@ export async function readManifest(
   model: DeriveModel,
   target: string,
   cell: Cell,
-  variant = currentVariant(model),
+  variant = currentVariant(model, target),
 ): Promise<CellManifest | null> {
   try {
     return JSON.parse(
@@ -354,7 +361,7 @@ async function neighbourReferences(
   now: number,
   ctx: PotentialContext,
 ): Promise<StoredReferences | null> {
-  const file = referencesPath(dataDir, model, target, cell, currentVariant(model, now));
+  const file = referencesPath(dataDir, model, target, cell, currentVariant(model, target, now));
   const running = scoring.get(file);
   if (running) return running;
   const work = (async () => {
@@ -486,7 +493,7 @@ export async function deriveCell(
   const raster = cellRaster(cell);
   // One moment for the whole derive, so a cell that runs past midnight belongs to one season.
   const now = Date.now();
-  const variant = currentVariant(model, now);
+  const variant = currentVariant(model, target, now);
   const inputs = await gatherInputs(raster, inputsFor(model, target), ctx);
   const unanswered = inputs.records.filter((r) => !r.ok);
   if (model.heat && options.repairAttempt !== undefined && unanswered.length > 0) {
@@ -575,7 +582,7 @@ export async function deriveCell(
     : [];
   const shorePlan = result.shorePlan;
   const signals: CellManifest['signals'] =
-    terms.length === 0 && !shorePlan
+    terms.length === 0 && !shorePlan && !result.scope
       ? null
       : {
           pixels: SIGNAL_PIXELS,
@@ -586,8 +593,10 @@ export async function deriveCell(
             ...(shorePlan ? ['shore-scope', 'cast-bearing', 'cast-depth'] : []),
             ...(local ? [LAKE_PLANE] : []),
             ...(plan?.depthM ? [DEPTH_PLANE] : []),
+            ...(result.scope ? [SCOPE_PLANE] : []),
           ],
           ...(local ? { lake: LAKE_PLANE } : {}),
+          ...(result.scope ? { scope: { plane: SCOPE_PLANE, reasons: result.scope.reasons } } : {}),
           ...(plan?.depthM ? { depth: { plane: DEPTH_PLANE, maxM: LAKE_MAX_DEPTH_M } } : {}),
           terms: terms.map((t) => ({
             key: t.key,
@@ -645,6 +654,7 @@ export async function deriveCell(
         quantisePlane(mapValues(cropToCell(plan.depthM, raster.pad), (v) => v / LAKE_MAX_DEPTH_M)),
       );
     }
+    if (result.scope) planes.push(quantiseCodes(cropToCell(result.scope.codes, raster.pad)));
     const blob = Buffer.alloc(planes.length * SIGNAL_PIXELS * SIGNAL_PIXELS);
     planes.forEach((plane, i) => blob.set(plane, i * SIGNAL_PIXELS * SIGNAL_PIXELS));
     await writeAtomic(signalsPath(dataDir, model, target, cell, variant), gzipSync(blob));

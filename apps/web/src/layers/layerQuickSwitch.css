@@ -173,6 +173,42 @@
   color: var(--text-muted);
 }
 
+.quarry-switch-current {
+  justify-content: space-between;
+}
+
+.quarry-switch-current strong,
+.quarry-switch-current small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quarry-switch-current small {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.quarry-switch-change {
+  flex: none;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.quarry-switch-item.quarry-switch-action {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Wide enough for "Automatisk (sommer)" in the season box. */
+.quarry-switch-settings {
+  min-width: 256px;
+  margin-top: 4px;
+  padding: 8px 8px 0;
+  border-top: 1px solid var(--border);
+}
+
 /* What the switched-on layers are filtered to: directly above the switcher that
    turns them on, and absent when nothing on the map has a variant to pick. */
 .layer-filters {

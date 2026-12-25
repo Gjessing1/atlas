@@ -48,7 +48,7 @@ import {
   BEND_DEG,
   SEAM_BREAK_PERCENT,
 } from '../signals.js';
-import type { FishSpecies, RiverSignalKey } from '../species.js';
+import { speciesInSentence, type FishSpecies, type RiverSignalKey } from '../species.js';
 import { RIVER_SIGNALS } from '../species.js';
 
 /**
@@ -302,8 +302,8 @@ export function riverSurface(inputs: RiverInputs, opts: { species: FishSpecies }
     const reachable = inputs.anadromousReach.data.some((v) => v === 1);
     notes.push(
       reachable
-        ? `Scored only where ${species.nameNo} can reach — the mapped anadromous stretches.`
-        : `No anadromous water is mapped here, so there is nothing for ${species.nameNo} to reach. Inland targets still read this network.`,
+        ? `Scored only where ${speciesInSentence(species)} can reach — the mapped anadromous stretches.`
+        : `No anadromous water is mapped here, so there is nothing for ${speciesInSentence(species)} to reach. Inland targets still read this network.`,
     );
   }
 

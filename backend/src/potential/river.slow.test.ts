@@ -440,7 +440,7 @@ describe('sjørøye, inside its registered stocks', () => {
   it('says plainly when no stock reaches the area', async () => {
     const result = await deriveCell(dataDir, riverModel, 'sjoroye', CELL, context({ stocks: [] }));
     expect(result.manifest.coverage).toBe(0);
-    expect(result.manifest.notes.join(' ')).toMatch(/No registered sjørøye stock/);
+    expect(result.manifest.notes.join(' ')).toMatch(/No registered sea-run Arctic char stock/);
   });
 
   it('fails the cell when the stock register did not answer', async () => {

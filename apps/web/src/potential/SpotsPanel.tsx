@@ -38,33 +38,11 @@ import { useState } from 'react';
  *   as *the* answer would be a claim the data does not support.
  */
 /** What the shortlist is called for each kind of surface. */
-const SPOTS_BUTTON: Record<SurfaceVocabulary, string> = {
+export const SPOTS_BUTTON: Record<SurfaceVocabulary, string> = {
   fishing: tr('Best spots in view'),
   hunt: tr('Plan stands in view'),
   habitat: tr('Best habitat in view'),
 };
-
-/**
- * The affordance that opens the shortlist.
- *
- * Deliberately not automatic: the list is a request against the derive service
- * and the router, and a panel that appeared by itself over every prepared cell
- * would both cost work nobody asked for and take over a map the user may be
- * reading for something else.
- */
-export function SpotsButton({
-  onOpen,
-  vocabulary = 'fishing',
-}: {
-  onOpen: () => void;
-  vocabulary?: SurfaceVocabulary;
-}) {
-  return (
-    <button type="button" className="spots-button" onClick={onOpen}>
-      {SPOTS_BUTTON[vocabulary]}
-    </button>
-  );
-}
 
 export function SpotsPanel({
   state,

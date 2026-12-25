@@ -933,7 +933,7 @@ function AppInner() {
               profile={profiles}
               visibleProfiles={profilePreferences.visibleProfiles}
               overlays={overlaysCtl}
-              targets={hunt.targets}
+              hunt={hunt}
               filters={layerFilters}
               mapZoom={mapZoom}
               // Bottom-edge row, immediately left of the locate button. Menus

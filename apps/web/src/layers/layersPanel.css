@@ -174,34 +174,7 @@
   color: #fff;
 }
 
-/* Ramp legend for a derived potential surface. The swatch colours come from
-   the catalog row, not from here — the model owns what "Prime" looks like. */
-.layer-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  margin: 6px 0 2px 22px;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.layer-legend-band {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.layer-legend-ramp {
-  flex: 0 1 120px;
-  height: 9px;
-  align-self: center;
-  border-radius: 2px;
-  border: 1px solid var(--border);
-}
-
-.layer-legend-swatch {
-  width: 14px;
-  height: 9px;
-  border-radius: 2px;
-  border: 1px solid var(--border);
+/* A derived surface's own settings block. */
+.layer-potential {
+  margin: 6px 0 4px 22px;
 }

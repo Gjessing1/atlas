@@ -1,4 +1,5 @@
 import {
+  speciesInSentence,
   createGrid,
   createMask,
   curvatureDegProfile,
@@ -337,7 +338,7 @@ export const riverModel: DeriveModel = {
   label: 'River fishing potential',
   targets: RIVER_TARGETS.map((s: FishSpecies) => ({
     value: s.id,
-    label: s.nameNo,
+    label: s.nameEn,
     caption: weightsCaption(s.nameEn, s.riverWeights, 'channel structure', s.modelNote),
     group: s.group,
   })),
@@ -434,8 +435,8 @@ export const riverModel: DeriveModel = {
         return {
           score: empty,
           notes: [
-            `No registered ${species.nameNo.toLowerCase()} stock reaches this area, so nothing is scored. ` +
-              `Lakseregisteret lists the rivers ${species.nameNo.toLowerCase()} run up, mostly from Nordland north; sea-trout and salmon water elsewhere is not its water.`,
+            `No registered ${speciesInSentence(species)} stock reaches this area, so nothing is scored. ` +
+              `Lakseregisteret lists the rivers ${speciesInSentence(species)} run up, mostly from Nordland north; sea-trout and salmon water elsewhere is not its water.`,
           ],
         };
       }
@@ -685,7 +686,7 @@ function describeCell(
           ? 'Fish gather below them, and some pass.'
           : 'Fish gather below them; some are absolute, some passable.';
     notes.push(
-      `${barriers.length} migration barrier${barriers.length === 1 ? '' : 's'} for ${species.nameNo}` +
+      `${barriers.length} migration barrier${barriers.length === 1 ? '' : 's'} for ${speciesInSentence(species)}` +
         (named.length > 0 ? ` (${named.map((b) => b.info).join('; ')})` : '') +
         `. ${holding}`,
     );

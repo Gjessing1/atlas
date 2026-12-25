@@ -27,6 +27,7 @@ import {
   basemapVisible,
   chartPartOf,
   chartParts,
+  derivedTarget,
   encodePoiCategories,
   layerDefaultsOn,
   profileLayerOpacity,
@@ -432,7 +433,7 @@ export function useOverlayPreferences(
   const derived = useMemo(() => {
     const active = overlays.find((overlay) => overlay.meta.derived);
     if (!active) return null;
-    return { meta: active.meta, layer: active.meta.id, target: active.options['target'] ?? '' };
+    return { meta: active.meta, layer: active.meta.id, target: derivedTarget(active.options) };
   }, [overlays]);
 
   return {

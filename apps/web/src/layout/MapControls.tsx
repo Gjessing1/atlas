@@ -3,7 +3,6 @@ import {
   type MapProfileController,
   type MapProfilePreferencesController,
   type MeasureController,
-  type PotentialTargetSwitch as PotentialTargets,
 } from '@atlas/app-hooks';
 import { MAP_3D_PITCH_DEG, tr } from '@atlas/core';
 import type maplibregl from 'maplibre-gl';
@@ -23,6 +22,7 @@ import { MapProfileSwitch } from '../layers/MapProfileSwitch.js';
 import { TerrainControl } from '../layers/TerrainControl.js';
 import type { LayerCatalog } from '../layers/useLayerCatalog.js';
 import { PotentialTargetSwitch } from '../potential/PotentialTargetSwitch.js';
+import type { FishHunt } from '../potential/useFishHunt.js';
 
 /** Turns the reset-north needle with the map. */
 function useMapBearing(map: maplibregl.Map | null): number {
@@ -51,7 +51,7 @@ export function MapControls({
   layers,
   mapZoom,
   dockOn,
-  targets,
+  hunt,
   profiles,
   profilePreferences,
   onPickProfile,
@@ -69,7 +69,7 @@ export function MapControls({
   mapZoom: number;
   /** The weather dock is up, so the column stands above it. */
   dockOn: boolean;
-  targets: PotentialTargets;
+  hunt: FishHunt;
   profiles: MapProfileController;
   profilePreferences: MapProfilePreferencesController;
   onPickProfile: (id: string) => void;
@@ -92,7 +92,7 @@ export function MapControls({
       {/* The Fish & Hunt sub-profile, one row above the layers it tunes.
           Renders nothing in the other profiles — their catalogs carry no
           derived surface. */}
-      <PotentialTargetSwitch targets={targets} />
+      <PotentialTargetSwitch hunt={hunt} />
       {/* What the layers that *are* on are filtered to. Renders nothing
           when none of them has a variant to pick. */}
       <LayerFilterSwitch filters={filters} />

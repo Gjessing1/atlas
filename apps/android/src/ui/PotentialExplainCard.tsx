@@ -1,4 +1,4 @@
-import { tr } from '@atlas/core';
+import { tr, trData } from '@atlas/core';
 import {
   contributingFactors,
   lakeFacts,
@@ -18,6 +18,17 @@ const DOT: Record<string, string> = {
   fair: '#f0b429',
   poor: '#d05a5a',
 };
+
+/** Why there is no estimate here: on the map it looks just like water that scored low. */
+export function PotentialAbsenceCard({ label, text }: { label: string; text: string }) {
+  const colors = useCardColors();
+  return (
+    <View style={[styles.card, { backgroundColor: colors.container }]} testID="potential-absence">
+      <Text style={styles.headline}>{label}</Text>
+      <Text style={styles.summary}>{text}</Text>
+    </View>
+  );
+}
 
 /**
  * Why this point scores what it does, inside the destination card — the Android
@@ -41,14 +52,14 @@ export function PotentialExplainCard({
   const colors = useCardColors();
   const summary = data
     ? data.standout || data.unscored || data.lake
-      ? data.summary
+      ? trData(data.summary)
       : data.contrast
     : spot.reason;
 
   return (
     <View style={[styles.card, { backgroundColor: colors.container }]} testID="potential-explain">
       <View style={styles.head}>
-        <Text style={styles.headline}>{(data ?? spot).bandLabel}</Text>
+        <Text style={styles.headline}>{trData((data ?? spot).bandLabel ?? '')}</Text>
         <Text style={styles.target}>{targetLabel ?? data?.target}</Text>
       </View>
       <Text style={styles.summary}>{summary}</Text>

@@ -1292,6 +1292,7 @@ async function useNauticalChart() {
 async function findShoreFishing() {
   await tap('map-profile-toggle');
   await tap('map-profile-fishhunt');
+  await tap('quarry-toggle');
   await tap('shore-button');
   await waitForId('spots-sheet');
   await waitFor('shore tide predictions', hierarchy, (value) => {
@@ -1303,10 +1304,15 @@ async function findShoreFishing() {
     );
   });
   await waitForId('spot-0');
-  // The surface is drawn now, so the button that leads to it is gone.
-  await waitForId('shore-button', false);
   pressBack();
   await waitForId('spots-sheet', false);
+  // The surface is drawn now, so its menu no longer offers the way to it.
+  await tap('quarry-toggle');
+  await waitForId('potential-opacity');
+  await waitForId('shore-button', false);
+  keepScreenshot('fishing-menu.png');
+  pressBack();
+  await waitForId('potential-opacity', false);
 }
 
 /** The words in the node with this testID, or of what lies inside its bounds. */

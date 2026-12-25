@@ -415,3 +415,25 @@ it('answers a tap on left-out water with its reason, and stays silent on dry lan
   const land = renderHook(() => usePotentialExplain('', selection, { lat: 59.5, lng: 10.7 }));
   await waitFor(() => expect(land.result.current.status).toBe('none'));
 });
+
+it('tells a point nobody has worked out from low, and asks again when an area lands', async () => {
+  const selection = { layer: 'lake-fishing', target: 'orret' };
+  let body: object | null = null;
+  const fetchStub = vi.fn(async () =>
+    body ? Response.json(body) : Response.json({ error: 'cell not derived' }, { status: 404 }),
+  );
+  vi.stubGlobal('fetch', fetchStub);
+  const at = { lat: 59.85, lng: 10.42 };
+  const { result, rerender } = renderHook(
+    ({ readyKey }) => usePotentialExplain('', selection, at, { readyKey }),
+    { initialProps: { readyKey: 'a' } },
+  );
+  await waitFor(() => expect(result.current.absence?.label).toBe('Not worked out yet'));
+  body = { band: 'quiet', score: 40 };
+  rerender({ readyKey: 'b' });
+  await waitFor(() => expect(result.current.status).toBe('ready'));
+  expect(result.current.absence).toBeUndefined();
+  // An answered point is not asked for again.
+  rerender({ readyKey: 'c' });
+  expect(fetchStub).toHaveBeenCalledTimes(2);
+});

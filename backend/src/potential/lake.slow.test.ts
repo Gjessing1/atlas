@@ -11,6 +11,8 @@ import { deriveCell, readManifest, readSignal, signalsPath } from './derive.js';
 import { artskartYear, gatherInputs, type PotentialContext } from './inputs.js';
 import { registerPotentialApi } from './index.js';
 import { lakeModel } from './lake.js';
+import { resolveTarget } from './models.js';
+import { riverModel } from './river.js';
 
 /**
  * The lake model against stubbed upstreams — the half of E3 that a synthetic
@@ -285,7 +287,7 @@ describe('the lake adapter', () => {
       context({ lakes: [lakeFeature({ hoyde: 950 })], observations: [observation] }),
     );
     const notes = result.manifest.notes.join('\n');
-    expect(notes).toContain('precise abbor record');
+    expect(notes).toContain('precise perch record');
     expect(notes).toContain('newest 2009');
     expect(notes).not.toContain('unlikely this high');
 
@@ -314,7 +316,7 @@ describe('the lake adapter', () => {
     );
     const notes = result.manifest.notes.join('\n');
     expect(notes).toContain('unlikely this high');
-    expect(notes).not.toContain('precise abbor record');
+    expect(notes).not.toContain('precise perch record');
   });
 
   it('scores gjørs only in a lake with a precise record of it', async () => {
@@ -333,7 +335,7 @@ describe('the lake adapter', () => {
       context({ observations: [zander] }),
     );
     expect(recorded.manifest.coverage).toBeGreaterThan(0);
-    expect(recorded.manifest.notes.join('\n')).toContain('precise gjørs record');
+    expect(recorded.manifest.notes.join('\n')).toContain('precise zander record');
 
     // Artskart states no precision for most gjørs records: enough to score, never called precise.
     const vague = await deriveCell(
@@ -345,13 +347,13 @@ describe('the lake adapter', () => {
     );
     expect(vague.manifest.coverage).toBeGreaterThan(0);
     expect(vague.manifest.notes.join('\n')).toMatch(
-      /1 gjørs record .*1 without a stated precision.* This suggests presence/,
+      /1 zander record .*1 without a stated precision.* This suggests presence/,
     );
 
     const unrecorded = await deriveCell(dataDir, lakeModel, 'gjors', CELL, context());
     expect(unrecorded.manifest.coverage).toBe(0);
     expect(unrecorded.manifest.notes.join(' ')).toMatch(
-      /No lake here has a usable Artskart record of gjørs/,
+      /No lake here has a usable Artskart record of zander/,
     );
   });
 
@@ -476,6 +478,50 @@ describe('the explain endpoint', () => {
     });
     expect(res.statusCode).toBe(404);
     expect(res.json()).toMatchObject({ error: 'cell not derived', state: { status: 'queued' } });
+  });
+
+  it('tells water without an estimate, and ground it will never cover, from land', async () => {
+    await start();
+    await deriveCell(dataDir, lakeModel, 'gjors', CELL, context());
+    const tap = async (target: string, lat: number, lng: number) =>
+      app.inject({
+        method: 'GET',
+        url: `/api/potential/lake-fishing/${target}/explain?lat=${lat}&lng=${lng}`,
+      });
+    const lake = (await tap('gjors', 59.8585, 10.421)).json() as { unscored?: { key: string } };
+    expect(lake.unscored?.key).toBe('no-record');
+    const land = (await tap('gjors', 59.845, 10.5)).json() as { unscored?: { key: string } };
+    expect(land.unscored).toBeUndefined();
+    // Beside a lake with a record, the one without still gives its own reason.
+    const zander = {
+      TaxonId: 26441,
+      East: 243656.99,
+      North: 6644634,
+      Precision: '25',
+      CollectedDate: '12.06.2021',
+    };
+    const other = { west: 10.44, east: 10.446, south: 59.856, north: 59.861 };
+    await deriveCell(
+      dataDir,
+      lakeModel,
+      'gjors',
+      CELL,
+      context({
+        lakes: [
+          lakeFeature({}),
+          {
+            ...lakeFeature({ vatnlnr: 9002 }),
+            geometry: { type: 'Polygon', coordinates: [ring(other)] },
+          },
+        ],
+        observations: [zander],
+      }),
+    );
+    const beside = (await tap('gjors', 59.8585, 10.443)).json() as { unscored?: { key: string } };
+    expect(beside.unscored?.key).toBe('no-record');
+    const abroad = await tap('orret', 48.85, 2.35);
+    expect(abroad.statusCode).toBe(404);
+    expect(abroad.json()).toMatchObject({ outside: true });
   });
 
   it('rejects a point that is not one', async () => {
@@ -651,6 +697,14 @@ describe('a lake across two cells', () => {
       expect(await readManifest(dir, lakeModel, 'orret', CELL)).toBeNull();
       const summer = await deriveCell(dir, lakeModel, 'orret', CELL, ctx);
       expect(summer.manifest.season).toBe('summer');
+
+      // A season picked to plan for is read whatever the date, and kept apart from today's.
+      const planned = await deriveCell(dir, lakeModel, 'orret@winter', CELL, ctx);
+      expect(planned.manifest).toMatchObject({ season: 'winter', target: 'orret@winter' });
+      expect((await readManifest(dir, lakeModel, 'orret', CELL))?.season).toBe('summer');
+      expect(resolveTarget(lakeModel, 'orret@winter')).toBe('orret@winter');
+      expect(resolveTarget(lakeModel, 'orret@monsoon')).toBe('orret');
+      expect(resolveTarget(riverModel, 'orret@winter')).toBe('orret');
 
       // Back in winter the winter surface is still there, until it is due for fresh map data.
       vi.setSystemTime(Date.parse('2027-02-20T12:00:00Z'));

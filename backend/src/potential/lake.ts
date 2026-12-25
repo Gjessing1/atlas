@@ -1,5 +1,6 @@
 import {
   altitudePlausible,
+  AR5_WATER,
   createGrid,
   createMask,
   describeLakeSignal,
@@ -14,8 +15,9 @@ import {
   lakeSurface,
   LAKE_FISHING_LAYER,
   magnitudeFromStrahler,
-  seasonAt,
   SHORE_BAND_M,
+  speciesInSentence,
+  targetSeason,
   weightsCaption,
   type FishSpecies,
   type LakeFlag,
@@ -362,14 +364,14 @@ export const lakeModel: DeriveModel = {
   label: 'Lake fishing potential',
   targets: LAKE_TARGETS.map((s: FishSpecies) => ({
     value: s.id,
-    label: s.nameNo,
+    label: s.nameEn,
     caption: weightsCaption(s.nameEn, s.lakeWeights, 'shoreline structure', s.modelNote),
     group: s.group,
   })),
-  rev: 3,
+  rev: 4,
   catalog: true,
   heat: true,
-  variantAt: (now) => seasonAt(new Date(now)),
+  variantAt: (now, target) => targetSeason(target, new Date(now)),
   maxTileZoom: LAKE_MAX_TILE_ZOOM,
   inputs: { terrain: true, lakes: true, streams: true, depthContours: true, landCover: true },
   targetInputs(target) {
@@ -381,7 +383,7 @@ export const lakeModel: DeriveModel = {
     const species: FishSpecies = fishSpecies(target) ?? LAKE_TARGETS[0]!;
     return describeLakeSignal(key as Parameters<typeof describeLakeSignal>[0], value, {
       species,
-      season: seasonAt(new Date(derivedAt)),
+      season: targetSeason(target, new Date(derivedAt)),
     });
   },
   run(inputs: CellInputs, target: string, now: number): ModelResult {
@@ -391,9 +393,14 @@ export const lakeModel: DeriveModel = {
 
     let lakes = inputs.lakes.filter((l) => l.rings.length > 0);
     if (lakes.length === 0) {
-      return { score: empty, notes: ['No mapped lakes in this area.'] };
+      return {
+        score: empty,
+        notes: ['No mapped lakes in this area.'],
+        ...waterScope(raster, inputs, [], [], null),
+      };
     }
 
+    const registered = lakes;
     let painted = paintLakes(raster, lakes);
     let observed = observedLakes(raster, painted, inputs.observations);
 
@@ -413,9 +420,10 @@ export const lakeModel: DeriveModel = {
         return {
           score: empty,
           notes: [
-            `No lake here has a usable Artskart record of ${species.nameNo.toLowerCase()}, so nothing is scored. ` +
+            `No lake here has a usable Artskart record of ${speciesInSentence(species)}, so nothing is scored. ` +
               'It is scored only where it has been recorded; an unrecorded lake is not proof it holds none.',
           ],
+          ...waterScope(raster, inputs, registered, [], null),
         };
       }
       lakes = kept;
@@ -463,11 +471,12 @@ export const lakeModel: DeriveModel = {
       regulated: perLakeGrid(raster, painted, (l) => lakeRegulation(l.kind), lakes),
     };
 
-    const season = seasonAt(new Date(now));
+    const season = targetSeason(target, new Date(now));
     const surface = lakeSurface(modelInputs, { species, season });
 
     return {
       score: surface.score,
+      ...waterScope(raster, inputs, registered, lakes, surface.score),
       absolute: absoluteTier(lakes, painted),
       notes: [
         ...surface.notes,
@@ -482,6 +491,56 @@ export const lakeModel: DeriveModel = {
     };
   },
 };
+
+/** Why water in this layer has no estimate, in the order the codes are painted. */
+const NO_ESTIMATE = [
+  {
+    key: 'not-a-lake',
+    label: 'Not covered',
+    text: 'This water is not in the national lake register, so it has no estimate. Rivers, the sea and some ponds are left out. That is not a verdict on the fishing.',
+  },
+  {
+    key: 'no-record',
+    label: 'Not estimated for this species',
+    text: 'The species has no usable record in this lake, so it has no estimate. That is not proof there are none.',
+  },
+  {
+    key: 'too-little-data',
+    label: 'Too little data',
+    text: 'There is too little map data here for an estimate. That is not the same as poor fishing.',
+  },
+] as const;
+
+const SHORELINE_MISMATCH_M = 40;
+
+/** Marks the water without a score, so a tap can tell it apart from water that scored low. */
+function waterScope(
+  raster: CellRaster,
+  inputs: CellInputs,
+  registered: readonly LakeFeature[],
+  /** Those of them the species was read in. */
+  read: readonly LakeFeature[],
+  score: Grid | null,
+): Pick<ModelResult, 'scope'> {
+  const { water } = paintLakes(raster, registered);
+  const readWater = paintLakes(raster, read).water;
+  const toLake = distanceToMask(water);
+  const codes = createGrid(raster.size, raster.size, raster.cellSizeM);
+  for (let i = 0; i < codes.data.length; i++) {
+    if (water.data[i] === 1) {
+      if (!Number.isFinite(score?.data[i] ?? Number.NaN)) {
+        codes.data[i] = readWater.data[i] === 1 ? 3 : 2;
+      }
+    } else if (
+      AR5_WATER.includes(inputs.landCover?.data[i] ?? 0) &&
+      // The two maps draw a shoreline a few metres apart. That strip is still the lake.
+      !(toLake.data[i]! < SHORELINE_MISMATCH_M)
+    ) {
+      codes.data[i] = 1;
+    }
+  }
+  return { scope: { codes, reasons: NO_ESTIMATE } };
+}
 
 /** What the card should say about one lake, on top of its score. */
 function lakeFlags(
@@ -656,7 +715,7 @@ function describeCell(
     implausible.length === lakes.filter((l) => l.elevationM !== null).length
   ) {
     notes.push(
-      `${species.nameNo} is unlikely this high — these lakes sit above ${species.plausibleMaxAltitudeM} m. Try ørret or røye.`,
+      `${species.nameEn} is unlikely this high — these lakes sit above ${species.plausibleMaxAltitudeM} m. Try brown trout or Arctic char.`,
     );
   }
 
@@ -667,7 +726,7 @@ function describeCell(
       .filter((year): year is number => year !== null);
     const newest = years.length > 0 ? Math.max(...years) : null;
     notes.push(
-      `Artskart has ${observed.observations.length} ${unstated > 0 ? '' : 'precise '}${species.nameNo.toLowerCase()} record${observed.observations.length === 1 ? '' : 's'} inside ${observed.indexes.size} lake${observed.indexes.size === 1 ? '' : 's'} here${newest ? ` (newest ${newest})` : ''}` +
+      `Artskart has ${observed.observations.length} ${unstated > 0 ? '' : 'precise '}${speciesInSentence(species)} record${observed.observations.length === 1 ? '' : 's'} inside ${observed.indexes.size} lake${observed.indexes.size === 1 ? '' : 's'} here${newest ? ` (newest ${newest})` : ''}` +
         `${unstated > 0 ? `, ${unstated} without a stated precision, so possibly from another lake nearby` : ''}. This ${unstated < observed.observations.length ? 'confirms' : 'suggests'} presence; an unrecorded lake would not prove absence.`,
     );
   } else if (species.presenceTaxonId && inputFailed(inputs, 'observations')) {

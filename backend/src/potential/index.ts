@@ -359,6 +359,8 @@ export async function registerPotentialApi(
     }
     const target = resolveTarget(model, request.params.target);
     const cell = cellAt(lat, lng);
+    // Nothing will ever be derived there, which is another answer than "not yet".
+    if (!inNorway(cell)) return reply.code(404).send({ error: 'outside coverage', outside: true });
     const manifest = await readManifest(opts.dataDir, model, target, cell);
     if (!manifest) {
       const state = await stateOf(model, target, cell, false);

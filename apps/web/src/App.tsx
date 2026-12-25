@@ -523,7 +523,7 @@ export function App() {
           layers={layers}
           mapZoom={mapZoom}
           dockOn={dockOn}
-          targets={hunt.targets}
+          hunt={hunt}
           profiles={profiles}
           profilePreferences={profilePreferences}
           onPickProfile={onPickProfile}

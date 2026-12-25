@@ -186,7 +186,7 @@ export const MAP_PROFILES: readonly MapProfile[] = [
     ],
     // The potential surfaces are what this map is read for. Property lines and land cover are the
     // ground they lie on, so they stay legible without being the strongest thing in the picture.
-    layerOpacity: { property: 0.5, 'land-cover': 0.28, 'terrain-contours': 0.5 },
+    layerOpacity: { property: 0.28, 'land-cover': 0.18, 'terrain-contours': 0.35 },
     // Norway has no national hunting-rights dataset: Statskog covers state land
     // only and Hjorteviltregisteret has no API, so on the private ground where
     // most hunting happens Atlas can draw the *property* but never the rights.

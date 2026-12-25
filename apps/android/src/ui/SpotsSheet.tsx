@@ -23,40 +23,14 @@ import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 
 import { BottomSheet } from './BottomSheet';
-import { MapPill } from './controls';
 import { theme } from './theme';
 
 /** What the shortlist is called for each kind of surface. */
-const SPOTS_BUTTON: Record<SurfaceVocabulary, string> = {
+export const SPOTS_BUTTON: Record<SurfaceVocabulary, string> = {
   fishing: tr('Best spots in view'),
   hunt: tr('Plan stands in view'),
   habitat: tr('Best habitat in view'),
 };
-
-/**
- * The affordance that opens the shortlist, under the preparation pill.
- *
- * Deliberately not automatic: the list is a real request against the derive
- * service and the router, and a sheet that opened by itself over every prepared
- * cell would take over a map the user may be reading for something else.
- */
-export function SpotsButton({
-  top,
-  left,
-  onPress,
-  vocabulary = 'fishing',
-}: {
-  top: number;
-  left: number;
-  onPress: () => void;
-  vocabulary?: SurfaceVocabulary;
-}) {
-  return (
-    <MapPill top={top} left={left} onPress={onPress} testID="spots-button">
-      {SPOTS_BUTTON[vocabulary]}
-    </MapPill>
-  );
-}
 
 /**
  * "Best spots in view" on Android — the twin of the web's SpotsPanel, and bound

@@ -371,7 +371,7 @@ describe('the hunt adapter', () => {
       spots: { stand: { maxRangeM: number; lanes: unknown[]; aim: { distanceM: number } } }[];
     };
     expect(body.mode).toBe('stands');
-    expect(body.note).toContain('Rådyr ▸ brunst habitat');
+    expect(body.note).toContain('Roe deer ▸ rut habitat');
     expect(body.spots.length).toBeGreaterThan(0);
     expect(body.spots[0]!.stand.maxRangeM).toBe(150);
     expect(body.spots[0]!.stand.lanes).toHaveLength(8);

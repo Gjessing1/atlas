@@ -13,15 +13,15 @@ export function lakeDepthLayers(opacity: number) {
   const contours: ['==', ['geometry-type'], string] = ['==', ['geometry-type'], 'LineString'];
   const soundings: typeof contours = ['==', ['geometry-type'], 'Point'];
   const textPaint = {
-    'text-color': '#123b62',
+    'text-color': '#2f5672',
     'text-halo-color': '#f0fbff',
-    'text-halo-width': 1.5,
+    'text-halo-width': 1.2,
     'text-opacity': opacity,
   };
   const textLayout = {
     'text-field': label,
     'text-font': ['Noto Sans Bold'],
-    'text-size': 11,
+    'text-size': 10.5,
   };
   return [
     {
@@ -30,9 +30,10 @@ export function lakeDepthLayers(opacity: number) {
       filter: contours,
       minzoom: LAKE_DEPTH_MINZOOM,
       paint: {
-        'line-color': '#166994',
-        'line-width': 1.2,
-        'line-opacity': opacity * 0.83,
+        // Thin and greyish: they lie over the fishing colours and are read beside them.
+        'line-color': '#4d7891',
+        'line-width': 0.8,
+        'line-opacity': opacity * 0.75,
       },
     },
     {

@@ -51,6 +51,7 @@ export function PlaceOverlay({
       <PlaceCard
         target={target}
         potential={hunt.explain.data}
+        potentialAbsence={hunt.explain.absence}
         standReview={
           spot
             ? {

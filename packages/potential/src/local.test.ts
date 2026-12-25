@@ -200,8 +200,14 @@ describe('the heatmap', () => {
       const seen = a[3] > 0 ? ([0, 1, 2, 3] as const) : ([3] as const);
       for (const k of seen) expect(Math.abs(a[k] - b[k])).toBeLessThan(13);
       // Green stays well above blue all the way up, which is what separates orange from red.
-      if (a[0] > 180) expect(b[1] - b[2]).toBeGreaterThan(50);
+      if (a[0] > a[1]) expect(b[1] - b[2]).toBeGreaterThan(50);
     }
+    // Over blue water at the layer's default opacity the top is still a bright orange, not brown.
+    const [r, g, b, alpha] = heatColor(1);
+    const share = (alpha / 255) * 0.9;
+    const shown = [r, g, b].map((c, i) => c * share + [162, 200, 215][i]! * (1 - share));
+    expect(shown[0]).toBeGreaterThan(225);
+    expect(shown[2]! / shown[0]!).toBeLessThan(0.2);
   });
 
   it('is cut to the finer shoreline and fills a channel the raster missed', () => {

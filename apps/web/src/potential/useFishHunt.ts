@@ -63,7 +63,7 @@ export function useFishHunt(
   // derived layers are not identify-capable overlays — a tap on one is answered
   // with reasoning rather than upstream attributes, and both now land in the
   // same card.
-  const explain = usePotentialExplain('', derived, target?.position ?? null);
+  const explain = usePotentialExplain('', derived, target?.position ?? null, { readyKey });
   // The Fish & Hunt sub-profile: which animal the derived surface is tuned for,
   // and the one-tap way to change it. Also the source of the target's *name*,
   // which the spots panel and a saved spot both label themselves with.

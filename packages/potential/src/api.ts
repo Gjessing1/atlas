@@ -312,6 +312,8 @@ export interface PotentialCellManifest {
     readonly lake?: string;
     /** Surveyed depth, a plane of 0..1 of `maxM`; nodata where there are no contours. */
     readonly depth?: { readonly plane: string; readonly maxM: number };
+    /** Lakes: why water carries no estimate. A plane of codes: n is `reasons[n - 1]`. */
+    readonly scope?: { readonly plane: string; readonly reasons: readonly PotentialScopeReason[] };
     /** Shore fishing: why unscored water is unscored, and the best cast from each position. */
     readonly shore?: {
       /** Plane of codes: n is `reasons[n - 1]`; nodata has nothing to explain. */

@@ -245,11 +245,12 @@ export function smoothWithinLakes(score: Grid, owner: OwnerIndex): Grid {
  * readable, and the hot end stops at burnt orange: strong red is what the map uses for danger.
  */
 export const HEAT_STOPS: readonly { readonly at: number; readonly color: Rgba }[] = [
-  { at: 0.35, color: [150, 215, 222, 0] },
-  { at: 0.55, color: [126, 212, 208, 95] },
-  { at: 0.72, color: [246, 220, 104, 165] },
-  { at: 0.86, color: [240, 150, 38, 205] },
-  { at: 0.97, color: [190, 78, 14, 230] },
+  { at: 0.2, color: [186, 234, 206, 0] },
+  { at: 0.45, color: [206, 236, 184, 56] },
+  { at: 0.64, color: [252, 232, 128, 142] },
+  { at: 0.8, color: [255, 205, 66, 200] },
+  { at: 0.91, color: [255, 160, 24, 232] },
+  { at: 1, color: [244, 108, 0, 245] },
 ];
 
 /** Colour for a heat, interpolated; transparent for nodata and for low water. */

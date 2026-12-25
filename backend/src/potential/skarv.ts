@@ -62,7 +62,7 @@ export const skarvModel: DeriveModel = {
   label: 'Skarv along the coast',
   targets: SKARV_SPECIES.map((species) => ({
     value: species.id,
-    label: species.nameNo,
+    label: species.nameEn,
     caption: weightsCaption(
       species.nameEn,
       species.weights,

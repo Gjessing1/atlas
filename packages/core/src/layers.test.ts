@@ -32,6 +32,7 @@ import {
   overlayIdentifyUrl,
   overlayTileUrl,
   resolveStyleTemplate,
+  localizeCatalog,
   type LayerMeta,
   type LayerOption,
 } from './index.js';
@@ -136,6 +137,18 @@ describe('overlay tile URLs', () => {
       expect(overlayTileUrl('', derivedLayer, { target: '../../etc' })).toBe(
         '/api/potential/lake-fishing/orret/{z}/{x}/{y}.png',
       );
+    });
+
+    it('carry a chosen season with the target, and nothing for the automatic one', () => {
+      const [layer] = localizeCatalog([
+        {
+          ...derivedLayer,
+          derived: { legend: [], seasons: [{ value: 'summer', label: 'Summer' }] },
+        } as unknown as LayerMeta,
+      ]);
+      const url = (season: string) => overlayTileUrl('', layer!, { target: 'gjedde', season });
+      expect(url('summer')).toBe('/api/potential/lake-fishing/gjedde%40summer/{z}/{x}/{y}.png');
+      expect(url('auto')).toBe('/api/potential/lake-fishing/gjedde/{z}/{x}/{y}.png');
     });
 
     // A re-derive rewrites the same URL, and the route revalidates with a

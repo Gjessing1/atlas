@@ -309,6 +309,25 @@ export function seasonAt(date: Date): Season {
   return 'autumn';
 }
 
+export const SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
+
+/**
+ * A target as it travels in every address, cache path and offline copy: the species, and the season
+ * someone chose instead of today's (`orret@summer`). One string, so nothing can keep an answer for
+ * one season under the name of another.
+ */
+export function splitTarget(target: string): { readonly id: string; readonly season?: Season } {
+  const at = target.indexOf('@');
+  if (at < 0) return { id: target };
+  const season = SEASONS.find((candidate) => candidate === target.slice(at + 1));
+  return { id: target.slice(0, at), ...(season ? { season } : {}) };
+}
+
+/** The season a target is read for. */
+export function targetSeason(target: string, now: Date): Season {
+  return splitTarget(target).season ?? seasonAt(now);
+}
+
 /** A season inside a sentence. */
 export function seasonName(season: Season): string {
   const names: Record<Season, string> = {
@@ -696,7 +715,16 @@ export const FISH_SPECIES = [
 
 export type FishSpeciesId = (typeof FISH_SPECIES)[number]['id'];
 
-export function fishSpecies(id: string): FishSpecies | undefined {
+/** A species' English name inside a sentence: `brown trout`, but `Arctic char`. */
+export function speciesInSentence({ nameEn }: { readonly nameEn: string }): string {
+  return /^(Arctic|Atlantic|European)/.test(nameEn)
+    ? nameEn
+    : nameEn.charAt(0).toLowerCase() + nameEn.slice(1);
+}
+
+/** The species of a target, with or without a chosen season. */
+export function fishSpecies(target: string): FishSpecies | undefined {
+  const { id } = splitTarget(target);
   return FISH_SPECIES.find((s) => s.id === id);
 }
 
@@ -918,7 +946,7 @@ export const QUARRIES = [
     group: tr('Deer'),
     nameNo: tr('Rådyr'),
     nameEn: tr('Roe deer rut calling'),
-    targetLabel: tr('Rådyr ▸ brunst'),
+    targetLabel: tr('Roe deer ▸ rut'),
     conditionsProfile: 'roe-rut',
     treeHeightBandM: { min: 0, peakMin: 1, peakMax: 8, max: 16 },
     treeLineBandM: null,
@@ -945,7 +973,7 @@ export const QUARRIES = [
     group: tr('Deer'),
     nameNo: tr('Rådyr'),
     nameEn: tr('Roe deer general'),
-    targetLabel: tr('Rådyr ▸ generell'),
+    targetLabel: tr('Roe deer ▸ general'),
     conditionsProfile: 'general',
     harvestKey: 'radyr',
     treeHeightBandM: { min: 0, peakMin: 2, peakMax: 12, max: 24 },
@@ -1215,10 +1243,19 @@ export function quarry(id: string): Quarry | undefined {
   return QUARRIES.find((q) => q.id === id);
 }
 
-/** The name a catalog choice — and therefore a saved stand — carries for a quarry. */
+/**
+ * The name a catalog choice — and therefore a saved stand — carries for a quarry: English from the
+ * server, and the reader's language once a client has translated its catalog.
+ */
 export function quarryLabel(q: Quarry): string {
-  return 'targetLabel' in q && q.targetLabel ? q.targetLabel : q.nameNo;
+  return 'targetLabel' in q && q.targetLabel ? q.targetLabel : q.nameEn;
 }
+
+/** The names stands were saved under before the catalog followed the reader's language. */
+const OLD_QUARRY_LABELS: Readonly<Record<string, string>> = {
+  radyr: 'Rådyr ▸ brunst',
+  'radyr-generell': 'Rådyr ▸ generell',
+};
 
 /**
  * The quarry a saved stand was planned for, from the label the payload kept.
@@ -1231,7 +1268,9 @@ export function quarryLabel(q: Quarry): string {
  * "hunting"), so a caller falls back to the general model knowingly.
  */
 export function quarryByLabel(label: string): Quarry | undefined {
-  return QUARRIES.find((q) => quarryLabel(q) === label);
+  return QUARRIES.find(
+    (q) => quarryLabel(q) === label || (OLD_QUARRY_LABELS[q.id] ?? q.nameNo) === label,
+  );
 }
 
 export const HUNT_PERMISSION_NOTE = tr('Hunting requires local permission.');
@@ -1257,7 +1296,7 @@ export interface BeaverMode {
 export const BEAVER_MODES: readonly BeaverMode[] = [
   {
     id: 'demning',
-    label: tr('Bever ▸ demning'),
+    label: tr('Beaver ▸ dams'),
     nameNo: tr('Bever'),
     nameEn: tr('Beaver dams'),
     group: tr('Streams'),

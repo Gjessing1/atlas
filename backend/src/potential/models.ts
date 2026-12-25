@@ -15,6 +15,7 @@ import {
   type PotentialTarget,
   type Season,
   type SurfaceVocabulary,
+  splitTarget,
 } from '@atlas/potential';
 import { burnPaths, type Cell } from './cells.js';
 import { beaverModel } from './beaver.js';
@@ -83,7 +84,7 @@ export interface DeriveModel {
    * new that changes a score without being a target belongs in here, or cells made for one choice
    * are served for another.
    */
-  readonly variantAt?: (now: number) => string;
+  readonly variantAt?: (now: number, target: string) => string;
   /**
    * The plain-language reason one persisted signal gives at a value.
    *
@@ -135,6 +136,8 @@ export interface ModelResult {
   readonly standPlan?: HuntStandPlan;
   /** Along the shore: why unscored water is unscored, and for fishing the best cast (see the manifest). */
   readonly shorePlan?: ShorePlan;
+  /** Water without an estimate, and why: 0 or nodata says nothing, n is `reasons[n - 1]`. */
+  readonly scope?: { readonly codes: Grid; readonly reasons: readonly PotentialScopeReason[] };
   /** Lakes ranked each against itself and drawn as a heatmap, instead of one ranking per cell. */
   readonly lakePlan?: LakeSurfacePlan;
   /** Derive again after this (epoch ms): the inputs include something that goes out of date. */
@@ -299,5 +302,7 @@ export function deriveModel(layer: string): DeriveModel | undefined {
 
 /** Resolve a requested target to one the model declares (never trust the query). */
 export function resolveTarget(model: DeriveModel, requested: string | undefined): string {
-  return model.targets.some((t) => t.value === requested) ? requested! : model.targets[0]!.value;
+  const { id, season } = splitTarget(requested ?? '');
+  const target = model.targets.some((t) => t.value === id) ? id : model.targets[0]!.value;
+  return season && model.variantAt ? `${target}@${season}` : target;
 }

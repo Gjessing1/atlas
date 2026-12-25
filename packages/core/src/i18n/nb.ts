@@ -174,6 +174,8 @@ export const NB: Messages = {
     'Et modellvarsel; vindkast og lokal le vises ikke.',
   'A model over the terrain model, at national resolution — advisory for planning, never a substitute for looking up at the slope you are under.':
     'En beregning på terrengmodellen, i nasjonal oppløsning – veiledende for planlegging, aldri en erstatning for å se opp på skråningen du står under.',
+  'A new area is worked out the first time someone looks at it. Places without colour can be low, not worked out yet or not covered. Tap one to see which.':
+    'Et nytt område beregnes første gang noen ser på det. Steder uten farge kan være lave, ikke beregnet ennå eller ikke dekket. Trykk på et sted for å se hva som gjelder.',
   'A noted showing': 'Et notert funn',
   'A planning aid, not a live hazard forecast. Blank areas are below the mapped thresholds.':
     'Et hjelpemiddel til planlegging, ikke et varsel om faren nå. Blanke områder er under de kartlagte grensene.',
@@ -213,6 +215,8 @@ export const NB: Messages = {
   Abbor: 'Abbor',
   'About 480 harbours, far from every marina. Services are what the guide’s text mentions; the date on the card says how old that text is. Call ahead when it matters.':
     'Omtrent 480 havner, langt fra alle marinaer. Tilbudene er det teksten i losen nevner; datoen på kortet sier hvor gammel teksten er. Ring på forhånd når det er viktig.',
+  'About fishing estimates and data sources': 'Om fiskeanslagene og datakildene',
+  'About these estimates and data sources': 'Om anslagene og datakildene',
   'Above chart datum, predicted from {station}': 'Over sjøkartnull, beregnet fra {station}',
   'Above your horizon now — over {minElevationDeg}° up':
     'Over horisonten nå – mer enn {minElevationDeg}° opp',
@@ -303,6 +307,8 @@ export const NB: Messages = {
   'Altitude, area, catchment and residence time from the lake register':
     'Høyde, areal, nedbørfelt og oppholdstid fra innsjøregisteret',
   'Always stream map tiles': 'Hent alltid kartfliser fra nettet',
+  'An estimate does not show that the species is there, and it promises no catch. Check the rules and permits before you go.':
+    'Et anslag viser ikke at arten finnes der, og det lover ingen fangst. Sjekk regler og fiskekort før du drar.',
   Anchor: 'Anker',
   'Anchor watch': 'Ankervakt',
   'Anchor watch on': 'Ankervakt på',
@@ -405,6 +411,8 @@ export const NB: Messages = {
   'AutoPASS agreement': 'AutoPASS-avtale',
   'AutoPASS agreement and tag': 'AutoPASS-avtale og brikke',
   'AutoPASS agreement −20 %': 'AutoPASS-avtale −20 %',
+  Automatic: 'Automatisk',
+  'Automatic ({season})': 'Automatisk ({season})',
   'Automatically protected (pre-1537)': 'Automatisk fredet (før 1537)',
   Autumn: 'Høst',
   'Autumn feeding': 'Høstbeite',
@@ -465,6 +473,7 @@ export const NB: Messages = {
   'Beaver dams — wood on the bank and dam grade weigh heaviest. Dam habitat only: bank dens on larger rivers and the 10 m strip where most felling happens are finer than this map.':
     'Beverdammer – skog på bredden og fall for dam veier tyngst. Bare steder for dammer: hi i bredden av større elver og stripen på 10 m der det meste felles, er finere enn dette kartet.',
   'Beaver habitat': 'Beverområder',
+  'Beaver ▸ dams': 'Bever ▸ demning',
   Bedrock: 'Berggrunn',
   'Below a barrier': 'Nedenfor et hinder',
   'Below the seabed': 'Under havbunnen',
@@ -478,7 +487,6 @@ export const NB: Messages = {
   'Best window ': 'Beste tidsrom ',
   'Best windows:': 'Beste tidsrom:',
   Bever: 'Bever',
-  'Bever ▸ demning': 'Bever ▸ demning',
   'Beyond the forecast — the timing is known, the weather is not.':
     'Lenger frem enn varselet – tiden er kjent, været er ikke.',
   Bicycle: 'Sykkel',
@@ -540,8 +548,6 @@ export const NB: Messages = {
   Built: 'Bygd',
   'Built for': 'Bygd for',
   'Built from {count} sources': 'Bygd på {count} kilder',
-  'Built per ~10 km area while you look at it, so a fresh area fills in rather than appearing at once. Ground the model does not read stays empty — that is not a verdict on it.':
-    'Beregnes per område på ~10 km mens du ser på det, så et nytt område fylles inn i stedet for å komme med én gang. Grunn modellen ikke leser, forblir tom – det er ikke en dom over den.',
   'Built-up': 'Bebygd',
   'Built-up residential area': 'Tettbygd boligstrøk',
   Burbot: 'Lake',
@@ -734,6 +740,10 @@ export const NB: Messages = {
   'Colour-classified steep terrain for avalanche and landslide assessment.':
     'Fargelagt bratt terreng for vurdering av snøskred og andre skred.',
   Colours: 'Farger',
+  'Colours compare each lake with itself, from low to high. They show where in a lake to start, not which lake is better. Tap a lake to see how it compares with others.':
+    'Fargene sammenligner hvert vann med seg selv, fra lavt til høyt. De viser hvor i vannet du bør begynne, ikke hvilket vann som er best. Trykk på et vann for å se hvordan det står seg mot andre.',
+  'Colours compare the places in the area with each other. They are not a score you can compare with another part of the country.':
+    'Fargene sammenligner stedene i området med hverandre. De er ikke en poengsum du kan sammenligne med en annen del av landet.',
   'Come back to the start instead of ending at a destination':
     'Kom tilbake til start i stedet for å ende ved et mål',
   'Committed to the {aimed} · tap it again to release':
@@ -1227,7 +1237,6 @@ export const NB: Messages = {
   'Fish & game': 'Fisk og vilt',
   'Fish & game potential': 'Potensial for fisk og vilt',
   'Fish & game: {label}, {layerTitle}': 'Fisk og vilt: {label}, {layerTitle}',
-  'Fish &amp; game': 'Fisk og vilt',
   'Fish stack under the first impassable falls':
     'Fisken samler seg under den første fossen den ikke kommer forbi',
   Fishing: 'Fiske',
@@ -1446,6 +1455,10 @@ export const NB: Messages = {
     'Høy sol og klar himmel – skarpt lys; fisken står dypt eller i skjul til lyset avtar.',
   'High water pressure in the soil': 'Høyt vanntrykk i jorden',
   'High-speed craft': 'Hurtiggående fartøy',
+  'Highlights promising fishing locations within each lake. Estimates are based on available geographical and depth data.':
+    'Viser lovende fiskeplasser i hvert vann. Anslagene bygger på tilgjengelige kart- og dybdedata.',
+  'Highlights promising places in the area. Estimates are based on available geographical data.':
+    'Viser lovende steder i området. Anslagene bygger på tilgjengelige kartdata.',
   'High||avalanche': 'Stor',
   'High||tide': 'Høyvann',
   Hike: 'Tur',
@@ -2142,7 +2155,9 @@ export const NB: Messages = {
   'Not checked for shallow water: set your boat’s draft':
     'Ikke sjekket for grunt vann: oppgi båtens dypgående',
   'Not checked yet': 'Ikke sjekket ennå',
+  'Not covered': 'Ikke dekket',
   'Not dangerous to navigation': 'Ikke farlig for navigasjonen',
+  'Not estimated for this species': 'Ikke anslått for denne arten',
   'Not in a folder': 'Ikke i en mappe',
   'Not known': 'Ikke kjent',
   'Not loaded': 'Ikke lastet',
@@ -2164,6 +2179,7 @@ export const NB: Messages = {
   'Not surveyed: depth unknown': 'Ikke målt: ukjent dybde',
   'Not under command': 'Ikke under kommando',
   'Not watching the depths': 'Følger ikke med på dybdene',
+  'Not worked out yet': 'Ikke beregnet ennå',
   'Notched logs (laft)': 'Laft',
   Note: 'Merk',
   'Note (Norwegian)': 'Merknad (norsk)',
@@ -2775,6 +2791,8 @@ export const NB: Messages = {
   'Roe deer rut calling': 'Rådyr, lokking i brunsten',
   'Roe deer rut calling — field edge and young cover weigh heaviest.':
     'Rådyr, lokkejakt i brunsten – åkerkant og ungskog veier tyngst.',
+  'Roe deer ▸ general': 'Rådyr ▸ generell',
+  'Roe deer ▸ rut': 'Rådyr ▸ brunst',
   Roof: 'Tak',
   'Roosting area': 'Overnattingsområde',
   'Roots or a toppled tree': 'Røtter eller et veltet tre',
@@ -3399,6 +3417,11 @@ export const NB: Messages = {
     'Dagens omriss, kartlagt fra satellittbilder i 2018–19.',
   'The data covers {nm} of {nm2}; the rest is unknown.':
     'Dataene dekker {nm} av {nm2}; resten er ukjent.',
+  'The estimates are worked out from public Norwegian maps and registers.':
+    'Anslagene beregnes ut fra norske offentlige kart og registre.',
+  'The estimates are worked out from the shoreline, streams in and out, the land around the lake and, where there is one, the depth survey. Without a depth survey they say nothing about the bottom.':
+    'Anslagene beregnes ut fra strandlinjen, bekker inn og ut, landet rundt vannet og dybdekartet der det finnes. Uten dybdekart sier de ingenting om bunnen.',
+  'The estimates cover Norway only.': 'Anslagene dekker bare Norge.',
   'The file is nested too deeply to read': 'Filen er for dypt nøstet til å leses',
   'The full mapped stream network, drawn thicker as the water grows. Tap for the watercourse name and its stream order.':
     'Hele det kartlagte elvenettet, tegnet tykkere jo større elven er. Trykk for navnet på vassdraget og elveordenen.',
@@ -3419,10 +3442,14 @@ export const NB: Messages = {
   'The route you are steering ends.': 'Ruten du styrer etter, avsluttes.',
   'The sea only, not lakes or rivers. A blank stretch has no limit in this register, which is not the same as none in force: signs and the regulation itself decide. Some limits apply in summer only.':
     'Bare sjøen, ikke innsjøer eller elver. En blank strekning har ingen grense i dette registeret, og det er ikke det samme som at ingen gjelder: skilt og selve forskriften avgjør. Noen grenser gjelder bare om sommeren.',
+  'The season moves the depth the species is expected at. Automatic follows today’s date. In a lake without a depth survey the season makes no difference.':
+    'Sesongen flytter dybden arten ventes å stå på. Automatisk følger dagens dato. I et vann uten dybdekart gjør sesongen ingen forskjell.',
   'The server checks every data source by itself a few times a day, and also learns from what the app actually uses. A source stays “not checked” until one of the two has reached it.':
     'Serveren sjekker alle datakilder selv et par ganger om dagen, og lærer også av det appen faktisk bruker. En kilde står som «ikke sjekket» til en av delene har nådd den.',
   'The sky does not get dark enough here in the next 3 days.':
     'Himmelen blir ikke mørk nok her de neste 3 dagene.',
+  'The species has no usable record in this lake, so it has no estimate. That is not proof there are none.':
+    'Arten har ikke noe brukbart funn i dette vannet, så det finnes ikke noe anslag. Det beviser ikke at den mangler.',
   'The sun is up; fish the deeper side.': 'Solen er oppe; fisk på den dype siden.',
   'The sun stays up all day': 'Solen er oppe hele døgnet',
   'The timetable does not reach that date yet. Try a date closer to today.':
@@ -3440,9 +3467,13 @@ export const NB: Messages = {
   'Theme, map colours and label sizes': 'Tema, kartfarger og tekststørrelse',
   'Then & now': 'Før og nå',
   'Then {maneuverActionText}': 'Deretter {maneuverActionText}',
+  'There is too little map data here for an estimate. That is not the same as poor fishing.':
+    'Det er for lite kartdata her til et anslag. Det er ikke det samme som dårlig fiske.',
   'Thermal (slope)': 'Termikk (helling)',
   'These are registers, not invitations: heritage sites are protected by law and usually on private land, old shafts and cave entrances are lethal to enter, and blank map means unsurveyed, not empty.':
     'Dette er registre, ikke invitasjoner: kulturminner er vernet ved lov og ligger som regel på privat grunn, gamle sjakter og huleåpninger er livsfarlige å gå inn i, og blankt kart betyr ukartlagt, ikke tomt.',
+  'This area has no estimate yet, so nothing is known about the spot. It is worked out while you look at the area.':
+    'Dette området har ikke noe anslag ennå, så vi vet ingenting om stedet. Det beregnes mens du ser på området.',
   'This browser cannot give a position.': 'Denne nettleseren kan ikke oppgi posisjon.',
   'This browser has no geolocation': 'Denne nettleseren støtter ikke posisjon',
   'This browser will not let Atlas store data on this device — private browsing usually blocks it.':
@@ -3470,6 +3501,8 @@ export const NB: Messages = {
   'This track has no line to send.': 'Dette sporet har ingen linje å sende.',
   'This vehicle is over 3.5 t but registered as a passenger car (M1), which pays the small-vehicle rate only with an agreement.':
     'Dette kjøretøyet er over 3,5 t, men registrert som personbil (M1), og betaler taksten for små kjøretøy bare med avtale.',
+  'This water is not in the national lake register, so it has no estimate. Rivers, the sea and some ponds are left out. That is not a verdict on the fishing.':
+    'Dette vannet står ikke i det nasjonale innsjøregisteret og har derfor ikke noe anslag. Elver, sjø og noen tjern er utelatt. Det sier ingenting om fisket.',
   'Thousands of objects: expect a crowded map at low zoom. Positions are computed on the device and keep working offline.':
     'Tusenvis av satellitter: vent deg et fullt kart når du er zoomet ut. Posisjonene beregnes på enheten og virker uten nett.',
   Thu: 'tor.',
@@ -3507,6 +3540,7 @@ export const NB: Messages = {
     'Bom: lite kjøretøy (en M1 over 3,5 t med AutoPASS-avtale)',
   Tomorrow: 'I morgen',
   'Tomorrow’s forecast is unavailable.': 'Morgendagens varsel er utilgjengelig.',
+  'Too little data': 'For lite data',
   'Too little of this area is covered to rank anything.':
     'For lite av dette området er dekket til å rangere noe.',
   'Too shallow.': 'For grunt.',
@@ -3735,8 +3769,6 @@ export const NB: Messages = {
     'Hvor solen er oppe, nede og i skumring akkurat nå – og de neste 24 timene, spilt av på en tidslinje.',
   'Where the young grow up and the shoals feed (446 areas).':
     'Hvor ungfisken vokser opp og stimene beiter (446 områder).',
-  'Where to look, derived from Norwegian government data. Colours rank the water in view against itself — never an absolute score. Tap the map for the reasoning.':
-    'Hvor det lønner seg å lete, beregnet fra norske offentlige data. Fargene rangerer vannet du ser mot seg selv – aldri en absolutt poengsum. Trykk i kartet for begrunnelsen.',
   'Which sit': 'Hvilken økt',
   Whitefish: 'Sik',
   'Whitefish — holding depth and productivity weigh heaviest. A coarse model: sik feed in open water the shore model cannot see, so this ranks depth and productivity, not where the shoal is.':

@@ -12,9 +12,11 @@ import {
   type LayerOption,
   tr,
 } from '@atlas/core';
+import { POTENTIAL_TARGET_KEY, potentialSeason } from '@atlas/app-hooks';
 import { useState } from 'react';
 import { ChartSwitchRows } from './ChartSwitches.js';
 import { DepthLayerDetails } from '../depth/DepthControls.js';
+import { PotentialSettings } from '../potential/PotentialSettings.js';
 import type { LayerCatalog } from './useLayerCatalog.js';
 
 /**
@@ -65,43 +67,6 @@ function LayerOptionChips({
   );
 }
 
-/**
- * The ramp a derived surface is drawn with, in the model's own words.
- *
- * A heatmap whose colours are unexplained is a decoration, and these ones carry
- * a specific claim: the bands are *percentiles of what is on screen*, so "Prime"
- * means the top 5 % of this water rather than the best water in Norway. The
- * words and the swatches arrive together from the catalog so the two clients
- * cannot drift apart on what a colour means.
- */
-function DerivedLegend({ meta }: { meta: LayerMeta }) {
-  const legend = meta.derived?.legend ?? [];
-  if (legend.length === 0) return null;
-  const ramp = meta.derived?.ramp;
-  if (ramp) {
-    return (
-      <div className="layer-legend" aria-label={tr('{title} legend', { title: meta.title })}>
-        <span>{tr('Low')}</span>
-        <span
-          className="layer-legend-ramp"
-          style={{ background: `linear-gradient(to right, ${ramp.join(', ')})` }}
-        />
-        <span>{tr('High')}</span>
-      </div>
-    );
-  }
-  return (
-    <div className="layer-legend" aria-label={tr('{title} legend', { title: meta.title })}>
-      {legend.map((band) => (
-        <span key={band.key} className="layer-legend-band">
-          <span className="layer-legend-swatch" style={{ background: band.color }} />
-          {band.label}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 interface LayersPanelProps {
   layers: LayerCatalog;
   /** Current map zoom (rounded is fine) — drives the live "zoom in" hints. */
@@ -148,7 +113,7 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
           <input type="checkbox" checked={on} onChange={() => layers.toggle(meta.id)} />
           <span className="layer-toggle-control" aria-hidden="true" />
         </label>
-        {on && (
+        {on && !meta.derived && (
           <input
             type="range"
             className="layer-opacity"
@@ -168,7 +133,20 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
             </a>
           )}
         </div>
+        {on && meta.derived && (
+          <div className="layer-potential">
+            <PotentialSettings
+              meta={meta}
+              target={layers.optionsFor(meta)[POTENTIAL_TARGET_KEY] ?? ''}
+              onTarget={(value) => layers.setOption(meta, POTENTIAL_TARGET_KEY, value)}
+              season={potentialSeason(meta, layers)}
+              opacity={opacity}
+              onOpacity={(value) => layers.setOpacity(meta.id, value)}
+            />
+          </div>
+        )}
         {on &&
+          !meta.derived &&
           meta.options?.map((option) => (
             <LayerOptionChips key={option.key} layers={layers} meta={meta} option={option} />
           ))}
@@ -176,7 +154,6 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
         {on && meta.id === SHALLOW_WATER_ID && (
           <DepthLayerDetails depth={layers.depth} meta={meta} />
         )}
-        {on && <DerivedLegend meta={meta} />}
         {on && meta.minzoom !== undefined && mapZoom < meta.minzoom && (
           <div className="layer-hint">
             {tr('Zoom in to z{minzoom}+ to see this layer.', { minzoom: meta.minzoom })}

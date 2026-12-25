@@ -57,16 +57,20 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
   the river, or a stretch of it, as the unit compared with itself. Smooth along the channel only.
 - [ ] Look at the shore-fishing surface for the same faults while the screenshots are being taken.
 
-## Batch 2 — Fishing: choose the season and the method
+## Batch 2 — Fishing: the method, and a better calendar
 
-*Why together:* both change the score, so both belong in the cache path (`variantAt`), the picker and
-the card. *Ships as:* backend + OTA.
+*Why together:* both change the score, so both belong in the target string or the cache path
+(`variantAt`) and in the card. *Ships as:* backend + OTA.
 
-- [ ] **Season setting:** Automatic (default), Spring, Summer, Autumn, Winter. It changes the scoring,
-  and the active season shows on the map. Review the automatic calendar per species, since spring
-  comes later in the mountains and in the north, and never present a depth band as a universal rule.
-- [ ] **Fishing method:** shore, boat, ice. It has to change the score, not only the label. High
-  potential must never read as safe ice, and neither must the absence of a weakened-ice warning.
+- [ ] **Fishing method:** shore, boat, ice, chosen beside the species and season. It has to change the
+  score, not only the label. High potential must never read as safe ice, and neither must the absence of
+  a weakened-ice warning.
+- [ ] **Automatic season per species and place.** It follows the calendar month for the whole country,
+  while spring comes later in the mountains and in the north. Never present a depth band as a universal
+  rule.
+- [ ] **A long, winding narrows between two basins scores low.** The narrows signal finds a pinch between
+  two open waters and reads 0 inside the channel from Ulvenvatnet to Verkensvannet (59.8089, 10.3634),
+  which nodemap marks as a hot spot.
 
 ## Batch 3 — Fishing: compare lakes, and the rest of the card
 

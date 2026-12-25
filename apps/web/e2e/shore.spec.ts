@@ -48,6 +48,7 @@ async function openShore(page: Page) {
   await page.goto('/#map=13/59.4/10.6');
   await waitForMap(page);
   await pickProfile(page, 'Fish & Hunt');
+  await page.getByRole('button', { name: /^Fish & game/ }).click();
   await page.getByRole('button', { name: 'Shore fishing', exact: true }).click();
   return page.locator('.spots-panel');
 }
@@ -63,15 +64,17 @@ test('one tap ranks the shore in view, with the tide and which way to cast', asy
     ],
   });
   const panel = await openShore(page);
-  await expect(panel).toContainText('Sjøørret');
+  await expect(panel).toContainText('Sea trout');
   await expect(panel.locator('.shore-tides')).toContainText('45 cm');
   await expect(panel.locator('.shore-tides')).toContainText('80 cm');
   await expect(panel.locator('.shore-tides')).not.toContainText('70 cm');
   await expect(panel.getByRole('link', { name: 'Fishing rules' })).toBeVisible();
   await expect(panel.getByRole('listitem')).toContainText('Cast west');
   // The surface is on, so the way into it has done its job.
+  const menu = page.getByRole('button', { name: /^Fish & game: Sea trout, Shore/ });
+  await menu.click();
+  await expect(page.getByRole('slider', { name: 'Opacity' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Shore fishing', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Fish & game: Sjøørret, Shore/ })).toBeVisible();
 });
 
 test('a missing tide and an empty shore both say so, with the rules at hand', async ({ page }) => {
