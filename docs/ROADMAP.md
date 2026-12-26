@@ -68,9 +68,8 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 - [ ] **Automatic season per species and place.** It follows the calendar month for the whole country,
   while spring comes later in the mountains and in the north. Never present a depth band as a universal
   rule.
-- [ ] **A long, winding narrows between two basins scores low.** The narrows signal finds a pinch between
-  two open waters and reads 0 inside the channel from Ulvenvatnet to Verkensvannet (59.8089, 10.3634),
-  which nodemap marks as a hot spot.
+- [ ] **The wind on the lake.** Food drifts to the bank the wind blows towards, and the card names no bank.
+  `wind-fetch` has weights for zander and is never computed; use it from the forecast, or remove it.
 
 ## Batch 3 — Fishing: compare lakes, and the rest of the card
 
@@ -78,9 +77,12 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 - [ ] **Which lake to visit:** compare the lakes in view by overall quality, kept apart from the colours
   inside each lake, with how much data each verdict rests on.
-- [ ] **The reasons on the card in Norwegian.** The server writes the factor sentences in English.
+- [ ] **The reasons for rivers, the shore and game in Norwegian.** The lake card has them; the shortlist
+  and the other surfaces still get English sentences from the server.
 - [ ] **Accessibility:** a heatmap that can be read without telling its colours apart.
-- [ ] **Check the lake model against real catches.** It has only been checked by eye and against nodemap.
+- [ ] **Check the lake model against real catches.** Its depth estimate is checked against 65 surveyed lakes.
+  Where fish take is not: open records place a catch within 100 m at best, too coarse inside a lake. A
+  catch saved in Atlas with its spot, hour and depth would be the first real test.
 
 ---
 

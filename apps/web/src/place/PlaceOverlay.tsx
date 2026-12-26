@@ -62,6 +62,7 @@ export function PlaceOverlay({
             : undefined
         }
         potentialTarget={hunt.targetLabel}
+        lakeActions={hunt.lakeActions}
         saved={actions.saved}
         saveEnabled={saveEnabled}
         userAt={userAt}

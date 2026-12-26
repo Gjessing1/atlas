@@ -364,7 +364,9 @@ export {
   type PlaceFacts,
 } from './usePlaceFacts.js';
 export {
+  lakeBiteLabel,
   useBestSpots,
+  useLakeBite,
   spotWalkLabel,
   standWindRisk,
   spotWindowLabel,

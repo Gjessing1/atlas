@@ -1,7 +1,9 @@
-import { tr, trData } from '@atlas/core';
+import { lakeBiteLabel, type useLakeBite } from '@atlas/app-hooks';
+import { fmtClock, tr, trData, type LatLng } from '@atlas/core';
 import {
   contributingFactors,
-  lakeFacts,
+  lakeCard,
+  type LakeCard,
   type PotentialExplainResponse,
   type PotentialSpot,
 } from '@atlas/potential';
@@ -16,6 +18,63 @@ export function PotentialAbsence({ label, text }: { label: string; text: string 
       </div>
       <p className="potential-explain-summary">{text}</p>
     </section>
+  );
+}
+
+interface LakeActions {
+  /** When to go, from the forecast. */
+  bite?: ReturnType<typeof useLakeBite>;
+  /** Open the stronger spot the card points at. */
+  onBetter?: (at: LatLng) => void;
+  /** Rank the lake this point lies in. */
+  onLakeSpots?: () => void;
+}
+
+/** The answer for a lake, in the order someone standing there needs it: why, where, when, how sure. */
+function LakeAdvice({ card, bite, onBetter, onLakeSpots }: { card: LakeCard } & LakeActions) {
+  const { better, confidence } = card;
+  return (
+    <>
+      <p className="potential-explain-summary">{card.why}</p>
+      <dl className="lake-advice">
+        {card.advice && (
+          <div>
+            <dt>{tr('Where')}</dt>
+            <dd>{card.advice}</dd>
+          </div>
+        )}
+        {bite && (
+          <div>
+            <dt>{tr('When')}</dt>
+            <dd>{lakeBiteLabel(bite, fmtClock)}</dd>
+          </div>
+        )}
+        <div>
+          <dt>{tr('In this lake')}</dt>
+          <dd>{card.compared}</dd>
+        </div>
+        <div>
+          <dt>{tr('Based on')}</dt>
+          <dd className={`lake-confidence lake-confidence-${confidence.level}`}>
+            {confidence.label}
+          </dd>
+        </div>
+      </dl>
+      {((better && onBetter) || onLakeSpots) && (
+        <div className="lake-actions">
+          {better && onBetter && (
+            <button type="button" onClick={() => onBetter(better.position)}>
+              {better.text}
+            </button>
+          )}
+          {onLakeSpots && (
+            <button type="button" onClick={onLakeSpots}>
+              {tr('Best spots in this lake')}
+            </button>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -43,12 +102,17 @@ export function PotentialExplain({
   spot,
   /** The target's display name, which only the catalog row knows. */
   targetLabel,
+  at,
+  bite,
+  onBetter,
+  onLakeSpots,
 }: ({ data: PotentialExplainResponse; spot?: never } | { data?: never; spot: PotentialSpot }) & {
   targetLabel?: string;
-}) {
+  at?: LatLng;
+} & LakeActions) {
   const [showSources, setShowSources] = useState(false);
-  const factors = contributingFactors((data ?? spot).factors);
-  const facts = data ? lakeFacts(data) : [];
+  const card = data ? lakeCard(data, at) : null;
+  const factors = card?.factors ?? contributingFactors((data ?? spot).factors);
 
   return (
     <section className="potential-explain">
@@ -56,21 +120,18 @@ export function PotentialExplain({
         <strong>{trData((data ?? spot).bandLabel ?? '')}</strong>
         <span className="potential-explain-target">{targetLabel ?? data?.target}</span>
       </div>
-      <p className="potential-explain-summary">
-        {data
-          ? data.standout || data.unscored || data.lake
-            ? trData(data.summary)
-            : data.contrast
-          : spot.reason}
-      </p>
-      {facts.length > 0 && (
-        <ul className="potential-explain-facts">
-          {facts.map((fact) => (
-            <li key={fact}>{fact}</li>
-          ))}
-        </ul>
+      {card ? (
+        <LakeAdvice card={card} bite={bite} onBetter={onBetter} onLakeSpots={onLakeSpots} />
+      ) : (
+        <p className="potential-explain-summary">
+          {data
+            ? data.standout || data.unscored
+              ? trData(data.summary)
+              : data.contrast
+            : spot.reason}
+        </p>
       )}
-      {factors.length > 0 && (
+      {(!card || showSources) && factors.length > 0 && (
         <ul className="factor-list">
           {factors.map((factor) => (
             <li key={factor.key}>
@@ -83,7 +144,7 @@ export function PotentialExplain({
           ))}
         </ul>
       )}
-      {data && data.missing.length > 0 && (
+      {(!card || showSources) && data && data.missing.length > 0 && (
         <p className="potential-explain-missing">
           {tr('No ')}
           {data.missing.map((m) => m.toLowerCase()).join(', ')}
@@ -105,8 +166,17 @@ export function PotentialExplain({
           aria-expanded={showSources}
           onClick={() => setShowSources((open) => !open)}
         >
-          {tr('Built from {count} sources', { count: data.inputs.length })}
+          {card
+            ? tr('How this was worked out')
+            : tr('Built from {count} sources', { count: data.inputs.length })}
         </button>
+      )}
+      {card && showSources && (
+        <ul className="potential-explain-facts">
+          {[card.confidence.text, ...card.lake].map((fact) => (
+            <li key={fact}>{fact}</li>
+          ))}
+        </ul>
       )}
       {data && showSources && (
         <ul className="potential-explain-inputs">

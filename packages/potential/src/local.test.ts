@@ -1,13 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import type { ConditionFactor } from '@atlas/conditions';
+import { setLanguage } from '@atlas/core';
+import { NB } from '@atlas/core/i18n/nb';
 import {
+  bankDepthShare,
+  bankGrade,
+  depthAdvice,
+  depthBandFor,
   contributingFactors,
+  describeLakeSignal,
+  distinctFactors,
+  LAKE_SIGNALS,
+  type LakeSignalKey,
   createMask,
   fishSpecies,
   gridOf,
   heatColor,
   lakeContrast,
-  lakeFacts,
+  lakeCard,
   lakeHeat,
   lakeReferences,
   lakeSurface,
@@ -15,11 +25,13 @@ import {
   mergeReferences,
   packReference,
   refineHeat,
+  averageWithinLakes,
   smoothWithinLakes,
   unpackReference,
   waterProximity,
   type Grid,
   type Mask,
+  type PotentialExplainResponse,
 } from './index.js';
 
 const SIZE = 80;
@@ -154,6 +166,32 @@ describe('smoothing stays inside the lake', () => {
   });
 });
 
+describe('a reading covers the same water as the score', () => {
+  it('credits the good depth a pixel outside a shallow strip, so the parts add up to the score', () => {
+    // Five pixels of shallows along the western bank, a belt at the right depth, then cover inshore.
+    const depth = twoLakes(
+      (x) => (x >= 5 && x < 10 ? 1 : 0),
+      () => 0,
+    );
+    const cover = twoLakes(
+      (x) => (x < 5 ? 1 : 0),
+      () => 0,
+    );
+    const score = twoLakes(
+      (x) => (x < 5 ? 0.25 : x < 10 ? 0.75 : 0),
+      () => 0,
+    );
+    const at = (grid: typeof score, x: number) => grid.data[40 * SIZE + x]!;
+    const smooth = smoothWithinLakes(score, owner);
+    const [deep, bank] = [depth, cover].map((grid) => averageWithinLakes(grid, owner));
+    for (const x of [0, 3, 4, 7, 11]) {
+      expect(0.75 * at(deep!, x) + 0.25 * at(bank!, x)).toBeCloseTo(at(smooth, x), 5);
+    }
+    expect(at(depth, 4)).toBe(0);
+    expect(at(deep!, 4)).toBeGreaterThan(0.3);
+  });
+});
+
 describe('nothing crosses land', () => {
   // One lake with a thin headland down the middle, open round its southern end.
   const lake = maskOf(SIZE, SIZE, CELL_M, (x, y) => x !== 40 || y > 60);
@@ -202,12 +240,18 @@ describe('the heatmap', () => {
       // Green stays well above blue all the way up, which is what separates orange from red.
       if (a[0] > a[1]) expect(b[1] - b[2]).toBeGreaterThan(50);
     }
-    // Over blue water at the layer's default opacity the top is still a bright orange, not brown.
-    const [r, g, b, alpha] = heatColor(1);
-    const share = (alpha / 255) * 0.9;
-    const shown = [r, g, b].map((c, i) => c * share + [162, 200, 215][i]! * (1 - share));
-    expect(shown[0]).toBeGreaterThan(225);
-    expect(shown[2]! / shown[0]!).toBeLessThan(0.2);
+    // Over blue water at the layer's default opacity.
+    const shown = (h: number) => {
+      const [r, g, b, alpha] = heatColor(h);
+      const share = (alpha / 255) * 0.9;
+      return [r, g, b].map((c, i) => c * share + [162, 200, 215][i]! * (1 - share));
+    };
+    // The top is a deep orange, not brown.
+    const top = shown(1);
+    expect(top[0]).toBeGreaterThan(210);
+    expect(top[2]! / top[0]!).toBeLessThan(0.2);
+    // And the very best stands clear of the merely good.
+    expect(shown(0.88)[1]! - top[1]!).toBeGreaterThan(55);
   });
 
   it('is cut to the finer shoreline and fills a channel the raster missed', () => {
@@ -217,6 +261,20 @@ describe('the heatmap', () => {
     expect(fine.width).toBe(40);
     expect(fine.data[20 * 40 + 21]).toBeCloseTo(0.5, 5);
     expect(Number.isNaN(fine.data[20 * 40 + 23]!)).toBe(true);
+  });
+});
+
+describe('distance through water', () => {
+  it('finishes whatever the ground size of a pixel is', () => {
+    // Pixel sizes follow the latitude. Kept in single precision, some of them rounded up and were
+    // beaten by themselves for ever, and the whole area failed (cell 11/1060/598).
+    for (let latitude = 58; latitude < 71.2; latitude += 0.05) {
+      const cellSizeM = (19567.879 * Math.cos((latitude * Math.PI) / 180)) / 1024;
+      const pond = maskOf(24, 24, cellSizeM, () => true);
+      const mouth = maskOf(24, 24, cellSizeM, (x, y) => x === 0 && y === 0);
+      const near = waterProximity(mouth, pond, { halfDistanceM: 60, maxDistanceM: 400 });
+      expect(near.data[23]).toBeCloseTo(Math.pow(2, (-23 * cellSizeM) / 60), 5);
+    }
   });
 });
 
@@ -230,7 +288,7 @@ describe('what the shoreline alone says', () => {
         depthM: null,
         inflows: empty,
         outflows: empty,
-        inflowMagnitude: null,
+        mouthMagnitude: null,
         landCover: null,
         productivity: null,
         regulated: null,
@@ -255,40 +313,160 @@ describe('what the shoreline alone says', () => {
     expect(termAt(basins, 'narrows', 7, 40)).toBeLessThan(0.1);
 
     const pond = maskOf(SIZE, SIZE, CELL_M, (x, y) => Math.hypot(x - 40, y - 40) <= 30);
-    for (const key of ['narrows', 'shelter-edge']) {
+    for (const key of ['narrows']) {
       const values = surface(pond).terms.find((t) => t.key === key)!.grid.data;
       expect(Math.max(...values.filter((v) => Number.isFinite(v)))).toBeLessThan(0.15);
     }
   });
 
-  it('marks where a sheltered bay opens to the lake', () => {
-    // Open water to the south, with a bay 80 m wide and 250 m deep running north out of it.
-    const bay = maskOf(
-      SIZE,
-      SIZE,
-      CELL_M,
-      (x, y) => (y >= 40 && y < 75 && x > 4 && x < 75) || (y > 14 && y < 40 && x >= 36 && x < 44),
+  it('follows a winding channel between two basins, and takes no bay for one', () => {
+    const near = (x: number, y: number, points: readonly (readonly [number, number])[]) =>
+      points.some(([px, py], i) => {
+        const [qx, qy] = points[i + 1] ?? [px, py];
+        const t = Math.max(
+          0,
+          Math.min(
+            1,
+            ((x - px) * (qx - px) + (y - py) * (qy - py)) /
+              (Math.hypot(qx - px, qy - py) ** 2 || 1),
+          ),
+        );
+        return Math.hypot(x - px - t * (qx - px), y - py - t * (qy - py)) <= 1.5;
+      });
+    const wind = [
+      [20, 20],
+      [36, 20],
+      [36, 34],
+      [46, 34],
+      [46, 60],
+      [60, 60],
+    ] as const;
+    const basins = (x: number, y: number) =>
+      Math.hypot(x - 16, y - 20) <= 13 || Math.hypot(x - 64, y - 62) <= 13;
+    const joined = maskOf(SIZE, SIZE, CELL_M, (x, y) => basins(x, y) || near(x, y, wind));
+    expect(termAt(joined, 'narrows', 31, 20)).toBeGreaterThan(0.7);
+    expect(termAt(joined, 'narrows', 48, 60)).toBeGreaterThan(0.7);
+
+    // The same channel, stopping short of the second basin.
+    const dead = maskOf(SIZE, SIZE, CELL_M, (x, y) => basins(x, y) || near(x, y, wind.slice(0, 4)));
+    expect(termAt(dead, 'narrows', 31, 20)).toBe(0);
+  });
+
+  it('reads the same bank differently for a shallow and a deep fish', () => {
+    const band = (id: string) => depthBandFor(fishSpecies(id)!, 'spring')!;
+    const [gentle, steep] = [bankGrade(12, -0.1), bankGrade(90, -0.1)];
+    expect(steep).toBeGreaterThan(gentle * 3);
+    expect(bankDepthShare(gentle, band('orret'))).toBeGreaterThan(
+      bankDepthShare(steep, band('orret')),
     );
-    // Strongest over the last stretch of the bay, weak at its head and along the open bank.
-    const mouth = termAt(bay, 'shelter-edge', 36, 33);
-    expect(mouth).toBeGreaterThan(0.6);
-    expect(termAt(bay, 'shelter-edge', 36, 16)).toBeLessThan(mouth / 2);
-    expect(termAt(bay, 'shelter-edge', 29, 40)).toBeLessThan(mouth / 2);
+    expect(bankDepthShare(steep, band('roye'))).toBeGreaterThan(
+      bankDepthShare(gentle, band('roye')) * 2,
+    );
+    // A cove is shallower than a point with the same bank behind it.
+    expect(bankGrade(30, 0.3)).toBeLessThan(bankGrade(30, -0.3));
   });
 });
 
 describe('the card for one lake', () => {
   const lake = { tier: 'Ordinary', basis: 'shore', standout: true } as const;
 
-  it('says how sure it is from the data, and that no contours is not a poor lake', () => {
-    const facts = lakeFacts({ lake, season: 'winter' }).join(' ');
-    expect(facts).toMatch(/no depth contours/);
-    expect(facts).toMatch(/does not make it a poor lake/);
-    expect(facts).toMatch(/Worked out for winter/);
-    expect(facts).not.toMatch(/\d/);
-    expect(lakeFacts({ lake: { ...lake, basis: 'depth' }, depthM: 5 }).join(' ')).toMatch(
-      /About 5 m deep/,
+  const factorOf = (key: string, score: number): ConditionFactor => ({
+    key,
+    label: key,
+    score,
+    weight: 0.4,
+    rating: 'fair',
+    detail: 'from the server',
+  });
+  const answer = (over: Partial<PotentialExplainResponse> = {}): PotentialExplainResponse => ({
+    score: 95,
+    band: 'prime',
+    bandLabel: 'Prime',
+    factors: [factorOf('inlet', 0.8), factorOf('bank-depth', 0.6)],
+    missing: [],
+    summary: '',
+    cell: '11/1082/596',
+    layer: 'fish-potential-lake',
+    target: 'orret@autumn',
+    vocabulary: 'fishing',
+    tier: 'Ordinary',
+    standout: true,
+    contrast: '',
+    lake,
+    season: 'autumn',
+    bankGrade: 0.1,
+    notes: [],
+    inputs: [],
+    ...over,
+  });
+
+  it('says why, where to fish, how it compares and what it rests on', () => {
+    const card = lakeCard(answer())!;
+    expect(card.why).toMatch(/^Close to a good-sized stream running in/);
+    expect(card.advice).toMatch(/m out\. The depth is probably/);
+    expect(card.compared).toMatch(/Among the best/);
+    expect(card.confidence.level).toBe('estimated');
+    expect(card.better).toBeNull();
+    expect(card.lake.join(' ')).toMatch(/autumn.*not where fish were caught/);
+    // A survey says more, and lacking even the elevation says less.
+    expect(lakeCard(answer({ depthM: 5 }))!.confidence.level).toBe('measured');
+    expect(lakeCard(answer({ factors: [factorOf('cove', 0.8)] }))!.confidence.level).toBe('weak');
+  });
+
+  it('says what sets a spot apart, not what holds all along the shore', () => {
+    const factors = [factorOf('bank-depth', 0.5), factorOf('narrows', 0.9)];
+    const why = (typical: Record<string, number>) => lakeCard(answer({ factors, typical }))!.why;
+    expect(why({ 'bank-depth': 0.5, narrows: 0.1 })).toBe(
+      'In or just outside narrow water between two parts of the lake.',
     );
+    expect(why({ 'bank-depth': 0.1, narrows: 0.9 })).toMatch(/^Much of the water within a cast/);
+    expect(why({ 'bank-depth': 0.5, narrows: 0.9 })).toMatch(/^Nothing on the map marks/);
+  });
+
+  it('leads with what is wrong with a weak spot, and points to a stronger one', () => {
+    const card = lakeCard(
+      answer({
+        band: 'quiet',
+        factors: [factorOf('shore-cover', 0.8), factorOf('bank-depth', 0.1)],
+        better: { lat: 59.81, lng: 10.36 },
+      }),
+      { lat: 59.808, lng: 10.36 },
+    )!;
+    expect(card.why).toMatch(/^Little of the water within a cast/);
+    expect(card.better!.text).toMatch(/220 m north$/);
+    expect(card.compared).toMatch(/Weaker/);
+  });
+
+  it('gives an old offline copy its own words back, and says nothing off the water', () => {
+    const old = lakeCard(answer({ factors: [factorOf('nearshore-slope', 0.8)] }))!;
+    expect(old.why).toBe('From the server.');
+    expect(old.confidence.level).toBe('estimated');
+    expect(lakeCard(answer({ unscored: { key: 'x', label: 'x', text: 'x' } }))).toBeNull();
+  });
+
+  it('speaks Norwegian all the way through', () => {
+    setLanguage('nb', NB);
+    try {
+      const card = lakeCard(answer({ better: { lat: 59.812, lng: 10.356 } }), {
+        lat: 59.808,
+        lng: 10.36,
+      })!;
+      expect(card.better!.text).toMatch(/m mot nordvest$/);
+      expect(card.why).toMatch(/^Nær en stor bekk/);
+      expect(card.lake.join(' ')).toMatch(/for ørret/);
+    } finally {
+      setLanguage('en');
+    }
+  });
+
+  it('turns depth into where to fish', () => {
+    const trout = fishSpecies('orret')!;
+    expect(depthAdvice(trout, 'summer', { depthM: 1 })).toMatch(/further out/);
+    expect(depthAdvice(trout, 'summer', { depthM: 60 })).toMatch(/not at the bottom/);
+    expect(depthAdvice(trout, 'summer', { bankGrade: 0.02 })).toMatch(/beyond a cast/);
+    expect(depthAdvice(trout, 'summer', { bankGrade: 0.08 })).toMatch(/may not come before 50 m/);
+    expect(depthAdvice(trout, 'summer', { bankGrade: 1 })).toMatch(/close to the bank/);
+    expect(depthAdvice(trout, 'summer', {})).toBeNull();
   });
 
   it('names only what set this spot apart, strongest first', () => {
@@ -311,5 +489,20 @@ describe('the card for one lake', () => {
       ['inlet', 'fair'],
       ['headland', 'fair'],
     ]);
+  });
+
+  it('never gives a drawback as a reason, however much it beats the rest of the lake', () => {
+    const drawback = /^(little|no |not |the depth is not|mostly bare|a straight|a lean)/;
+    const species = fishSpecies('orret')!;
+    const said = LAKE_SIGNALS.flatMap(({ key }) =>
+      Array.from({ length: 21 }, (_, i) => i / 20).flatMap((score) => {
+        const one = { key, label: key, score, weight: 1, rating: 'poor' as const, detail: '' };
+        return [...distinctFactors([one], {}), ...contributingFactors([one])].map((f) =>
+          describeLakeSignal(f.key as LakeSignalKey, f.score, { species, season: 'summer' }),
+        );
+      }),
+    );
+    expect(said.length).toBeGreaterThan(50);
+    expect(said.filter((text) => drawback.test(text) && !text.startsWith('not far'))).toEqual([]);
   });
 });

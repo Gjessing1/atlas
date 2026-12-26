@@ -15,6 +15,7 @@ import {
   SIGNAL_NODATA,
   SIGNAL_PIXELS,
   renderRamp,
+  averageWithinLakes,
   smoothWithinLakes,
   STAND_DIRECTIONS,
   STAND_MAX_RANGE_M,
@@ -72,6 +73,11 @@ const SCOPE_PLANE = 'scope';
 /** Surveyed lake depth. Half-metre steps; deeper water than this reads as the ceiling. */
 const DEPTH_PLANE = 'depth';
 const LAKE_MAX_DEPTH_M = 120;
+const GRADE_PLANE = 'bank-grade';
+const PEAK_PLANE = 'peak';
+const PEAK_STEP = CELL_PIXELS / SIGNAL_PIXELS;
+/** Steeper than this off the bank says the same: too deep to fish within a cast. */
+const MAX_BANK_GRADE = 1;
 
 /**
  * A derived cell's manifest. **The shape is the wire contract** — the same type
@@ -205,6 +211,29 @@ export function quantiseCodes(grid: Grid): Uint8Array {
         }
       }
       out[sy * SIGNAL_PIXELS + sx] = best;
+    }
+  }
+  return out;
+}
+
+/**
+ * Where each block of a grid is strongest, as `row * step + column`: a pixel that was scored, which
+ * the middle of the block need not be.
+ */
+export function peakPlane(grid: Grid): Uint8Array {
+  const out = new Uint8Array(SIGNAL_PIXELS * SIGNAL_PIXELS).fill(SIGNAL_NODATA);
+  const step = PEAK_STEP;
+  for (let sy = 0; sy < SIGNAL_PIXELS; sy++) {
+    for (let sx = 0; sx < SIGNAL_PIXELS; sx++) {
+      let best = Number.NEGATIVE_INFINITY;
+      for (let code = 0; code < step * step; code++) {
+        const x = sx * step + (code % step);
+        const y = sy * step + Math.floor(code / step);
+        const value = grid.data[y * grid.width + x]!;
+        if (!(value > best)) continue;
+        best = value;
+        out[sy * SIGNAL_PIXELS + sx] = code;
+      }
     }
   }
   return out;
@@ -591,13 +620,15 @@ export async function deriveCell(
             ...terms.map((t) => t.key),
             ...standPlanes.map((p) => p.name),
             ...(shorePlan ? ['shore-scope', 'cast-bearing', 'cast-depth'] : []),
-            ...(local ? [LAKE_PLANE] : []),
+            ...(local ? [LAKE_PLANE, PEAK_PLANE] : []),
             ...(plan?.depthM ? [DEPTH_PLANE] : []),
+            ...(plan?.bankGrade ? [GRADE_PLANE] : []),
             ...(result.scope ? [SCOPE_PLANE] : []),
           ],
-          ...(local ? { lake: LAKE_PLANE } : {}),
+          ...(local ? { lake: LAKE_PLANE, peak: { plane: PEAK_PLANE, step: PEAK_STEP } } : {}),
           ...(result.scope ? { scope: { plane: SCOPE_PLANE, reasons: result.scope.reasons } } : {}),
           ...(plan?.depthM ? { depth: { plane: DEPTH_PLANE, maxM: LAKE_MAX_DEPTH_M } } : {}),
+          ...(plan?.bankGrade ? { grade: { plane: GRADE_PLANE, max: MAX_BANK_GRADE } } : {}),
           terms: terms.map((t) => ({
             key: t.key,
             label: t.label,
@@ -636,7 +667,9 @@ export async function deriveCell(
   if (signals) {
     const planes = [
       rank,
-      ...terms.map((t) => cropToCell(t.grid, raster.pad)),
+      ...terms.map((t) =>
+        cropToCell(plan ? averageWithinLakes(t.grid, plan.owner) : t.grid, raster.pad),
+      ),
       ...standPlanes.map((plane) => cropToCell(plane.grid, raster.pad)),
     ].map(quantisePlane);
     if (shorePlan) {
@@ -648,10 +681,15 @@ export async function deriveCell(
         ),
       );
     }
-    if (local) planes.push(quantiseCodes(local.codes));
+    if (local) planes.push(quantiseCodes(local.codes), peakPlane(rank));
     if (plan?.depthM) {
       planes.push(
         quantisePlane(mapValues(cropToCell(plan.depthM, raster.pad), (v) => v / LAKE_MAX_DEPTH_M)),
+      );
+    }
+    if (plan?.bankGrade) {
+      planes.push(
+        quantisePlane(mapValues(cropToCell(plan.bankGrade, raster.pad), (v) => v / MAX_BANK_GRADE)),
       );
     }
     if (result.scope) planes.push(quantiseCodes(cropToCell(result.scope.codes, raster.pad)));

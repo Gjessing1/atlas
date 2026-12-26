@@ -108,7 +108,11 @@ export {
   membershipGrid,
   monotonicDownstream,
   mouthMask,
+  bankDepthShare,
+  bankGrade,
+  BANK_GRADE_SPREAD,
   nearshoreSlopePercent,
+  passageField,
   POOL_PERCENT,
   proximityField,
   resampleLine,
@@ -170,6 +174,7 @@ export {
   packReference,
   refineHeat,
   renderHeat,
+  averageWithinLakes,
   smoothWithinLakes,
   unpackReference,
   type LakeContrast,
@@ -231,8 +236,8 @@ export {
 
 export {
   contributingFactors,
+  distinctFactors,
   explainPoint,
-  lakeFacts,
   type ExplainContext,
   type PotentialExplanation,
 } from './explain.js';
@@ -314,11 +319,12 @@ export {
   BOTTOM_FLAT_PERCENT,
   BOTTOM_STEEP_PERCENT,
   describeLakeSignal,
+  holdingDepth,
   lakeProductivity,
   lakeRegulation,
   lakeSurface,
-  NEARSHORE_STEEP_PERCENT,
   SHORE_BAND_M,
+  SHORE_SURE_M,
   SHORE_COVER_VALUE,
   type LakeInputs,
   type LakeSurface,
@@ -372,6 +378,7 @@ export {
   SIGNAL_PIXELS,
   explainSurfacePoint,
   sampleCentre,
+  samplePeak,
   sampleIndexAt,
   readPlane,
   readSignal,
@@ -393,3 +400,5 @@ export {
   type PotentialArea,
   type PotentialPolygons,
 } from './areas.js';
+
+export { depthAdvice, lakeCard, type LakeCard, type LakeConfidence } from './lakeCard.js';

@@ -213,7 +213,7 @@ export interface PotentialLakeVerdict {
   readonly basis: 'depth' | 'shore';
   /** Does any part of it stand clear of the rest? */
   readonly standout: boolean;
-  /** Things to know about this lake; the client has the words (`lakeNotes`). */
+  /** Things to know about this lake; the client has the words (`lakeCard`). */
   readonly flags?: readonly LakeFlag[];
 }
 
@@ -312,6 +312,13 @@ export interface PotentialCellManifest {
     readonly lake?: string;
     /** Surveyed depth, a plane of 0..1 of `maxM`; nodata where there are no contours. */
     readonly depth?: { readonly plane: string; readonly maxM: number };
+    /** Estimated fall of the bottom off the bank, a plane of 0..1 of `max` metres per metre. */
+    readonly grade?: { readonly plane: string; readonly max: number };
+    /**
+     * Where in its block of pixels a sample is strongest, a plane of codes: n is column `n % step`
+     * of row `n / step`. The middle of a sample can lie on land; this pixel is always scored water.
+     */
+    readonly peak?: { readonly plane: string; readonly step: number };
     /** Lakes: why water carries no estimate. A plane of codes: n is `reasons[n - 1]`. */
     readonly scope?: { readonly plane: string; readonly reasons: readonly PotentialScopeReason[] };
     /** Shore fishing: why unscored water is unscored, and the best cast from each position. */
@@ -409,6 +416,12 @@ export interface PotentialExplainResponse extends PotentialExplanation {
   readonly lake?: PotentialLakeVerdict;
   /** Depth at the point in metres, only from a survey. */
   readonly depthM?: number;
+  /** Estimated fall of the bottom off the nearest bank, metres per metre, without a survey. */
+  readonly bankGrade?: number;
+  /** Lakes: what each factor reads on average over the lake, to tell what sets this spot apart. */
+  readonly typical?: Readonly<Record<string, number>>;
+  /** The nearest clearly stronger spot in the same lake; absent where this is as good as it gets. */
+  readonly better?: LatLng;
   readonly season?: Season;
   readonly notes: readonly string[];
   readonly inputs: readonly PotentialInputRecord[];

@@ -1,7 +1,9 @@
-import { tr, trData } from '@atlas/core';
+import { lakeBiteLabel, type useLakeBite } from '@atlas/app-hooks';
+import { fmtClock, tr, trData, type LatLng } from '@atlas/core';
 import {
   contributingFactors,
-  lakeFacts,
+  lakeCard,
+  type LakeCard,
   type PotentialExplainResponse,
   type PotentialSpot,
 } from '@atlas/potential';
@@ -30,6 +32,60 @@ export function PotentialAbsenceCard({ label, text }: { label: string; text: str
   );
 }
 
+interface LakeActions {
+  /** When to go, from the forecast. */
+  bite?: ReturnType<typeof useLakeBite>;
+  /** Open the stronger spot the card points at. */
+  onBetter?: (at: LatLng) => void;
+  /** Rank the lake this point lies in. */
+  onLakeSpots?: () => void;
+}
+
+/** Filled for a survey, half for an estimate, empty for neither: a shape, so it reads without colour. */
+const CONFIDENCE_MARK = { measured: '●', estimated: '◐', weak: '○' } as const;
+
+/** The answer for a lake, in the order someone standing there needs it: why, where, when, how sure. */
+function LakeAdvice({ card, bite, onBetter, onLakeSpots }: { card: LakeCard } & LakeActions) {
+  const { better, confidence } = card;
+  const rows = [
+    ...(card.advice ? [{ label: tr('Where'), text: card.advice }] : []),
+    ...(bite ? [{ label: tr('When'), text: lakeBiteLabel(bite, fmtClock) }] : []),
+    { label: tr('In this lake'), text: card.compared },
+    { label: tr('Based on'), text: `${CONFIDENCE_MARK[confidence.level]} ${confidence.label}` },
+  ];
+  return (
+    <>
+      <Text style={styles.summary}>{card.why}</Text>
+      {rows.map(({ label, text }) => (
+        <View key={label} style={styles.adviceRow}>
+          <Text style={styles.adviceLabel}>{label}</Text>
+          <Text style={styles.adviceText}>{text}</Text>
+        </View>
+      ))}
+      {better && onBetter ? (
+        <Pressable
+          accessibilityRole="button"
+          style={styles.action}
+          onPress={() => onBetter(better.position)}
+          testID="potential-better"
+        >
+          <Text style={styles.actionText}>{better.text}</Text>
+        </Pressable>
+      ) : null}
+      {onLakeSpots ? (
+        <Pressable
+          accessibilityRole="button"
+          style={styles.action}
+          onPress={onLakeSpots}
+          testID="potential-lake-spots"
+        >
+          <Text style={styles.actionText}>{tr('Best spots in this lake')}</Text>
+        </Pressable>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * Why this point scores what it does, inside the destination card — the Android
  * twin of the web's PotentialExplain, and bound by the same three rules:
@@ -42,16 +98,21 @@ export function PotentialExplainCard({
   data,
   spot,
   targetLabel,
+  at,
+  bite,
+  onBetter,
+  onLakeSpots,
 }: (
   | { data: PotentialExplainResponse; spot?: never }
   | { data?: never; spot: Pick<PotentialSpot, 'bandLabel' | 'reason' | 'factors'> }
-) & { targetLabel?: string }) {
+) & { targetLabel?: string; at?: LatLng } & LakeActions) {
   const [showSources, setShowSources] = useState(false);
-  const factors = contributingFactors((data ?? spot).factors);
-  const facts = data ? lakeFacts(data) : [];
+  const card = data ? lakeCard(data, at) : null;
+  const factors = card?.factors ?? contributingFactors((data ?? spot).factors);
+  const shown = !card || showSources;
   const colors = useCardColors();
   const summary = data
-    ? data.standout || data.unscored || data.lake
+    ? data.standout || data.unscored
       ? trData(data.summary)
       : data.contrast
     : spot.reason;
@@ -62,13 +123,12 @@ export function PotentialExplainCard({
         <Text style={styles.headline}>{trData((data ?? spot).bandLabel ?? '')}</Text>
         <Text style={styles.target}>{targetLabel ?? data?.target}</Text>
       </View>
-      <Text style={styles.summary}>{summary}</Text>
-      {facts.map((fact) => (
-        <Text key={fact} style={styles.fact}>
-          {fact}
-        </Text>
-      ))}
-      {factors.map((factor) => (
+      {card ? (
+        <LakeAdvice card={card} bite={bite} onBetter={onBetter} onLakeSpots={onLakeSpots} />
+      ) : (
+        <Text style={styles.summary}>{summary}</Text>
+      )}
+      {(shown ? factors : []).map((factor) => (
         <View key={factor.key} style={styles.factor}>
           <View style={[styles.dot, { backgroundColor: DOT[factor.rating] ?? theme.textMuted }]} />
           <View style={styles.factorText}>
@@ -77,7 +137,7 @@ export function PotentialExplainCard({
           </View>
         </View>
       ))}
-      {data && data.missing.length > 0 ? (
+      {shown && data && data.missing.length > 0 ? (
         <Text style={styles.note}>
           {tr('No ')}
           {data.missing.map((m) => m.toLowerCase()).join(', ')}
@@ -92,10 +152,17 @@ export function PotentialExplainCard({
       {data ? (
         <Pressable onPress={() => setShowSources((open) => !open)} hitSlop={6}>
           <Text style={styles.sources}>
-            {tr('Built from {count} sources', { count: data.inputs.length })}
+            {card
+              ? tr('How this was worked out')
+              : tr('Built from {count} sources', { count: data.inputs.length })}
           </Text>
         </Pressable>
       ) : null}
+      {(card && showSources ? [card.confidence.text, ...card.lake] : []).map((fact) => (
+        <Text key={fact} style={styles.fact}>
+          {fact}
+        </Text>
+      ))}
       {showSources
         ? data?.inputs.map((input) => (
             <View key={input.id} style={styles.inputRow}>
@@ -122,6 +189,18 @@ const styles = StyleSheet.create({
   target: { color: theme.textMuted, fontSize: 11 },
   summary: { color: theme.text, fontSize: 12, lineHeight: 17 },
   fact: { color: theme.text, fontSize: 12, lineHeight: 17 },
+  adviceRow: { flexDirection: 'row', gap: 8 },
+  adviceLabel: { width: 84, color: theme.textMuted, fontSize: 12, lineHeight: 17 },
+  adviceText: { flex: 1, color: theme.text, fontSize: 12, lineHeight: 17 },
+  action: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.outlineVariant,
+  },
+  actionText: { color: theme.accent, fontSize: 13, fontWeight: '600' },
   factor: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   dot: { width: 9, height: 9, borderRadius: 5, marginTop: 4 },
   factorText: { flex: 1 },

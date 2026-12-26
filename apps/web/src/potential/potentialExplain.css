@@ -41,6 +41,73 @@
   font-size: 12px;
 }
 
+.lake-advice {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.lake-advice > div {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 8px;
+}
+
+.lake-advice dt {
+  color: var(--text-muted);
+}
+
+.lake-advice dd {
+  margin: 0;
+}
+
+/* Filled for a survey, half for an estimate, empty for neither: a shape, so it reads without colour. */
+.lake-confidence::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border: 1.5px solid currentcolor;
+  border-radius: 50%;
+}
+
+.lake-confidence-measured::before {
+  background: currentcolor;
+}
+
+.lake-confidence-estimated::before {
+  background: linear-gradient(90deg, currentcolor 50%, transparent 50%);
+}
+
+.lake-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lake-actions button {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .lake-actions button {
+    min-height: 44px;
+  }
+}
+
 .potential-explain-sources {
   align-self: flex-start;
   border: 0;

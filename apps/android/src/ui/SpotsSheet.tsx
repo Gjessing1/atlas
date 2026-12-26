@@ -1,9 +1,4 @@
-import {
-  spotWalkLabel,
-  spotWindowLabel,
-  standWindRisk,
-  type BestSpotsState,
-} from '@atlas/app-hooks';
+import { spotWalkLabel, lakeBiteLabel, standWindRisk, type BestSpotsState } from '@atlas/app-hooks';
 import { trn, fmtClock, tr } from '@atlas/core';
 import {
   fishingLakeDepthLabel,
@@ -196,8 +191,7 @@ export function SpotsSheet({
       {conditions ? (
         <View style={styles.window} accessibilityLiveRegion="polite">
           <Text style={styles.windowTitle}>
-            {tr('Best window ')}
-            {tomorrow ? 'tomorrow' : 'today'} {spotWindowLabel(conditions, fmtClock)}
+            {lakeBiteLabel({ day: tomorrow ? 'tomorrow' : 'today', window: conditions }, fmtClock)}
           </Text>
           <Text style={styles.muted}>{conditions.summary}</Text>
         </View>

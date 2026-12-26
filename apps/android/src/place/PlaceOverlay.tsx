@@ -91,6 +91,7 @@ export function PlaceOverlay({
           }
           rankedSpotPager={pager}
           potentialTarget={hunt.targetLabel}
+          lakeActions={pager ? undefined : hunt.lakeActions}
           stand={
             pager?.spot.stand
               ? spotStandRecord(pager.spot, { targetLabel: hunt.targetLabel })

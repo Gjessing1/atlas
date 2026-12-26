@@ -1,4 +1,4 @@
-import { tr, trData } from '@atlas/core';
+import { tr } from '@atlas/core';
 /**
  * Per-point explanation — D4 of docs/FISH-HUNT-ENGINE.md: **nothing scores
  * without saying why.**
@@ -15,9 +15,7 @@ import { tr, trData } from '@atlas/core';
  * the model can honestly make.
  */
 import type { ConditionFactor, FactorRating } from '@atlas/conditions';
-import type { PotentialLakeVerdict } from './api.js';
 import type { CombineTerm, Grid } from './raster.js';
-import { seasonName, type Season } from './species.js';
 import type { SurfaceBandKey, SurfaceVocabulary } from './surface.js';
 import { BAND_LABELS, bandForRank } from './surface.js';
 
@@ -130,61 +128,51 @@ export function explainPoint(
 const MAX_SHOWN_FACTORS = 4;
 
 /**
+ * Below these a lake signal's own sentence is a drawback ("little of the water within a cast…"). Such a
+ * reading can still beat the lake's average, but it is no reason to go there.
+ */
+const SPEAKS_FOR_FROM: Readonly<Record<string, number>> = {
+  'bank-depth': 0.3,
+  'depth-band': 0.25,
+  structure: 0.4,
+  'shore-cover': 0.5,
+};
+
+function speaksFor(factor: ConditionFactor, least: number): boolean {
+  return (
+    !LAKE_WIDE.has(factor.key) && factor.score >= Math.max(least, SPEAKS_FOR_FROM[factor.key] ?? 0)
+  );
+}
+
+/**
+ * What sets a spot apart from the rest of its lake, strongest first: the factors that read better here
+ * than they do there on average. The factor that weighs most says the same all along the shore.
+ */
+export function distinctFactors(
+  factors: readonly ConditionFactor[],
+  typical: Readonly<Record<string, number>>,
+): ConditionFactor[] {
+  const lead = (factor: ConditionFactor) =>
+    factor.weight * (factor.score - (typical[factor.key] ?? 0));
+  return factors
+    .filter((factor) => speaksFor(factor, 0.15) && lead(factor) >= MIN_LEAD)
+    .sort((a, b) => lead(b) - lead(a))
+    .slice(0, MAX_SHOWN_FACTORS)
+    .map((factor) => (factor.rating === 'poor' ? { ...factor, rating: 'fair' } : factor));
+}
+
+/** Share of the score a factor must add beyond the rest of the lake to be worth a word. */
+const MIN_LEAD = 0.01;
+
+/**
  * The factors that made this point what it is: present here with some strength, strongest first.
  * A signal that reads close to nothing took part in the sum and explains none of it. What is left
  * speaks for the point, so a moderate one is marked "fair": red would call a reason a drawback.
  */
 export function contributingFactors(factors: readonly ConditionFactor[]): ConditionFactor[] {
   return factors
-    .filter((factor) => factor.score >= 0.25 && !LAKE_WIDE.has(factor.key))
+    .filter((factor) => speaksFor(factor, 0.25))
     .sort((a, b) => b.weight * b.score - a.weight * a.score)
     .slice(0, MAX_SHOWN_FACTORS)
     .map((factor) => (factor.rating === 'poor' ? { ...factor, rating: 'fair' } : factor));
-}
-
-/**
- * What to say about the tapped lake, a sentence each: how the point compares with the lake, how good
- * the lake is, the depth and season behind it, and how much the reading rests on. How sure the
- * reading is follows the data behind it, never the score.
- */
-export function lakeFacts(data: {
-  readonly lake?: PotentialLakeVerdict;
-  readonly depthM?: number;
-  readonly season?: Season;
-}): string[] {
-  const { lake, depthM, season } = data;
-  if (!lake) return [];
-  const name = lake.name ?? tr('This lake');
-  const tier = trData(lake.tier).toLowerCase();
-  const said = [
-    lake.standout
-      ? tr('The colour compares this spot with the rest of the lake.')
-      : tr('No part of this lake stands out, so the difference between spots is small.'),
-    tr('{name} overall, compared with other lakes: {tier}.', { name, tier }),
-  ];
-  if (depthM !== undefined) {
-    said.push(
-      depthM < 1
-        ? tr('Under 1 m deep here, from depth contours.')
-        : tr('About {depthM} m deep here, from depth contours.', { depthM }),
-    );
-  }
-  if (season) said.push(tr('Worked out for {season}.', { season: seasonName(season) }));
-  said.push(
-    lake.basis === 'depth'
-      ? tr('Better founded: read from depth contours and the shoreline.')
-      : tr(
-          'Less certain: this lake has no depth contours, so it is read from the shoreline alone. That does not make it a poor lake.',
-        ),
-  );
-  for (const flag of lake.flags ?? []) {
-    said.push(
-      flag === 'drinking-water'
-        ? tr('A drinking-water reservoir. Fishing and boating are often banned, so check locally.')
-        : flag === 'recorded'
-          ? tr('The species has been recorded in this lake.')
-          : tr('The species is unlikely to live this high up.'),
-    );
-  }
-  return said;
 }

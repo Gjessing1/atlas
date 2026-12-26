@@ -130,6 +130,31 @@ test('tapping a lake scopes the shortlist and Anything nearby restores the frame
     route.fulfill({ json: { cells: [], ready: 0, working: 0, outsideCoverage: false } }),
   );
   await page.route('**/api/potential/lake?**', (route) => route.fulfill({ json: { lake } }));
+  await page.route('**/api/potential/lake-fishing/*/explain?**', (route) =>
+    route.fulfill({
+      json: {
+        score: 40,
+        band: 'quiet',
+        bandLabel: 'Quiet',
+        factors: [],
+        missing: [],
+        summary: '',
+        cell: '11/1083/596',
+        layer: 'lake-fishing',
+        target: 'orret',
+        vocabulary: 'fishing',
+        tier: 'Ordinary',
+        standout: true,
+        contrast: '',
+        lake: { name: 'Semsvannet', tier: 'Ordinary', basis: 'depth', standout: true },
+        depthM: 5,
+        better: { lat: 59.862, lng: 10.42 },
+        season: 'summer',
+        notes: [],
+        inputs: [],
+      },
+    }),
+  );
   await page.route('**/api/potential/lake-fishing/*/spots?**', (route) => {
     const body = route.request().postDataJSON();
     if (body) {
@@ -181,13 +206,13 @@ test('tapping a lake scopes the shortlist and Anything nearby restores the frame
   const today = days.getByRole('button', { name: 'Today' });
   const tomorrow = days.getByRole('button', { name: 'Tomorrow' });
   await expect(today).toHaveAttribute('aria-pressed', 'true');
-  await expect(panel.getByRole('status')).toContainText('Best window today');
+  await expect(panel.getByRole('status')).toContainText('Best today');
   await tomorrow.click();
   await expect(tomorrow).toHaveAttribute('aria-pressed', 'true');
-  await expect(panel.getByRole('status')).toContainText('Best window tomorrow');
+  await expect(panel.getByRole('status')).toContainText('Best tomorrow');
   await expect(panel).toContainText('Inflow mouth right here.');
   await today.click();
-  await expect(panel.getByRole('status')).toContainText('Best window today');
+  await expect(panel.getByRole('status')).toContainText('Best today');
   expect(weatherRequests).toBe(1);
   const box = (await page.locator('canvas').first().boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -201,4 +226,15 @@ test('tapping a lake scopes the shortlist and Anything nearby restores the frame
   expect(
     await page.evaluate(() => Boolean(window.__atlasMap!.getLayer('atlas-selected-lake'))),
   ).toBe(false);
+
+  // The same lake, reached from the card of a tapped point.
+  await panel.getByRole('button', { name: 'Close' }).click();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+  const card = page.locator('.place-card');
+  await expect(card).toContainText('It is about 5 m deep here');
+  await expect(card).toContainText('Measured depth');
+  await card.getByRole('button', { name: /^Stronger spot in the same lake/ }).click();
+  await expect(card).toContainText('59.862');
+  await card.getByRole('button', { name: 'Best spots in this lake' }).click();
+  await expect(panel).toContainText('No standout fishing spots on Semsvannet.');
 });

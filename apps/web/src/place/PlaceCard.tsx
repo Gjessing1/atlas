@@ -32,7 +32,14 @@ import {
 } from '@atlas/potential';
 import type { NearbyTransit } from '@atlas/app-hooks';
 import type { PlaceRecord } from '@atlas/storage';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import { Glyph } from '../LucideIcon.js';
 import { PotentialAbsence, PotentialExplain } from '../potential/PotentialExplain.js';
 import { PictureStrip, PictureViewer } from './PictureViewer.js';
@@ -55,6 +62,8 @@ interface PlaceCardProps {
   potentialAbsence?: { readonly label: string; readonly text: string } | undefined;
   /** Display name of the surface's target, e.g. "Brown trout". */
   potentialTarget?: string;
+  /** What a tap on a scored lake can lead to. */
+  lakeActions?: Pick<ComponentProps<typeof PotentialExplain>, 'bite' | 'onBetter' | 'onLakeSpots'>;
   standReview?: {
     spot: PotentialSpot;
     onPrevious?: (() => void) | undefined;
@@ -545,6 +554,7 @@ export function PlaceCard({
   potential,
   potentialAbsence,
   potentialTarget,
+  lakeActions,
   standReview,
   saved,
   saveEnabled,
@@ -830,7 +840,14 @@ export function PlaceCard({
         {standReview ? (
           <PotentialExplain spot={standReview.spot} targetLabel={potentialTarget} />
         ) : (
-          potential && <PotentialExplain data={potential} targetLabel={potentialTarget} />
+          potential && (
+            <PotentialExplain
+              data={potential}
+              targetLabel={potentialTarget}
+              at={target.position}
+              {...lakeActions}
+            />
+          )
         )}
         {!standReview && potentialAbsence && <PotentialAbsence {...potentialAbsence} />}
         {/* And above the overlays' own answers, for the same reason. */}

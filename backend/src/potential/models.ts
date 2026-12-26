@@ -173,6 +173,8 @@ export interface LakeSurfacePlan {
   water(pixels: number): Mask;
   /** Surveyed depth in metres, padded; null when no lake here has contours. */
   readonly depthM: Grid | null;
+  /** Estimated fall of the bottom off the bank, metres per metre, padded; null without elevation. */
+  readonly bankGrade: Grid | null;
 }
 
 /** Planes the shore model stores beside its signals. */

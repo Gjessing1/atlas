@@ -235,22 +235,32 @@ const mean = (values: Float64Array, count: number): number => {
  * a channel one pixel wide keeps its score.
  */
 export function smoothWithinLakes(score: Grid, owner: OwnerIndex): Grid {
-  let grid = withinLake(withinLake(score, owner, least), owner, most);
+  return averageWithinLakes(withinLake(withinLake(score, owner, least), owner, most), owner);
+}
+
+/**
+ * Average over the water a smoothed score covers. The signals behind a score go through it too: read
+ * at one pixel they can contradict it, as on a bank where the good depth begins a pixel further out.
+ */
+export function averageWithinLakes(values: Grid, owner: OwnerIndex): Grid {
+  let grid = values;
   for (let pass = 0; pass < 3; pass++) grid = withinLake(grid, owner, mean);
   return grid;
 }
 
 /**
  * The heatmap's colours. Low water fades out entirely so the lake, its contours and the labels stay
- * readable, and the hot end stops at burnt orange: strong red is what the map uses for danger.
+ * readable, and the hot end stops at burnt orange: strong red is what the map uses for danger. The
+ * last twentieth deepens fast, so the very best water stands out from the merely good.
  */
 export const HEAT_STOPS: readonly { readonly at: number; readonly color: Rgba }[] = [
   { at: 0.2, color: [186, 234, 206, 0] },
   { at: 0.45, color: [206, 236, 184, 56] },
   { at: 0.64, color: [252, 232, 128, 142] },
   { at: 0.8, color: [255, 205, 66, 200] },
-  { at: 0.91, color: [255, 160, 24, 232] },
-  { at: 1, color: [244, 108, 0, 245] },
+  { at: 0.91, color: [246, 158, 38, 230] },
+  { at: 0.96, color: [232, 124, 22, 242] },
+  { at: 1, color: [222, 86, 8, 247] },
 ];
 
 /** Colour for a heat, interpolated; transparent for nodata and for low water. */

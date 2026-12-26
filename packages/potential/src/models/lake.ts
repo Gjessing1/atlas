@@ -23,35 +23,43 @@
  *   pixel, so a cell with no DTM is scored by the signals that did arrive rather
  *   than penalised for the one that did not.
  */
+import { tr } from '@atlas/core';
 import type { CombineTerm, Grid, Mask } from '../raster.js';
 import {
   applyMask,
   combine,
+  distanceToMask,
   createGrid,
   createMask,
-  distanceToMask,
   fillNearest,
-  focalFraction,
   focalMean,
   mapValues,
   maskFromGrid,
 } from '../raster.js';
 import type { Band } from '../signals.js';
-import { narrowsAt } from './shore.js';
 import {
+  bankDepthShare,
+  bankGrade,
   boundaryBand,
   dropOffField,
   membership,
   membershipGrid,
   mouthMask,
   nearshoreSlopePercent,
+  passageField,
   shelfField,
   shorelineStructure,
   structureField,
   waterProximity,
 } from '../signals.js';
 import type { FishSpecies, LakeSignalKey, Season } from '../species.js';
-import { depthBandFor, describeDepthBand, LAKE_SIGNALS } from '../species.js';
+import {
+  depthBandFor,
+  describeDepthBand,
+  LAKE_SIGNALS,
+  seasonName,
+  speciesName,
+} from '../species.js';
 
 /**
  * How far from the bank the depth-free model is willing to say anything.
@@ -62,8 +70,11 @@ import { depthBandFor, describeDepthBand, LAKE_SIGNALS } from '../species.js';
  * percentile ranking and squeeze the real contrast along the bank into the top
  * few percent. Unsurveyed open water is *unknown*, and the map says so by
  * drawing nothing there.
+ *
+ * Inside `SHORE_SURE_M`, about a cast, the reading holds. From there to `SHORE_BAND_M` it fades out.
  */
-export const SHORE_BAND_M = 150;
+export const SHORE_BAND_M = 100;
+export const SHORE_SURE_M = 40;
 
 /** Neighbourhood the shoreline's concavity is measured over — bay-sized. */
 const STRUCTURE_RADIUS_M = 120;
@@ -76,24 +87,17 @@ const STRUCTURE_RADIUS_M = 120;
  */
 const SHORE_MEASURE_BAND_M = 30;
 
-/** Width of a lake narrows, and how far each way along it the water has to open out. */
-const NARROWS = {
-  widthM: { min: 5, peakMin: 15, peakMax: 90, max: 240 },
-  axisM: 300,
-  tryTies: true,
+/** Widths a passage between two parts of a lake is looked for at. The wider, the less it gathers. */
+const PASSAGE = {
+  widths: [
+    { widthM: 45, value: 1 },
+    { widthM: 90, value: 1 },
+    { widthM: 140, value: 0.65 },
+    { widthM: 200, value: 0.25 },
+  ],
+  halfDistanceM: 80,
+  maxDistanceM: 300,
 } as const;
-
-/** How far from the bank a narrows is still the reason to fish there. */
-const NARROWS_HALF_M = 60;
-
-/** Window that decides how open the water off a bank is. */
-const EXPOSURE_RADIUS_M = 200;
-
-/** Stretch of bank over which that openness has to change to count as an edge. */
-const SHELTER_EDGE_REACH_M = 60;
-
-/** Change in open water across that stretch. Raster noise on an even bank stays under the floor. */
-const SHELTER_EDGE_CHANGE: Band = { min: 0.08, peakMin: 0.25, peakMax: 1, max: 1.01 };
 
 /** Dry ring just outside the waterline that the drop-off is inferred from. */
 const NEARSHORE_RING_M = 60;
@@ -106,17 +110,6 @@ const MOUTH_RING_M = 40;
 
 /** Window the bank's land cover is read over. */
 const SHORE_COVER_RADIUS_M = 120;
-
-/**
- * Shoreline terrain steepness, in **percent**, read as an inferred drop-off.
- *
- * A bog shore runs at a few percent and shelves out shallow; a forest bank sits
- * around 10–30 %; rock steep enough to promise a break underwater starts near
- * 25 % and a genuine cliff reaches several hundred. Past 400 % it is far more
- * likely to be a DTM artefact — a building edge, a quarry wall — than lake
- * bottom, so the membership falls away again rather than saturating.
- */
-export const NEARSHORE_STEEP_PERCENT: Band = { min: 0, peakMin: 25, peakMax: 200, max: 400 };
 
 /** Bottom gradient that reads as a break rather than a slope, in percent. */
 export const BOTTOM_STEEP_PERCENT: Band = { min: 2, peakMin: 8, peakMax: 60, max: 120 };
@@ -163,11 +156,10 @@ export interface LakeInputs {
   /** The single descending channel per lake — its outlet. */
   readonly outflows: Mask;
   /**
-   * 0..1 size of the inflow nearest each pixel, from Strahler order or
-   * discharge. Null falls back to treating every inflow as equal, which is what
-   * a network with no order attribute deserves.
+   * 0..1 size of the stream at each mouth pixel, from its Strahler order; nodata where the network
+   * gives none. Null treats every mouth alike.
    */
-  readonly inflowMagnitude: Grid | null;
+  readonly mouthMagnitude: Grid | null;
   /** AR5 `artype` codes; nodata above the tree line and off the map. */
   readonly landCover: Grid | null;
   /** Per-lake productivity prior, 0..1, painted over the lake; nodata elsewhere. */
@@ -186,23 +178,30 @@ export interface LakeSurface {
   /** "Summer band 4–9 m" — the band actually in use, never applied silently. */
   readonly depthBandLabel: string | null;
   readonly notes: string[];
+  /** Estimated fall of the bottom off the nearest bank, metres per metre; null without elevation. */
+  readonly bankGrade: Grid | null;
 }
 
 /** Signals that describe the bank and are silent out on the water. */
 const BANK_SIGNALS: ReadonlySet<LakeSignalKey> = new Set([
-  'nearshore-slope',
+  'bank-depth',
   'cove',
   'headland',
   'narrows',
-  'shelter-edge',
   'shore-cover',
 ]);
 
 const LABELS = new Map(LAKE_SIGNALS.map((s) => [s.key as LakeSignalKey, s.label]));
 
-/** Percentage as a word, so the explain card never reads like a spreadsheet. */
-function strength(value: number): string {
-  return value >= 0.75 ? 'strongly' : value >= 0.4 ? 'moderately' : 'weakly';
+/** "3–8 m", the depth a species usually keeps to in a season; null for a river fish. */
+export function holdingDepth(species: FishSpecies, season: Season): string | null {
+  const band = depthBandFor(species, season);
+  return band
+    ? tr('{from}–{to} m', {
+        from: Math.max(0, Math.round(band.peakMin)),
+        to: Math.round(band.peakMax),
+      })
+    : null;
 }
 
 /**
@@ -212,98 +211,116 @@ function strength(value: number): string {
  * after** the surface was derived: the backend persists each signal's value per
  * cell but cannot persist a closure, so without a shared function here the card
  * would fall back to "Inflow mouth: 54 %" — a number restated, which is exactly
- * the non-explanation D4 exists to rule out. One function, two callers, no way
- * for the wording to drift from the arithmetic that earned it.
+ * the non-explanation D4 exists to rule out. The server answers in English; the
+ * apps call this again with the same value to say it in their own language.
  */
 export function describeLakeSignal(
   key: LakeSignalKey,
   value: number,
   ctx: { species: FishSpecies; season: Season },
 ): string {
+  const name = speciesName(ctx.species);
   switch (key) {
-    case 'nearshore-slope':
-      return `the bank is ${strength(value)} steep, so the bottom may fall away quickly here (judged from the bank, not measured)`;
+    case 'bank-depth':
+      return value >= 0.5
+        ? tr(
+            'much of the water within a cast is probably at the right depth for {name}, judged from the bank',
+            { name },
+          )
+        : value >= 0.3
+          ? tr(
+              'some of the water within a cast is probably at the right depth for {name}, judged from the bank',
+              { name },
+            )
+          : tr(
+              'little of the water within a cast is probably at the right depth for {name}, judged from the bank',
+              { name },
+            );
     case 'cove':
-      return value > 0.05
-        ? `a ${strength(value)} concave shoreline — a bay`
-        : 'a straight shoreline';
+      return value >= 0.3
+        ? tr('in a sheltered bay')
+        : value > 0.05
+          ? tr('the shoreline bends slightly inwards')
+          : tr('a straight shoreline');
     case 'headland':
-      return value > 0.05
-        ? `a ${strength(value)} convex shoreline — a point or island`
-        : 'a straight shoreline';
+      return value >= 0.3
+        ? tr('off a point, with open water on several sides')
+        : value > 0.05
+          ? tr('the shoreline bends slightly outwards')
+          : tr('a straight shoreline');
     case 'narrows':
-      return value > 0.05
-        ? `a ${strength(value)} marked narrows between two wider parts of the lake`
-        : 'no narrows here';
-    case 'shelter-edge':
-      return value > 0.05
-        ? `${strength(value)} on the edge between sheltered and open water`
-        : 'even shelter along this bank';
+      return value >= 0.4
+        ? tr('in or just outside narrow water between two parts of the lake')
+        : value > 0.05
+          ? tr('not far from narrow water between two parts of the lake')
+          : tr('no narrow water here');
     case 'inlet':
-      return `${strength(value)} inside an inflow mouth's cold, food-bearing water`;
+      return value >= 0.5
+        ? tr('close to a good-sized stream running in, which brings food and fresh water')
+        : value >= 0.15
+          ? tr('near a stream running in, which brings some food and fresh water')
+          : tr('no stream running in nearby');
     case 'outlet':
-      return `${strength(value)} inside the outlet's current`;
+      return value >= 0.5
+        ? tr('close to the outlet, where the current gathers food')
+        : value >= 0.15
+          ? tr('near the outlet, where the current gathers some food')
+          : tr('no outlet nearby');
     case 'shore-cover':
-      return `a ${strength(value)} productive bank — bog, field or forest`;
+      return value >= 0.78
+        ? tr('mostly bog or farmland along the bank, which feeds the water')
+        : value >= 0.5
+          ? tr('mostly forest along the bank, which drops insects on the water')
+          : tr('mostly bare or built-up ground along the bank, which gives the water little food');
     case 'productivity':
-      return `a ${strength(value)} productive lake for its region`;
+      return value >= 0.6
+        ? tr('a lake with plenty of food for its height and size')
+        : value >= 0.35
+          ? tr('a lake with an ordinary amount of food')
+          : tr('a lean lake with little food');
     case 'regulated':
       return value < 0.5
-        ? 'inside a regulated lake’s drawdown zone — dead water'
-        : 'not a regulated lake';
+        ? tr('a regulated lake, where the shallows can fall dry')
+        : tr('not a regulated lake');
     case 'structure':
-      return `${strength(value)} on a break or shelf — NVE depth survey`;
+      return value >= 0.4
+        ? tr('on a drop-off or shelf at the right depth, from the depth survey')
+        : tr('no clear drop-off or shelf at the right depth, from the depth survey');
     case 'depth-band': {
-      const band = describeDepthBand(ctx.species, ctx.season);
-      return band
-        ? `${strength(value)} inside the ${band.toLowerCase()}`
-        : `${strength(value)} inside the holding depth`;
+      const depth = holdingDepth(ctx.species, ctx.season);
+      const season = seasonName(ctx.season);
+      if (!depth) return tr('at the depth they usually keep to');
+      return value >= 0.75
+        ? tr('the depth is right: {name} usually keep to {depth} in {season}', {
+            name,
+            depth,
+            season,
+          })
+        : value >= 0.25
+          ? tr('the depth is partly right: {name} usually keep to {depth} in {season}', {
+              name,
+              depth,
+              season,
+            })
+          : tr('the depth is not right: {name} usually keep to {depth} in {season}', {
+              name,
+              depth,
+              season,
+            });
     }
     case 'wind-fetch':
-      return `${strength(value)} onto this bank in today's wind`;
+      return tr('the wind blows towards this bank');
   }
 }
 
-/** Narrows and shelter edges, measured at the bank and carried out over the water off it. */
-function shorelineTransitions(water: Mask): { narrows: Grid; shelterEdge: Grid } {
-  const { width, height, cellSizeM } = water;
-  const land = createMask(width, height, cellSizeM);
-  for (let i = 0; i < land.data.length; i++) land.data[i] = water.data[i] === 1 ? 0 : 1;
-  const toDry = distanceToMask(land);
-  // Twice over a smaller window, which comes out nearly round. One square window sees further along
-  // its diagonals, and finds edges on the bank of a plain round pond.
-  const window = Math.max(1, Math.round(EXPOSURE_RADIUS_M / Math.SQRT2 / cellSizeM));
-  const open = focalMean(focalFraction(water, window), window);
-  const reach = Math.max(1, Math.round(SHELTER_EDGE_REACH_M / cellSizeM));
-  const atBank = (i: number): boolean => water.data[i] === 1 && toDry.data[i]! <= cellSizeM * 1.5;
-
-  const narrowsAtBank = createGrid(width, height, cellSizeM);
-  const edgeAtBank = createGrid(width, height, cellSizeM);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = y * width + x;
-      if (!atBank(i)) continue;
-      narrowsAtBank.data[i] = narrowsAt(water, water, toDry, x, y, NARROWS);
-      let low = Infinity;
-      let high = -Infinity;
-      for (let ny = Math.max(0, y - reach); ny <= Math.min(height - 1, y + reach); ny++) {
-        for (let nx = Math.max(0, x - reach); nx <= Math.min(width - 1, x + reach); nx++) {
-          const n = ny * width + nx;
-          if (!atBank(n)) continue;
-          low = Math.min(low, open.data[n]!);
-          high = Math.max(high, open.data[n]!);
-        }
-      }
-      edgeAtBank.data[i] = membership(high - low, SHELTER_EDGE_CHANGE);
-    }
-  }
-  const outward = (field: Grid): Grid =>
-    mapValues(fillNearest(field), (v, x, y) =>
-      water.data[y * width + x] === 1
-        ? v * Math.pow(2, -toDry.data[y * width + x]! / NARROWS_HALF_M)
-        : Number.NaN,
-    );
-  return { narrows: outward(narrowsAtBank), shelterEdge: outward(edgeAtBank) };
+/**
+ * What a mouth is worth by the size of its stream: a trickle of the first order carries little food
+ * and can run dry, and from the fifth order up it is a river. 1 when no stream here has a size.
+ */
+function mouthStrength(magnitude: number | null, known: Grid | null): number {
+  if (!known) return 1;
+  if (magnitude === null || !Number.isFinite(magnitude)) return 0.5;
+  return Math.round((0.3 + 0.7 * Math.min(1, magnitude * 1.5)) * 100) / 100;
 }
 
 /**
@@ -323,6 +340,28 @@ export function lakeSurface(
   const notes: string[] = [];
   const terms: CombineTerm[] = [];
 
+  const band = depthBandFor(species, season);
+  const surveyed = inputs.depthM && band ? maskFromGrid(inputs.depthM, () => true) : null;
+  const land = createMask(water.width, water.height, water.cellSizeM);
+  for (let i = 0; i < land.data.length; i++) land.data[i] = water.data[i] === 1 ? 0 : 1;
+  const toBank = surveyed ? distanceToMask(land) : null;
+  /**
+   * What the bank says about surveyed water further out: less and less, and in the end nothing. Left
+   * out there instead, the average would rest on fewer signals and rise over the deepest water. Not
+   * for a lake without a survey: there distance from the bank would pass for structure (D5).
+   */
+  const fadeOut = (grid: Grid): Grid => {
+    if (!surveyed || !toBank) return grid;
+    const out = mapValues(grid, (v) => v);
+    for (let i = 0; i < out.data.length; i++) {
+      if (surveyed.data[i] !== 1) continue;
+      const share = (SHORE_BAND_M - toBank.data[i]!) / (SHORE_BAND_M - SHORE_SURE_M);
+      if (share <= 0) out.data[i] = 0;
+      else if (share < 1) out.data[i] = out.data[i]! * share;
+    }
+    return out;
+  };
+
   /** Add a term only if the species weights it and the input exists. */
   const add = (key: LakeSignalKey, grid: Grid | null): void => {
     const weight = weights[key];
@@ -331,7 +370,7 @@ export function lakeSurface(
       key,
       label: LABELS.get(key) ?? key,
       weight,
-      grid,
+      grid: BANK_SIGNALS.has(key) && key !== 'bank-depth' ? fadeOut(grid) : grid,
       // Off the bank there is no shoreline to read, which is not the same as not knowing it.
       ...(BANK_SIGNALS.has(key) ? { exclusive: true } : {}),
       describe: (value) => describeLakeSignal(key, value, { species, season }),
@@ -339,23 +378,6 @@ export function lakeSurface(
   };
 
   const shoreBand = boundaryBand(water, SHORE_BAND_M);
-
-  // --- 1. Nearshore slope: the depth-free stand-in for bathymetry -----------
-  // Steepness at the waterline continues underwater. It is *inferred*, and both
-  // the label and the sentence say so — passing it off as a survey would be the
-  // one dishonest thing this model could do.
-  const nearshore = inputs.terrain
-    ? membershipGrid(
-        nearshoreSlopePercent(inputs.terrain, water, {
-          ringM: NEARSHORE_RING_M,
-          spreadM: NEARSHORE_SPREAD_M,
-          shoreBandM: SHORE_BAND_M,
-        }),
-        NEARSHORE_STEEP_PERCENT,
-      )
-    : null;
-  if (!inputs.terrain) notes.push('No elevation here, so no drop-off could be inferred.');
-  add('nearshore-slope', nearshore);
 
   // --- 2. Shoreline geometry: structure at zero data cost -------------------
   // Measured in a narrow ring at the bank and then carried inward from the
@@ -373,14 +395,41 @@ export function lakeSurface(
   add('cove', alongShore(shape.coves));
   add('headland', alongShore(shape.headlands));
 
-  // Two more readings of the outline, for the ~97 % of lakes that have nothing else: where fish and
-  // current are squeezed between two basins, and where a sheltered bank gives way to an open one.
-  // Both say what the shoreline does. Neither says anything about the bottom.
-  if (weights.narrows || weights['shelter-edge']) {
-    const { narrows, shelterEdge } = shorelineTransitions(water);
-    add('narrows', applyMask(narrows, shoreBand));
-    add('shelter-edge', applyMask(shelterEdge, shoreBand));
+  // --- 2b. Likely depth off the bank: the stand-in for a survey -------------
+  // How much of the water within a cast is at the target's depth, from the steepness of the bank and
+  // the bend of the shoreline. Which bank is best depends on the fish: a steep one soon leaves trout
+  // depth behind and is where char are. Measured at the bank and carried outwards like the shape, so
+  // it can never turn distance from the shore into structure.
+  const slope = inputs.terrain
+    ? nearshoreSlopePercent(inputs.terrain, water, {
+        ringM: NEARSHORE_RING_M,
+        spreadM: NEARSHORE_SPREAD_M,
+        shoreBandM: SHORE_MEASURE_BAND_M,
+      })
+    : null;
+  if (!slope) notes.push('No elevation here, so the depth off the bank could not be estimated.');
+  const grade = slope
+    ? alongShore(
+        mapValues(slope, (v, x, y) => bankGrade(v, shape.curvature.data[y * water.width + x]!)),
+      )
+    : null;
+  if (grade && band) {
+    const share = new Map<number, number>();
+    add(
+      'bank-depth',
+      mapValues(grade, (v, x, y) => {
+        // A survey knows, so nothing is estimated beside it.
+        if (surveyed?.data[y * water.width + x] === 1) return Number.NaN;
+        const key = Math.round(v * 500);
+        let value = share.get(key);
+        if (value === undefined) share.set(key, (value = bankDepthShare(key / 500, band)));
+        return value;
+      }),
+    );
   }
+
+  // Where fish and current are squeezed between two basins.
+  if (weights.narrows) add('narrows', applyMask(passageField(water, PASSAGE), shoreBand));
 
   // --- 3. Inflow and outflow mouths: the backbone signal --------------------
   // Elvenett runs every stream straight through its lake, so proximity to the
@@ -388,24 +437,31 @@ export function lakeSurface(
   // the shoreline ring; the caller has already dropped the through-flow
   // centrelines and the fictitious connectors on `ltema`. Both halves are
   // needed — this is the primary signal of the primary model.
-  const mouths = mouthMask(inputs.inflows, water, { ringM: MOUTH_RING_M });
-  const inletProximity = waterProximity(mouths, water, { halfDistanceM: 60, maxDistanceM: 400 });
   // A 4th-order inflow outranks a trickle, and Strahler gives that for free.
-  const inlet = applyMask(
-    inputs.inflowMagnitude
-      ? mapValues(inletProximity, (v, x, y) => {
-          const m = inputs.inflowMagnitude!.data[y * water.width + x]!;
-          // Never scale to zero on a missing order: an unattributed inflow is
-          // still an inflow. Half weight is the honest discount.
-          return v * (Number.isFinite(m) ? 0.5 + 0.5 * m : 0.5);
-        })
-      : inletProximity,
-    water,
-  );
-  add('inlet', inlet);
-
-  const outletMouths = mouthMask(inputs.outflows, water, { ringM: MOUTH_RING_M });
-  add('outlet', waterProximity(outletMouths, water, { halfDistanceM: 50, maxDistanceM: 250 }));
+  const mouthField = (
+    streams: Mask,
+    reach: { halfDistanceM: number; maxDistanceM: number },
+  ): Grid => {
+    const mouths = mouthMask(streams, water, { ringM: MOUTH_RING_M });
+    const bySize = new Map<number, Mask>();
+    for (let i = 0; i < mouths.data.length; i++) {
+      if (mouths.data[i] !== 1) continue;
+      const size = mouthStrength(inputs.mouthMagnitude?.data[i] ?? null, inputs.mouthMagnitude);
+      let mask = bySize.get(size);
+      if (!mask) bySize.set(size, (mask = createMask(water.width, water.height, water.cellSizeM)));
+      mask.data[i] = 1;
+    }
+    const out = applyMask(createGrid(water.width, water.height, water.cellSizeM, 0), water);
+    for (const [size, mask] of bySize) {
+      const near = waterProximity(mask, water, reach);
+      for (let i = 0; i < out.data.length; i++) {
+        if (water.data[i] === 1) out.data[i] = Math.max(out.data[i]!, near.data[i]! * size);
+      }
+    }
+    return out;
+  };
+  add('inlet', mouthField(inputs.inflows, { halfDistanceM: 60, maxDistanceM: 250 }));
+  add('outlet', mouthField(inputs.outflows, { halfDistanceM: 50, maxDistanceM: 250 }));
 
   // --- 4. Bank land cover: the productivity term ----------------------------
   // The bank's cover is measured on land but has to be *read* from the water.
@@ -429,7 +485,6 @@ export function lakeSurface(
   add('regulated', inputs.regulated);
 
   // --- 6. Bathymetry, where a survey exists (the 2.9 % case) ----------------
-  const band = depthBandFor(species, season);
   let bathymetric = false;
   if (inputs.depthM && band) {
     bathymetric = true;
@@ -456,6 +511,7 @@ export function lakeSurface(
       terms,
       bathymetric,
       depthBandLabel: null,
+      bankGrade: null,
       notes: [...notes, 'Nothing is known about this water yet.'],
     };
   }
@@ -463,7 +519,6 @@ export function lakeSurface(
   // Score only what the model can honestly speak about: the fishable band, plus
   // any water a survey reaches. Everywhere else stays nodata and draws nothing.
   const fishable = createMask(water.width, water.height, water.cellSizeM);
-  const surveyed = inputs.depthM && band ? maskFromGrid(inputs.depthM, () => true) : null;
   for (let i = 0; i < fishable.data.length; i++) {
     fishable.data[i] = shoreBand.data[i] === 1 || surveyed?.data[i] === 1 ? 1 : 0;
   }
@@ -473,6 +528,7 @@ export function lakeSurface(
     terms,
     bathymetric,
     depthBandLabel: bathymetric ? describeDepthBand(species, season) : null,
+    bankGrade: grade,
     notes,
   };
 }

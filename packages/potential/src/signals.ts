@@ -110,7 +110,9 @@ export function waterProximity(
   opts: { halfDistanceM: number; maxDistanceM: number },
 ): Grid {
   const { width, height, cellSizeM } = water;
-  const distance = new Float32Array(width * height).fill(Infinity);
+  // Doubles, like the sums compared with them: a distance rounded up on the way in is beaten by its
+  // own unrounded value forever after, and the queue never empties.
+  const distance = new Float64Array(width * height).fill(Infinity);
   const steps = [-1, 0, 1].flatMap((dy) =>
     [-1, 0, 1].flatMap((dx) =>
       dx || dy ? [[dx, dy, Math.hypot(dx, dy) * cellSizeM] as const] : [],
@@ -323,6 +325,138 @@ export function shelfField(depthM: Grid, opts: { flatPercent: Band; shallowM: Ba
     const s = shallow.data[y * shallow.width + x]!;
     return Number.isFinite(s) ? f * s : Number.NaN;
   });
+}
+
+/**
+ * How fast the bottom falls away from the bank, in metres of depth per metre out, from what can be
+ * seen on land: how steep the bank is and how the shoreline bends.
+ *
+ * Fitted to the depth surveys of 58 Norwegian lakes, 15 to 60 m from the bank, each lake weighing the
+ * same (2026-12-26). Steep banks and points fall away faster, and coves are shallow. It is an estimate
+ * with a wide spread, `BANK_GRADE_SPREAD`: right on average, often wrong for one bank.
+ */
+export function bankGrade(slopePercent: number, curvature: number): number {
+  return Math.exp(
+    -4.2 + 0.376 * Math.sqrt(Math.max(0, Math.min(100, slopePercent))) - 1.47 * curvature,
+  );
+}
+
+/** Measured fall over estimated fall: the 10th, 30th, 50th, 70th and 90th percentile. */
+export const BANK_GRADE_SPREAD: readonly number[] = [0.15, 0.58, 1, 1.58, 2.8];
+
+/** Distances from the bank the estimate is averaged over: what a cast from it reaches. */
+const BANK_CAST_M: readonly number[] = [10, 20, 30, 40, 50, 60];
+
+/** Share of the water within a cast of this bank that is probably inside a depth band, 0..1. */
+export function bankDepthShare(grade: number, band: Band): number {
+  let sum = 0;
+  for (const distance of BANK_CAST_M) {
+    for (const spread of BANK_GRADE_SPREAD) sum += membership(distance * grade * spread, band);
+  }
+  return sum / (BANK_CAST_M.length * BANK_GRADE_SPREAD.length);
+}
+
+/** One width a passage is looked for at, and what a passage that narrow is worth. */
+export interface PassageWidth {
+  readonly widthM: number;
+  readonly value: number;
+}
+
+/**
+ * Narrow water that joins two wider parts, however it winds: 1 at its ends, falling with the distance
+ * through water. A bay is as narrow but leads nowhere, and is left at 0.
+ *
+ * Water a disc as wide as `widthM` cannot reach is narrow. What is narrow and borders two separate
+ * stretches of wide water is a passage.
+ */
+export function passageField(
+  water: Mask,
+  opts: {
+    readonly widths: readonly PassageWidth[];
+    readonly halfDistanceM: number;
+    readonly maxDistanceM: number;
+  },
+): Grid {
+  const { width, height, cellSizeM } = water;
+  const land = createMask(width, height, cellSizeM);
+  for (let i = 0; i < land.data.length; i++) land.data[i] = water.data[i] === 1 ? 0 : 1;
+  const toLand = distanceToMask(land);
+  const out = createGrid(width, height, cellSizeM, 0);
+
+  /** Label the connected parts of a mask from 1, and visit every pair of touching pixels outside it. */
+  const label = (inside: (i: number) => boolean) => {
+    const labels = new Int32Array(width * height);
+    let count = 0;
+    for (let start = 0; start < labels.length; start++) {
+      if (labels[start] !== 0 || !inside(start)) continue;
+      labels[start] = ++count;
+      const queue = [start];
+      for (let k = 0; k < queue.length; k++) {
+        for (const n of around(queue[k]!)) {
+          if (labels[n] !== 0 || !inside(n)) continue;
+          labels[n] = count;
+          queue.push(n);
+        }
+      }
+    }
+    return { labels, count };
+  };
+  const around = function* (i: number): Generator<number> {
+    const x = i % width;
+    const y = (i - x) / width;
+    if (x > 0) yield i - 1;
+    if (x < width - 1) yield i + 1;
+    if (y > 0) yield i - width;
+    if (y < height - 1) yield i + width;
+  };
+
+  for (const { widthM, value } of opts.widths) {
+    const radius = widthM / 2;
+    const core = createMask(width, height, cellSizeM);
+    let any = false;
+    for (let i = 0; i < core.data.length; i++) {
+      if (water.data[i] !== 1 || toLand.data[i]! <= radius) continue;
+      core.data[i] = 1;
+      any = true;
+    }
+    if (!any) continue;
+    const toCore = distanceToMask(core);
+    const isWide = (i: number) => water.data[i] === 1 && toCore.data[i]! <= radius + cellSizeM / 2;
+    const wide = label(isWide);
+    const roomiest = new Float32Array(wide.count + 1);
+    for (let i = 0; i < core.data.length; i++) {
+      const at = wide.labels[i]!;
+      if (at > 0) roomiest[at] = Math.max(roomiest[at]!, toLand.data[i]!);
+    }
+    // Only against water clearly wider than the passage itself.
+    const roomy = (at: number) => at > 0 && roomiest[at]! >= radius * 1.8;
+    const narrow = label((i) => water.data[i] === 1 && !isWide(i));
+    const borders = Array.from({ length: narrow.count + 1 }, () => new Map<number, number[]>());
+    for (let i = 0; i < narrow.labels.length; i++) {
+      const part = narrow.labels[i]!;
+      if (part === 0) continue;
+      for (const n of around(i)) {
+        const at = wide.labels[n]!;
+        if (!roomy(at)) continue;
+        const ends = borders[part]!.get(at) ?? [];
+        ends.push(i);
+        borders[part]!.set(at, ends);
+      }
+    }
+    const mouths = createMask(width, height, cellSizeM);
+    let found = false;
+    for (const ends of borders) {
+      if (ends.size < 2) continue;
+      found = true;
+      for (const cells of ends.values()) for (const i of cells) mouths.data[i] = 1;
+    }
+    if (!found) continue;
+    const near = waterProximity(mouths, water, opts);
+    for (let i = 0; i < out.data.length; i++) {
+      out.data[i] = Math.max(out.data[i]!, near.data[i]! * value);
+    }
+  }
+  return out;
 }
 
 /**

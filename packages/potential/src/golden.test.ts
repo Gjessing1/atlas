@@ -53,7 +53,7 @@ function inputs(over: Partial<LakeInputs> & { water: Mask }): LakeInputs {
     depthM: null,
     inflows: empty,
     outflows: empty,
-    inflowMagnitude: null,
+    mouthMagnitude: null,
     landCover: null,
     productivity: null,
     regulated: null,
@@ -81,11 +81,11 @@ describe('D5 — a surface must be allowed to say "nothing special here"', () =>
     expect(bestSpots(surface.score).spots).toEqual([]);
   });
 
-  it('finds exactly two maxima on a lake with one drop-off and one inlet', () => {
-    // One short cliff on the western shore; gentle bog everywhere else.
+  it('finds exactly two maxima on a lake with one bank at the right depth and one inlet', () => {
+    // One short hillside on the western shore, where trout depth comes within a cast; bog elsewhere.
     const terrain = gridOf(SIZE, SIZE, CELL_M, (x, y) => {
       const west = x < CX - RADIUS && Math.abs(y - CY) < 5;
-      return west ? 100 + (CX - RADIUS - x) * 12 : 100;
+      return west ? 100 + (CX - RADIUS - x) * 4 : 100;
     });
     // One stream entering from the north, stopping at the shore.
     const inflows = maskOf(SIZE, SIZE, CELL_M, (x, y) => x === CX && y <= CY - RADIUS + 2);
@@ -100,13 +100,13 @@ describe('D5 — a surface must be allowed to say "nothing special here"', () =>
     expect(surface.depthBandLabel).toBeNull();
 
     // 250 m on a 600 m lake: closer than that and two "spots" are the same lie
-    // seen twice. The cliff's hot band is ~200 m of shore, and its ends differ
+    // seen twice. The hillside's hot band is ~200 m of shore, and its ends differ
     // by under 1 % of score — real structure, but one place to stand.
     const { spots } = bestSpots(surface.score, { minSeparationM: 250, limit: 8 });
     expect(spots).toHaveLength(2);
 
-    // One at the northern inflow, one against the western cliff.
-    const northern = spots.find((s) => s.y < CY)!;
+    // One at the northern inflow, one off the western hillside.
+    const northern = [...spots].sort((a, b) => a.y - b.y)[0]!;
     const western = spots.find((s) => s.x < CX - 10)!;
     expect(northern).toBeDefined();
     expect(western).toBeDefined();
@@ -124,7 +124,7 @@ describe('D5 — a surface must be allowed to say "nothing special here"', () =>
     expect(why.band).toBe('prime');
     expect(why.bandLabel).toBe('Prime');
     expect(why.factors[0]!.key).toBe('inlet');
-    expect(why.summary).toContain('inflow mouth');
+    expect(why.summary).toContain('stream running in');
   });
 
   it('ranks the whole surface, so the hot band stays rare by construction', () => {
@@ -181,6 +181,16 @@ describe('the lake model chooses its half by data, not by configuration', () => 
     expect(Number.isFinite(surveyed.score.data[mid]!)).toBe(true);
   });
 
+  it('does not lift deep water for being far from the bank', () => {
+    // Trout depth nowhere: 60 m from the bank out. Nothing speaks for the middle of such a lake.
+    const depthM = gridOf(SIZE, SIZE, CELL_M, () => 60);
+    const productivity = gridOf(SIZE, SIZE, CELL_M, () => 0.6);
+    const { score } = surfaceFor({ water, depthM, productivity });
+    const at = (metresOut: number) => score.data[(CY - RADIUS + metresOut / CELL_M) * SIZE + CX]!;
+    expect(at(110)).toBeLessThanOrEqual(at(80));
+    expect(at(250)).toBeLessThanOrEqual(at(20));
+  });
+
   it('never scores dry land', () => {
     const surface = surfaceFor({ water, terrain: gridOf(SIZE, SIZE, CELL_M, () => 100) });
     expect(Number.isNaN(surface.score.data[0]!)).toBe(true);
@@ -188,11 +198,11 @@ describe('the lake model chooses its half by data, not by configuration', () => 
 
   it('leaves a term out entirely when its input is missing', () => {
     const withoutDtm = surfaceFor({ water });
-    expect(withoutDtm.terms.map((t) => t.key)).not.toContain('nearshore-slope');
+    expect(withoutDtm.terms.map((t) => t.key)).not.toContain('bank-depth');
     expect(withoutDtm.notes.join(' ')).toMatch(/No elevation here/);
 
     const withDtm = surfaceFor({ water, terrain: gridOf(SIZE, SIZE, CELL_M, () => 100) });
-    expect(withDtm.terms.map((t) => t.key)).toContain('nearshore-slope');
+    expect(withDtm.terms.map((t) => t.key)).toContain('bank-depth');
   });
 
   it('weights a big inflow above a trickle', () => {
@@ -202,7 +212,7 @@ describe('the lake model chooses its half by data, not by configuration', () => 
         inputs({
           water,
           inflows,
-          inflowMagnitude: magnitude === null ? null : gridOf(SIZE, SIZE, CELL_M, () => magnitude),
+          mouthMagnitude: magnitude === null ? null : gridOf(SIZE, SIZE, CELL_M, () => magnitude),
         }),
         { species: ORRET, season: 'summer' },
       );

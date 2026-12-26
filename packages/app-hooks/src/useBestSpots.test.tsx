@@ -4,7 +4,13 @@ import type { LngLatBbox } from '@atlas/core';
 import type { PotentialSpot, PotentialSpotsResponse, ShoreTides } from '@atlas/potential';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { standWindRisk, useBestSpots, windowForToday } from './useBestSpots.js';
+import {
+  lakeBiteLabel,
+  standWindRisk,
+  useBestSpots,
+  useLakeBite,
+  windowForToday,
+} from './useBestSpots.js';
 import type { PotentialView } from './usePotential.js';
 
 const SEMSVANNET: LngLatBbox = [10.4, 59.84, 10.44, 59.87];
@@ -154,6 +160,27 @@ describe('useBestSpots', () => {
     // spot, which is what met.no's terms ask us not to do.
     const weatherCalls = fetchMock.mock.calls.filter((c) => String(c[0]).includes('/api/weather'));
     expect(weatherCalls).toHaveLength(1);
+  });
+
+  it('gives the card for a lake the same hour as its shortlist, and asks once', async () => {
+    const { result, rerender } = renderHook(
+      ({ on }) => useLakeBite('', on ? 'orret' : null, { lat: 59.86, lng: 10.42 }),
+      { initialProps: { on: false } },
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    rerender({ on: true });
+    await waitFor(() => expect(result.current).not.toBeNull());
+    expect(result.current!.day).toBe('today');
+    expect(lakeBiteLabel(result.current!, () => '05:00')).toMatch(/^Best today/);
+    const window = { ...result.current!.window, startMs: 0, peakMs: 3600_000 };
+    const at = (ms: number) => String(ms / 3600_000);
+    expect(lakeBiteLabel({ day: 'today', window: { ...window, endMs: 2 * 3600_000 } }, at)).toBe(
+      'Best today 0–2',
+    );
+    expect(lakeBiteLabel({ day: 'tomorrow', window: { ...window, endMs: 9 * 3600_000 } }, at)).toBe(
+      'Best tomorrow around 1',
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('finds tomorrow’s window when the forecast begins after midnight', async () => {

@@ -524,6 +524,27 @@ describe('the explain endpoint', () => {
     expect(abroad.json()).toMatchObject({ outside: true });
   });
 
+  it('says it cannot tell far from the bank of an uncharted lake, also where the colour fades', async () => {
+    await start();
+    await deriveCell(dataDir, lakeModel, 'orret', CELL, context());
+    const tap = async (lng: number) =>
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/api/potential/lake-fishing/orret/explain?lat=59.8585&lng=${lng}`,
+        })
+      ).json() as { band: string | null; unscored?: { key: string } };
+    // One degree of longitude is about 56 km here: 17, 84 and 168 m from the western bank.
+    const near = await tap(10.4183);
+    expect(near.unscored).toBeUndefined();
+    expect(near.band).not.toBeNull();
+    for (const lng of [10.4195, 10.421]) {
+      const far = await tap(lng);
+      expect(far.unscored?.key).toBe('open-water');
+      expect(far.band).toBeNull();
+    }
+  });
+
   it('rejects a point that is not one', async () => {
     await start();
     const res = await app.inject({

@@ -1,7 +1,8 @@
-import { tr } from '@atlas/core';
+import { tr, type LatLng } from '@atlas/core';
 import {
   useBestSpots,
   useFishingLake,
+  useLakeBite,
   usePlanningAreas,
   usePotential,
   usePotentialExplain,
@@ -225,6 +226,37 @@ export function useFishHunt(
         }
       : undefined;
 
+  // What a tap on a scored lake can lead to: the hour to go, the stronger spot, the whole lake.
+  const tappedLake = useMemo(
+    () =>
+      destination && explain.data?.lake && !explain.data.unscored
+        ? { lat: destination.lat, lng: destination.lng }
+        : null,
+    [destination, explain.data],
+  );
+  const bite = useLakeBite(serverOrigin, tappedLake ? (target ?? null) : null, tappedLake);
+  const { select: selectLake } = lake;
+  const [rankLakeAt, setRankLakeAt] = useState<LatLng | null>(null);
+  useEffect(() => {
+    // Selecting starts afresh when the list opens, so the lake is picked once it has.
+    if (!spotsOpen || !rankLakeAt) return;
+    selectLake(rankLakeAt);
+    setRankLakeAt(null);
+  }, [spotsOpen, rankLakeAt, selectLake]);
+  const lakeActions = {
+    bite,
+    onBetter: (at: LatLng) =>
+      pickOnMap({ lat: at.lat, lng: at.lng, name: tr('Stronger spot'), canSave: true }),
+    onLakeSpots: tappedLake
+      ? () => {
+          setReview(null);
+          setRankLakeAt(tappedLake);
+          setSheet('spots');
+          dest.clear();
+        }
+      : undefined,
+  };
+
   // A spot saved from the shortlist keeps its reasoning in the notes: the pin
   // syncs and comes along offline, where the surface that produced it will not.
   const { savePlace } = data;
@@ -244,6 +276,7 @@ export function useFishHunt(
     viewKept,
     lake,
     explain,
+    lakeActions,
     targets,
     targetLabel,
     sheet,

@@ -23,7 +23,7 @@ import {
 } from '@atlas/core';
 import { transitCoversPoint } from '@atlas/transit';
 import type { PotentialExplainResponse, PotentialSpot } from '@atlas/potential';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { Image, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PlaceBadge } from './PlaceIcon';
 import { Pressable } from './Pressable';
@@ -168,6 +168,7 @@ export function DestinationCard({
   potentialAbsence,
   potentialNote,
   potentialTarget,
+  lakeActions,
   rankedSpotPager,
   stand,
   standPreview,
@@ -197,6 +198,11 @@ export function DestinationCard({
   potentialNote?: string;
   /** Display name of the surface's target, e.g. "Brown trout". */
   potentialTarget?: string;
+  /** What a tap on a scored lake can lead to. */
+  lakeActions?: Pick<
+    ComponentProps<typeof PotentialExplainCard>,
+    'bite' | 'onBetter' | 'onLakeSpots'
+  >;
   rankedSpotPager?: {
     spot: PotentialSpot;
     saved: boolean;
@@ -602,7 +608,12 @@ export function DestinationCard({
         {/* Why the derived surface reads this spot the way it does. Above the
         overlays' own answers: the user tapped the water they were looking at. */}
         {potential && !rankedSpotPager?.spot.stand ? (
-          <PotentialExplainCard data={potential} targetLabel={potentialTarget} />
+          <PotentialExplainCard
+            data={potential}
+            targetLabel={potentialTarget}
+            at={{ lat: target.lat, lng: target.lng }}
+            {...lakeActions}
+          />
         ) : rankedSpotPager ? (
           <PotentialExplainCard spot={rankedSpotPager.spot} targetLabel={potentialTarget} />
         ) : potentialAbsence ? (

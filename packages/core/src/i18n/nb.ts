@@ -79,6 +79,8 @@ export const NB: Messages = {
   ' — thermals count in a light wind.': ' – termikk teller i svak vind.',
   ' — {trackWord} is {distanceM} {cardinal}': ' – {trackWord} er {distanceM} mot {cardinal}',
   '(unnamed)': '(uten navn)',
+  '{from}–{to} m': '{from}–{to} m',
+  '{lake} as a whole: {tier} for {name}.': '{lake} som helhet: {tier} for {name}.',
   '+<1 min': '+<1 min',
   '+{extraMin} min': '+{extraMin} min',
   '+{height} m above the ground within {range} m': '+{height} m over terrenget innenfor {range} m',
@@ -167,6 +169,10 @@ export const NB: Messages = {
   'A generalist: this reads the edge-and-cover mosaic a fox hunts along, not dens.':
     'En generalist: dette leser mosaikken av kanter og skjul som reven jakter langs, ikke hi.',
   'A labourer': 'En arbeider',
+  'a lake with an ordinary amount of food': 'et vann med vanlig næringstilgang',
+  'a lake with plenty of food for its height and size':
+    'et næringsrikt vann ut fra høyde og størrelse',
+  'a lean lake with little food': 'et næringsfattig vann',
   'A limit can apply here': 'En grense kan gjelde her',
   'A limit is registered here, but not how high it is':
     'En grense er registrert her, men ikke hvor høy den er',
@@ -186,6 +192,8 @@ export const NB: Messages = {
     'En vurdering for hele regionen – en enkelt fjellside kan være farligere.',
   'A register, not an invitation: most sites are on private land, and everything from before 1537 is automatically protected — look, never dig. Outlines draw from z15; below that each site is one icon.':
     'Et register, ikke en invitasjon: de fleste ligger på privat grunn, og alt fra før 1537 er automatisk fredet – se, men grav aldri. Omriss tegnes fra z15; under det er hvert sted ett ikon.',
+  'a regulated lake, where the shallows can fall dry':
+    'et regulert vann, der gruntområdene kan bli tørrlagt',
   'A replacement for “{name}” was created in Garmin Connect':
     'En erstatning for «{name}» er laget i Garmin Connect',
   'A ruin, or gone': 'Ruin, eller borte',
@@ -202,13 +210,17 @@ export const NB: Messages = {
   'A snowboarder, by accident': 'En snøbrettkjører, ved uhell',
   'A sound that opens out at both ends, so tide runs through it':
     'Et sund som er åpent i begge ender, så tidevannet går gjennom',
+  'a straight shoreline': 'rett strandlinje',
   'A trader': 'En handelsmann',
   'A vehicle, by accident': 'Et kjøretøy, ved uhell',
   'A warning in force names no position: “{text}”':
     'Et gjeldende varsel oppgir ingen posisjon: «{text}»',
   'A working farm': 'En gård i drift',
+  'about {depthM} m': 'omtrent {depthM} m',
+  'Among the best in this lake.': 'Blant de beste i vannet.',
   'AR5 maps cultivated land, not the crop on it: whether a field is stubble, peas or grass is for you to check.':
     'AR5 kartlegger dyrket mark, ikke hva som vokser der: om et jorde er stubb, erter eller gress, må du sjekke selv.',
+  'at the depth they usually keep to': 'på dybden de vanligvis holder seg på',
   'ATK speed cameras: fixed point cameras and average-speed sections.':
     'ATK: punktmålinger og strekningsmålinger.',
   'Abandoned farms & seters': 'Nedlagte gårder og setre',
@@ -460,6 +472,7 @@ export const NB: Messages = {
   'Bare rock': 'Fjell i dagen',
   'Base map': 'Bakgrunnskart',
   'Base of gas hydrate (BSR)': 'Bunnen av gasshydrat (BSR)',
+  'Based on': 'Bygger på',
   'Battery low. A dead phone sounds no alarm: charge it.':
     'Lavt batteri. En tom telefon gir ingen alarm: lad den.',
   'Battery saver': 'Batterisparing',
@@ -482,9 +495,13 @@ export const NB: Messages = {
   Bend: 'Sving',
   'Best habitat here': 'Beste leveområde her',
   'Best habitat in view': 'Beste leveområder i utsnittet',
+  'Best spots in this lake': 'Beste plasser i dette vannet',
   'Best spots in view': 'Beste plasser i utsnittet',
   'Best spots on this lake': 'Beste plasser ved dette vannet',
-  'Best window ': 'Beste tidsrom ',
+  'Best today {time}': 'Best i dag {time}',
+  'Best today around {peak}': 'Best i dag rundt {peak}',
+  'Best tomorrow {time}': 'Best i morgen {time}',
+  'Best tomorrow around {peak}': 'Best i morgen rundt {peak}',
   'Best windows:': 'Beste tidsrom:',
   Bever: 'Bever',
   'Beyond the forecast — the timing is known, the weather is not.':
@@ -700,6 +717,9 @@ export const NB: Messages = {
   'Close route planning': 'Lukk ruteplanleggingen',
   'Close search': 'Lukk søket',
   'Close sheet': 'Lukk arket',
+  'close to a good-sized stream running in, which brings food and fresh water':
+    'nær en stor bekk eller elv som renner inn med mat og friskt vann',
+  'close to the outlet, where the current gathers food': 'nær utløpet, der strømmen samler mat',
   'Close weather': 'Lukk været',
   'Close without saving': 'Lukk uten å lagre',
   'Close. The watch goes on.': 'Lukk. Vakten fortsetter.',
@@ -1070,6 +1090,9 @@ export const NB: Messages = {
   'Dry toilet': 'Tørrklosett',
   'Dry-stone footing': 'Tørrmurt naturstein',
   'Dry.': 'Tørt.',
+  'Estimated depth': 'Anslått dybde',
+  'Estimated from the bank and the shoreline where no survey exists':
+    'Anslått ut fra land og strandlinje der vannet ikke er dybdemålt',
   'EV charging': 'Elbillading',
   Early: 'Tidlig',
   Edit: 'Rediger',
@@ -1315,6 +1338,7 @@ export const NB: Messages = {
   Function: 'Funksjon',
   Fungus: 'Sopp',
   Funicular: 'Kabelbane',
+  'Good, but not the best in this lake.': 'God, men ikke den beste i vannet.',
   'GPS course': 'GPS-kurs',
   'GPX, KML and KMZ tracks or waypoints use this folder. Atlas JSON/ZIP backups keep their original folders.':
     'Spor og veipunkter fra GPX, KML og KMZ legges i denne mappen. Atlas-sikkerhetskopier (JSON/ZIP) beholder sine egne mapper.',
@@ -1480,6 +1504,7 @@ export const NB: Messages = {
   'Holding depth': 'Standdybde',
   'Hour {i} of the forecast': 'Time {i} av varselet',
   Hours: 'Åpningstider',
+  'How this was worked out': 'Slik er det regnet ut',
   'How to reach stops and how cautious connections should be.':
     'Hvordan du kommer deg til stopp, og hvor romslige overgangene skal være.',
   'How to use': 'Slik brukes det',
@@ -1538,19 +1563,21 @@ export const NB: Messages = {
   'Imported {imported}; skipped {skipped}; {errors} failed.':
     'Importerte {imported}; hoppet over {skipped}; {errors} mislyktes.',
   'Imported {parts}.': 'Importerte {parts}.',
+  'in a sheltered bay': 'i en lun vik',
   'In Atlas': 'I Atlas',
   'In Collections': 'I Samlinger',
   'In Earth’s shadow': 'I jordens skygge',
+  'in or just outside narrow water between two parts of the lake':
+    'i eller rett utenfor et sund mellom to deler av vannet',
   'In this browser, while Atlas is open or the next time it opens. Each check also fills in older history until all of it is imported. Turn this on for one device only, so two don’t import the same activity at once.':
     'I denne nettleseren, mens Atlas er åpen eller neste gang den åpnes. Hver sjekk fyller også på med eldre historikk til alt er importert. Slå dette på bare på én enhet, så ikke to importerer den samme aktiviteten samtidig.',
+  'In this lake': 'I vannet',
   'In view': 'I utsnittet',
   'In words': 'I klartekst',
   'In {distance}': 'Om {distance}',
   'In {km}': 'Om {km}',
   'In {voiceDistance}, {cueText}': 'Om {voiceDistance}, {cueText}',
   'Industrial works': 'Industrianlegg',
-  'Inferred from shoreline terrain steepness where no survey exists':
-    'Antatt ut fra hvor bratt terrenget ved bredden er, der måling mangler',
   'Inflow mouth': 'Innløp',
   "Inside the target's depth band": 'Innenfor dybdeområdet til arten',
   'Install failed': 'Installasjonen mislyktes',
@@ -1569,8 +1596,20 @@ export const NB: Messages = {
   'Iron pole': 'Jernstang',
   'Iron-smelting site': 'Jernvinneanlegg',
   'Isophase: on and off for equal time{every}': 'Isofase: på og av like lenge{every}',
+  'It is {here} deep here, right for {name}. Fish near the bottom.':
+    'Det er {here} dypt her, riktig for {name}. Fisk nær bunnen.',
+  'It is {here} deep here. Fish at {depth}, not at the bottom.':
+    'Det er {here} dypt her. Fisk på {depth}, ikke ved bunnen.',
+  'It is {here} deep here. Look further out, for {depth}.':
+    'Det er {here} dypt her. Let lenger ut, etter {depth}.',
   'It passes overhead, but is not sunlit against a dark sky in the next 3 days.':
     'Den passerer over deg, men er ikke solbelyst mot mørk himmel de neste 3 dagene.',
+  'It probably falls away fast. Fish close to the bank, at {depth}.':
+    'Det blir trolig fort dypt. Fisk nær land, på {depth}.',
+  'It probably shelves slowly. {depth} may not come before {near} m from the bank.':
+    'Det blir trolig sakte dypere. {depth} kommer kanskje ikke før {near} m fra land.',
+  'It probably stays shallow a long way out. {depth} may be beyond a cast from the bank.':
+    'Det er trolig grunt langt ut. {depth} kan være lenger ute enn et kast fra land.',
   'Its period ended {seaDate}, not withdrawn yet':
     'Perioden sluttet {seaDate}, ikke trukket tilbake ennå',
   Jan: 'jan.',
@@ -1704,6 +1743,7 @@ export const NB: Messages = {
     'Fyr og lykter med fargesektorer, bøyer, staker, varder og overettlinjer. Trykk på en for blinket i klartekst, rekkevidden og hvilken side du skal passere på.',
   'Light||theme': 'Lyst',
   'Like {label}': 'Som {label}',
+  'Likely depth': 'Sannsynlig dybde',
   'Line {publicCode} towards {destination}': 'Linje {publicCode} mot {destination}',
   'Line {publicCode}: ': 'Linje {publicCode}: ',
   'Lines {lines}': 'Linjer {lines}',
@@ -1719,6 +1759,9 @@ export const NB: Messages = {
     'Viser bare det som er i kartet over dette arket',
   'Lithium, rare earths, niobium, thorium and uranium — few showings, and the Fen complex at Ulefoss above all.':
     'Litium, sjeldne jordarter, niob, thorium og uran – få funn, og fremfor alt Fensfeltet ved Ulefoss.',
+  'little of the water within a cast is probably at the right depth for {name}, judged from the bank':
+    'lite av vannet innen kastelengde har trolig riktig dybde for {name}, ut fra hvor bratt land er',
+  'Little to go on': 'Lite å gå på',
   'Little to spare: you need {need}.': 'Lite å gå på: du trenger {need}.',
   Live: 'Sanntid',
   'Live Norwegian traffic only; an internet connection is required.':
@@ -1787,6 +1830,7 @@ export const NB: Messages = {
   'Low||avalanche': 'Liten',
   'Low||tide': 'Lavvann',
   Lyr: 'Lyr',
+  'Measured depth': 'Målt dybde',
   'MET’s yellow, orange and red warnings for wind, rain, snow, fire danger and more.':
     'METs gule, oransje og røde varsler for vind, regn, snø, skogbrannfare og mer.',
   MOB: 'MOB',
@@ -1910,6 +1954,12 @@ export const NB: Messages = {
   'More…': 'Mer …',
   Morning: 'Morgen',
   'Mortared stone footing': 'Fuget naturstein',
+  'mostly bare or built-up ground along the bank, which gives the water little food':
+    'mest bar eller bebygd mark langs land, som gir vannet lite mat',
+  'mostly bog or farmland along the bank, which feeds the water':
+    'mest myr eller dyrket mark langs land, som gir næring til vannet',
+  'mostly forest along the bank, which drops insects on the water':
+    'mest skog langs land, som slipper insekter på vannet',
   'Moulting area': 'Myte-/hårfellingsområde',
   'Mountain biking': 'Terrengsykling',
   'Mountain hare': 'Hare',
@@ -1932,6 +1982,8 @@ export const NB: Messages = {
   'Move “{name}” to…': 'Flytt «{name}» til …',
   'Moved to position {index} of {count}': 'Flyttet til plass {index} av {count}',
   'Moving collection': 'Å flytte samlingen',
+  'much of the water within a cast is probably at the right depth for {name}, judged from the bank':
+    'mye av vannet innen kastelengde har trolig riktig dybde for {name}, ut fra hvor bratt land er',
   'Mud volcano': 'Slamvulkan',
   Municipality: 'Kommunen',
   Museums: 'Museer',
@@ -1942,10 +1994,30 @@ export const NB: Messages = {
   'My stands': 'Mine poster',
   'Myr edge, forest edge and farmland runoff along the bank':
     'Myrkant, skogkant og avrenning fra jorder langs bredden',
+  'Narrow water joining two wider parts of the lake':
+    'Smalt vann mellom to bredere deler av vannet',
+  'near a stream running in, which brings some food and fresh water':
+    'i nærheten av en bekk som renner inn med litt mat og friskt vann',
+  'near the outlet, where the current gathers some food':
+    'i nærheten av utløpet, der strømmen samler litt mat',
+  'no clear drop-off or shelf at the right depth, from the depth survey':
+    'ingen tydelig marbakke eller hylle på riktig dybde, ifølge dybdemålingen',
+  'No depth survey and no elevation here, so only the shape of the shore is known.':
+    'Her finnes verken dybdemåling eller høydedata, så bare formen på stranden er kjent.',
+  'No depth survey here. The depth is judged from how steep the bank is. That beats guessing, but can be wrong for any one spot.':
+    'Vannet er ikke dybdemålt her. Dybden er anslått ut fra hvor bratt land er. Det er bedre enn å gjette, men kan være feil for en enkelt plass.',
+  'no narrow water here': 'ikke noe sund her',
+  'no outlet nearby': 'ikke noe utløp i nærheten',
+  'no stream running in nearby': 'ingen bekk renner inn i nærheten',
   'NOAA intensity · darkness · MET clouds · VIIRS light pollution':
     'NOAA-styrke · mørke · skyer fra MET · lysforurensning fra VIIRS',
   'NOAA’s 30-minute aurora probability adjusted for darkness, clouds and artificial light.':
     'NOAAs nordlyssannsynlighet for 30 minutter frem, justert for mørke, skyer og kunstig lys.',
+  'not a regulated lake': 'ikke et regulert vann',
+  'not far from narrow water between two parts of the lake':
+    'ikke langt fra et sund mellom to deler av vannet',
+  'Nothing on the map marks this stretch out from the rest.':
+    'Ingenting på kartet skiller denne strekningen fra resten.',
   'NVE Varsom’s daily avalanche danger level (1–5) per warning region, with the main avalanche problems.':
     'Daglig faregrad for snøskred (1–5) per varslingsregion fra NVE Varsom, med de viktigste skredproblemene.',
   'NVE depth contours': 'NVE dybdekoter',
@@ -1991,7 +2063,6 @@ export const NB: Messages = {
   'Nearby places by category': 'Steder i nærheten etter kategori',
   'Nearest first': 'Nærmeste først',
   'Nearest the map centre': 'Nærmest midten av kartet',
-  'Nearshore drop-off': 'Brattkant nær land',
   'Needs attention': 'Trenger oppmerksomhet',
   'Never surveyed. The depth is unknown.': 'Aldri målt. Dybden er ukjent.',
   New: 'Ny',
@@ -2226,6 +2297,7 @@ export const NB: Messages = {
   Now: 'Nå',
   Nowcast: 'Korttidsvarsel',
   'Nursery & feeding': 'Oppvekst og beite',
+  'off a point, with open water on several sides': 'utenfor en odde, med åpent vann på flere sider',
   OK: 'OK',
   Observed: 'Observert',
   Observer: 'Observatør',
@@ -2263,6 +2335,8 @@ export const NB: Messages = {
   'Old surveys': 'Gamle målinger',
   'Old surveys marked': 'Gamle målinger markert',
   'Oldest first': 'Eldste først',
+  'on a drop-off or shelf at the right depth, from the depth survey':
+    'ved en marbakke eller hylle på riktig dybde, ifølge dybdemålingen',
   'On board': 'Om bord',
   'On line': 'På linjen',
   'On map': 'I kartet',
@@ -3166,6 +3240,8 @@ export const NB: Messages = {
   'Soil-covered': 'Jorddekt',
   'Some bucks are still searching, but the timing varies by place and year.':
     'Noen bukker leter fortsatt, men tidspunktet varierer med sted og år.',
+  'some of the water within a cast is probably at the right depth for {name}, judged from the bank':
+    'noe av vannet innen kastelengde har trolig riktig dybde for {name}, ut fra hvor bratt land er',
   'Some phones end the watch at night to save battery. Set Atlas to “Not optimised”.':
     'Noen telefoner stopper vakten om natten for å spare batteri. Sett Atlas til «Ikke optimalisert».',
   'Sort places': 'Sorter steder',
@@ -3299,6 +3375,9 @@ export const NB: Messages = {
     'Sterk vind – viltet ligger, og lukten er uforutsigbar.',
   'Strong wind. Swell can sweep exposed rocks, so stay off them.':
     'Sterk vind. Dønninger kan skylle over utsatte svaberg, så hold deg unna dem.',
+  'Stronger spot': 'Bedre plass',
+  'Stronger spot in the same lake: {distanceM} m {direction}':
+    'Bedre plass i samme vann: {distanceM} m mot {direction}',
   'Style edits stay on this device and apply to every activity profile.':
     'Stilendringer blir på denne enheten og gjelder alle aktivitetsprofiler.',
   'Submarine fan deposit': 'Undersjøisk vifteavsetning',
@@ -3396,8 +3475,20 @@ export const NB: Messages = {
     'De 24 strekningene langs kysten som er kjent for krapp og brytende sjø, og vinden som setter i gang hver av dem.',
   'The 51 ice patches with active archaeological finds — arrows, hunting gear and clothing have come out of these as the ice went.':
     'De 51 isfonnene med arkeologiske funn – piler, jaktutstyr og klær har kommet frem etter hvert som isen har smeltet.',
+  'The depth comes from a survey of the lake. Where the fish are is still an estimate.':
+    'Dybden er målt i vannet. Hvor fisken står, er fortsatt et anslag.',
+  'the depth is partly right: {name} usually keep to {depth} in {season}':
+    'delvis riktig dybde: {name} holder seg vanligvis på {depth} om {season}',
+  'the depth is not right: {name} usually keep to {depth} in {season}':
+    'feil dybde: {name} holder seg vanligvis på {depth} om {season}',
+  'the depth is right: {name} usually keep to {depth} in {season}':
+    'riktig dybde: {name} holder seg vanligvis på {depth} om {season}',
+  'The differences within this lake are small, so go where it is easy to fish.':
+    'Forskjellene i dette vannet er små, så velg en plass der det er lett å fiske.',
   'The Norwegian coast and Svalbard. Many were recorded around the year 2000, and nothing here says how well a spot holds or in which wind it is sheltered.':
     'Norskekysten og Svalbard. Mange ble registrert rundt år 2000, og ingenting her sier hvor godt ankeret holder eller hvilken vind plassen ligger i ly for.',
+  'the shoreline bends slightly inwards': 'strandlinjen bøyer svakt innover',
+  'the shoreline bends slightly outwards': 'strandlinjen bøyer svakt utover',
   'The Starlink constellation — thousands of objects. A batch launched within the last few days still flies as a train, and is drawn in purple while it does.':
     'Starlink-satellittene – tusenvis av dem. En gruppe skutt opp de siste dagene flyr fortsatt på rekke, og tegnes i lilla så lenge den gjør det.',
   'The alarm did not play.': 'Alarmen lød ikke.',
@@ -3460,6 +3551,7 @@ export const NB: Messages = {
     'Kjøretøyregisteret sendte et svar Atlas ikke kunne lese.',
   'The watch did not stop. Try again.': 'Vakten stoppet ikke. Prøv igjen.',
   'The wave forecast could not be read': 'Bølgevarselet kunne ikke leses',
+  'the wind blows towards this bank': 'vinden blåser mot denne bredden',
   'The wind forecast could not be read': 'Vindvarselet kunne ikke leses',
   'The §25 buildings: old enough that the county must be told before one is altered or torn down.':
     '§25-bygningene: så gamle at fylket skal varsles før en av dem endres eller rives.',
@@ -3487,6 +3579,8 @@ export const NB: Messages = {
     'Denne enheten finner ikke posisjonen sin. Sjekk at posisjon er slått på, og prøv igjen.',
   'This device does not support picture-in-picture.': 'Denne enheten støtter ikke bilde-i-bilde.',
   'This folder is empty.': 'Denne mappen er tom.',
+  'This lake has no depth contours, so only the water near the bank can be judged. Out here nothing is known. That is not the same as poor fishing.':
+    'Vannet har ingen dybdekurver, så bare vannet nær land kan vurderes. Her ute er ingenting kjent. Det er ikke det samme som dårlig fiske.',
   'This orbit does not climb above {minElevationDeg}° here in the next 3 days.':
     'Denne banen kommer ikke over {minElevationDeg}° her de neste 3 dagene.',
   'This phone has no Norwegian voice yet. Install one in Android’s text-to-speech settings, or directions are read by the voice it has.':
@@ -3540,6 +3634,7 @@ export const NB: Messages = {
     'Bom: lite kjøretøy (en M1 over 3,5 t med AutoPASS-avtale)',
   Tomorrow: 'I morgen',
   'Tomorrow’s forecast is unavailable.': 'Morgendagens varsel er utilgjengelig.',
+  'Too far from the bank to say': 'For langt fra land til å si noe',
   'Too little data': 'For lite data',
   'Too little of this area is covered to rank anything.':
     'For lite av dette området er dekket til å rangere noe.',
@@ -3579,8 +3674,12 @@ export const NB: Messages = {
   'Trip complete': 'Turen er fullført',
   'Trip: {trip}. Set to zero.': 'Tur: {trip}. Nullstill.',
   'True bearing to steer': 'Rettvisende peiling å styre',
+  'Try {near} to {far} m out. The depth is probably {depth} there.':
+    'Prøv {near} til {far} m ut. Der er det trolig {depth} dypt.',
   'Try again': 'Prøv igjen',
   'Try again.': 'Prøv igjen.',
+  'Try from the bank and out to about {far} m. The depth is probably {depth} there.':
+    'Prøv fra land og ut til omtrent {far} m. Der er det trolig {depth} dypt.',
   Tue: 'tir.',
   Tuesday: 'Tirsdag',
   Tug: 'Slepebåt',
@@ -3607,6 +3706,7 @@ export const NB: Messages = {
   'Type DELETE to confirm': 'Skriv DELETE for å bekrefte',
   'Typical Norwegian rut: late July to mid-August.':
     'Vanlig brunst i Norge: slutten av juli til midten av august.',
+  'under 1 m': 'under 1 m',
   'UV {uvIndex}': 'UV {uvIndex}',
   Unavailable: 'Utilgjengelig',
   'Underwater obstruction': 'Undervannshindring',
@@ -3730,6 +3830,7 @@ export const NB: Messages = {
   'Watercourse no.': 'Vassdragsnr.',
   'Waterline to the lowest point': 'Fra vannlinjen til det laveste punktet',
   'Weakened ice': 'Svekket is',
+  'Weaker than most of this lake.': 'Svakere enn det meste av vannet.',
   Weather: 'Vær',
   'Weather & sky': 'Vær og himmel',
   'Weather and conditions': 'Vær og forhold',
@@ -3755,7 +3856,9 @@ export const NB: Messages = {
     'Det registreringen fant stående og senere førte opp som ruin eller fjernet – et kart over det som ikke er der lenger.',
   'What to look for': 'Hva du ser etter',
   'Wheelchair accessible': 'Rullestoltilgang',
+  When: 'Når',
   'When to travel': 'Når du skal reise',
+  Where: 'Hvor',
   'Where a tributary joins': 'Der en sideelv kommer inn',
   'Where fish spawn and grow up along the coast, and which species were recorded for each area. Pick spawning, nursery or the surveyed cod fields.':
     'Hvor fisken gyter og vokser opp langs kysten, og hvilke arter som er registrert i hvert område. Velg gyting, oppvekst eller de kartlagte torskefeltene.',
@@ -3804,6 +3907,8 @@ export const NB: Messages = {
   'Wood within reach': 'Skog innen rekkevidde',
   Woodcock: 'Rugde',
   'Woodcock — browse and bog fringe weigh heaviest.': 'Rugde – beite og myrkant veier tyngst.',
+  'Worked out for {season}. It shows where conditions suit {name}, not where fish were caught.':
+    'Regnet ut for {season}. Det viser hvor forholdene passer for {name}, ikke hvor det er fanget fisk.',
   Working: 'Gruve',
   'Working…': 'Arbeider …',
   'Works like': 'Fungerer som',
@@ -4365,30 +4470,11 @@ export const NB: Messages = {
     '{timing} Jakt på voksen bukk: 10. august til 23. desember der det er åpnet lokalt.',
   '{title} actions': 'Handlinger for {title}',
   '{title} colour scale in {unit}': 'Fargeskala for {title} i {unit}',
-  'A short crossing between two wider parts of the lake':
-    'En kort kryssing mellom to bredere deler av innsjøen',
-  'Shelter edge': 'Overgang fra le',
-  'Where sheltered water meets open water along the bank':
-    'Der vann i le møter åpent vann langs bredden',
   'No part of this lake stands out — it reads much the same throughout.':
     'Ingen del av innsjøen skiller seg ut – den er ganske lik overalt.',
-  'No part of this lake stands out, so the difference between spots is small.':
-    'Ingen del av innsjøen skiller seg ut, så forskjellen mellom plassene er liten.',
-  'The colour compares this spot with the rest of the lake.':
-    'Fargen sammenligner plassen med resten av innsjøen.',
-  '{name} overall, compared with other lakes: {tier}.':
-    '{name} samlet, sammenlignet med andre innsjøer: {tier}.',
   'This lake': 'Innsjøen',
-  'Under 1 m deep here, from depth contours.': 'Under 1 m dypt her, fra dybdekurver.',
-  'About {depthM} m deep here, from depth contours.':
-    'Omtrent {depthM} m dypt her, fra dybdekurver.',
-  'Worked out for {season}.': 'Beregnet for {season}.',
   'Worked out for {season}, not for the season it is now. Go online to update it before you trust the spots.':
     'Beregnet for {season}, ikke for årstiden det er nå. Koble til nettet og oppdater før du stoler på plassene.',
-  'Better founded: read from depth contours and the shoreline.':
-    'Bedre grunnlag: lest fra dybdekurver og strandlinje.',
-  'Less certain: this lake has no depth contours, so it is read from the shoreline alone. That does not make it a poor lake.':
-    'Mer usikkert: innsjøen har ingen dybdekurver, så den er bare lest fra strandlinjen. Det betyr ikke at innsjøen er dårlig.',
   'A drinking-water reservoir. Fishing and boating are often banned, so check locally.':
     'Drikkevannskilde. Fiske og båt er ofte forbudt, så sjekk lokalt.',
   'The species has been recorded in this lake.': 'Arten er registrert i innsjøen.',

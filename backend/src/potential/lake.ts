@@ -5,7 +5,7 @@ import {
   createMask,
   describeLakeSignal,
   distanceToMask,
-  fillNearest,
+  distanceTransform,
   fillRings,
   FISH_SPECIES,
   fishSpecies,
@@ -16,6 +16,7 @@ import {
   LAKE_FISHING_LAYER,
   magnitudeFromStrahler,
   SHORE_BAND_M,
+  SHORE_SURE_M,
   speciesInSentence,
   targetSeason,
   weightsCaption,
@@ -53,8 +54,18 @@ import type { DeriveModel, LakeSurfacePlan, ModelResult } from './models.js';
  * lakes, and only 607 of them say yes.
  */
 
-/** How far outside a lake a stream vertex still counts as reaching it. */
-const MOUTH_TOLERANCE_M = 60;
+/**
+ * How far from a lake the end of a channel may lie and still be a mouth in it. The river network and
+ * the lake register draw the shoreline a few metres apart, so a channel that ends *on* the shore is
+ * as often outside the lake's pixels as in them.
+ */
+const MOUTH_TOLERANCE_M = 25;
+
+/** Channel ends in one lake closer than this are one mouth, split where the network has a node. */
+const SAME_MOUTH_M = 50;
+
+/** A channel shorter than the full sample still says which way it falls, from here up. */
+const MIN_DESCENT_SAMPLE_M = 40;
 
 /** How far along a channel, away from the water, the descent test samples. */
 const DESCENT_SAMPLE_M = 120;
@@ -107,95 +118,117 @@ function project(raster: CellRaster, [lng, lat]: readonly [number, number]): [nu
   return [x, y];
 }
 
-/** A stream reaching a lake's shoreline, and which way its water is going. */
+/** One place where a channel meets one lake. */
 interface Mouth {
+  /** Owner index of the lake, plus one. */
   readonly lake: number;
-  readonly stream: StreamFeature;
-  /** Metres the channel falls over `DESCENT_SAMPLE_M` away from the lake. */
+  /** The lake's own pixel nearest to where the channel meets it. */
+  readonly pixel: number;
+  readonly order: number | null;
+  /** Metres the channel falls over `DESCENT_SAMPLE_M` away from the lake; NaN when unknown. */
   readonly descent: number;
 }
 
 /**
- * Which channels touch which lakes, and which one of them is the outlet.
+ * Where channels meet lakes, and which mouth of each lake is its outlet.
  *
- * Water flows downhill, so the outlet is decided by elevation rather than by
- * guessing from the network's topology: sample the DTM a fixed distance along
- * each channel *away* from the water and compare it with the lake's own surface
- * height. The channel that falls the most is the outlet; every other mouth is an
- * inflow. A lake has one outlet, so this needs no threshold beyond rejecting
- * DTM noise — and it degrades sensibly, because with no DTM the highest Strahler
- * order carries the same meaning (every inflow merges into the outflow).
+ * Counted per place and per lake, never per channel: a channel between two lakes leaves one and
+ * enters the other. The outlet is where the water runs away from the lake, so elevation decides it:
+ * the mouth whose channel falls the most. The river network adds one rule that holds everywhere:
+ * the streams join in the lake, so no inflow has a higher Strahler order than the outlet.
  */
-function classifyMouths(
+function findMouths(
   raster: CellRaster,
   streams: readonly StreamFeature[],
-  painted: PaintedLakes,
+  owner: Int32Array,
   lakes: readonly LakeFeature[],
   terrain: Grid | null,
-): { inflows: StreamFeature[]; outflows: StreamFeature[] } {
-  const sampleCells = DESCENT_SAMPLE_M / raster.cellSizeM;
-  const toWater = distanceToMask(painted.water);
+): { inflows: Mouth[]; outflows: Mouth[] } {
+  const water = createMask(raster.size, raster.size, raster.cellSizeM);
+  for (let i = 0; i < owner.length; i++) water.data[i] = owner[i]! > 0 ? 1 : 0;
+  const { nearest, distanceM } = distanceTransform(water);
+  const pixelOf = ([px, py]: readonly [number, number]): number => {
+    const x = Math.floor(px);
+    const y = Math.floor(py);
+    return x < 0 || y < 0 || x >= raster.size || y >= raster.size ? -1 : y * raster.size + x;
+  };
 
-  const mouths: Mouth[] = [];
+  const found: Mouth[] = [];
   for (const stream of streams) {
     if (stream.ltema !== STREAM_REAL_CHANNEL) continue;
     for (const path of stream.paths) {
       const points = path.map((c) => project(raster, c));
-      // Which lake, if any, this path reaches — the first owner it touches.
-      let lake = 0;
-      let touchIndex = -1;
-      for (let i = 0; i < points.length; i++) {
-        const [px, py] = points[i]!;
-        const x = Math.round(px);
-        const y = Math.round(py);
-        if (x < 0 || y < 0 || x >= raster.size || y >= raster.size) continue;
-        const index = y * raster.size + x;
-        if (painted.owner[index]! > 0) {
-          lake = painted.owner[index]!;
-          touchIndex = i;
-          break;
-        }
-        if (toWater.data[index]! <= MOUTH_TOLERANCE_M && touchIndex < 0) touchIndex = i;
+      const pixels = points.map(pixelOf);
+      const last = points.length - 1;
+      const lakeAt = (i: number): number => {
+        const pixel = pixels[i]!;
+        if (pixel < 0 || nearest[pixel]! < 0) return 0;
+        // Along the way it has to touch the water: a stream running beside a lake is no mouth.
+        const reach = i === 0 || i === last ? MOUTH_TOLERANCE_M : 0;
+        return distanceM.data[pixel]! <= reach ? owner[nearest[pixel]!]! : 0;
+      };
+      const at = (i: number, away: -1 | 1): void => {
+        const lake = lakeAt(i);
+        found.push({
+          lake,
+          pixel: nearest[pixels[i]!]!,
+          order: stream.strahler,
+          descent: terrain
+            ? descentAlong(points, i, away, terrain, raster, lakes[lake - 1]!, owner)
+            : Number.NaN,
+        });
+      };
+      for (let i = 0; i <= last; i++) {
+        const lake = lakeAt(i);
+        if (lake === 0) continue;
+        if (i > 0 && lakeAt(i - 1) !== lake) at(i, -1);
+        if (i < last && lakeAt(i + 1) !== lake) at(i, 1);
       }
-      if (lake === 0 || touchIndex < 0) continue;
-
-      // Walk away from the water along the path and read the drop.
-      const descent = terrain
-        ? descentAlong(points, touchIndex, sampleCells, terrain, raster, lakes[lake - 1]!, painted)
-        : Number.NaN;
-      mouths.push({ lake, stream, descent });
     }
   }
 
-  // Per lake, the steepest descender is the outlet. Everything else flows in.
-  const outletOf = new Map<number, StreamFeature>();
-  const best = new Map<number, number>();
-  for (const mouth of mouths) {
-    const score = Number.isFinite(mouth.descent)
-      ? mouth.descent
-      : // No DTM: fall back to Strahler, offset below any real descent so the
-        // two rankings can never be compared against each other.
-        -1000 + magnitudeFromStrahler(mouth.stream.strahler ?? 0);
-    const current = best.get(mouth.lake);
-    if (current === undefined || score > current) {
-      best.set(mouth.lake, score);
-      outletOf.set(mouth.lake, mouth.stream);
-    }
-  }
-  for (const [lake, score] of best) {
-    // A channel that does not actually fall is not an outlet; some lakes in a
-    // cell only have inflows, because their outlet is outside it.
-    if (score < MIN_DESCENT_M && score > -1000) outletOf.delete(lake);
+  // The network has a node wherever two streams join, also on the last metres to the shore.
+  const mouths: Mouth[] = [];
+  const near = SAME_MOUTH_M / raster.cellSizeM;
+  for (const mouth of found.sort((a, b) => (b.order ?? 0) - (a.order ?? 0))) {
+    const x = mouth.pixel % raster.size;
+    const y = Math.floor(mouth.pixel / raster.size);
+    const same = mouths.some(
+      (other) =>
+        other.lake === mouth.lake &&
+        Math.hypot((other.pixel % raster.size) - x, Math.floor(other.pixel / raster.size) - y) <=
+          near,
+    );
+    if (!same) mouths.push(mouth);
   }
 
-  const outflows = [...new Set(outletOf.values())];
-  const outflowSet = new Set(outflows);
-  const inflows = [...new Set(mouths.map((m) => m.stream))].filter((s) => !outflowSet.has(s));
-  return { inflows, outflows };
+  const outlets = new Set<Mouth>();
+  for (const lake of new Set(mouths.map((mouth) => mouth.lake))) {
+    const own = mouths.filter((mouth) => mouth.lake === lake);
+    const highest = Math.max(...own.map((mouth) => mouth.order ?? 0));
+    const candidates = own.filter((mouth) => (mouth.order ?? 0) === highest);
+    const falling = candidates.filter((mouth) => Number.isFinite(mouth.descent));
+    const steepest = falling.reduce<Mouth | null>(
+      (best, mouth) => (best && best.descent >= mouth.descent ? best : mouth),
+      null,
+    );
+    // Without elevation only the order can tell, and only when one mouth has the highest.
+    const outlet = terrain
+      ? steepest
+      : candidates.length === 1 && own.length > 1
+        ? candidates[0]!
+        : null;
+    // Some lakes in a cell only have inflows, because their outlet is outside it.
+    if (outlet && (!terrain || outlet.descent >= MIN_DESCENT_M)) outlets.add(outlet);
+  }
+  return {
+    inflows: mouths.filter((mouth) => !outlets.has(mouth)),
+    outflows: [...outlets],
+  };
 }
 
 /**
- * Elevation drop from the lake surface to a point along the channel outside it.
+ * Elevation drop from the lake surface to a point along the channel, going one way from the mouth.
  *
  * The sample must be **outside the water**, which is not a detail: the DTM over
  * a lake is not reliably the water surface, so a sample taken along the part of
@@ -205,44 +238,41 @@ function classifyMouths(
  */
 function descentAlong(
   points: readonly (readonly [number, number])[],
-  touchIndex: number,
-  sampleCells: number,
+  from: number,
+  away: -1 | 1,
   terrain: Grid,
   raster: CellRaster,
   lake: LakeFeature,
-  painted: PaintedLakes,
+  owner: Int32Array,
 ): number {
-  const indexAt = (px: number, py: number): number => {
-    const x = Math.round(px);
-    const y = Math.round(py);
-    if (x < 0 || y < 0 || x >= raster.size || y >= raster.size) return -1;
-    return y * raster.size + x;
+  const elevationAt = (px: number, py: number): number => {
+    const x = Math.floor(px);
+    const y = Math.floor(py);
+    if (x < 0 || y < 0 || x >= raster.size || y >= raster.size) return Number.NaN;
+    const index = y * raster.size + x;
+    return owner[index]! > 0 ? Number.NaN : terrain.data[index]!;
   };
-  const surfaceIndex = indexAt(...points[touchIndex]!);
-  const surface = lake.elevationM ?? (surfaceIndex >= 0 ? terrain.data[surfaceIndex]! : Number.NaN);
+  const surface = lake.elevationM ?? terrain.data[pixelIndex(raster, points[from]!)] ?? Number.NaN;
   if (!Number.isFinite(surface)) return Number.NaN;
 
-  // Both directions along the path lead away from the touch point; take
-  // whichever falls furthest at the sample distance.
-  let bestDrop = Number.NaN;
-  for (const step of [-1, 1]) {
-    let travelled = 0;
-    for (let i = touchIndex; i + step >= 0 && i + step < points.length; i += step) {
-      const [ax, ay] = points[i]!;
-      const [bx, by] = points[i + step]!;
-      travelled += Math.hypot(bx - ax, by - ay);
-      if (travelled < sampleCells) continue;
-      const index = indexAt(bx, by);
-      if (index < 0) break;
-      if (painted.water.data[index] === 1) continue; // still on the lake: keep walking
-      const elevation = terrain.data[index]!;
-      if (!Number.isFinite(elevation)) break;
-      const drop = surface - elevation;
-      if (!Number.isFinite(bestDrop) || drop > bestDrop) bestDrop = drop;
-      break;
-    }
+  let travelled = 0;
+  let drop = Number.NaN;
+  for (let i = from; i + away >= 0 && i + away < points.length; i += away) {
+    const [ax, ay] = points[i]!;
+    const [bx, by] = points[i + away]!;
+    travelled += Math.hypot(bx - ax, by - ay) * raster.cellSizeM;
+    if (travelled < MIN_DESCENT_SAMPLE_M) continue;
+    const elevation = elevationAt(bx, by);
+    if (Number.isFinite(elevation)) drop = surface - elevation;
+    if (Number.isFinite(drop) && travelled >= DESCENT_SAMPLE_M) break;
   }
-  return bestDrop;
+  return drop;
+}
+
+function pixelIndex(raster: CellRaster, [px, py]: readonly [number, number]): number {
+  const x = Math.max(0, Math.min(raster.size - 1, Math.floor(px)));
+  const y = Math.max(0, Math.min(raster.size - 1, Math.floor(py)));
+  return y * raster.size + x;
 }
 
 /**
@@ -368,7 +398,7 @@ export const lakeModel: DeriveModel = {
     caption: weightsCaption(s.nameEn, s.lakeWeights, 'shoreline structure', s.modelNote),
     group: s.group,
   })),
-  rev: 4,
+  rev: 5,
   catalog: true,
   heat: true,
   variantAt: (now, target) => targetSeason(target, new Date(now)),
@@ -430,32 +460,31 @@ export const lakeModel: DeriveModel = {
       painted = paintLakes(raster, lakes);
       observed = observedLakes(raster, painted, inputs.observations);
     }
-    const { inflows, outflows } = classifyMouths(
+    const parts = lakeParts(lakes, (lake) => lakeFlags(lake, species, observed, lakes));
+    const bodies = paintLakes(
+      raster,
+      parts.map(({ lake, rings }) => ({ ...lake, rings })),
+    );
+    const { inflows, outflows } = findMouths(
       raster,
       inputs.streams,
-      painted,
-      lakes,
+      bodies.owner,
+      parts.map(({ lake }) => lake),
       inputs.terrain,
     );
-
     const inflowMask = createMask(raster.size, raster.size, raster.cellSizeM);
-    for (const stream of inflows) burnPaths(raster, stream.paths, inflowMask);
     const outflowMask = createMask(raster.size, raster.size, raster.cellSizeM);
-    for (const stream of outflows) burnPaths(raster, stream.paths, outflowMask);
-
-    // Strahler order of the nearest inflow, spread across the raster so a
-    // mouth's size reaches the water in front of it.
-    const magnitudeSeed = createGrid(raster.size, raster.size, raster.cellSizeM);
-    for (const stream of inflows) {
-      if (stream.strahler === null) continue;
-      const seed = createMask(raster.size, raster.size, raster.cellSizeM);
-      burnPaths(raster, stream.paths, seed);
-      const value = magnitudeFromStrahler(stream.strahler);
-      for (let i = 0; i < seed.data.length; i++) {
-        if (seed.data[i] === 1) magnitudeSeed.data[i] = value;
+    const mouthMagnitude = createGrid(raster.size, raster.size, raster.cellSizeM);
+    for (const [mouths, mask] of [
+      [inflows, inflowMask],
+      [outflows, outflowMask],
+    ] as const) {
+      for (const { pixel, order } of mouths) {
+        mask.data[pixel] = 1;
+        if (order !== null) mouthMagnitude.data[pixel] = magnitudeFromStrahler(order);
       }
     }
-    const hasMagnitude = magnitudeSeed.data.some((v) => Number.isFinite(v));
+    const hasMagnitude = mouthMagnitude.data.some((v) => Number.isFinite(v));
 
     const { depth, surveyed } = interpolateDepth(raster, painted, lakes, inputs.depthContours);
 
@@ -465,7 +494,7 @@ export const lakeModel: DeriveModel = {
       depthM: depth,
       inflows: inflowMask,
       outflows: outflowMask,
-      inflowMagnitude: hasMagnitude ? fillNearest(magnitudeSeed) : null,
+      mouthMagnitude: hasMagnitude ? mouthMagnitude : null,
       landCover: inputs.landCover,
       productivity: perLakeGrid(raster, painted, lakeProductivity, lakes),
       regulated: perLakeGrid(raster, painted, (l) => lakeRegulation(l.kind), lakes),
@@ -476,16 +505,14 @@ export const lakeModel: DeriveModel = {
 
     return {
       score: surface.score,
-      ...waterScope(raster, inputs, registered, lakes, surface.score),
+      ...waterScope(raster, inputs, registered, lakes, surface.score, depth),
       absolute: absoluteTier(lakes, painted),
       notes: [
         ...surface.notes,
         ...describeCell(inputs, lakes, species, surveyed, surface.depthBandLabel, observed),
       ],
       terms: surface.terms,
-      lakePlan: lakePlan(raster, lakes, painted, depth, (lake) =>
-        lakeFlags(lake, species, observed, lakes),
-      ),
+      lakePlan: lakePlan(raster, parts, bodies, depth, surface.bankGrade),
       season,
       validUntil: now + LAKE_REFRESH_MS,
     };
@@ -509,9 +536,17 @@ const NO_ESTIMATE = [
     label: 'Too little data',
     text: 'There is too little map data here for an estimate. That is not the same as poor fishing.',
   },
+  {
+    key: 'open-water',
+    label: 'Too far from the bank to say',
+    text: 'This lake has no depth contours, so only the water near the bank can be judged. Out here nothing is known. That is not the same as poor fishing.',
+  },
 ] as const;
 
 const SHORELINE_MISMATCH_M = 40;
+
+/** Halfway through the fade: from here out an uncharted lake is not judged at all. */
+const OPEN_WATER_M = (SHORE_SURE_M + SHORE_BAND_M) / 2;
 
 /** Marks the water without a score, so a tap can tell it apart from water that scored low. */
 function waterScope(
@@ -521,16 +556,23 @@ function waterScope(
   /** Those of them the species was read in. */
   read: readonly LakeFeature[],
   score: Grid | null,
+  depth: Grid | null = null,
 ): Pick<ModelResult, 'scope'> {
   const { water } = paintLakes(raster, registered);
   const readWater = paintLakes(raster, read).water;
   const toLake = distanceToMask(water);
+  const land = createMask(raster.size, raster.size, raster.cellSizeM);
+  for (let i = 0; i < land.data.length; i++) land.data[i] = water.data[i] === 1 ? 0 : 1;
+  const toLand = distanceToMask(land);
   const codes = createGrid(raster.size, raster.size, raster.cellSizeM);
   for (let i = 0; i < codes.data.length; i++) {
     if (water.data[i] === 1) {
-      if (!Number.isFinite(score?.data[i] ?? Number.NaN)) {
-        codes.data[i] = readWater.data[i] === 1 ? 3 : 2;
-      }
+      const scored = Number.isFinite(score?.data[i] ?? Number.NaN);
+      const charted = Number.isFinite(depth?.data[i] ?? Number.NaN);
+      if (readWater.data[i] !== 1) codes.data[i] = 2;
+      else if (!charted && toLand.data[i]! > OPEN_WATER_M) codes.data[i] = 4;
+      // 0 has no reason to give, and still counts when a sample takes the commonest code in it.
+      else codes.data[i] = scored ? 0 : 3;
     } else if (
       AR5_WATER.includes(inputs.landCover?.data[i] ?? 0) &&
       // The two maps draw a shoreline a few metres apart. That strip is still the lake.
@@ -560,38 +602,45 @@ function lakeFlags(
   ];
 }
 
-/** Stretch of water over which an uncharted lake's surface fades out towards its middle. */
-const FADE_M = 60;
+/** One connected body of water, with the register entry it came from. */
+interface LakePart {
+  readonly key: string;
+  readonly rings: LakeFeature['rings'];
+  readonly lake: LakeFeature;
+  readonly name: string | null;
+  readonly flags: LakeFlag[];
+}
 
 /**
- * Everything the derive needs to rank each lake against itself.
- *
  * Per connected **body** of water rather than per register entry: an entry can hold several outlines,
  * and someone standing at one of them is not choosing between them all.
  */
-function lakePlan(
-  raster: CellRaster,
+function lakeParts(
   lakes: readonly LakeFeature[],
-  painted: PaintedLakes,
-  depth: Grid | null,
   flagsOf: (lake: LakeFeature) => LakeFlag[],
-): LakeSurfacePlan {
-  const parts = lakes.flatMap((lake) => {
+): LakePart[] {
+  return lakes.flatMap((lake) => {
     const bodies = lakeBodies(lake);
     // One register name over several waters is right for one of them, and nothing says which.
     const name = bodies.length === 1 ? lake.name : null;
     const flags = flagsOf(lake);
     return bodies.map((body) => ({ ...body, lake, name, flags }));
   });
-  const { owner, pixels } = paintLakes(
-    raster,
-    parts.map(({ lake, rings }) => ({ ...lake, rings })),
-  );
+}
+
+/** Everything the derive needs to rank each lake against itself. */
+function lakePlan(
+  raster: CellRaster,
+  parts: readonly LakePart[],
+  { owner, pixels }: PaintedLakes,
+  depth: Grid | null,
+  bankGrade: Grid | null,
+): LakeSurfacePlan {
   const charted = new Set<number>();
   // An uncharted lake is only read within the shore band. Fading over its last stretch says the
   // reading runs out, where a hard edge would look like something in the water.
   const land = createMask(raster.size, raster.size, raster.cellSizeM);
-  for (let i = 0; i < land.data.length; i++) land.data[i] = painted.water.data[i] === 1 ? 0 : 1;
+  for (let i = 0; i < land.data.length; i++) land.data[i] = owner[i]! > 0 ? 0 : 1;
   const toLand = distanceToMask(land);
   const fade = createGrid(raster.size, raster.size, raster.cellSizeM);
   for (let i = 0; i < fade.data.length; i++) {
@@ -600,7 +649,10 @@ function lakePlan(
       charted.add(owner[i]!);
       fade.data[i] = 1;
     } else {
-      fade.data[i] = Math.max(0, Math.min(1, (SHORE_BAND_M - toLand.data[i]!) / FADE_M));
+      fade.data[i] = Math.max(
+        0,
+        Math.min(1, (SHORE_BAND_M - toLand.data[i]!) / (SHORE_BAND_M - SHORE_SURE_M)),
+      );
     }
   }
   return {
@@ -638,6 +690,7 @@ function lakePlan(
       return mask;
     },
     depthM: depth,
+    bankGrade,
   };
 }
 

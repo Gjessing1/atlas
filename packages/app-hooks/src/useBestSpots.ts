@@ -35,7 +35,13 @@ import {
   type TideEvent,
   type WeatherForecast,
 } from '@atlas/conditions';
-import { standScentExposure, type LngLatBbox, type StandScentVerdict, tr } from '@atlas/core';
+import {
+  standScentExposure,
+  type LatLng,
+  type LngLatBbox,
+  type StandScentVerdict,
+  tr,
+} from '@atlas/core';
 import {
   CELL_ZOOM,
   fishSpecies,
@@ -231,6 +237,83 @@ function intersects(a: LngLatBbox, b: LngLatBbox): boolean {
   return a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 }
 
+/** The forecast at one point, null until it is there. The two decimals keep the requests few. */
+function useForecast(
+  origin: string,
+  lat: number | null,
+  lng: number | null,
+): WeatherForecast | null {
+  const [answer, setAnswer] = useState<{ url: string; data: WeatherForecast } | null>(null);
+  const url =
+    lat === null || lng === null
+      ? null
+      : `${origin}/api/weather?lat=${lat.toFixed(4)}&lon=${lng.toFixed(4)}`;
+  useEffect(() => {
+    if (!url) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = (await res.json()) as WeatherForecast;
+        if (!cancelled) setAnswer({ url, data });
+      } catch {
+        // A missing forecast costs the window, never the spots.
+        if (!cancelled) setAnswer(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [url]);
+  return answer?.url === url ? answer.data : null;
+}
+
+/** When to fish the lake a card is about, from the same forecast and rules as the shortlist. */
+export function useLakeBite(
+  origin: string,
+  target: string | null,
+  at: LatLng | null,
+): { readonly day: 'today' | 'tomorrow'; readonly window: SpotsWindow } | null {
+  const on = target !== null && at !== null;
+  const lat = on ? Number(at.lat.toFixed(2)) : null;
+  const lng = on ? Number(at.lng.toFixed(2)) : null;
+  const forecast = useForecast(origin, lat, lng);
+  return useMemo(() => {
+    if (!forecast || !target) return null;
+    const options: SpotForecastOptions = {
+      vocabulary: 'fishing',
+      species: fishSpecies(target)?.conditionsSpecies ?? null,
+    };
+    const now = new Date();
+    const planner = spotPlanner(forecast, options, now);
+    const today = conditionsForDay(planner, options, now, 0).window;
+    if (today) return { day: 'today', window: today };
+    const tomorrow = conditionsForDay(planner, options, now, 1).window;
+    return tomorrow ? { day: 'tomorrow', window: tomorrow } : null;
+  }, [forecast, target]);
+}
+
+/** Longer than this a window is most of the day, and only its best hour says when to go. */
+const LONG_WINDOW_MS = 5 * HOUR_MS;
+
+/** "Best today 05:10–08:00", or the best hour of a day that is much the same throughout. */
+export function lakeBiteLabel(
+  bite: { readonly day: 'today' | 'tomorrow'; readonly window: SpotsWindow },
+  fmt: (ms: number) => string,
+): string {
+  if (bite.window.endMs - bite.window.startMs > LONG_WINDOW_MS) {
+    const peak = fmt(bite.window.peakMs);
+    return bite.day === 'today'
+      ? tr('Best today around {peak}', { peak })
+      : tr('Best tomorrow around {peak}', { peak });
+  }
+  const time = spotWindowLabel(bite.window, fmt);
+  return bite.day === 'today'
+    ? tr('Best today {time}', { time })
+    : tr('Best tomorrow {time}', { time });
+}
+
 export function useBestSpots(
   origin: string,
   selection: PotentialTargetSelection | null,
@@ -257,11 +340,6 @@ export function useBestSpots(
   const [failed, setFailed] = useState(false);
   const [unreachable, setUnreachable] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [forecastAt, setForecastAt] = useState<{
-    lat: number;
-    lng: number;
-    data: WeatherForecast;
-  } | null>(null);
   const [nonce, setNonce] = useState(0);
 
   const layer = selection?.layer ?? null;
@@ -387,33 +465,8 @@ export function useBestSpots(
   const timed = vocabulary !== 'habitat';
   const forecastLat = top && !saved && timed ? Number(top.lat.toFixed(2)) : null;
   const forecastLng = top && !saved && timed ? Number(top.lng.toFixed(2)) : null;
-  const forecast =
-    forecastAt?.lat === forecastLat && forecastAt.lng === forecastLng ? forecastAt.data : null;
+  const forecast = useForecast(origin, forecastLat, forecastLng);
   const huntProfile = vocabulary === 'hunt' ? quarry(target)?.conditionsProfile : undefined;
-  useEffect(() => {
-    if (forecastLat === null || forecastLng === null) {
-      setForecastAt(null);
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch(
-          `${origin}/api/weather?lat=${forecastLat.toFixed(4)}&lon=${forecastLng.toFixed(4)}`,
-        );
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const body = (await res.json()) as WeatherForecast;
-        if (!cancelled) setForecastAt({ lat: forecastLat, lng: forecastLng, data: body });
-      } catch {
-        // A missing forecast costs the window, never the spots.
-        if (!cancelled) setForecastAt(null);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [origin, forecastLat, forecastLng]);
-
   // On the coast the tide decides the hour as much as the light does. Three decimals, because a
   // coarser position can land on a hill.
   const tideUrl =

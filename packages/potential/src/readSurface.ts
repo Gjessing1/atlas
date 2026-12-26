@@ -22,7 +22,12 @@ import {
   type PotentialArea,
   type PotentialPolygons,
 } from './areas.js';
-import { contributingFactors, explainPoint, type PotentialExplanation } from './explain.js';
+import {
+  contributingFactors,
+  distinctFactors,
+  explainPoint,
+  type PotentialExplanation,
+} from './explain.js';
 import { flatLakeReason, heatColor } from './local.js';
 import { createGrid, localMaxima, percentileRank, type CombineTerm, type Grid } from './raster.js';
 import {
@@ -110,6 +115,21 @@ export function sampleCentre(manifest: PotentialCellManifest, sx: number, sy: nu
     lng: west + ((sx + 0.5) / pixels) * (east - west),
     lat: north - ((sy + 0.5) / pixels) * (north - south),
   };
+}
+
+/** The scored pixel a sample stands for: its strongest one, or its middle on a surface without them. */
+export function samplePeak(
+  manifest: PotentialCellManifest,
+  blob: Uint8Array,
+  sx: number,
+  sy: number,
+): LatLng {
+  const peak = manifest.signals?.peak;
+  const code = peak ? readCode(manifest, blob, peak.plane, sx, sy) : null;
+  if (!peak || code === null) return sampleCentre(manifest, sx, sy);
+  const x = ((code % peak.step) + 0.5) / peak.step - 0.5;
+  const y = (Math.floor(code / peak.step) + 0.5) / peak.step - 0.5;
+  return sampleCentre(manifest, sx + x, sy + y);
 }
 
 /**
@@ -256,6 +276,98 @@ function depthAt(
   return Number.isFinite(share) ? Math.round(share * depth.maxM) : null;
 }
 
+/** Estimated fall of the bottom off the bank at one sample, or null without one. */
+function bankGradeAt(
+  manifest: PotentialCellManifest,
+  blob: Uint8Array,
+  sx: number,
+  sy: number,
+): number | null {
+  const grade = manifest.signals?.grade;
+  if (!grade) return null;
+  const share = readSignal(blob, planeIndex(manifest, grade.plane), sx, sy);
+  return share > 0 ? share * grade.max : null;
+}
+
+/** What each signal reads on average over the lake at one sample, or null outside a lake. */
+function typicalInLake(
+  manifest: PotentialCellManifest,
+  blob: Uint8Array,
+  sx: number,
+  sy: number,
+): Record<string, number> | null {
+  const plane = manifest.signals?.lake;
+  const code = plane ? readCode(manifest, blob, plane, sx, sy) : null;
+  if (!plane || code === null) return null;
+  const size = SIGNAL_PIXELS * SIGNAL_PIXELS;
+  const base = planeIndex(manifest, plane) * size;
+  const samples: number[] = [];
+  for (let i = 0; i < size; i++) if (blob[base + i] === code) samples.push(i);
+  return Object.fromEntries(
+    manifest.signals!.terms.map((term, index) => {
+      let sum = 0;
+      let known = 0;
+      for (const i of samples) {
+        const raw = blob[(index + 1) * size + i]!;
+        if (raw === SIGNAL_NODATA) continue;
+        sum += raw;
+        known++;
+      }
+      return [term.key, known ? Math.round((sum / known / (SIGNAL_NODATA - 1)) * 1000) / 1000 : 0];
+    }),
+  );
+}
+
+/** Heat a stronger spot must be ahead by, and reach, to be worth walking to. */
+const BETTER_BY = 0.15;
+const BETTER_MIN = 0.7;
+
+/** The nearest spot in the same lake that is clearly stronger than this one, or null. */
+function betterInLake(
+  manifest: PotentialCellManifest,
+  blob: Uint8Array,
+  sx: number,
+  sy: number,
+): LatLng | null {
+  const plane = manifest.signals?.lake;
+  const code = plane ? readCode(manifest, blob, plane, sx, sy) : null;
+  const own = readSignal(blob, 0, sx, sy);
+  if (!plane || code === null || !Number.isFinite(own)) return null;
+  const base = planeIndex(manifest, plane) * SIGNAL_PIXELS * SIGNAL_PIXELS;
+  const heatAt = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < SIGNAL_PIXELS && blob[base + y * SIGNAL_PIXELS + x] === code
+      ? readSignal(blob, 0, x, y)
+      : Number.NaN;
+  let best = 0;
+  for (let y = 0; y < SIGNAL_PIXELS; y++) {
+    for (let x = 0; x < SIGNAL_PIXELS; x++) best = Math.max(best, heatAt(x, y) || 0);
+  }
+  const wanted = Math.max(own + BETTER_BY, best * 0.9, BETTER_MIN);
+  if (best < wanted) return null;
+  let near: { x: number; y: number; distance: number } | null = null;
+  for (let y = 0; y < SIGNAL_PIXELS; y++) {
+    for (let x = 0; x < SIGNAL_PIXELS; x++) {
+      if (!(heatAt(x, y) >= wanted)) continue;
+      const distance = Math.hypot(x - sx, y - sy);
+      if (!near || distance < near.distance) near = { x, y, distance };
+    }
+  }
+  if (!near) return null;
+  // The nearest strong sample is the edge of a strong stretch, so walk on to the best of it.
+  let { x, y } = near;
+  for (;;) {
+    let next = { x, y, heat: heatAt(x, y) };
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const heat = heatAt(x + dx, y + dy);
+        if (heat > next.heat) next = { x: x + dx, y: y + dy, heat };
+      }
+    }
+    if (next.x === x && next.y === y) return samplePeak(manifest, blob, x, y);
+    ({ x, y } = next);
+  }
+}
+
 /** A tap and its cell context, read from the same planes as the map and shortlist. */
 export function explainSurfacePoint(
   manifest: PotentialCellManifest,
@@ -274,18 +386,31 @@ export function explainSurfacePoint(
         missing: [],
         summary: manifest.contrast.reason,
       };
+  // A lake surface fades out before it ends, and faint water it cannot judge is not low-ranked water.
   const unscored =
-    blob && explanation.band === null ? unscoredReason(manifest, blob, sx, sy) : null;
+    blob && (explanation.band === null || manifest.lakes)
+      ? unscoredReason(manifest, blob, sx, sy)
+      : null;
   const expired = expiredNote([manifest]);
   const lake = blob ? lakeVerdict(manifest, blob, sx, sy) : null;
   const depthM = blob && lake ? depthAt(manifest, blob, sx, sy) : null;
+  const bankGrade = blob && lake && depthM === null ? bankGradeAt(manifest, blob, sx, sy) : null;
+  const typical = blob && lake ? typicalInLake(manifest, blob, sx, sy) : null;
+  const better = blob && lake ? betterInLake(manifest, blob, sx, sy) : null;
   const otherSeason = seasonNote([manifest]);
   const cast = blob && explanation.band !== null ? castSentence(manifest, blob, sx, sy) : null;
   return {
     ...explanation,
     ...(cast ? { summary: `${explanation.summary} ${cast}` } : {}),
     ...(unscored
-      ? { bandLabel: unscored.label, summary: unscored.text, factors: [], missing: [], unscored }
+      ? {
+          band: null,
+          bandLabel: unscored.label,
+          summary: unscored.text,
+          factors: [],
+          missing: [],
+          unscored,
+        }
       : {}),
     cell: manifest.cell,
     layer: manifest.layer,
@@ -294,6 +419,9 @@ export function explainSurfacePoint(
     tier: lake?.tier ?? manifest.tier,
     ...(lake ? { lake } : {}),
     ...(depthM === null ? {} : { depthM }),
+    ...(bankGrade === null ? {} : { bankGrade }),
+    ...(typical ? { typical } : {}),
+    ...(better ? { better } : {}),
     ...(manifest.season ? { season: manifest.season } : {}),
     standout: lake?.standout ?? manifest.contrast.standout,
     contrast: lake && !lake.standout ? flatLakeReason() : manifest.contrast.reason,
@@ -384,7 +512,7 @@ function cellCandidates(
     minValue: SPOT_MIN_RANK,
     limit,
   }).map((max) => ({
-    position: sampleCentre(manifest, max.x, max.y),
+    position: samplePeak(manifest, blob, max.x, max.y),
     rank: max.value,
     cellRank: cellRank.data[max.y * cellRank.width + max.x]!,
     cell,
@@ -539,6 +667,8 @@ function describeCandidate(
   const heat = manifest.lakes !== undefined;
   const lake = lakeVerdict(manifest, blob, candidate.sx, candidate.sy);
   const band = bandForRank(heat ? candidate.cellRank : candidate.rank).key;
+  const typical = lake ? typicalInLake(manifest, blob, candidate.sx, candidate.sy) : null;
+  const reasons = typical ? distinctFactors(explanation.factors, typical) : [];
   return {
     id: `${cellId(candidate.cell)}/${candidate.sx}/${candidate.sy}`,
     position: candidate.position,
@@ -567,10 +697,10 @@ function describeCandidate(
         [
           castSentence(manifest, blob, candidate.sx, candidate.sy),
           capitalise(
-            // Habitat rows plan nothing, so their places often share the strongest reason; the
+            // A lake's rows say what sets each apart. Habitat rows plan nothing, so their places often share the strongest reason; the
             // second one tells them apart.
-            contributingFactors(explanation.factors)
-              .slice(0, manifest.vocabulary === 'habitat' ? 2 : 1)
+            (reasons.length ? reasons : contributingFactors(explanation.factors))
+              .slice(0, manifest.vocabulary === 'habitat' || reasons.length ? 2 : 1)
               .map((factor) => factor.detail)
               .join('; ') || explanation.summary,
           ),

@@ -138,7 +138,7 @@ export interface FishingConditionsInput {
  *  - Wind: a light ripple oxygenates and drifts food to the DOWNWIND shore (where to fish); flat
  *    calm makes fish wary, strong wind makes it tough (shelter on the upwind bank). Names the bearings.
  *  - Rain: a little drizzle is a feeding trigger; a downpour colours the water and kills it.
- *  - Pressure: a falling trend (pre-front) fires the bite; a sharp rise after a front shuts it down.
+ *  - Pressure: a falling trend is what anglers hope for. No measurements back it, so it weighs little.
  */
 export function assessFishingBite(input: FishingConditionsInput): ConditionAssessment {
   const { point: p, sunAltitudeDeg: alt, pressureTrendHpa, species } = input;
@@ -310,7 +310,7 @@ export function assessFishingBite(input: FishingConditionsInput): ConditionAsses
       s = 0.5;
       detail = tr('Rising {dp} hPa — the bite often slows behind a front.', { dp: dp.toFixed(0) });
     }
-    add('pressure', tr('Pressure'), s, 0.12, detail);
+    add('pressure', tr('Pressure'), s, 0.05, detail);
   }
 
   return combine(factors, summarise(factors));

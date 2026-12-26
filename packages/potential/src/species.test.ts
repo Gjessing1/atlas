@@ -139,10 +139,10 @@ describe('fish species', () => {
     // Grayling hold in current: at a lake's outflow, in a river's riffles.
     expect(leading(fishSpecies('harr')!.lakeWeights)).toBe('outlet');
     expect(leading(fishSpecies('harr')!.riverWeights)).toBe('riffle');
-    // Burbot are bottom fish; zander follow productive lowland water.
-    expect(leading(fishSpecies('lake')!.lakeWeights)).toBe('structure');
-    expect(leading(fishSpecies('gjors')!.lakeWeights)).toBe('productivity');
-    expect(leading(fishSpecies('sik')!.lakeWeights)).toBe('depth-band');
+    // For the rest the depth decides, estimated from the bank where no survey exists.
+    for (const id of ['orret', 'roye', 'sik', 'abbor', 'gjedde', 'gjors', 'lake']) {
+      expect(leading(fishSpecies(id)!.lakeWeights), id).toBe('bank-depth');
+    }
     expect(leading(fishSpecies('sjoroye')!.riverWeights)).toBe('pool');
     // Sik and lake hold deeper than trout; burbot come up to spawn in winter.
     expect(fishSpecies('sik')!.depthBandM!.peakMin).toBeGreaterThan(
@@ -155,7 +155,7 @@ describe('fish species', () => {
   it('says in the caption what a coarse row cannot see', () => {
     const sik = fishSpecies('sik')!;
     const caption = weightsCaption(sik.nameEn, sik.lakeWeights, 'x', sik.modelNote);
-    expect(caption).toMatch(/^Whitefish — holding depth and productivity weigh heaviest\. /);
+    expect(caption).toMatch(/^Whitefish — likely depth and holding depth weigh heaviest\. /);
     expect(caption).toContain('coarse model');
   });
 });

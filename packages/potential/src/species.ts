@@ -15,7 +15,7 @@
  *   links `lakseregURL` per stretch instead and stays honest about reading
  *   channel character rather than today's legality.
  */
-import { tr } from '@atlas/core';
+import { tr, trData } from '@atlas/core';
 import { norwegianDay, type HuntConditionsProfile } from '@atlas/conditions';
 import type { Band } from './signals.js';
 import { shiftBand } from './signals.js';
@@ -36,9 +36,9 @@ export const LAKE_SIGNALS = [
     about: tr('Drop-off or shelf from the depth survey'),
   },
   {
-    key: 'nearshore-slope',
-    label: tr('Nearshore drop-off'),
-    about: tr('Inferred from shoreline terrain steepness where no survey exists'),
+    key: 'bank-depth',
+    label: tr('Likely depth'),
+    about: tr('Estimated from the bank and the shoreline where no survey exists'),
   },
   { key: 'depth-band', label: tr('Holding depth'), about: tr("Inside the target's depth band") },
   {
@@ -55,12 +55,7 @@ export const LAKE_SIGNALS = [
   {
     key: 'narrows',
     label: tr('Narrows'),
-    about: tr('A short crossing between two wider parts of the lake'),
-  },
-  {
-    key: 'shelter-edge',
-    label: tr('Shelter edge'),
-    about: tr('Where sheltered water meets open water along the bank'),
+    about: tr('Narrow water joining two wider parts of the lake'),
   },
   {
     key: 'headland',
@@ -416,16 +411,15 @@ export const FISH_SPECIES = [
     conditionsSpecies: 'trout',
     group: tr('Salmonids'),
     lakeWeights: {
+      'bank-depth': 2.4,
       narrows: 0.6,
-      'shelter-edge': 0.4,
-      inlet: 1,
+      inlet: 0.9,
       structure: 0.8,
-      'nearshore-slope': 0.8,
-      'depth-band': 0.7,
-      cove: 0.5,
-      headland: 0.5,
+      'depth-band': 1.5,
+      cove: 0.1,
+      headland: 0.3,
       outlet: 0.5,
-      'shore-cover': 0.5,
+      'shore-cover': 0.4,
       productivity: 0.4,
       regulated: 0.4,
       'wind-fetch': 0.3,
@@ -445,23 +439,22 @@ export const FISH_SPECIES = [
     nameNo: tr('Røye'),
     nameEn: tr('Arctic char'),
     depthBandM: { min: 5, peakMin: 12, peakMax: 30, max: 45 },
-    seasonalDepthShiftM: { spring: 0, summer: 6, autumn: 0, winter: 4 },
+    // No winter shift: under the ice char have been found at 12 to 15 m and closer in, not deeper.
+    seasonalDepthShiftM: { spring: 0, summer: 6, autumn: 0, winter: 0 },
     plausibleMaxAltitudeM: null,
     presenceTaxonId: 189732,
     anadromous: false,
     conditionsSpecies: 'char',
     group: tr('Salmonids'),
     lakeWeights: {
+      'bank-depth': 2.4,
       narrows: 0.3,
-      'shelter-edge': 0.2,
-      'depth-band': 0.9,
+      'depth-band': 1.6,
       structure: 0.8,
-      'nearshore-slope': 0.8,
-      inlet: 0.7,
+      inlet: 0.5,
       outlet: 0.4,
-      headland: 0.4,
+      headland: 0.2,
       productivity: 0.4,
-      cove: 0.3,
       regulated: 0.3,
       'wind-fetch': 0.2,
     },
@@ -482,11 +475,10 @@ export const FISH_SPECIES = [
     group: tr('Salmonids'),
     lakeWeights: {
       narrows: 0.7,
-      'shelter-edge': 0.2,
       outlet: 1,
       inlet: 0.9,
-      headland: 0.5,
-      'nearshore-slope': 0.5,
+      headland: 0.3,
+      'bank-depth': 0.9,
       structure: 0.5,
       'depth-band': 0.5,
       productivity: 0.4,
@@ -518,14 +510,13 @@ export const FISH_SPECIES = [
     ),
     lakeWeights: {
       narrows: 0.3,
-      'shelter-edge': 0.2,
-      'depth-band': 1,
+      'depth-band': 1.5,
       productivity: 0.8,
+      'bank-depth': 1.6,
       structure: 0.5,
-      'nearshore-slope': 0.5,
       inlet: 0.5,
       outlet: 0.4,
-      headland: 0.3,
+      headland: 0.2,
       regulated: 0.3,
     },
     riverWeights: {},
@@ -542,16 +533,15 @@ export const FISH_SPECIES = [
     conditionsSpecies: 'perch',
     group: tr('Other freshwater'),
     lakeWeights: {
+      'bank-depth': 2.2,
       narrows: 0.7,
-      'shelter-edge': 0.5,
-      cove: 0.9,
-      'shore-cover': 0.8,
+      cove: 0.2,
+      'shore-cover': 0.5,
       structure: 0.7,
-      'depth-band': 0.7,
+      'depth-band': 1.4,
       productivity: 0.6,
-      headland: 0.5,
+      headland: 0.3,
       inlet: 0.4,
-      'nearshore-slope': 0.4,
       regulated: 0.3,
       'wind-fetch': 0.3,
     },
@@ -570,15 +560,14 @@ export const FISH_SPECIES = [
     group: tr('Other freshwater'),
     lakeWeights: {
       narrows: 0.6,
-      'shelter-edge': 0.5,
-      cove: 1,
-      'shore-cover': 0.9,
-      'depth-band': 0.7,
+      cove: 0.5,
+      'shore-cover': 0.7,
+      'bank-depth': 2,
+      'depth-band': 1.4,
       productivity: 0.6,
       structure: 0.5,
-      headland: 0.4,
+      headland: 0.2,
       inlet: 0.3,
-      'nearshore-slope': 0.3,
       regulated: 0.3,
     },
     riverWeights: { pool: 1, cover: 0.7, seam: 0.3 },
@@ -600,15 +589,13 @@ export const FISH_SPECIES = [
     ),
     lakeWeights: {
       narrows: 0.6,
-      'shelter-edge': 0.4,
       productivity: 1,
       structure: 0.8,
-      'depth-band': 0.7,
-      headland: 0.7,
-      'nearshore-slope': 0.6,
+      'depth-band': 1.4,
+      headland: 0.4,
+      'bank-depth': 2,
       inlet: 0.4,
       'wind-fetch': 0.4,
-      cove: 0.3,
       regulated: 0.3,
     },
     riverWeights: {},
@@ -628,12 +615,11 @@ export const FISH_SPECIES = [
     group: tr('Other freshwater'),
     lakeWeights: {
       narrows: 0.3,
-      'shelter-edge': 0.2,
-      structure: 1,
-      'depth-band': 0.9,
-      'nearshore-slope': 0.8,
-      inlet: 0.6,
-      headland: 0.4,
+      structure: 1.2,
+      'bank-depth': 2.4,
+      'depth-band': 1.4,
+      inlet: 0.5,
+      headland: 0.2,
       outlet: 0.3,
       productivity: 0.3,
       regulated: 0.3,
@@ -720,6 +706,12 @@ export function speciesInSentence({ nameEn }: { readonly nameEn: string }): stri
   return /^(Arctic|Atlantic|European)/.test(nameEn)
     ? nameEn
     : nameEn.charAt(0).toLowerCase() + nameEn.slice(1);
+}
+
+/** A species' name inside a sentence, in the language of the app. */
+export function speciesName(species: { readonly nameEn: string }): string {
+  const name = trData(species.nameEn);
+  return name === species.nameEn ? speciesInSentence(species) : name.toLowerCase();
 }
 
 /** The species of a target, with or without a chosen season. */
