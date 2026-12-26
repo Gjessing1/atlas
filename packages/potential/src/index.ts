@@ -283,6 +283,8 @@ export {
   type PotentialCellStatus,
   type PotentialExplainResponse,
   type PotentialInputRecord,
+  type FishingFrom,
+  type LakeFish,
   type LakeFlag,
   type PotentialLakeVerdict,
   type PotentialLayerMeta,
@@ -401,4 +403,12 @@ export {
   type PotentialPolygons,
 } from './areas.js';
 
-export { depthAdvice, lakeCard, type LakeCard, type LakeConfidence } from './lakeCard.js';
+export { depthBetweenLines } from './bathymetry.js';
+export { depthCaution } from './depthProof.js';
+export {
+  depthAdvice,
+  fishKnown,
+  lakeCard,
+  type LakeCard,
+  type LakeConfidence,
+} from './lakeCard.js';

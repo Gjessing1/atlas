@@ -140,6 +140,7 @@ function SurfaceControls({
           meta={surface}
           target={active.value}
           season={targets.season}
+          from={targets.from}
           opacity={targets.opacity ?? 1}
           onOpacity={targets.setOpacity}
         />

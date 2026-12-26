@@ -12,7 +12,7 @@ import {
   type LayerOption,
   tr,
 } from '@atlas/core';
-import { POTENTIAL_TARGET_KEY, potentialSeason } from '@atlas/app-hooks';
+import { POTENTIAL_TARGET_KEY, potentialFrom, potentialSeason } from '@atlas/app-hooks';
 import { useState } from 'react';
 import { ChartSwitchRows } from './ChartSwitches.js';
 import { DepthLayerDetails } from '../depth/DepthControls.js';
@@ -140,6 +140,7 @@ export function LayersPanel({ layers, mapZoom }: LayersPanelProps) {
               target={layers.optionsFor(meta)[POTENTIAL_TARGET_KEY] ?? ''}
               onTarget={(value) => layers.setOption(meta, POTENTIAL_TARGET_KEY, value)}
               season={potentialSeason(meta, layers)}
+              from={potentialFrom(meta, layers)}
               opacity={opacity}
               onOpacity={(value) => layers.setOpacity(meta.id, value)}
             />

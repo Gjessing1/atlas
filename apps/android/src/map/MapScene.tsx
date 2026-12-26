@@ -441,6 +441,8 @@ interface MapSceneProps {
   chromeLift: number;
   /** Numbered "best spots in view" markers; empty while the shortlist is closed. */
   spots: readonly PotentialSpot[];
+  /** The spot whose card is open, so its stretch of water stands out. */
+  selectedSpotId?: string | null;
   fishingLake: FishingLake | null;
   /** Numbered category-browse results, retained while the picked card is open. */
   exploreResults: readonly SearchResult[];
@@ -556,6 +558,7 @@ export function MapScene({
   seaLayers,
   chromeLift,
   spots,
+  selectedSpotId,
   fishingLake,
   exploreResults,
   poiResults,
@@ -1938,7 +1941,26 @@ export function MapScene({
         its row in the sheet are the same recommendation, and numbering them
         per-client would break the only link between the two halves of it. */}
         {!inPip && spots.length > 0 ? (
-          <GeoJSONSource id="atlas-spots" data={spotsFeatureCollection(spots)}>
+          <GeoJSONSource id="atlas-spots" data={spotsFeatureCollection(spots, selectedSpotId)}>
+            <Layer
+              type="fill"
+              id="atlas-spots-area"
+              filter={['==', ['get', 'kind'], 'area']}
+              paint={{
+                'fill-color': '#ffffff',
+                'fill-opacity': ['case', ['get', 'selected'], 0.28, 0],
+              }}
+            />
+            <Layer
+              type="line"
+              id="atlas-spots-area-edge"
+              filter={['==', ['get', 'kind'], 'area']}
+              paint={{
+                'line-color': '#ffffff',
+                'line-width': ['case', ['get', 'selected'], 3, 1.5],
+                'line-opacity': ['case', ['get', 'selected'], 1, 0.75],
+              }}
+            />
             <Layer
               type="line"
               id="atlas-spots-lanes"

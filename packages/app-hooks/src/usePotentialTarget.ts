@@ -1,4 +1,5 @@
 import {
+  FISHING_FROM_OPTION,
   layerIsContextual,
   optionChoiceSections,
   SEASON_AUTOMATIC,
@@ -119,6 +120,20 @@ export function potentialSeason(
   };
 }
 
+/** Where the active surface is fished from; null for a surface that is not asked. */
+export function potentialFrom(
+  meta: LayerMeta,
+  layers: Pick<PotentialLayerAccess, 'optionsFor' | 'setOption'>,
+): PotentialSeasonChoice | null {
+  const option = meta.options?.find((candidate) => candidate.key === FISHING_FROM_OPTION);
+  if (!option) return null;
+  return {
+    value: layers.optionsFor(meta)[FISHING_FROM_OPTION] ?? option.defaultValue,
+    choices: option.choices,
+    set: (value) => layers.setOption(meta, FISHING_FROM_OPTION, value),
+  };
+}
+
 export interface PotentialTargetSwitch {
   /**
    * Every derived surface in the active profile's catalog, with its targets.
@@ -137,6 +152,8 @@ export interface PotentialTargetSwitch {
   readonly summary: string | null;
   /** The season the active surface is read for; null when it reads the same all year. */
   readonly season: PotentialSeasonChoice | null;
+  /** The bank or a boat, for the list of best spots; null where it makes no difference. */
+  readonly from: PotentialSeasonChoice | null;
   /** How strongly the active surface is drawn, 0..1; null when none is on. */
   readonly opacity: number | null;
   setOpacity: (opacity: number) => void;
@@ -240,6 +257,10 @@ export function usePotentialTarget(layers: PotentialLayerAccess): PotentialTarge
     season && season.value !== SEASON_AUTOMATIC
       ? season.choices.find((choice) => choice.value === season.value)?.label
       : undefined;
+  const from = useMemo(
+    () => (activeSurface ? potentialFrom(activeSurface, { optionsFor, setOption }) : null),
+    [activeSurface, optionsFor, setOption],
+  );
   const setActiveOpacity = useCallback(
     (opacity: number) => {
       if (activeSurface) setOpacity(activeSurface.id, opacity);
@@ -254,6 +275,7 @@ export function usePotentialTarget(layers: PotentialLayerAccess): PotentialTarge
     selectShore,
     summary: active && [active.label, pickedSeason].filter(Boolean).join(' · '),
     season,
+    from,
     opacity: activeSurface ? opacityFor(activeSurface.id) : null,
     setOpacity: setActiveOpacity,
     surface: activeSurface,

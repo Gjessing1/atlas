@@ -28,43 +28,49 @@ interface LakeActions {
   onBetter?: (at: LatLng) => void;
   /** Rank the lake this point lies in. */
   onLakeSpots?: () => void;
+  /** The way to a spot from the list, and directions to where the road ends. */
+  access?: { readonly note: string; readonly onRoad?: () => void };
 }
 
-/** The answer for a lake, in the order someone standing there needs it: why, where, when, how sure. */
-function LakeAdvice({ card, bite, onBetter, onLakeSpots }: { card: LakeCard } & LakeActions) {
-  const { better, confidence } = card;
+/** The answer for a lake, in the order someone standing there needs it: why, where, how deep, when, what is known. */
+function LakeAdvice({
+  card,
+  bite,
+  onBetter,
+  onLakeSpots,
+  access,
+}: { card: LakeCard } & LakeActions) {
+  const { better } = card;
+  const rows: [string, string][] = [
+    ...(card.where ? [[tr('Where'), card.where] as [string, string]] : []),
+    [tr('Depth'), card.depth],
+    ...(bite ? [[tr('When'), lakeBiteLabel(bite, fmtClock)] as [string, string]] : []),
+    [tr('Fish'), card.fish],
+    ...(access ? [[tr('Access'), access.note] as [string, string]] : []),
+    [tr('In this lake'), card.compared],
+  ];
   return (
     <>
       <p className="potential-explain-summary">{card.why}</p>
+      {card.caution && <p className="potential-explain-note">{card.caution}</p>}
       <dl className="lake-advice">
-        {card.advice && (
-          <div>
-            <dt>{tr('Where')}</dt>
-            <dd>{card.advice}</dd>
+        {rows.map(([label, text]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{text}</dd>
           </div>
-        )}
-        {bite && (
-          <div>
-            <dt>{tr('When')}</dt>
-            <dd>{lakeBiteLabel(bite, fmtClock)}</dd>
-          </div>
-        )}
-        <div>
-          <dt>{tr('In this lake')}</dt>
-          <dd>{card.compared}</dd>
-        </div>
-        <div>
-          <dt>{tr('Based on')}</dt>
-          <dd className={`lake-confidence lake-confidence-${confidence.level}`}>
-            {confidence.label}
-          </dd>
-        </div>
+        ))}
       </dl>
-      {((better && onBetter) || onLakeSpots) && (
+      {((better && onBetter) || onLakeSpots || access?.onRoad) && (
         <div className="lake-actions">
           {better && onBetter && (
             <button type="button" onClick={() => onBetter(better.position)}>
               {better.text}
+            </button>
+          )}
+          {access?.onRoad && (
+            <button type="button" onClick={access.onRoad}>
+              {tr('Directions to the nearest road')}
             </button>
           )}
           {onLakeSpots && (
@@ -106,6 +112,7 @@ export function PotentialExplain({
   bite,
   onBetter,
   onLakeSpots,
+  access,
 }: ({ data: PotentialExplainResponse; spot?: never } | { data?: never; spot: PotentialSpot }) & {
   targetLabel?: string;
   at?: LatLng;
@@ -121,7 +128,13 @@ export function PotentialExplain({
         <span className="potential-explain-target">{targetLabel ?? data?.target}</span>
       </div>
       {card ? (
-        <LakeAdvice card={card} bite={bite} onBetter={onBetter} onLakeSpots={onLakeSpots} />
+        <LakeAdvice
+          card={card}
+          bite={bite}
+          onBetter={onBetter}
+          onLakeSpots={onLakeSpots}
+          access={access}
+        />
       ) : (
         <p className="potential-explain-summary">
           {data

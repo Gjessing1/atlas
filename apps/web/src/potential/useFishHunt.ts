@@ -110,8 +110,12 @@ export function useFishHunt(
     vocabulary,
     areas: planningAreas,
     lake: lake.lake,
+    from: targets.from?.value === 'boat' ? 'boat' : 'bank',
   });
   const shortlist = review?.state ?? bestSpots;
+  /** The spot of the list the open card is about. */
+  const pickedSpot =
+    (spotsOpen && shortlist.spots.find((spot) => spot.position === target?.position)) || null;
 
   const pickSpot = useCallback(
     (spot: PotentialSpot) => {
@@ -201,6 +205,7 @@ export function useFishHunt(
     shortlist,
     review,
     pickSpot,
+    pickedSpot,
     pickStand,
     saveSpot,
   };

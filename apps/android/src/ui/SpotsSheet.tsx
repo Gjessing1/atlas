@@ -1,4 +1,10 @@
-import { spotWalkLabel, lakeBiteLabel, standWindRisk, type BestSpotsState } from '@atlas/app-hooks';
+import {
+  lakeBiteLabel,
+  lakeSpotNote,
+  spotWalkLabel,
+  standWindRisk,
+  type BestSpotsState,
+} from '@atlas/app-hooks';
 import { trn, fmtClock, tr } from '@atlas/core';
 import {
   fishingLakeDepthLabel,
@@ -53,6 +59,7 @@ export function SpotsSheet({
   onClose,
   bottomInset,
   lakeScope,
+  caution,
   shore = false,
 }: {
   visible: boolean;
@@ -72,6 +79,8 @@ export function SpotsSheet({
     preparationError: string | null;
     clear: () => void;
   };
+  /** Why the estimate deserves less trust for this species now. */
+  caution?: string | null;
   /** Casting positions on the coast: the tide and the closures come with the list. */
   shore?: boolean;
 }) {
@@ -225,9 +234,20 @@ export function SpotsSheet({
         </Pressable>
       ) : null}
 
+      {lakeScope && state.spots.length > 0 ? (
+        <Text style={styles.note}>
+          {tr(
+            'Estimated from the map. These are not known fishing spots, and nobody has checked access or permits.',
+          )}
+        </Text>
+      ) : null}
+      {lakeScope && caution && state.spots.length > 0 ? (
+        <Text style={styles.note}>{caution}</Text>
+      ) : null}
       <ScrollView style={styles.list}>
         {state.spots.map((spot, index) => {
-          const walk = spotWalkLabel(spot);
+          const lakeNote = lakeScope ? lakeSpotNote(spot, { nameLake: !lakeScope.lake }) : null;
+          const walk = lakeNote ? null : spotWalkLabel(spot);
           const wind = standWindRisk(spot, conditions);
           const approach = spotApproachLabel(spot);
           const approachRisk = spot.access?.approach?.risk;
@@ -256,6 +276,11 @@ export function SpotsSheet({
                   <Text style={styles.reason} numberOfLines={2}>
                     {spot.reason}
                   </Text>
+                  {lakeNote ? (
+                    <Text style={styles.reason} numberOfLines={3}>
+                      {lakeNote}
+                    </Text>
+                  ) : null}
                   {spot.stand ? (
                     <Text style={styles.reason} numberOfLines={1}>
                       {tr('Vantage ')}
@@ -303,7 +328,7 @@ export function SpotsSheet({
         })}
       </ScrollView>
 
-      {state.spots.length > 0 && !state.accessAvailable ? (
+      {state.spots.length > 0 && !state.accessAvailable && !lakeScope ? (
         <Text style={styles.note}>{tr('Walk-in times are unavailable right now.')}</Text>
       ) : null}
     </BottomSheet>

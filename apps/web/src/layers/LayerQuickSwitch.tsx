@@ -8,8 +8,7 @@ import {
   type LayerGroup,
   type LayerMeta,
   tr,
-  SEASON_AUTOMATIC,
-  SEASON_OPTION,
+  isQuietOption,
 } from '@atlas/core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronIcon, CloseIcon, LayerGroupIcon, LayersIcon, SearchIcon } from '../icons.js';
@@ -31,7 +30,7 @@ function variantLabel(layers: LayerCatalog, meta: LayerMeta): string | null {
   if (!meta.options?.length) return null;
   const chosen = layers.optionsFor(meta);
   const labels = meta.options
-    .filter((option) => option.key !== SEASON_OPTION || chosen[option.key] !== SEASON_AUTOMATIC)
+    .filter((option) => !isQuietOption(option.key, chosen[option.key]))
     .map((option) => option.choices.find((choice) => choice.value === chosen[option.key])?.label)
     .filter((label): label is string => Boolean(label));
   return labels.length > 0 ? labels.join(' · ') : null;

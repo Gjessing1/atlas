@@ -5,7 +5,8 @@
  * uniformly cold, so the map said which lake was better and nothing about where in it to fish. Three
  * numbers replace the one rank, and each stays answerable on its own:
  *
- * - **rank in the lake**: the pixel's percentile among that lake's own scored water;
+ * - **rank in the lake**: the pixel's percentile among that lake's own scored water, where water of no
+ *   promise counts at most `HOPELESS_SHARE` times the rest;
  * - **strength**: how far the lake's best water stands clear of its middle. A featureless pond has a
  *   top 5 % too, and this is what keeps it from being drawn as one;
  * - **ceiling**: how good the lake is at all. The best water in a marginal lake is worth pointing at,
@@ -42,6 +43,14 @@ const FLAT_STRENGTH = 0.55;
 
 /** The best water in the poorest lake: "promising", never "prime". */
 const POOR_CEILING = 0.86;
+
+/**
+ * How much water of no promise may count in the ranking, against the water that has some. In a deep
+ * lake such as Mjøsa 97 % of the water is out of the species' reach; ranked against all of it the
+ * whole shoreline came out in the top few per cent, and the map pointed at its entire bank. Two
+ * leaves a lake alone where at least a third of the water has promise, which is most of them.
+ */
+const HOPELESS_SHARE = 2;
 
 /** How the scores of one lake are distributed, countable per cell and added across cells. */
 export interface LakeReference {
@@ -108,15 +117,43 @@ export interface LakeContrast {
   readonly ranks: Float64Array;
 }
 
+/** The middle of the lake's range of scores, and how much each pixel below it counts. */
+function hopelessWater({ bins, count }: LakeReference): { middle: number; weight: number } {
+  let [low, high] = [0, BINS - 1];
+  const strays = Math.min(count * 0.01, LAKE_MIN_PIXELS);
+  let seen = 0;
+  for (let b = 0; b < BINS; b++) {
+    const before = seen;
+    seen += bins[b]!;
+    // A stray pixel must not move the middle; nor may a lake so deep that its good water is under 1 %.
+    if (before < count * 0.01 && seen >= count * 0.01) low = b;
+    if (before < count - strays && seen >= count - strays) high = b;
+  }
+  const middle = Math.ceil((low + high) / 2);
+  let promising = 0;
+  for (let b = middle; b < BINS; b++) promising += bins[b]!;
+  const hopeless = count - promising;
+  return {
+    middle,
+    weight: hopeless > 0 ? Math.min(1, (HOPELESS_SHARE * promising) / hopeless) : 1,
+  };
+}
+
 export function lakeContrast(reference: LakeReference): LakeContrast {
   const { bins, count } = reference;
   const ranks = new Float64Array(BINS);
+  const { middle, weight } = hopelessWater(reference);
+  const counted = (b: number): number => (b < middle ? bins[b]! * weight : bins[b]!);
+  let total = 0;
+  for (let b = 0; b < BINS; b++) total += counted(b);
+  let ranked = 0;
   let median = Number.NaN;
   let hot = Number.NaN;
   let below = 0;
   for (let b = 0; b < BINS; b++) {
     const n = bins[b]!;
-    ranks[b] = count > 0 ? (below + n / 2) / count : 0;
+    ranks[b] = total > 0 ? (ranked + counted(b) / 2) / total : 0;
+    ranked += counted(b);
     below += n;
     if (Number.isNaN(median) && below >= count * 0.5) median = (b + 0.5) / BINS;
     if (Number.isNaN(hot) && below >= count * 0.95) hot = (b + 0.5) / BINS;

@@ -43,6 +43,10 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 
 ---
 
+- Fish & Hunt takes about 400 MB more memory on Android than the plain map, the fishing layer itself off
+  (measured 2026-12-26 on the test emulator: 215 MB, then 526 to 620). It loads two whole-country files, lake
+  depths (5.5 MB, fetched twice) and Statskog hunting areas (4.5 MB). Fetch once, and only what the view needs.
+
 ## Batch 1 — Rivers: the same look as the lakes
 
 *Why together:* one surface, one kind of check. *Ships as:* backend + OTA.
@@ -62,9 +66,9 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 *Why together:* both change the score, so both belong in the target string or the cache path
 (`variantAt`) and in the card. *Ships as:* backend + OTA.
 
-- [ ] **Fishing method:** shore, boat, ice, chosen beside the species and season. It has to change the
-  score, not only the label. High potential must never read as safe ice, and neither must the absence of
-  a weakened-ice warning.
+- [ ] **Fishing method in the score:** the bank or a boat only decides which spots are listed today. Boat and
+  ice fishing should also change the score. High potential must never read as safe ice, and neither must the
+  absence of a weakened-ice warning.
 - [ ] **Automatic season per species and place.** It follows the calendar month for the whole country,
   while spring comes later in the mountains and in the north. Never present a depth band as a universal
   rule.
@@ -80,9 +84,15 @@ first — [ARCHITECTURE.md](./ARCHITECTURE.md), [TRANSIT.md](./TRANSIT.md),
 - [ ] **The reasons for rivers, the shore and game in Norwegian.** The lake card has them; the shortlist
   and the other surfaces still get English sentences from the server.
 - [ ] **Accessibility:** a heatmap that can be read without telling its colours apart.
-- [ ] **Check the lake model against real catches.** Its depth estimate is checked against 65 surveyed lakes.
-  Where fish take is not: open records place a catch within 100 m at best, too coarse inside a lake. A
-  catch saved in Atlas with its spot, hour and depth would be the first real test.
+- [ ] **Check the lake model against real catches.** Its depth estimate is checked against surveyed lakes.
+  Where fish take is not: open records place a catch within 100 m at best, too coarse inside a lake. The
+  catch log below would be the first real test.
+- [ ] **A catch log:** date and time, place, species, method, depth, bait, how long, how many, notes and
+  photos. A session without a catch counts too, or the log only shows where people fish. Optional, private
+  by default and exportable. It never adjusts the shared model by itself.
+- [ ] **Plain words for what a tap reads from other layers.** Under the fishing card a lake shows the source's own
+  field names ("navn", "maksdyp", "ekv_m"). Every layer with `identifyFields` needs a name for each, in both
+  languages, and units.
 
 ---
 

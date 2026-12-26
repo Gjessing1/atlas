@@ -64,25 +64,6 @@
   margin: 0;
 }
 
-/* Filled for a survey, half for an estimate, empty for neither: a shape, so it reads without colour. */
-.lake-confidence::before {
-  content: '';
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 6px;
-  border: 1.5px solid currentcolor;
-  border-radius: 50%;
-}
-
-.lake-confidence-measured::before {
-  background: currentcolor;
-}
-
-.lake-confidence-estimated::before {
-  background: linear-gradient(90deg, currentcolor 50%, transparent 50%);
-}
-
 .lake-actions {
   display: flex;
   flex-wrap: wrap;

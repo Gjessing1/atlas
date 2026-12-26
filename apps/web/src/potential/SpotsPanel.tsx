@@ -1,4 +1,10 @@
-import { spotWalkLabel, lakeBiteLabel, standWindRisk, type BestSpotsState } from '@atlas/app-hooks';
+import {
+  lakeBiteLabel,
+  lakeSpotNote,
+  spotWalkLabel,
+  standWindRisk,
+  type BestSpotsState,
+} from '@atlas/app-hooks';
 import { trn, fmtClock, tr } from '@atlas/core';
 import {
   fishingLakeDepthLabel,
@@ -48,6 +54,7 @@ export function SpotsPanel({
   onSave,
   onClose,
   lakeScope,
+  caution,
   shore = false,
 }: {
   state: BestSpotsState;
@@ -65,6 +72,8 @@ export function SpotsPanel({
     preparationError: string | null;
     clear: () => void;
   };
+  /** Why the estimate deserves less trust for this species now. */
+  caution?: string | null;
   /** Casting positions on the coast: the tide and the closures come with the list. */
   shore?: boolean;
 }) {
@@ -203,9 +212,19 @@ export function SpotsPanel({
       )}
       {state.status === 'ready' && state.note && <p className="spots-note">{state.note}</p>}
 
+      {lakeScope && spots.length > 0 && (
+        <p className="spots-note">
+          {tr(
+            'Estimated from the map. These are not known fishing spots, and nobody has checked access or permits.',
+          )}
+        </p>
+      )}
+
+      {lakeScope && caution && spots.length > 0 && <p className="spots-note">{caution}</p>}
       <ol className="spots-list">
         {spots.map((spot, index) => {
-          const walk = spotWalkLabel(spot);
+          const lakeNote = lakeScope ? lakeSpotNote(spot, { nameLake: !lake }) : null;
+          const walk = lakeNote ? null : spotWalkLabel(spot);
           const wind = standWindRisk(spot, conditions);
           const approach = spotApproachLabel(spot);
           const approachRisk = spot.access?.approach?.risk;
@@ -234,6 +253,7 @@ export function SpotsPanel({
                     {walk && <span className="spots-walk"> · {walk}</span>}
                   </span>
                   <span className="spots-reason">{spot.reason}</span>
+                  {lakeNote && <span className="spots-reason">{lakeNote}</span>}
                   {spot.stand && (
                     <span className="spots-reason">
                       {tr('Vantage ')}
@@ -274,7 +294,7 @@ export function SpotsPanel({
         })}
       </ol>
 
-      {spots.length > 0 && !state.accessAvailable && (
+      {spots.length > 0 && !state.accessAvailable && !lakeScope && (
         <p className="spots-note">{tr('Walk-in times are unavailable right now.')}</p>
       )}
     </aside>

@@ -97,10 +97,34 @@ export function spotColor(spot: Pick<PotentialSpot, 'band' | 'color'>): string {
  * and the list are one artefact, and a client that numbered them in its own
  * order would silently break the only link between them.
  */
-export function spotsFeatureCollection(spots: readonly PotentialSpot[]) {
+export function spotsFeatureCollection(
+  spots: readonly PotentialSpot[],
+  /** The spot being looked at, whose stretch of water is drawn stronger. */
+  selectedId?: string | null,
+) {
   return {
     type: 'FeatureCollection' as const,
     features: [
+      ...spots.flatMap((spot, index) =>
+        (spot.area ?? []).map((ring, part) => ({
+          type: 'Feature' as const,
+          properties: {
+            id: `${spot.id}/area/${part}`,
+            kind: 'area',
+            number: index + 1,
+            label: '',
+            band: spot.band,
+            bandLabel: spot.bandLabel,
+            color: spotColor(spot),
+            reason: spot.reason,
+            selected: spot.id === selectedId,
+          },
+          geometry: {
+            type: 'Polygon' as const,
+            coordinates: [ring.map(([lng, lat]) => [lng, lat])],
+          },
+        })),
+      ),
       ...spots.map((spot, index) => ({
         type: 'Feature' as const,
         id: index + 1,

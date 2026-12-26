@@ -1,4 +1,4 @@
-import { POTENTIAL_TARGET_KEY, potentialSeason } from '@atlas/app-hooks';
+import { POTENTIAL_TARGET_KEY, potentialFrom, potentialSeason } from '@atlas/app-hooks';
 import {
   trData,
   CHART_PARTS,
@@ -264,6 +264,7 @@ export function LayersContent({
             target={overlays.optionsFor(meta)[POTENTIAL_TARGET_KEY] ?? ''}
             onTarget={(value) => overlays.setOption(meta, POTENTIAL_TARGET_KEY, value)}
             season={potentialSeason(meta, overlays)}
+            from={potentialFrom(meta, overlays)}
             opacity={opacity}
             onOpacity={(value) => overlays.setOpacity(meta.id, value)}
           />

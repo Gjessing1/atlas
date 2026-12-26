@@ -139,6 +139,8 @@ export interface WalkAccessOptions {
    * estimating a straight line to them.
    */
   readonly pathsOnlyWithinM?: number;
+  /** Also say how far each spot is from the nearest path, for shores the router only gets near. */
+  readonly measurePath?: boolean;
   /** Hunting supplies this; fishing needs no route geometry beyond time/distance. */
   readonly assessApproach?: (
     path: readonly LatLng[],
@@ -186,7 +188,9 @@ export async function walkAccess(
       (await post('/locate', { locations, costing, verbose: false })) as LocateResult[];
     const [located, pedestrian] = await Promise.all([
       locate('auto'),
-      opts.pathsOnlyWithinM === undefined ? null : locate('pedestrian').catch(() => null),
+      opts.pathsOnlyWithinM === undefined && !opts.measurePath
+        ? null
+        : locate('pedestrian').catch(() => null),
     ]);
     const edgePosition = (result: LocateResult | undefined): LatLng | null => {
       const edge = result?.edges?.find(
@@ -235,6 +239,7 @@ export async function walkAccess(
         distanceM: Math.round(reached ? routeM! : straightM),
         durationS: Math.round(reached ? routeS! : straightM / ROUGH_WALK_MS),
         approximate: !reached,
+        ...(opts.measurePath && snapped ? { pathM: Math.round(haversineM(snapped, spot)) } : {}),
         from: road,
         approach: null,
       };

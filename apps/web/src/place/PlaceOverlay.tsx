@@ -1,4 +1,5 @@
-import { placeTargetTitle, type LatLng } from '@atlas/core';
+import { spotAccessNote } from '@atlas/app-hooks';
+import { placeTargetTitle, tr, type LatLng } from '@atlas/core';
 
 import type { FishHunt } from '../potential/useFishHunt.js';
 import { TransitSheets } from '../transit/NearbyTransit.js';
@@ -46,6 +47,8 @@ export function PlaceOverlay({
   const previous = review && spots?.[review.index - 1];
   const next = review && spots?.[review.index + 1];
   const { nearby } = transit;
+  const pickedNote = hunt.pickedSpot && spotAccessNote(hunt.pickedSpot);
+  const road = hunt.pickedSpot?.access?.from;
   return (
     <>
       <PlaceCard
@@ -62,7 +65,17 @@ export function PlaceOverlay({
             : undefined
         }
         potentialTarget={hunt.targetLabel}
-        lakeActions={hunt.lakeActions}
+        lakeActions={{
+          ...hunt.lakeActions,
+          ...(pickedNote
+            ? {
+                access: {
+                  note: pickedNote,
+                  onRoad: road ? () => onDirections(road, tr('Nearest road')) : undefined,
+                },
+              }
+            : {}),
+        }}
         saved={actions.saved}
         saveEnabled={saveEnabled}
         userAt={userAt}

@@ -1,5 +1,6 @@
 import {
   destinationPoint,
+  haversineM,
   type LatLng,
   type LngLatBbox,
   type StandProtection,
@@ -8,6 +9,7 @@ import {
 import {
   cellId,
   type Cell,
+  type FishingFrom,
   type PotentialCellManifest,
   type PotentialExplainResponse,
   type PotentialLakeVerdict,
@@ -30,6 +32,7 @@ import {
 } from './explain.js';
 import { flatLakeReason, heatColor } from './local.js';
 import { createGrid, localMaxima, percentileRank, type CombineTerm, type Grid } from './raster.js';
+import { outlineSamples, spotArea } from './spotArea.js';
 import {
   HUNT_STAND_MIN_SEPARATION_M,
   SPOT_MIN_RANK,
@@ -276,6 +279,25 @@ function depthAt(
   return Number.isFinite(share) ? Math.round(share * depth.maxM) : null;
 }
 
+/** A cast from land, with a little to spare. Further out takes a boat. */
+export const CAST_REACH_M = 60;
+
+/** Maxima read per place in the list, before those that share a stretch are dropped. */
+const LAKE_CANDIDATES = 4;
+
+/** Metres from land at one sample, or null on a surface that does not say. */
+function bankDistanceAt(
+  manifest: PotentialCellManifest,
+  blob: Uint8Array,
+  sx: number,
+  sy: number,
+): number | null {
+  const bank = manifest.signals?.bank;
+  if (!bank) return null;
+  const share = readSignal(blob, planeIndex(manifest, bank.plane), sx, sy);
+  return Number.isFinite(share) ? share * bank.maxM : null;
+}
+
 /** Estimated fall of the bottom off the bank at one sample, or null without one. */
 function bankGradeAt(
   manifest: PotentialCellManifest,
@@ -453,6 +475,8 @@ interface Candidate {
   readonly sx: number;
   readonly sy: number;
   readonly stand: PotentialStandPlan | null;
+  /** Lakes: the samples of the stretch this is the best of. */
+  readonly area?: ReadonlySet<number>;
 }
 
 /**
@@ -468,10 +492,12 @@ function rankInsideView(
   manifest: PotentialCellManifest,
   bbox: LngLatBbox,
   contains?: (point: LatLng) => boolean,
+  reachable?: (x: number, y: number) => boolean,
 ) {
   const clipped = createGrid(grid.width, grid.height, grid.cellSizeM);
   for (let y = 0; y < grid.height; y++) {
     for (let x = 0; x < grid.width; x++) {
+      if (reachable && !reachable(x, y)) continue;
       const at = sampleCentre(manifest, x, y);
       if (pointInBbox(at, bbox) && (!contains || contains(at))) {
         clipped.data[y * grid.width + x] = grid.data[y * grid.width + x]!;
@@ -496,7 +522,8 @@ function cellCandidates(
   cell: Cell,
   bbox: LngLatBbox,
   limit: number,
-  contains?: (point: LatLng) => boolean,
+  contains: ((point: LatLng) => boolean) | undefined,
+  from: FishingFrom,
 ): Candidate[] {
   // An even lake still has a best place to start, and someone standing at it wants to know which. Its
   // spots are offered and described as what they are (`describeCandidate`).
@@ -506,12 +533,30 @@ function cellCandidates(
   // makes it comparable with the cross-cell merge below.
   const sampleSizeM = (manifest.cellSizeM * CELL_PIXELS) / pixels;
   const cellRank = readPlane(blob, 0, sampleSizeM);
-  const rank = rankInsideView(cellRank, manifest, bbox, contains);
+  const lakes = manifest.lakes !== undefined;
+  const reachable = (x: number, y: number) =>
+    from === 'boat' || !((bankDistanceAt(manifest, blob, x, y) ?? 0) > CAST_REACH_M);
+  const rank = rankInsideView(cellRank, manifest, bbox, contains, lakes ? reachable : undefined);
+  const lakeCode = (x: number, y: number) =>
+    manifest.signals?.lake ? readCode(manifest, blob, manifest.signals.lake, x, y) : null;
   return localMaxima(rank, {
     minSeparationCells: Math.max(1, SPOT_MIN_SEPARATION_M / sampleSizeM),
     minValue: SPOT_MIN_RANK,
-    limit,
+    // Several maxima can be one stretch, and one lake must not use up the places of the next.
+    limit: lakes ? limit * LAKE_CANDIDATES : limit,
   }).map((max) => ({
+    ...(lakes
+      ? {
+          area: spotArea(
+            (x, y) =>
+              lakeCode(x, y) === lakeCode(max.x, max.y) && reachable(x, y)
+                ? readSignal(blob, 0, x, y)
+                : Number.NaN,
+            max,
+            { width: pixels, sampleM: sampleSizeM },
+          ),
+        }
+      : {}),
     position: samplePeak(manifest, blob, max.x, max.y),
     rank: max.value,
     cellRank: cellRank.data[max.y * cellRank.width + max.x]!,
@@ -667,6 +712,7 @@ function describeCandidate(
   const heat = manifest.lakes !== undefined;
   const lake = lakeVerdict(manifest, blob, candidate.sx, candidate.sy);
   const band = bandForRank(heat ? candidate.cellRank : candidate.rank).key;
+  const offshoreM = bankDistanceAt(manifest, blob, candidate.sx, candidate.sy) ?? 0;
   const typical = lake ? typicalInLake(manifest, blob, candidate.sx, candidate.sy) : null;
   const reasons = typical ? distinctFactors(explanation.factors, typical) : [];
   return {
@@ -711,7 +757,80 @@ function describeCandidate(
     access: null,
     stand: candidate.stand,
     ...(heat ? { color: heatHex(candidate.cellRank) } : {}),
+    ...(candidate.area ? { area: areaRings(manifest, candidate.area) } : {}),
+    ...(offshoreM > CAST_REACH_M ? { offshoreM: Math.round(offshoreM / 10) * 10 } : {}),
+    ...(lake?.name ? { lake: lake.name } : {}),
+    ...(lake?.fish ? { fish: lake.fish } : {}),
   };
+}
+
+/** A stretch's outline on the map. Five decimals are about a metre. */
+function areaRings(
+  manifest: PotentialCellManifest,
+  area: ReadonlySet<number>,
+): NonNullable<PotentialSpot['area']> {
+  const [west, south, east, north] = manifest.bounds;
+  const pixels = manifest.signals?.pixels ?? SIGNAL_PIXELS;
+  const round = (degrees: number) => Math.round(degrees * 1e5) / 1e5;
+  return outlineSamples(area, pixels).map((ring) =>
+    ring.map(([x, y]) => [
+      round(west + (x / pixels) * (east - west)),
+      round(north - (y / pixels) * (north - south)),
+    ]),
+  );
+}
+
+/** Most places one lake may take while other lakes in view have good water too. */
+const PER_LAKE = 3;
+
+interface Found {
+  readonly candidate: Candidate;
+  readonly manifest: PotentialCellManifest;
+  readonly blob: Uint8Array;
+  readonly describeSignal?: DescribeSignal;
+}
+
+/**
+ * Lake spots that are different places: never two in one stretch, and not all of them in one lake
+ * when there are others. A lake the species is not known from comes after those it may live in.
+ */
+function chooseLakeSpots(found: readonly Found[], limit: number, oneLake: boolean): Found[] {
+  const about = ({ candidate: { sx, sy, cell }, manifest, blob }: Found) => {
+    const verdict = lakeVerdict(manifest, blob, sx, sy);
+    const code = readCode(manifest, blob, manifest.signals!.lake!, sx, sy);
+    return {
+      doubtful: verdict?.fish !== undefined && verdict.fish.status !== 'found',
+      lake: verdict?.name ?? `${cellId(cell)}/${code}`,
+    };
+  };
+  const ranked = found
+    .map((entry) => ({ entry, ...about(entry) }))
+    .sort(
+      (a, b) =>
+        Number(a.doubtful) - Number(b.doubtful) ||
+        b.entry.candidate.rank - a.entry.candidate.rank ||
+        b.entry.candidate.cellRank - a.entry.candidate.cellRank,
+    );
+  const kept: typeof ranked = [];
+  const sameStretch = (a: Candidate, b: Candidate) =>
+    haversineM(a.position, b.position) < SPOT_MIN_SEPARATION_M ||
+    (cellId(a.cell) === cellId(b.cell) &&
+      [...(b.area ?? [])].some((sample) => a.area?.has(sample)));
+  for (const most of oneLake ? [limit] : [PER_LAKE, limit]) {
+    for (const next of ranked) {
+      if (kept.length >= limit) break;
+      if (kept.includes(next)) continue;
+      if (kept.filter(({ lake }) => lake === next.lake).length >= most) continue;
+      if (kept.some(({ entry }) => sameStretch(entry.candidate, next.entry.candidate))) continue;
+      kept.push(next);
+    }
+  }
+  return kept
+    .sort(
+      (a, b) =>
+        Number(a.doubtful) - Number(b.doubtful) || b.entry.candidate.rank - a.entry.candidate.rank,
+    )
+    .map(({ entry }) => entry);
 }
 
 /**
@@ -774,8 +893,11 @@ export function readShortlist(opts: {
   readonly surfaces: readonly SurfaceRead[];
   readonly areas?: readonly PotentialArea[];
   readonly lake?: PotentialArea;
+  /** Lakes: leaves out what cannot be reached. From land unless said otherwise. */
+  readonly from?: FishingFrom;
 }): PotentialSpotsResponse {
   const { bbox, limit, surfaces, cells, layer, target, vocabulary, areas = [], lake } = opts;
+  const { from = 'bank' } = opts;
   const hunt = vocabulary === 'hunt';
   const contains = hunt ? areas.map((area) => polygonContains(area.polygons)) : [];
   const inLake = lake ? polygonContains(lake.polygons) : undefined;
@@ -783,7 +905,7 @@ export function readShortlist(opts: {
     if (!blob) return [];
     const found = hunt
       ? standCandidates(manifest, blob, cell, bbox, limit, contains)
-      : cellCandidates(manifest, blob, cell, bbox, limit, inLake);
+      : cellCandidates(manifest, blob, cell, bbox, limit, inLake, from);
     return found.map((candidate) => ({
       candidate,
       manifest,
@@ -793,10 +915,13 @@ export function readShortlist(opts: {
       rank: candidate.rank,
     }));
   });
-  const spots = thinSpots(candidates, {
-    limit,
-    ...(hunt ? { minSeparationM: HUNT_STAND_MIN_SEPARATION_M } : {}),
-  }).map(({ candidate, manifest, blob, describeSignal }) =>
+  const chosen = surfaces.some(({ manifest }) => manifest.lakes)
+    ? chooseLakeSpots(candidates, limit, lake !== undefined)
+    : thinSpots(candidates, {
+        limit,
+        ...(hunt ? { minSeparationM: HUNT_STAND_MIN_SEPARATION_M } : {}),
+      });
+  const spots = chosen.map(({ candidate, manifest, blob, describeSignal }) =>
     describeCandidate(candidate, manifest, blob, describeSignal),
   );
   const pending = cells - surfaces.length;

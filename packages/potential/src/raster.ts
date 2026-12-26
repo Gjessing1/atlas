@@ -49,9 +49,6 @@ export interface Mask {
 /** Anything with raster dimensions — lets shape checks accept grids and masks alike. */
 type Shaped = { readonly width: number; readonly height: number; readonly cellSizeM: number };
 
-/** Large-but-finite stand-in for +∞ inside the distance transform (∞−∞ would be NaN). */
-const FAR = 1e20;
-
 function assertSameShape(a: Shaped, b: Shaped, what: string): void {
   if (a.width !== b.width || a.height !== b.height) {
     throw new Error(`${what}: size mismatch ${a.width}×${a.height} vs ${b.width}×${b.height}`);
@@ -422,7 +419,7 @@ export interface DistanceField {
  * the `gdal_proximity` replacement, and the primitive most of the signals are
  * built on (inlet mouths, shore bands, disturbance from roads).
  *
- * Two 1-D lower-envelope passes, O(width·height) total, and each pass carries
+ * Two 1-D passes, O(width·height) total, and each pass carries
  * the argmin so the nearest *source cell* comes out for free — which is what
  * makes `fillNearest()` (`gdal_fillnodata`) a three-line consumer instead of a
  * second algorithm.
@@ -444,76 +441,55 @@ export function distanceTransform(mask: Mask): DistanceField {
     return { distanceM, nearest };
   }
 
-  const n = Math.max(width, height);
-  const f = new Float64Array(n);
-  const d = new Float64Array(n);
-  const arg = new Int32Array(n);
-  const v = new Int32Array(n);
-  const z = new Float64Array(n + 1);
-
-  // Pass 1 — down each column.
-  const colDist = new Float64Array(width * height);
-  const colArg = new Int32Array(width * height);
-  for (let x = 0; x < width; x++) {
-    for (let y = 0; y < height; y++) f[y] = mask.data[y * width + x] === 1 ? 0 : FAR;
-    lowerEnvelope(f, height, d, arg, v, z);
-    for (let y = 0; y < height; y++) {
-      colDist[y * width + x] = d[y]!;
-      colArg[y * width + x] = arg[y]!;
+  // Pass 1: the nearest set row in each column, the upper one on a tie. A sweep down and a sweep up, a
+  // row at a time: the same answer as an envelope per column, without striding through memory.
+  const nearestRow = new Int32Array(width * height).fill(-1);
+  for (let i = 0; i < nearestRow.length; i++) {
+    if (mask.data[i] === 1) nearestRow[i] = (i / width) | 0;
+    else if (i >= width) nearestRow[i] = nearestRow[i - width]!;
+  }
+  for (let y = height - 2; y >= 0; y--) {
+    for (let i = y * width; i < (y + 1) * width; i++) {
+      const above = nearestRow[i]!;
+      const below = nearestRow[i + width]!;
+      if (below > y && (above < 0 || below - y < y - above)) nearestRow[i] = below;
     }
   }
 
-  // Pass 2 — across each row, over the column results.
+  // Pass 2: the lower envelope across each row of the parabolas those distances give.
+  const f = new Float64Array(width);
+  const v = new Int32Array(width);
+  const z = new Float64Array(width + 1);
   for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) f[x] = colDist[y * width + x]!;
-    lowerEnvelope(f, width, d, arg, v, z);
-    for (let x = 0; x < width; x++) {
-      const i = y * width + x;
-      const sq = d[x]!;
-      if (sq >= FAR) {
-        distanceM.data[i] = Number.POSITIVE_INFINITY;
-        nearest[i] = -1;
-        continue;
+    const row = y * width;
+    let k = -1;
+    for (let q = 0; q < width; q++) {
+      const source = nearestRow[row + q]!;
+      if (source < 0) continue;
+      const fq = (source - y) * (source - y);
+      f[q] = fq;
+      let s = Number.NEGATIVE_INFINITY;
+      while (k >= 0) {
+        const p = v[k]!;
+        s = (fq + q * q - (f[p]! + p * p)) / (2 * q - 2 * p);
+        if (s > z[k]!) break;
+        k--;
       }
-      distanceM.data[i] = Math.sqrt(sq) * cellSizeM;
-      const sx = arg[x]!;
-      nearest[i] = colArg[y * width + sx]! * width + sx;
+      k++;
+      v[k] = q;
+      z[k] = k === 0 ? Number.NEGATIVE_INFINITY : s;
+    }
+    // Some column has a set cell, so every row has at least one parabola.
+    const last = k;
+    k = 0;
+    for (let x = 0; x < width; x++) {
+      while (k < last && z[k + 1]! < x) k++;
+      const from = v[k]!;
+      distanceM.data[row + x] = Math.sqrt((x - from) * (x - from) + f[from]!) * cellSizeM;
+      nearest[row + x] = nearestRow[row + from]! * width + from;
     }
   }
   return { distanceM, nearest };
-}
-
-/** Squared-distance lower envelope of the parabolas rooted at each sample. */
-function lowerEnvelope(
-  f: Float64Array,
-  n: number,
-  d: Float64Array,
-  arg: Int32Array,
-  v: Int32Array,
-  z: Float64Array,
-): void {
-  let k = 0;
-  v[0] = 0;
-  z[0] = Number.NEGATIVE_INFINITY;
-  z[1] = Number.POSITIVE_INFINITY;
-  for (let q = 1; q < n; q++) {
-    let s = (f[q]! + q * q - (f[v[k]!]! + v[k]! * v[k]!)) / (2 * q - 2 * v[k]!);
-    while (s <= z[k]!) {
-      k--;
-      s = (f[q]! + q * q - (f[v[k]!]! + v[k]! * v[k]!)) / (2 * q - 2 * v[k]!);
-    }
-    k++;
-    v[k] = q;
-    z[k] = s;
-    z[k + 1] = Number.POSITIVE_INFINITY;
-  }
-  k = 0;
-  for (let q = 0; q < n; q++) {
-    while (z[k + 1]! < q) k++;
-    const dx = q - v[k]!;
-    d[q] = dx * dx + f[v[k]!]!;
-    arg[q] = v[k]!;
-  }
 }
 
 /** Metres to the nearest set cell (the common half of `distanceTransform`). */

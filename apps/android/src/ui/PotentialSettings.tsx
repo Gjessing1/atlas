@@ -180,6 +180,7 @@ export function PotentialSettings({
   target,
   onTarget,
   season,
+  from,
   opacity,
   onOpacity,
 }: {
@@ -188,10 +189,12 @@ export function PotentialSettings({
   /** Absent where the species is chosen beside this block. */
   onTarget?: (value: string) => void;
   season: PotentialSeasonChoice | null;
+  /** The bank or a boat, where the surface is asked. */
+  from: PotentialSeasonChoice | null;
   opacity: number;
   onOpacity: (opacity: number) => void;
 }) {
-  const [open, setOpen] = useState<'species' | 'season' | 'about' | null>(null);
+  const [open, setOpen] = useState<'species' | 'season' | 'from' | 'about' | null>(null);
   const toggle = (part: typeof open) => setOpen((current) => (current === part ? null : part));
   const choices = meta.options?.find((option) => option.key === POTENTIAL_TARGET_KEY)?.choices;
   const chosen = choices?.find((choice) => choice.value === target);
@@ -243,6 +246,28 @@ export function PotentialSettings({
                 setOpen(null);
               }}
               testID="potential-season"
+            />
+          ) : null}
+        </>
+      ) : null}
+      {from ? (
+        <>
+          <Disclosure
+            title={tr('Fishing from')}
+            value={from.choices.find((choice) => choice.value === from.value)?.label}
+            open={open === 'from'}
+            onToggle={() => toggle('from')}
+            testID="potential-from"
+          />
+          {open === 'from' ? (
+            <Chips
+              choices={from.choices}
+              value={from.value}
+              onPick={(value) => {
+                from.set(value);
+                setOpen(null);
+              }}
+              testID="potential-from"
             />
           ) : null}
         </>

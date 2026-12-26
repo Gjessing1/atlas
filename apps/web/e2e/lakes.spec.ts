@@ -206,13 +206,13 @@ test('tapping a lake scopes the shortlist and Anything nearby restores the frame
   const today = days.getByRole('button', { name: 'Today' });
   const tomorrow = days.getByRole('button', { name: 'Tomorrow' });
   await expect(today).toHaveAttribute('aria-pressed', 'true');
-  await expect(panel.getByRole('status')).toContainText('Best today');
+  await expect(panel.getByRole('status')).toContainText('Today: ');
   await tomorrow.click();
   await expect(tomorrow).toHaveAttribute('aria-pressed', 'true');
-  await expect(panel.getByRole('status')).toContainText('Best tomorrow');
+  await expect(panel.getByRole('status')).toContainText('Tomorrow: ');
   await expect(panel).toContainText('Inflow mouth right here.');
   await today.click();
-  await expect(panel.getByRole('status')).toContainText('Best today');
+  await expect(panel.getByRole('status')).toContainText('Today: ');
   expect(weatherRequests).toBe(1);
   const box = (await page.locator('canvas').first().boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -231,8 +231,9 @@ test('tapping a lake scopes the shortlist and Anything nearby restores the frame
   await panel.getByRole('button', { name: 'Close' }).click();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
   const card = page.locator('.place-card');
-  await expect(card).toContainText('It is about 5 m deep here');
-  await expect(card).toContainText('Measured depth');
+  await expect(card).toContainText('Measured: about 5 m.');
+  // Nothing is claimed about fish nobody has recorded.
+  await expect(card).toContainText('Not known. We have no record of brown trout here.');
   await card.getByRole('button', { name: /^Stronger spot in the same lake/ }).click();
   await expect(card).toContainText('59.862');
   await card.getByRole('button', { name: 'Best spots in this lake' }).click();

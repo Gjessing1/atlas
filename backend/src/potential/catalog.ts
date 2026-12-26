@@ -45,8 +45,11 @@ export const POTENTIAL_GROUP = 'Fish & Hunt';
 /** What a lake surface rests on. Read by whoever opens "About these estimates", so it can be plain. */
 const ABOUT_LAKES = [
   'Colours compare each lake with itself, from low to high. They show where in a lake to start, not which lake is better. Tap a lake to see how it compares with others.',
-  'The estimates are worked out from the shoreline, streams in and out, the land around the lake and, where there is one, the depth survey. Without a depth survey they say nothing about the bottom.',
-  'The season moves the depth the species is expected at. Automatic follows today’s date. In a lake without a depth survey the season makes no difference.',
+  'The estimates are worked out from the shoreline, streams in and out, the land around the lake and, where there is one, the depth survey. Without a survey the depth near the bank is judged from how steep the land is, and nothing is said about the water further out.',
+  'Checked against depth surveys the estimate had not seen, it was best for trout and perch where the land by the lake is gentle, and for char and whitefish where it is steeper. In small lakes with steeper land it was no help for trout and perch. The check says nothing about where fish are caught.',
+  'The season moves the depth the species is expected at. Automatic follows today’s date.',
+  'The best times come from the weather and the light in the area. They are kept apart from the colours, which do not change with the weather.',
+  'Whether a species lives in a lake comes from fish surveys and recorded finds. It does not change the colours. Many lakes have no record, and some records are old.',
 ];
 
 const ABOUT_AREAS = [

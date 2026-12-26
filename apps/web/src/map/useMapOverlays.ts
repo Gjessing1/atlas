@@ -92,7 +92,13 @@ export function useMapOverlays(
   useDaylightLayer(map, overlays, daylight);
   const weatherAtTap = useWeatherAtTap('', maps);
 
-  useSpotLayer(map, hunt.spotsOpen ? hunt.shortlist.spots : [], hunt.pickSpot, blockPassiveClicks);
+  useSpotLayer(
+    map,
+    hunt.spotsOpen ? hunt.shortlist.spots : [],
+    hunt.pickSpot,
+    blockPassiveClicks,
+    hunt.pickedSpot?.id,
+  );
   // The drive profile's signature overlay: ATK speed cameras as map features.
   useSpeedCameraLayer(map, overlays);
   useTrafficLayer(map, overlays);

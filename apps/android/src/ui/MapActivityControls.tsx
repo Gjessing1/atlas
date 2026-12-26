@@ -11,8 +11,7 @@ import {
   type LayerMeta,
   type MapProfile,
   tr,
-  SEASON_AUTOMATIC,
-  SEASON_OPTION,
+  isQuietOption,
 } from '@atlas/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -57,7 +56,7 @@ function variantLabel(overlays: OverlaysController, meta: LayerMeta): string | n
   if (!meta.options?.length) return null;
   const chosen = overlays.optionsFor(meta);
   const labels = meta.options
-    .filter((option) => option.key !== SEASON_OPTION || chosen[option.key] !== SEASON_AUTOMATIC)
+    .filter((option) => !isQuietOption(option.key, chosen[option.key]))
     .map((option) => option.choices.find((choice) => choice.value === chosen[option.key])?.label)
     .filter((label): label is string => Boolean(label));
   return labels.length > 0 ? labels.join(' · ') : null;
@@ -875,6 +874,7 @@ function SurfaceControls({
           meta={surface}
           target={active.value}
           season={targets.season}
+          from={targets.from}
           opacity={targets.opacity ?? 1}
           onOpacity={targets.setOpacity}
         />

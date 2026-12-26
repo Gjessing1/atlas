@@ -63,7 +63,10 @@ interface PlaceCardProps {
   /** Display name of the surface's target, e.g. "Brown trout". */
   potentialTarget?: string;
   /** What a tap on a scored lake can lead to. */
-  lakeActions?: Pick<ComponentProps<typeof PotentialExplain>, 'bite' | 'onBetter' | 'onLakeSpots'>;
+  lakeActions?: Pick<
+    ComponentProps<typeof PotentialExplain>,
+    'bite' | 'onBetter' | 'onLakeSpots' | 'access'
+  >;
   standReview?: {
     spot: PotentialSpot;
     onPrevious?: (() => void) | undefined;

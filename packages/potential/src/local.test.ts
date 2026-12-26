@@ -6,6 +6,8 @@ import {
   bankDepthShare,
   bankGrade,
   depthAdvice,
+  depthCaution,
+  fishKnown,
   depthBandFor,
   contributingFactors,
   describeLakeSignal,
@@ -18,6 +20,7 @@ import {
   heatColor,
   lakeContrast,
   lakeCard,
+  type LakeFish,
   lakeHeat,
   lakeReferences,
   lakeSurface,
@@ -147,6 +150,32 @@ describe('each lake is ranked against itself', () => {
     const merged = mergeReferences(parts.map((part) => unpackReference(packReference(part))));
     expect(merged.count).toBe(whole.count);
     expect(lakeContrast(merged).ranks).toEqual(lakeContrast(whole).ranks);
+  });
+});
+
+describe('a deep lake is ranked by the water that has some promise', () => {
+  /** `deep` pixels out of reach at 0.2, and a hundred good ones rising from 0.6 to 0.8. */
+  const lakeWith = (deep: number) =>
+    lakeContrast(
+      unpackReference([
+        [205, deep],
+        ...Array.from({ length: 100 }, (_, i): [number, number] => [615 + i * 2, 1]),
+      ]),
+    ).ranks;
+
+  it('does not paint the whole bank as the best when nearly all of the lake is deep', () => {
+    const ranks = lakeWith(5000);
+    expect(ranks[615]).toBeCloseTo(2 / 3, 2);
+    expect(ranks[715]).toBeLessThan(0.86);
+    expect(ranks[813]).toBeGreaterThan(0.99);
+    // More open water beyond that changes nothing.
+    expect(lakeWith(50_000)[715]).toBeCloseTo(ranks[715]!, 6);
+  });
+
+  it('leaves a lake alone where a third of the water has promise', () => {
+    const ranks = lakeWith(150);
+    expect(ranks[205]).toBeCloseTo(75 / 250, 6);
+    expect(ranks[715]).toBeCloseTo((150 + 50.5) / 250, 6);
   });
 });
 
@@ -403,7 +432,9 @@ describe('the card for one lake', () => {
   it('says why, where to fish, how it compares and what it rests on', () => {
     const card = lakeCard(answer())!;
     expect(card.why).toMatch(/^Close to a good-sized stream running in/);
-    expect(card.advice).toMatch(/m out\. The depth is probably/);
+    expect(card.where).toMatch(/m out\.$/);
+    expect(card.depth).toMatch(/^Estimated: /);
+    expect(card.fish).toMatch(/^Not known/);
     expect(card.compared).toMatch(/Among the best/);
     expect(card.confidence.level).toBe('estimated');
     expect(card.better).toBeNull();
@@ -459,14 +490,53 @@ describe('the card for one lake', () => {
     }
   });
 
-  it('turns depth into where to fish', () => {
+  it('turns depth into where to fish, and says whether it was measured', () => {
     const trout = fishSpecies('orret')!;
-    expect(depthAdvice(trout, 'summer', { depthM: 1 })).toMatch(/further out/);
-    expect(depthAdvice(trout, 'summer', { depthM: 60 })).toMatch(/not at the bottom/);
-    expect(depthAdvice(trout, 'summer', { bankGrade: 0.02 })).toMatch(/beyond a cast/);
-    expect(depthAdvice(trout, 'summer', { bankGrade: 0.08 })).toMatch(/may not come before 50 m/);
-    expect(depthAdvice(trout, 'summer', { bankGrade: 1 })).toMatch(/close to the bank/);
-    expect(depthAdvice(trout, 'summer', {})).toBeNull();
+    const said = (read: Parameters<typeof depthAdvice>[2]) => {
+      const { where, depth } = depthAdvice(trout, 'summer', read);
+      return `${where} | ${depth}`;
+    };
+    expect(said({ depthM: 1 })).toMatch(/further out.*\| Measured: about 1 m/);
+    expect(said({ depthM: 63 })).toMatch(/not at the bottom.*\| Measured: about 65 m/);
+    expect(said({ bankGrade: 0.02 })).toMatch(/may take a boat.*\| Estimated/);
+    expect(said({ bankGrade: 0.08 })).toMatch(/as far out as you can.*\| Estimated/);
+    expect(said({ bankGrade: 1 })).toMatch(/close to the bank.*\| Estimated/);
+    // Whole ten metres, never a distance nobody can know.
+    expect(said({ bankGrade: 0.15 })).toMatch(/\d0 to \d0 m out.*\| Estimated/);
+    expect(said({})).toBe('null | Not known here.');
+  });
+
+  it('says so where the estimate did hardly better than chance, and not for a measured depth', () => {
+    const pike = { target: 'gjedde@summer', season: 'summer' } as const;
+    expect(lakeCard(answer(pike))!.caution).toMatch(/^Weak estimate: .*pike/);
+    expect(lakeCard(answer({ ...pike, depthM: 3 }))!.caution).toBeNull();
+    expect(lakeCard(answer({ target: 'roye@summer', season: 'summer' }))!.caution).toBeNull();
+    // In every season, picked or automatic.
+    expect(depthCaution('gjedde')).not.toBeNull();
+    expect(depthCaution('harr@winter')).not.toBeNull();
+    expect(depthCaution('orret@spring')).toBeNull();
+  });
+
+  it('keeps what is known about the fish apart from the assessment', () => {
+    const trout = fishSpecies('orret')!;
+    const known = (fish?: LakeFish) => fishKnown({ ...lake, ...(fish ? { fish } : {}) }, trout);
+    expect(known()).toMatch(/^Not known/);
+    expect(known({ status: 'found', year: 2019 })).toBe('Recorded in this lake in 2019.');
+    expect(known({ status: 'found', year: 1918 })).toMatch(/nothing newer/);
+    expect(known({ status: 'found', year: 1996, stocked: true, notMentioned: 2019 })).toBe(
+      'Recorded in 1996, but not mentioned in the 2019 survey. Reported as stocked.',
+    );
+    expect(known({ status: 'lost', year: 1996 })).toMatch(/gone from this lake/);
+    // Asked about and not named is not the same as absent.
+    expect(known({ status: 'not-mentioned', year: 2019 })).toMatch(/^Uncertain/);
+    expect(known({ status: 'found', year: null, shared: true })).toMatch(/lake close by/);
+    // An offline copy from before the surveys carries only the flag.
+    expect(fishKnown({ ...lake, flags: ['recorded'] }, trout)).toBe('Recorded in this lake.');
+    // Whatever is known, the assessment is the same.
+    const card = (fish: LakeFish) => lakeCard(answer({ lake: { ...lake, fish } }))!;
+    expect(card({ status: 'lost', year: 1996 }).why).toBe(
+      card({ status: 'found', year: 2019 }).why,
+    );
   });
 
   it('names only what set this spot apart, strongest first', () => {

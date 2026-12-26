@@ -203,6 +203,26 @@ export interface PotentialInputRecord {
  */
 export type LakeFlag = 'drinking-water' | 'recorded' | 'unlikely';
 
+/**
+ * Whether the species is known to live in a lake. Records of fish, kept apart from the score: water
+ * that suits trout is not a lake with trout in it.
+ */
+export interface LakeFish {
+  /**
+   * - `found`: caught, seen or reported there.
+   * - `lost`: a stock that was there and is reported gone.
+   * - `not-mentioned`: people who know the lake were asked and did not name it. Weak evidence.
+   */
+  readonly status: 'found' | 'lost' | 'not-mentioned';
+  readonly year: number | null;
+  /** The stock was reported as put out by people. */
+  readonly stocked?: boolean;
+  /** A later survey that did not name it, beside an older record. */
+  readonly notMentioned?: number;
+  /** The register has one number for several lakes, so the record may belong to a neighbour. */
+  readonly shared?: boolean;
+}
+
 /** What one lake says about itself, apart from where in it to fish. */
 export interface PotentialLakeVerdict {
   /** The register's name, when it stands for this one body of water. */
@@ -215,6 +235,8 @@ export interface PotentialLakeVerdict {
   readonly standout: boolean;
   /** Things to know about this lake; the client has the words (`lakeCard`). */
   readonly flags?: readonly LakeFlag[];
+  /** Records of the species in it. Absent when nobody has recorded or asked. */
+  readonly fish?: LakeFish;
 }
 
 /**
@@ -319,6 +341,8 @@ export interface PotentialCellManifest {
      * of row `n / step`. The middle of a sample can lie on land; this pixel is always scored water.
      */
     readonly peak?: { readonly plane: string; readonly step: number };
+    /** Lakes: distance to land, a plane of 0..1 of `maxM`. Decides what can be reached from the bank. */
+    readonly bank?: { readonly plane: string; readonly maxM: number };
     /** Lakes: why water carries no estimate. A plane of codes: n is `reasons[n - 1]`. */
     readonly scope?: { readonly plane: string; readonly reasons: readonly PotentialScopeReason[] };
     /** Shore fishing: why unscored water is unscored, and the best cast from each position. */
@@ -436,6 +460,8 @@ export interface PotentialExplainResponse extends PotentialExplanation {
 export interface PotentialSpotAccess {
   readonly distanceM: number;
   readonly durationS: number;
+  /** Lakes: straight-line distance from the spot to the nearest path or road the router knows. */
+  readonly pathM?: number;
   /**
    * The router could not walk the last stretch (no path reaches the water), so
    * this is a straight-line floor rather than a route. Said out loud in the UI:
@@ -518,7 +544,17 @@ export interface PotentialSpot {
   readonly stand: PotentialStandPlan | null;
   /** Marker colour, where the surface is a heatmap rather than the stepped bands. */
   readonly color?: string;
+  /** Lakes: the water around the spot that scores about as well, as rings of `[lng, lat]`. */
+  readonly area?: readonly (readonly (readonly [number, number])[])[];
+  /** Lakes: metres from land, where it is more than a cast. */
+  readonly offshoreM?: number;
+  /** Lakes: name of the lake, and what is known about the species in it. */
+  readonly lake?: string;
+  readonly fish?: LakeFish;
 }
+
+/** Fishing from land reaches a cast out; a boat reaches everything. */
+export type FishingFrom = 'bank' | 'boat';
 
 /** GET /api/potential/:layer/:target/spots?bbox=w,s,e,n */
 export interface PotentialSpotsResponse {
@@ -600,9 +636,11 @@ export function potentialSpotsUrl(
   target: string,
   bbox: LngLatBbox,
   limit?: number,
+  from?: FishingFrom,
 ): string {
   const query = new URLSearchParams({ bbox: bbox.map((n) => n.toFixed(6)).join(',') });
   if (limit !== undefined) query.set('limit', String(limit));
+  if (from === 'boat') query.set('from', from);
   return (
     `${origin}/api/potential/${encodeURIComponent(layer)}/${encodeURIComponent(target)}/spots` +
     `?${query.toString()}`

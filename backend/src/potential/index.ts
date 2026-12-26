@@ -381,8 +381,10 @@ export async function registerPotentialApi(
    */
   app.route<{
     Params: { layer: string; target: string };
-    Querystring: { bbox?: string; limit?: string };
-    Body: { bbox?: unknown; limit?: unknown; areas?: unknown; lake?: unknown } | undefined;
+    Querystring: { bbox?: string; limit?: string; from?: string };
+    Body:
+      | { bbox?: unknown; limit?: unknown; areas?: unknown; lake?: unknown; from?: unknown }
+      | undefined;
   }>({
     method: ['GET', 'POST'],
     url: '/api/potential/:layer/:target/spots',
@@ -442,6 +444,7 @@ export async function registerPotentialApi(
         surfaces,
         areas,
         lake,
+        from: (request.body?.from ?? request.query.from) === 'boat' ? 'boat' : 'bank',
       });
       const approachSurfaces = surfaces.flatMap(({ manifest, blob }) =>
         blob ? [{ manifest, blob }] : [],
@@ -471,6 +474,7 @@ export async function registerPotentialApi(
               ...(model.layer === SHORE_FISHING_LAYER || model.layer === 'skarv'
                 ? { pathsOnlyWithinM: 40 }
                 : {}),
+              ...(model.layer === LAKE_FISHING_LAYER ? { measurePath: true } : {}),
               ...(model.vocabulary === 'hunt'
                 ? {
                     assessApproach: (

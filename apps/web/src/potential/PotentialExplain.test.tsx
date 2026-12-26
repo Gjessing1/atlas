@@ -38,7 +38,7 @@ const answer: PotentialExplainResponse = {
   inputs: [{ id: 'dtm', label: 'Elevation', ok: true, detail: 'DTM' }] as never,
 };
 
-it('answers a tap on a lake with why, where, when and how sure, and leads on', () => {
+it('answers a tap on a lake with why, where, how deep and when, and leads on', () => {
   const onBetter = vi.fn();
   const onLakeSpots = vi.fn();
   const peakMs = new Date(2026, 8, 1, 6).getTime();
@@ -53,6 +53,10 @@ it('answers a tap on a lake with why, where, when and how sure, and leads on', (
           startMs: peakMs - 3600_000,
           endMs: peakMs + 3600_000,
           peakMs,
+          coreStartMs: peakMs - 3600_000,
+          coreEndMs: peakMs + 3600_000,
+          light: null,
+          even: false,
           score: 80,
           rating: 'prime',
           summary: '',
@@ -64,9 +68,10 @@ it('answers a tap on a lake with why, where, when and how sure, and leads on', (
     />,
   );
   expect(screen.getByText(/^Little of the water within a cast/)).toBeTruthy();
-  expect(screen.getByText(/^It probably stays shallow/)).toBeTruthy();
-  expect(screen.getByText(/^Best today .*–/)).toBeTruthy();
-  expect(screen.getByText('Estimated depth')).toBeTruthy();
+  expect(screen.getByText(/^It may take a boat/)).toBeTruthy();
+  expect(screen.getByText(/^Estimated: shallow a long way out/)).toBeTruthy();
+  expect(screen.getByText(/^Today: best estimated conditions around .*–/)).toBeTruthy();
+  expect(screen.getByText(/^Not known. We have no record of/)).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: /220 m north$/ }));
   expect(onBetter).toHaveBeenCalledWith(answer.better);

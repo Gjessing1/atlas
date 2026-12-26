@@ -74,10 +74,13 @@ const SCOPE_PLANE = 'scope';
 const DEPTH_PLANE = 'depth';
 const LAKE_MAX_DEPTH_M = 120;
 const GRADE_PLANE = 'bank-grade';
+const BANK_PLANE = 'bank-distance';
 const PEAK_PLANE = 'peak';
 const PEAK_STEP = CELL_PIXELS / SIGNAL_PIXELS;
 /** Steeper than this off the bank says the same: too deep to fish within a cast. */
 const MAX_BANK_GRADE = 1;
+/** Further out than this it is simply far. */
+const MAX_BANK_M = 500;
 
 /**
  * A derived cell's manifest. **The shape is the wire contract** — the same type
@@ -483,6 +486,7 @@ async function summariseLakes(
       basis: plan.bodies[i]!.charted ? ('depth' as const) : ('shore' as const),
       standout: contrasts[i]!.standout,
       ...(plan.bodies[i]!.flags.length > 0 ? { flags: plan.bodies[i]!.flags } : {}),
+      ...(plan.bodies[i]!.fish ? { fish: plan.bodies[i]!.fish } : {}),
     })),
     shared: sharedReferences(plan, references),
   };
@@ -623,12 +627,14 @@ export async function deriveCell(
             ...(local ? [LAKE_PLANE, PEAK_PLANE] : []),
             ...(plan?.depthM ? [DEPTH_PLANE] : []),
             ...(plan?.bankGrade ? [GRADE_PLANE] : []),
+            ...(plan ? [BANK_PLANE] : []),
             ...(result.scope ? [SCOPE_PLANE] : []),
           ],
           ...(local ? { lake: LAKE_PLANE, peak: { plane: PEAK_PLANE, step: PEAK_STEP } } : {}),
           ...(result.scope ? { scope: { plane: SCOPE_PLANE, reasons: result.scope.reasons } } : {}),
           ...(plan?.depthM ? { depth: { plane: DEPTH_PLANE, maxM: LAKE_MAX_DEPTH_M } } : {}),
           ...(plan?.bankGrade ? { grade: { plane: GRADE_PLANE, max: MAX_BANK_GRADE } } : {}),
+          ...(plan ? { bank: { plane: BANK_PLANE, maxM: MAX_BANK_M } } : {}),
           terms: terms.map((t) => ({
             key: t.key,
             label: t.label,
@@ -690,6 +696,13 @@ export async function deriveCell(
     if (plan?.bankGrade) {
       planes.push(
         quantisePlane(mapValues(cropToCell(plan.bankGrade, raster.pad), (v) => v / MAX_BANK_GRADE)),
+      );
+    }
+    if (plan) {
+      planes.push(
+        quantisePlane(
+          mapValues(cropToCell(plan.toLand, raster.pad), (v) => Math.min(1, v / MAX_BANK_M)),
+        ),
       );
     }
     if (result.scope) planes.push(quantiseCodes(cropToCell(result.scope.codes, raster.pad)));

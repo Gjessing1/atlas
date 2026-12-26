@@ -126,7 +126,8 @@ export function waterProximity(
     (buckets[Math.floor(d / cellSizeM)] ??= []).push(i);
   };
 
-  const { nearest } = distanceTransform(water);
+  // Worked out only when a mouth lies off the water: it reads the whole area.
+  let nearestWater: Int32Array | null = null;
   const seen = new Uint8Array(width * height);
   for (let start = 0; start < mouths.data.length; start++) {
     if (mouths.data[start] !== 1 || seen[start]) continue;
@@ -146,6 +147,7 @@ export function waterProximity(
     const wet = mouth.filter((i) => water.data[i] === 1);
     if (wet.length > 0) for (const i of wet) visit(i, 0);
     else {
+      const nearest = (nearestWater ??= distanceTransform(water).nearest);
       const reach = (i: number): number => {
         const to = nearest[i]!;
         if (to < 0) return Infinity;

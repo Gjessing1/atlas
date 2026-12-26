@@ -1,3 +1,4 @@
+import { depthCaution } from '@atlas/potential';
 import { PotentialPill } from './PotentialPill.js';
 import { SpotsPanel } from './SpotsPanel.js';
 import { StandBoardButton, StandBoardPanel } from './StandBoardPanel.js';
@@ -31,6 +32,7 @@ export function PotentialBar({ hunt, saveEnabled }: { hunt: FishHunt; saveEnable
           onSave={hunt.saveSpot}
           onClose={() => hunt.setSpotsOpen(false)}
           lakeScope={hunt.lake.enabled ? hunt.lake : undefined}
+          caution={depthCaution(derived.target)}
           shore={hunt.shore}
         />
       )}

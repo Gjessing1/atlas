@@ -39,24 +39,32 @@ interface LakeActions {
   onBetter?: (at: LatLng) => void;
   /** Rank the lake this point lies in. */
   onLakeSpots?: () => void;
+  /** The way to a spot from the list, and directions to where the road ends. */
+  access?: { readonly note: string; readonly onRoad?: () => void };
 }
 
-/** Filled for a survey, half for an estimate, empty for neither: a shape, so it reads without colour. */
-const CONFIDENCE_MARK = { measured: '●', estimated: '◐', weak: '○' } as const;
-
-/** The answer for a lake, in the order someone standing there needs it: why, where, when, how sure. */
-function LakeAdvice({ card, bite, onBetter, onLakeSpots }: { card: LakeCard } & LakeActions) {
-  const { better, confidence } = card;
-  const rows = [
-    ...(card.advice ? [{ label: tr('Where'), text: card.advice }] : []),
-    ...(bite ? [{ label: tr('When'), text: lakeBiteLabel(bite, fmtClock) }] : []),
-    { label: tr('In this lake'), text: card.compared },
-    { label: tr('Based on'), text: `${CONFIDENCE_MARK[confidence.level]} ${confidence.label}` },
+/** The answer for a lake, in the order someone standing there needs it: why, where, how deep, when, what is known. */
+function LakeAdvice({
+  card,
+  bite,
+  onBetter,
+  onLakeSpots,
+  access,
+}: { card: LakeCard } & LakeActions) {
+  const { better } = card;
+  const rows: [string, string][] = [
+    ...(card.where ? [[tr('Where'), card.where] as [string, string]] : []),
+    [tr('Depth'), card.depth],
+    ...(bite ? [[tr('When'), lakeBiteLabel(bite, fmtClock)] as [string, string]] : []),
+    [tr('Fish'), card.fish],
+    ...(access ? [[tr('Access'), access.note] as [string, string]] : []),
+    [tr('In this lake'), card.compared],
   ];
   return (
     <>
       <Text style={styles.summary}>{card.why}</Text>
-      {rows.map(({ label, text }) => (
+      {card.caution ? <Text style={styles.note}>{card.caution}</Text> : null}
+      {rows.map(([label, text]) => (
         <View key={label} style={styles.adviceRow}>
           <Text style={styles.adviceLabel}>{label}</Text>
           <Text style={styles.adviceText}>{text}</Text>
@@ -70,6 +78,16 @@ function LakeAdvice({ card, bite, onBetter, onLakeSpots }: { card: LakeCard } & 
           testID="potential-better"
         >
           <Text style={styles.actionText}>{better.text}</Text>
+        </Pressable>
+      ) : null}
+      {access?.onRoad ? (
+        <Pressable
+          accessibilityRole="button"
+          style={styles.action}
+          onPress={access.onRoad}
+          testID="potential-road"
+        >
+          <Text style={styles.actionText}>{tr('Directions to the nearest road')}</Text>
         </Pressable>
       ) : null}
       {onLakeSpots ? (
@@ -102,6 +120,7 @@ export function PotentialExplainCard({
   bite,
   onBetter,
   onLakeSpots,
+  access,
 }: (
   | { data: PotentialExplainResponse; spot?: never }
   | { data?: never; spot: Pick<PotentialSpot, 'bandLabel' | 'reason' | 'factors'> }
@@ -124,7 +143,13 @@ export function PotentialExplainCard({
         <Text style={styles.target}>{targetLabel ?? data?.target}</Text>
       </View>
       {card ? (
-        <LakeAdvice card={card} bite={bite} onBetter={onBetter} onLakeSpots={onLakeSpots} />
+        <LakeAdvice
+          card={card}
+          bite={bite}
+          onBetter={onBetter}
+          onLakeSpots={onLakeSpots}
+          access={access}
+        />
       ) : (
         <Text style={styles.summary}>{summary}</Text>
       )}

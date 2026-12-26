@@ -737,6 +737,7 @@ function AppInner() {
         starlink={satellites.starlink}
         chromeLift={chromeLift}
         spots={hunt.spotsOpen ? hunt.shortlist.spots : EMPTY_SPOTS}
+        selectedSpotId={hunt.pager?.spot.id}
         exploreResults={explore.results}
         poiResults={pois.results}
         measure={measuring ? measure.features : null}

@@ -1,3 +1,5 @@
+import { depthCaution } from '@atlas/potential';
+
 import { PotentialPill, potentialPillVisible } from '../layers/PotentialPill';
 import type { ScreenInsets } from '../ui/insets';
 import { SpotsSheet } from '../ui/SpotsSheet';
@@ -96,6 +98,7 @@ export function FishHuntLists({
               }
             : undefined
         }
+        caution={hunt.derived ? depthCaution(hunt.derived.target) : null}
         shore={hunt.shore}
         onClose={() => {
           hunt.closeSheet('spots');

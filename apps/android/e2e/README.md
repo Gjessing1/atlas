@@ -362,6 +362,11 @@ before that destination. Also:
   `saved-place-pin*.png` show an empty map on a local run and the real pin only from the worker's
   GPU. For an ad-hoc look, boot with `-gpu swangle`, open Collections and tap the saved place's
   row (`favorite-<id>`): its card opens framed on the selected pin (verified 2026-11-24).
+- **The tree can freeze while the app runs on.** `Timed out waiting for boat-mob-end-yes to be absent` on
+  2026-12-26: `failure.png` showed the question answered and the man overboard clock at 2:15, while
+  `window.xml`, written 13 s later, still held the question and 1:21. When the picture and the tree disagree,
+  compare something that ticks; an older time in the tree means the read was stale and the app is fine. Rerun
+  that scenario alone first.
 - **MapLibre ViewAnnotations are visible in screenshots but absent from UiAutomator's tree.** The
   v0.255.0 release candidate showed its route point and line correctly, yet neither
   `route-map-point-*` testID appeared in the worker's window dump. Do not wait for or tap those IDs

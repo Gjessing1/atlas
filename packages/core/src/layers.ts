@@ -428,6 +428,18 @@ export interface LayerMeta {
 export const SEASON_OPTION = 'season';
 export const SEASON_AUTOMATIC = 'auto';
 
+/** The option for where someone fishes from, which decides what the list of best spots may hold. */
+export const FISHING_FROM_OPTION = 'from';
+export const FISHING_FROM_BANK = 'bank';
+
+/** Whether a surface's own option sits at the value nobody has to be told about. */
+export function isQuietOption(key: string, value: string | undefined): boolean {
+  return (
+    (key === SEASON_OPTION && value === SEASON_AUTOMATIC) ||
+    (key === FISHING_FROM_OPTION && value === FISHING_FROM_BANK)
+  );
+}
+
 /**
  * A surface's target as it travels: `orret` for the season it is now, `orret@summer` for a chosen
  * one (`splitTarget` in the engine reads it back).
@@ -450,6 +462,19 @@ function seasonOption(seasons: readonly { value: string; label: string }[]): Lay
     choices: [
       { value: SEASON_AUTOMATIC, label: tr('Automatic') },
       ...seasons.map(({ value, label }) => ({ value, label: trData(label) })),
+    ],
+  };
+}
+
+/** Built on the client like the season: it changes the list of best spots and nothing on the map. */
+function fishingFromOption(): LayerOption {
+  return {
+    key: FISHING_FROM_OPTION,
+    label: tr('Fishing from'),
+    defaultValue: FISHING_FROM_BANK,
+    choices: [
+      { value: FISHING_FROM_BANK, label: tr('The bank') },
+      { value: 'boat', label: tr('A boat') },
     ],
   };
 }
@@ -478,7 +503,10 @@ export function localizeCatalog(layers: readonly LayerMeta[]): LayerMeta[] {
                 ...(choice.group ? { group: trData(choice.group) } : {}),
               })),
             })),
-            ...(meta.derived?.seasons ? [seasonOption(meta.derived.seasons)] : []),
+            // Lakes are the only surface with seasons, and the only one with water out of reach.
+            ...(meta.derived?.seasons
+              ? [seasonOption(meta.derived.seasons), fishingFromOption()]
+              : []),
           ],
         }
       : {}),

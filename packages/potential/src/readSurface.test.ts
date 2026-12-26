@@ -123,6 +123,93 @@ it('ranks a lakeshore before limiting candidates, with other lakes and island ho
   expect(readShortlist({ ...query, lake }).spots[0]?.id).toMatch(/\/99\/135$/);
 });
 
+describe('lake shortlist', () => {
+  const planes = ['rank', 'lake', 'bank'];
+  const at = (x: number, y: number) => y * SIGNAL_PIXELS + x;
+  const surface = () => {
+    const blob = new Uint8Array(planes.length * SIGNAL_PIXELS ** 2).fill(SIGNAL_NODATA);
+    const put = (x: number, y: number, heat: number, lake: number, bankM = 10) => {
+      blob[at(x, y)] = Math.round(heat * 254);
+      blob[SIGNAL_PIXELS ** 2 + at(x, y)] = lake - 1;
+      blob[2 * SIGNAL_PIXELS ** 2 + at(x, y)] = Math.round((bankM / 500) * 254);
+    };
+    return { blob, put };
+  };
+  const fishing: PotentialCellManifest = {
+    ...manifest,
+    layer: 'lake-fishing',
+    target: 'orret',
+    vocabulary: 'fishing',
+    signals: {
+      pixels: SIGNAL_PIXELS,
+      planes,
+      terms: [],
+      lake: 'lake',
+      bank: { plane: 'bank', maxM: 500 },
+    },
+    lakes: [
+      { name: 'Storvatnet', tier: 'Good', basis: 'shore', standout: true },
+      {
+        name: 'Tomvatnet',
+        tier: 'Good',
+        basis: 'shore',
+        standout: true,
+        fish: { status: 'lost', year: 1996 },
+      },
+      { name: 'Lillevatnet', tier: 'Good', basis: 'shore', standout: true },
+    ],
+  };
+  const ask = (blob: Uint8Array, over: Partial<Parameters<typeof readShortlist>[0]> = {}) =>
+    readShortlist({
+      layer: fishing.layer,
+      target: fishing.target,
+      vocabulary: 'fishing',
+      bbox: bounds,
+      limit: 8,
+      cells: 1,
+      surfaces: [{ cell, manifest: fishing, blob }],
+      ...over,
+    }).spots;
+
+  it('offers one place per stretch of good water, outlined as an area', () => {
+    const { blob, put } = surface();
+    // One long good bank with two almost equal tops, and a separate bay.
+    for (let x = 40; x < 60; x++) put(x, 100, x === 44 || x === 54 ? 0.97 : 0.9, 1);
+    for (let x = 60; x < 120; x++) put(x, 100, 0.2, 1);
+    for (let x = 120; x < 124; x++) put(x, 100, 0.95, 1);
+    const spots = ask(blob);
+    expect(spots).toHaveLength(2);
+    for (const spot of spots) {
+      const ring = spot.area![0]!;
+      expect(ring[0]).toEqual(ring.at(-1));
+      const lngs = ring.map(([lng]) => lng);
+      expect(Math.min(...lngs)).toBeLessThan(spot.position.lng);
+      expect(Math.max(...lngs)).toBeGreaterThan(spot.position.lng);
+    }
+  });
+
+  it('leaves out water a cast cannot reach, unless there is a boat', () => {
+    const { blob, put } = surface();
+    for (let x = 0; x < 250; x++) put(x, 40, 0.1, 1);
+    for (let x = 40; x < 44; x++) put(x, 100, 0.85, 1);
+    for (let x = 120; x < 124; x++) put(x, 100, 0.99, 1, 200);
+    expect(ask(blob).map((spot) => spot.offshoreM)).toEqual([undefined]);
+    expect(ask(blob, { from: 'boat' }).some((spot) => spot.offshoreM === 200)).toBe(true);
+  });
+
+  it('spreads over the lakes in view, and puts a lake that lost its fish last', () => {
+    const { blob, put } = surface();
+    for (let x = 0; x < 250; x++) for (let y = 30; y < 34; y++) put(x, y, 0.1, 1);
+    for (let i = 0; i < 5; i++) for (let x = 0; x < 3; x++) put(20 + i * 30 + x, 60, 0.98, 1);
+    for (let x = 100; x < 103; x++) put(x, 120, 0.99, 2);
+    for (let x = 100; x < 103; x++) put(x, 180, 0.9, 3);
+    const lakes = ask(blob, { limit: 5 }).map((spot) => spot.lake);
+    expect(lakes.filter((name) => name === 'Storvatnet')).toHaveLength(3);
+    expect(lakes).toContain('Lillevatnet');
+    expect(lakes.at(-1)).toBe('Tomvatnet');
+  });
+});
+
 describe('stand shortlist', () => {
   it('ranks in the polygon before thinning and chooses habitat inside the same polygon', () => {
     const pixels = SIGNAL_PIXELS ** 2;

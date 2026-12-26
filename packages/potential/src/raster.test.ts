@@ -128,6 +128,25 @@ describe('distance transform', () => {
     }
   });
 
+  it('names the very cell it measured to, the left and upper one on a tie', () => {
+    // Dense and sparse, so columns without a single set cell are covered too.
+    for (const every of [2, 3, 7, 31]) {
+      const set = (x: number, y: number) => (x * 7 + y * 13 + x * y) % every === 0;
+      const { distanceM, nearest } = distanceTransform(maskOf(23, 17, 1, set));
+      for (let i = 0; i < nearest.length; i++) {
+        const [x, y] = [i % 23, Math.floor(i / 23)];
+        const from = nearest[i]!;
+        const far = Math.hypot((from % 23) - x, Math.floor(from / 23) - y);
+        expect(set(from % 23, Math.floor(from / 23))).toBe(true);
+        expect(distanceM.data[i]).toBeCloseTo(far, 4);
+      }
+    }
+    const between = distanceTransform(maskOf(5, 1, 1, (x) => x === 0 || x === 4));
+    expect([...between.nearest]).toEqual([0, 0, 0, 4, 4]);
+    const above = distanceTransform(maskOf(1, 5, 1, (_, y) => y === 0 || y === 4));
+    expect([...above.nearest]).toEqual([0, 0, 0, 4, 4]);
+  });
+
   it('returns infinity and no source for an empty mask', () => {
     const { distanceM, nearest } = distanceTransform(createMask(4, 4, 10));
     expect(distanceM.data[0]).toBe(Number.POSITIVE_INFINITY);

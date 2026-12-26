@@ -201,7 +201,7 @@ export function DestinationCard({
   /** What a tap on a scored lake can lead to. */
   lakeActions?: Pick<
     ComponentProps<typeof PotentialExplainCard>,
-    'bite' | 'onBetter' | 'onLakeSpots'
+    'bite' | 'onBetter' | 'onLakeSpots' | 'access'
   >;
   rankedSpotPager?: {
     spot: PotentialSpot;

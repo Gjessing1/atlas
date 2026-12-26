@@ -1,8 +1,9 @@
 import type { ConditionFactor } from '@atlas/conditions';
 import { rhumbBearingDeg, haversineM, tr, trData, type LatLng } from '@atlas/core';
-import type { PotentialExplainResponse } from './api.js';
+import type { PotentialExplainResponse, PotentialLakeVerdict } from './api.js';
 import { contributingFactors, distinctFactors } from './explain.js';
 import { describeLakeSignal, holdingDepth } from './models/lake.js';
+import { depthCaution } from './depthProof.js';
 import {
   depthBandFor,
   fishSpecies,
@@ -22,13 +23,15 @@ export type LakeConfidence = 'measured' | 'estimated' | 'weak';
 export interface LakeCard {
   /** Why this spot, or what speaks against it. */
   readonly why: string;
+  /** The estimate has been checked for this species and season, and was no better than chance. */
+  readonly caution: string | null;
   /** Where to put the bait, from here. */
-  readonly advice: string | null;
-  readonly confidence: {
-    readonly level: LakeConfidence;
-    readonly label: string;
-    readonly text: string;
-  };
+  readonly where: string | null;
+  /** How deep it is, and whether that was measured. */
+  readonly depth: string;
+  /** Whether the species is known to live here. Never part of the assessment. */
+  readonly fish: string;
+  readonly confidence: { readonly level: LakeConfidence; readonly text: string };
   /** How the spot compares with the rest of the lake, and a stronger place in it. */
   readonly compared: string;
   readonly better: { readonly text: string; readonly position: LatLng } | null;
@@ -37,15 +40,9 @@ export interface LakeCard {
   readonly factors: readonly ConditionFactor[];
 }
 
-const LEVEL_LABEL: Record<LakeConfidence, () => string> = {
-  measured: () => tr('Measured depth'),
-  estimated: () => tr('Estimated depth'),
-  weak: () => tr('Little to go on'),
-};
-
-/** Whole five metres: the estimate behind it carries no more. */
-function roundedM(metres: number): number {
-  return Math.max(5, Math.round(metres / 5) * 5);
+/** Whole ten metres: the estimate behind it carries no more. */
+function tensM(metres: number): number {
+  return Math.max(10, Math.round(metres / 10) * 10);
 }
 
 const CAST_M = 60;
@@ -68,6 +65,18 @@ function directionName(bearing: number): string {
   return names[Math.round((((bearing % 360) + 360) % 360) / 45) % names.length]!;
 }
 
+/** Where to put the bait, and how deep the water is there. */
+export interface DepthAdvice {
+  readonly where: string | null;
+  /** Says whether it was measured or estimated, since the two are not worth the same. */
+  readonly depth: string;
+}
+
+/** A measured depth as it is worth saying: a contour map does not know the last metre far down. */
+function measuredM(metres: number): number {
+  return metres < 10 ? Math.round(metres) : Math.round(metres / 5) * 5;
+}
+
 /**
  * Where to fish from this spot: against the measured depth where there is one, and otherwise how far
  * out the bottom probably reaches the depth the species keeps to.
@@ -76,53 +85,101 @@ export function depthAdvice(
   species: FishSpecies,
   season: Season,
   read: { readonly depthM?: number; readonly bankGrade?: number },
-): string | null {
+): DepthAdvice {
   const band = depthBandFor(species, season);
-  const depth = holdingDepth(species, season);
-  if (!band || !depth) return null;
-  const name = speciesName(species);
-  const from = Math.max(0, band.peakMin);
+  const range = holdingDepth(species, season);
+  const from = Math.max(0, band?.peakMin ?? 0);
   if (read.depthM !== undefined) {
-    const here =
-      read.depthM < 1 ? tr('under 1 m') : tr('about {depthM} m', { depthM: read.depthM });
-    if (read.depthM < from - 0.5) {
-      return tr('It is {here} deep here. Look further out, for {depth}.', { here, depth });
-    }
-    return read.depthM > band.peakMax + 1
-      ? tr('It is {here} deep here. Fish at {depth}, not at the bottom.', { here, depth })
-      : tr('It is {here} deep here, right for {name}. Fish near the bottom.', { here, name });
+    const depth =
+      read.depthM < 1
+        ? tr('Measured: under 1 m.')
+        : tr('Measured: about {depthM} m.', { depthM: measuredM(read.depthM) });
+    if (!band || !range) return { where: null, depth };
+    return {
+      depth,
+      where:
+        read.depthM < from - 0.5
+          ? tr('Look further out, for {depth}.', { depth: range })
+          : read.depthM > band.peakMax + 1
+            ? tr('Fish at {depth}, not at the bottom.', { depth: range })
+            : tr('Fish near the bottom.'),
+    };
   }
   const grade = read.bankGrade;
-  if (grade === undefined || !(grade > 0)) return null;
+  if (!band || !range || grade === undefined || !(grade > 0)) {
+    return { where: null, depth: tr('Not known here.') };
+  }
   const near = from / grade;
   const far = band.peakMax / grade;
-  if (near > FAR_OUT_M && near <= CAST_M) {
-    return tr('It probably shelves slowly. {depth} may not come before {near} m from the bank.', {
-      depth,
-      near: roundedM(near),
-    });
-  }
   if (near > CAST_M) {
-    return tr(
-      'It probably stays shallow a long way out. {depth} may be beyond a cast from the bank.',
-      {
-        depth,
-      },
-    );
+    return {
+      where: tr('It may take a boat. A cast from the bank probably lands in shallow water.'),
+      depth: tr('Estimated: shallow a long way out.'),
+    };
+  }
+  if (near > FAR_OUT_M) {
+    return {
+      where: tr('Cast as far out as you can.'),
+      depth: tr('Estimated: shelves slowly, so {depth} may be a long cast away.', { depth: range }),
+    };
   }
   if (far < 15) {
-    return tr('It probably falls away fast. Fish close to the bank, at {depth}.', { depth });
+    return {
+      where: tr('Fish close to the bank.'),
+      depth: tr('Estimated: falls away fast, to {depth} near the bank.', { depth: range }),
+    };
   }
-  return near < 7.5
-    ? tr('Try from the bank and out to about {far} m. The depth is probably {depth} there.', {
-        far: Math.min(CAST_M, roundedM(far)),
-        depth,
-      })
-    : tr('Try {near} to {far} m out. The depth is probably {depth} there.', {
-        near: roundedM(near),
-        far: Math.max(roundedM(near) + 5, Math.min(CAST_M, roundedM(far))),
-        depth,
-      });
+  const depth = tr('Estimated: probably {depth} at that distance.', { depth: range });
+  const out = Math.min(CAST_M, tensM(far));
+  return {
+    depth,
+    where:
+      near < 7.5
+        ? tr('Try from the bank and out to about {far} m.', { far: out })
+        : tr('Try about {near} to {far} m out.', {
+            near: tensM(near),
+            far: Math.max(tensM(near) + 10, out),
+          }),
+  };
+}
+
+/** Records older than this say what lived there once. */
+const OLD_RECORD = 1990;
+
+/**
+ * What is known about the species in a lake. Kept apart from the assessment above it, which only says
+ * that the water would suit it.
+ */
+export function fishKnown(lake: PotentialLakeVerdict, species: FishSpecies): string {
+  const { fish } = lake;
+  const name = speciesName(species);
+  // An offline copy from before the surveys has only the flag.
+  if (!fish) {
+    return lake.flags?.includes('recorded')
+      ? tr('Recorded in this lake.')
+      : tr('Not known. We have no record of {name} here.', { name });
+  }
+  const { year } = fish;
+  const said =
+    fish.status === 'lost'
+      ? tr('Reported gone from this lake in {year}.', { year: year ?? '?' })
+      : fish.status === 'not-mentioned'
+        ? tr('Uncertain. The {year} survey does not mention {name}.', { year: year ?? '?', name })
+        : year === null
+          ? tr('Recorded in this lake.')
+          : fish.notMentioned
+            ? tr('Recorded in {year}, but not mentioned in the {later} survey.', {
+                year,
+                later: fish.notMentioned,
+              })
+            : year < OLD_RECORD
+              ? tr('Recorded in {year}. We know of nothing newer.', { year })
+              : tr('Recorded in this lake in {year}.', { year });
+  return [
+    said,
+    ...(fish.stocked ? [tr('Reported as stocked.')] : []),
+    ...(fish.shared ? [tr('The record may be from a lake close by.')] : []),
+  ].join(' ');
 }
 
 /** The card's words for a tapped lake, or null when the point is not in a scored lake. */
@@ -192,12 +249,12 @@ export function lakeCard(data: PotentialExplainResponse, at?: LatLng): LakeCard 
     tr('{lake} as a whole: {tier} for {name}.', { lake: lake.name ?? tr('This lake'), tier, name }),
   ];
   for (const flag of lake.flags ?? []) {
+    // Whether the species is recorded has its own line on the card.
+    if (flag === 'recorded') continue;
     about.push(
       flag === 'drinking-water'
         ? tr('A drinking-water reservoir. Fishing and boating are often banned, so check locally.')
-        : flag === 'recorded'
-          ? tr('The species has been recorded in this lake.')
-          : tr('The species is unlikely to live this high up.'),
+        : tr('The species is unlikely to live this high up.'),
     );
   }
   about.push(
@@ -212,8 +269,10 @@ export function lakeCard(data: PotentialExplainResponse, at?: LatLng): LakeCard 
 
   return {
     why,
-    advice: depthAdvice(species, season, data),
-    confidence: { level, label: LEVEL_LABEL[level](), text },
+    caution: level === 'measured' ? null : depthCaution(species.id),
+    ...depthAdvice(species, season, data),
+    fish: fishKnown(lake, species),
+    confidence: { level, text },
     compared,
     better,
     lake: about,

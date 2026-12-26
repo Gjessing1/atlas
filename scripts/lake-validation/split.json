@@ -1,0 +1,3286 @@
+{
+  "seed": 20261226,
+  "development": [
+    [1058, 611],
+    [1058, 599],
+    [1060, 598],
+    [1079, 597],
+    [1088, 603],
+    [1060, 591],
+    [1084, 593],
+    [1085, 593],
+    [1089, 593],
+    [1066, 575],
+    [1066, 569],
+    [1066, 570],
+    [1074, 558],
+    [1061, 565],
+    [1099, 539],
+    [1093, 538],
+    [1100, 541],
+    [1100, 528],
+    [1108, 499],
+    [1112, 500],
+    [1112, 508],
+    [1095, 516],
+    [1112, 510],
+    [1101, 486],
+    [1101, 487],
+    [1124, 471],
+    [1117, 479],
+    [1158, 466],
+    [1135, 454],
+    [1136, 456],
+    [1190, 450]
+  ],
+  "holdout": [
+    {
+      "cell": [1102, 506],
+      "region": "nordland",
+      "lakes": [
+        {
+          "id": 785,
+          "name": "Markvatnet",
+          "km2": 2.3029,
+          "m": 26,
+          "lat": 66.9093,
+          "lng": 13.7678,
+          "region": "nordland"
+        }
+      ]
+    },
+    {
+      "cell": [1075, 553],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 972,
+          "name": "Heimsvatnet",
+          "km2": 1.0528,
+          "m": 44,
+          "lat": 63.4203,
+          "lng": 9.0535,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1135, 474],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2399,
+          "name": "Lille Rostavatn",
+          "km2": 13.4658,
+          "m": 102,
+          "lat": 69.009,
+          "lng": 19.5833,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1076, 563],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 2103,
+          "name": "Dalsvatnet",
+          "km2": 0.5365,
+          "m": 583,
+          "lat": 62.6639,
+          "lng": 9.2487,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1064, 559],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 2008,
+          "name": "Hostadvatnet",
+          "km2": 1.0545,
+          "m": 25,
+          "lat": 62.9367,
+          "lng": 7.1987,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1087, 550],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 37117,
+          "name": "Lynvatnet",
+          "km2": 0.5985,
+          "m": 115,
+          "lat": 63.6548,
+          "lng": 11.1746,
+          "region": "mid"
+        },
+        {
+          "id": 37128,
+          "name": "Nesvatnet",
+          "km2": 0.6957,
+          "m": 61,
+          "lat": 63.6493,
+          "lng": 11.092,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1103, 513],
+      "region": "nordland",
+      "lakes": [
+        {
+          "id": 745,
+          "name": "Langvatnet",
+          "km2": 23.6701,
+          "m": 44,
+          "lat": 66.3816,
+          "lng": 14.0578,
+          "region": "nordland"
+        }
+      ]
+    },
+    {
+      "cell": [1069, 605],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 1273,
+          "name": "Nesvatn",
+          "km2": 17.2387,
+          "m": 510,
+          "lat": 59.026,
+          "lng": 8.0558,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1058, 578],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1736,
+          "name": "Holsavatnet",
+          "km2": 3.5497,
+          "m": 132,
+          "lat": 61.4268,
+          "lng": 6.0858,
+          "region": "west"
+        },
+        {
+          "id": 1653,
+          "name": "Lauvavatnet",
+          "km2": 1.9656,
+          "m": 180,
+          "lat": 61.3586,
+          "lng": 6.1476,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1125, 468],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2381,
+          "name": "Čáhppesjávri",
+          "km2": 3.7891,
+          "m": 22,
+          "lat": 69.3873,
+          "lng": 17.8378,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1120, 479],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 48331,
+          "name": "Rensåvatnet",
+          "km2": 0.2314,
+          "m": 16,
+          "lat": 68.6874,
+          "lng": 16.9554,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1090, 603],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 320,
+          "name": "Aremarksjøen",
+          "km2": 14.0902,
+          "m": 106,
+          "lat": 59.2353,
+          "lng": 11.6757,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1089, 544],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 937,
+          "name": "Lømsen",
+          "km2": 2.0362,
+          "m": 38,
+          "lat": 64.0999,
+          "lng": 11.5206,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1124, 468],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 50788,
+          "name": "Heggevatnet",
+          "km2": 0.1435,
+          "m": 55,
+          "lat": 69.3612,
+          "lng": 17.7399,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1089, 605],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 345,
+          "name": "Ørsjøen",
+          "km2": 6.4088,
+          "m": 142,
+          "lat": 59.0282,
+          "lng": 11.5552,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1064, 579],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1603,
+          "name": "Hafslovatnet",
+          "km2": 6.5359,
+          "m": 169,
+          "lat": 61.3106,
+          "lng": 7.1408,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1134, 481],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2396,
+          "name": "Altevatnet",
+          "km2": 79.5169,
+          "m": 489,
+          "lat": 68.57,
+          "lng": 19.4203,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1065, 586],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 16342,
+          "name": "Svartavatnet",
+          "km2": 0.7109,
+          "m": 1263,
+          "lat": 60.707,
+          "lng": 7.3038,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1127, 470],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2416,
+          "name": "Várevuoljávri",
+          "km2": 10.3857,
+          "m": 23,
+          "lat": 69.2288,
+          "lng": 18.1797,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1131, 470],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2417,
+          "name": "Ytre Fiskelausvatnet",
+          "km2": 7.6784,
+          "m": 159,
+          "lat": 69.2492,
+          "lng": 18.9053,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1119, 480],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2365,
+          "name": "Blåfjellvatnet",
+          "km2": 1.57,
+          "m": 128,
+          "lat": 68.6362,
+          "lng": 16.815,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1122, 488],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 1036,
+          "name": "Čoađgejávri",
+          "km2": 3.8311,
+          "m": 616,
+          "lat": 68.1153,
+          "lng": 17.3667,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1061, 601],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1847,
+          "name": "Sandsavatnet",
+          "km2": 7.3099,
+          "m": 605,
+          "lat": 59.42,
+          "lng": 6.5748,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1105, 518],
+      "region": "nordland",
+      "lakes": [
+        {
+          "id": 512,
+          "name": "Austre Kjennsvatnet",
+          "km2": 4.9878,
+          "m": 527,
+          "lat": 66.0799,
+          "lng": 14.2445,
+          "region": "nordland"
+        }
+      ]
+    },
+    {
+      "cell": [1064, 560],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 2007,
+          "name": "Langvatnet",
+          "km2": 2.0973,
+          "m": 38,
+          "lat": 62.897,
+          "lng": 7.19,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1126, 476],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2370,
+          "name": "Øvervatnet",
+          "km2": 2.8934,
+          "m": 5,
+          "lat": 68.8668,
+          "lng": 17.9447,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1088, 595],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 3140,
+          "name": "Østre Jarsjøen",
+          "km2": 0.1188,
+          "m": 211,
+          "lat": 59.9032,
+          "lng": 11.3304,
+          "region": "east"
+        },
+        {
+          "id": 80084,
+          "name": "Igletjern",
+          "km2": 0.0126,
+          "m": null,
+          "lat": 59.951,
+          "lng": 11.2901,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1072, 583],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 626,
+          "name": "Vavatn",
+          "km2": 4.9834,
+          "m": 1124,
+          "lat": 60.9627,
+          "lng": 8.4418,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1068, 598],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 82,
+          "name": "Våmarvatn",
+          "km2": 2.8855,
+          "m": 687,
+          "lat": 59.6683,
+          "lng": 7.8805,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1076, 556],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 980,
+          "name": "Vasslivatnet",
+          "km2": 2.9644,
+          "m": 280,
+          "lat": 63.2149,
+          "lng": 9.2806,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1061, 576],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 29446,
+          "name": "Håheimsvatnet",
+          "km2": 0.2145,
+          "m": 197,
+          "lat": 61.5928,
+          "lng": 6.5094,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1114, 492],
+      "region": "nordland",
+      "lakes": [
+        {
+          "id": 46838,
+          "name": "Sáttonjárgjávrre",
+          "km2": 5.1771,
+          "m": 45,
+          "lat": 67.8529,
+          "lng": 15.965,
+          "region": "nordland"
+        }
+      ]
+    },
+    {
+      "cell": [1075, 603],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 14381,
+          "name": "Tyrivatn",
+          "km2": 0.9988,
+          "m": null,
+          "lat": 59.264,
+          "lng": 9.1336,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1100, 518],
+      "region": "nordland",
+      "lakes": [
+        {
+          "id": 497,
+          "name": "Drevvatnet",
+          "km2": 4.9556,
+          "m": 47,
+          "lat": 66.0588,
+          "lng": 13.402,
+          "region": "nordland"
+        }
+      ]
+    },
+    {
+      "cell": [1091, 553],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 737,
+          "name": "Fjergen",
+          "km2": 16.3426,
+          "m": 514,
+          "lat": 63.4583,
+          "lng": 11.9487,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1056, 575],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1756,
+          "name": "Storfjorden",
+          "km2": 11.5286,
+          "m": 125,
+          "lat": 61.6515,
+          "lng": 5.7704,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1091, 559],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 902,
+          "name": "Stuggusjøen",
+          "km2": 6.7614,
+          "m": 610,
+          "lat": 62.9267,
+          "lng": 11.8407,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1062, 573],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1805,
+          "name": "Oldevatnet",
+          "km2": 2.8454,
+          "m": 35,
+          "lat": 61.7818,
+          "lng": 6.8256,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1108, 505],
+      "region": "nordland",
+      "lakes": [
+        {
+          "id": 788,
+          "name": "Ramsgjelvatnet",
+          "km2": 2.3859,
+          "m": 309,
+          "lat": 66.9377,
+          "lng": 14.8733,
+          "region": "nordland"
+        }
+      ]
+    },
+    {
+      "cell": [1088, 547],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 38171,
+          "name": "Granavatnet",
+          "km2": 0.1158,
+          "m": 139,
+          "lat": 63.9074,
+          "lng": 11.2649,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1116, 495],
+      "region": "nordland",
+      "lakes": [
+        {
+          "id": 46839,
+          "name": "Gårttjejávrre",
+          "km2": 13.6857,
+          "m": 620,
+          "lat": 67.6216,
+          "lng": 16.2811,
+          "region": "nordland"
+        }
+      ]
+    },
+    {
+      "cell": [1125, 476],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2369,
+          "name": "Nervatnet",
+          "km2": 1.1932,
+          "m": 5,
+          "lat": 68.8739,
+          "lng": 17.9051,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1081, 572],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 126,
+          "name": "Atnsjøen",
+          "km2": 5.0051,
+          "m": 701,
+          "lat": 61.881,
+          "lng": 10.1517,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1056, 607],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 19777,
+          "name": "Stokkalandsvatnet",
+          "km2": 0.4198,
+          "m": 22,
+          "lat": 58.8227,
+          "lng": 5.7314,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1089, 589],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 152,
+          "name": "Råsen",
+          "km2": 2.3034,
+          "m": 136,
+          "lat": 60.4146,
+          "lng": 11.5067,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1082, 547],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 667,
+          "name": "Storvatnet",
+          "km2": 3.4738,
+          "m": 85,
+          "lat": 63.9367,
+          "lng": 10.34,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1067, 612],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 10966,
+          "name": "Sandlandsvannet",
+          "km2": 1.1115,
+          "m": 254,
+          "lat": 58.3597,
+          "lng": 7.6964,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1089, 591],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 4086,
+          "name": "Garsjøen",
+          "km2": 0.233,
+          "m": 219,
+          "lat": 60.2939,
+          "lng": 11.4525,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1086, 596],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 5517,
+          "name": "Rolandsjøen",
+          "km2": 0.1519,
+          "m": 141,
+          "lat": 59.8141,
+          "lng": 10.9166,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1125, 474],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2376,
+          "name": "Skuođđojávri",
+          "km2": 6.2013,
+          "m": 180,
+          "lat": 69.0332,
+          "lng": 17.8947,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1092, 543],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 930,
+          "name": "Snåsavatnet",
+          "km2": 122.1736,
+          "m": 22,
+          "lat": 64.1745,
+          "lng": 11.9674,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1079, 603],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 6554,
+          "name": "Heivannet",
+          "km2": 0.6881,
+          "m": 237,
+          "lat": 59.2632,
+          "lng": 9.6728,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1123, 484],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 1039,
+          "name": "Stuorajávri",
+          "km2": 2.6653,
+          "m": 259,
+          "lat": 68.3633,
+          "lng": 17.4392,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1124, 475],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2375,
+          "name": "Røyrbakkvatnet",
+          "km2": 1.6251,
+          "m": 25,
+          "lat": 68.9626,
+          "lng": 17.7445,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1137, 462],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 1714,
+          "name": "Jægervatnet",
+          "km2": 7.225,
+          "m": 2,
+          "lat": 69.7219,
+          "lng": 19.905,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1081, 590],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 562,
+          "name": "Samsjøen",
+          "km2": 3.2822,
+          "m": 213,
+          "lat": 60.3621,
+          "lng": 10.1924,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1061, 594],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1701,
+          "name": "Sandvinvatnet",
+          "km2": 4.373,
+          "m": 87,
+          "lat": 60.0411,
+          "lng": 6.5476,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1062, 593],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1889,
+          "name": "Ringedalsvatnet",
+          "km2": 7.3513,
+          "m": 464,
+          "lat": 60.124,
+          "lng": 6.6799,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1052, 582],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1446,
+          "name": "Dingevatnet",
+          "km2": 2.8824,
+          "m": 25,
+          "lat": 61.0321,
+          "lng": 5.0816,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1071, 599],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 28,
+          "name": "Sundsbarmvatnet",
+          "km2": 8.772,
+          "m": 612,
+          "lat": 59.5594,
+          "lng": 8.4074,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1128, 462],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 51339,
+          "name": "Storvatnet",
+          "km2": 1.0399,
+          "m": 36,
+          "lat": 69.7498,
+          "lng": 18.413,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1087, 596],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 113,
+          "name": "Øyeren",
+          "km2": 73.0927,
+          "m": 101,
+          "lat": 59.8017,
+          "lng": 11.1983,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1054, 595],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1492,
+          "name": "Storavatnet",
+          "km2": 2.9417,
+          "m": 5,
+          "lat": 59.8949,
+          "lng": 5.3174,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1145, 460],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 1818,
+          "name": "Ákšovuonjávri",
+          "km2": 5.6801,
+          "m": 7,
+          "lat": 69.8959,
+          "lng": 21.3664,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1183, 458],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2274,
+          "name": "Polmakvannet",
+          "km2": 12.172,
+          "m": 14,
+          "lat": 69.9898,
+          "lng": 28.0149,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1134, 468],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 51539,
+          "name": "Laksvatnet",
+          "km2": 0.7817,
+          "m": 5,
+          "lat": 69.3863,
+          "lng": 19.4005,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1101, 532],
+      "region": "nordland",
+      "lakes": [
+        {
+          "id": 698,
+          "name": "Namsvatnet",
+          "km2": 39.535,
+          "m": 454,
+          "lat": 65.0063,
+          "lng": 13.6842,
+          "region": "nordland"
+        }
+      ]
+    },
+    {
+      "cell": [1065, 560],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 2009,
+          "name": "Nåsavatnet",
+          "km2": 3.962,
+          "m": 10,
+          "lat": 62.9136,
+          "lng": 7.353,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1104, 525],
+      "region": "nordland",
+      "lakes": [
+        {
+          "id": 467,
+          "name": "Elsvatnet",
+          "km2": 2.1683,
+          "m": 481,
+          "lat": 65.5751,
+          "lng": 14.158,
+          "region": "nordland"
+        },
+        {
+          "id": 469,
+          "name": "Unkervatnet",
+          "km2": 14.0629,
+          "m": 321,
+          "lat": 65.5137,
+          "lng": 14.193,
+          "region": "nordland"
+        }
+      ]
+    },
+    {
+      "cell": [1069, 587],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 601,
+          "name": "Sudndalsfjorden",
+          "km2": 1.6633,
+          "m": 731,
+          "lat": 60.6463,
+          "lng": 8.0434,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1144, 461],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 98195,
+          "name": "Dalvatnet",
+          "km2": 0.0254,
+          "m": 68,
+          "lat": 69.7911,
+          "lng": 21.1607,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1082, 546],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 663,
+          "name": "Stordalsvatnet",
+          "km2": 4.2029,
+          "m": 18,
+          "lat": 63.9761,
+          "lng": 10.3386,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1085, 555],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 892,
+          "name": "Selbusjøen",
+          "km2": 58.1799,
+          "m": 158,
+          "lat": 63.2509,
+          "lng": 10.8856,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1065, 584],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1497,
+          "name": "Vassbygdevatnet",
+          "km2": 1.8497,
+          "m": 55,
+          "lat": 60.8702,
+          "lng": 7.2786,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1084, 554],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 910,
+          "name": "Jonsvatnet",
+          "km2": 14.3078,
+          "m": 150,
+          "lat": 63.3676,
+          "lng": 10.5712,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1122, 480],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2362,
+          "name": "Sáltejávri",
+          "km2": 2.9413,
+          "m": 21,
+          "lat": 68.6483,
+          "lng": 17.2293,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1085, 595],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 205467,
+          "name": "Kapteinsputten",
+          "km2": 0.0054,
+          "m": null,
+          "lat": 59.9699,
+          "lng": 10.8146,
+          "region": "east"
+        },
+        {
+          "id": 2512,
+          "name": "Alnsjøen",
+          "km2": 0.3903,
+          "m": 238,
+          "lat": 59.969,
+          "lng": 10.85,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1060, 611],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1438,
+          "name": "Eidsvatnet",
+          "km2": 1.8813,
+          "m": 153,
+          "lat": 58.4631,
+          "lng": 6.3521,
+          "region": "west"
+        },
+        {
+          "id": 1401,
+          "name": "Hovsvatnet",
+          "km2": 4.1612,
+          "m": 62,
+          "lat": 58.4921,
+          "lng": 6.5007,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1075, 582],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 33172,
+          "name": "Hovsfjorden",
+          "km2": 0.6663,
+          "m": 427,
+          "lat": 61.0677,
+          "lng": 9.1261,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1130, 479],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2412,
+          "name": "Veslvatnet",
+          "km2": 1.4372,
+          "m": 301,
+          "lat": 68.6697,
+          "lng": 18.7635,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1068, 600],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 102,
+          "name": "Heimre Bessevatn",
+          "km2": 0.5382,
+          "m": 624,
+          "lat": 59.5021,
+          "lng": 7.8678,
+          "region": "east"
+        },
+        {
+          "id": 23,
+          "name": "Botnedalsvatn",
+          "km2": 3.1211,
+          "m": 740,
+          "lat": 59.497,
+          "lng": 7.7464,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1065, 596],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 55,
+          "name": "Bordalsvatn",
+          "km2": 7.669,
+          "m": 891,
+          "lat": 59.8182,
+          "lng": 7.3571,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1090, 536],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 723,
+          "name": "Salsvatnet",
+          "km2": 44.9618,
+          "m": 8,
+          "lat": 64.7017,
+          "lng": 11.7024,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1113, 480],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 47429,
+          "name": "Langvatnet",
+          "km2": 1.0559,
+          "m": 28,
+          "lat": 68.6184,
+          "lng": 15.7001,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1090, 563],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 114,
+          "name": "Aursunden",
+          "km2": 46.4018,
+          "m": 691,
+          "lat": 62.6625,
+          "lng": 11.6516,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1067, 598],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 86,
+          "name": "Øvre Langeidvatn",
+          "km2": 5.3086,
+          "m": 886,
+          "lat": 59.6888,
+          "lng": 7.5693,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1080, 604],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 429,
+          "name": "Farris",
+          "km2": 21.1371,
+          "m": 23,
+          "lat": 59.1311,
+          "lng": 9.9417,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1060, 587],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 2085,
+          "name": "Vangsvatnet",
+          "km2": 7.65,
+          "m": 44,
+          "lat": 60.62,
+          "lng": 6.3373,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1081, 556],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 889,
+          "name": "Ånøya",
+          "km2": 10.5842,
+          "m": 150,
+          "lat": 63.2169,
+          "lng": 10.1512,
+          "region": "mid"
+        },
+        {
+          "id": 890,
+          "name": "Gaustadvatnet",
+          "km2": 1.1522,
+          "m": 164,
+          "lat": 63.155,
+          "lng": 10.111,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1074, 578],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 272,
+          "name": "Øvre Heimdalsvatnet",
+          "km2": 0.7744,
+          "m": 1087,
+          "lat": 61.4239,
+          "lng": 8.8576,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1059, 608],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 20070,
+          "name": "Indra Vinjavatnet",
+          "km2": 1.0724,
+          "m": 192,
+          "lat": 58.7619,
+          "lng": 6.2543,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1074, 609],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 1257,
+          "name": "Ubergsvann",
+          "km2": 1.1988,
+          "m": 75,
+          "lat": 58.666,
+          "lng": 8.8244,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1133, 461],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 51317,
+          "name": "Ringvannet",
+          "km2": 0.8659,
+          "m": 11,
+          "lat": 69.8161,
+          "lng": 19.2369,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1122, 471],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2386,
+          "name": "Åndervatnet",
+          "km2": 1.165,
+          "m": 105,
+          "lat": 69.2213,
+          "lng": 17.3105,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1070, 564],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 1994,
+          "name": "Eikesdalsvatnet",
+          "km2": 23.1687,
+          "m": 22,
+          "lat": 62.5636,
+          "lng": 8.1518,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1106, 500],
+      "region": "nordland",
+      "lakes": [
+        {
+          "id": 834,
+          "name": "Soløyvatnet",
+          "km2": 4.8554,
+          "m": 49,
+          "lat": 67.3114,
+          "lng": 14.5854,
+          "region": "nordland"
+        }
+      ]
+    },
+    {
+      "cell": [1061, 574],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1801,
+          "name": "Sanddalsvatnet",
+          "km2": 2.2741,
+          "m": 309,
+          "lat": 61.7369,
+          "lng": 6.5729,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1094, 593],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 360,
+          "name": "Varaldsjøen",
+          "km2": 6.5021,
+          "m": 210,
+          "lat": 60.133,
+          "lng": 12.4508,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1090, 545],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 41620,
+          "name": "Øysterdyen",
+          "km2": 0.2602,
+          "m": 26,
+          "lat": 64.0896,
+          "lng": 11.6928,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1102, 540],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 694,
+          "name": "Sandsjøen",
+          "km2": 15.0132,
+          "m": 410,
+          "lat": 64.4371,
+          "lng": 13.7185,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1077, 556],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 976,
+          "name": "Søvatnet",
+          "km2": 5.173,
+          "m": 280,
+          "lat": 63.2225,
+          "lng": 9.3552,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1064, 577],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 825,
+          "name": "Tunsbergdalsvatnet",
+          "km2": 7.7709,
+          "m": 478,
+          "lat": 61.4974,
+          "lng": 7.1677,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1078, 555],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 963,
+          "name": "Gangåsvatnet",
+          "km2": 5.497,
+          "m": 153,
+          "lat": 63.2762,
+          "lng": 9.6521,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1080, 548],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 659,
+          "name": "Gjøljavatnet",
+          "km2": 5.2447,
+          "m": 51,
+          "lat": 63.8031,
+          "lng": 9.9891,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1084, 587],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 143,
+          "name": "Einavatnet",
+          "km2": 13.8182,
+          "m": 398,
+          "lat": 60.5885,
+          "lng": 10.612,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1078, 556],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 955,
+          "name": "Hostovatnet",
+          "km2": 3.0781,
+          "m": 197,
+          "lat": 63.1945,
+          "lng": 9.5684,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1088, 596],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 3180,
+          "name": "Langfossjøen",
+          "km2": 0.3795,
+          "m": 231,
+          "lat": 59.8538,
+          "lng": 11.4223,
+          "region": "east"
+        },
+        {
+          "id": 336,
+          "name": "Tunnsjøen",
+          "km2": 0.8459,
+          "m": 200,
+          "lat": 59.859,
+          "lng": 11.3741,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1102, 509],
+      "region": "nordland",
+      "lakes": [
+        {
+          "id": 2539,
+          "name": "Engabrevatnet",
+          "km2": 1.1955,
+          "m": 10,
+          "lat": 66.6999,
+          "lng": 13.7428,
+          "region": "nordland"
+        }
+      ]
+    },
+    {
+      "cell": [1070, 559],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 2148,
+          "name": "Bergemsvatnet",
+          "km2": 1.5377,
+          "m": 96,
+          "lat": 62.9493,
+          "lng": 8.1975,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1104, 524],
+      "region": "nordland",
+      "lakes": [
+        {
+          "id": 42553,
+          "name": "Stemtjønna",
+          "km2": 0.5126,
+          "m": 455,
+          "lat": 65.6317,
+          "lng": 14.1004,
+          "region": "nordland"
+        }
+      ]
+    },
+    {
+      "cell": [1054, 601],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 2038,
+          "name": "Aksdalsvatnet",
+          "km2": 3.4686,
+          "m": 18,
+          "lat": 59.413,
+          "lng": 5.4287,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1059, 575],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1752,
+          "name": "Trollebottsvatnet",
+          "km2": 0.8172,
+          "m": 863,
+          "lat": 61.6072,
+          "lng": 6.204,
+          "region": "west"
+        },
+        {
+          "id": 1749,
+          "name": "Inste Langevatnet",
+          "km2": 1.1767,
+          "m": 773,
+          "lat": 61.6231,
+          "lng": 6.2202,
+          "region": "west"
+        },
+        {
+          "id": 1748,
+          "name": "Ytre Langevatnet",
+          "km2": 1.2194,
+          "m": 752,
+          "lat": 61.6174,
+          "lng": 6.1802,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1125, 469],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2384,
+          "name": "Grasmyrskogvatnet",
+          "km2": 1.0781,
+          "m": 16,
+          "lat": 69.2876,
+          "lng": 17.8246,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1078, 551],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 979,
+          "name": "Storvatnet",
+          "km2": 2.9234,
+          "m": 6,
+          "lat": 63.6063,
+          "lng": 9.6272,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1121, 472],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2390,
+          "name": "Storbunkevatnet",
+          "km2": 2.1959,
+          "m": 54,
+          "lat": 69.1183,
+          "lng": 17.0858,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1076, 562],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 2104,
+          "name": "Ångardsvatnet",
+          "km2": 3.33,
+          "m": 583,
+          "lat": 62.6758,
+          "lng": 9.15,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1067, 588],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 17040,
+          "name": "Svartavatnet",
+          "km2": 1.1434,
+          "m": 1230,
+          "lat": 60.5011,
+          "lng": 7.7107,
+          "region": "west"
+        },
+        {
+          "id": 17018,
+          "name": "Svartavasstjørna",
+          "km2": 0.4017,
+          "m": 1237,
+          "lat": 60.5089,
+          "lng": 7.6958,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1059, 569],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1945,
+          "name": "Vatnevatnet",
+          "km2": 2.0524,
+          "m": 90,
+          "lat": 62.1493,
+          "lng": 6.229,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1055, 579],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 28629,
+          "name": "Torevatnet",
+          "km2": 0.1563,
+          "m": 545,
+          "lat": 61.2755,
+          "lng": 5.6064,
+          "region": "west"
+        },
+        {
+          "id": 28607,
+          "name": "Vardevatnet",
+          "km2": 0.2341,
+          "m": 576,
+          "lat": 61.2802,
+          "lng": 5.5512,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1057, 578],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1733,
+          "name": "Movatnet",
+          "km2": 1.678,
+          "m": 38,
+          "lat": 61.4348,
+          "lng": 5.9582,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1068, 596],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 64,
+          "name": "Bitdalsvatn",
+          "km2": 5.5944,
+          "m": 974,
+          "lat": 59.8011,
+          "lng": 7.8399,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1090, 599],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 323,
+          "name": "Rødenessjøen",
+          "km2": 15.9245,
+          "m": 118,
+          "lat": 59.5723,
+          "lng": 11.6046,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1073, 579],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 535,
+          "name": "Fleinsendin",
+          "km2": 2.4755,
+          "m": 953,
+          "lat": 61.2703,
+          "lng": 8.716,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1072, 603],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 1267,
+          "name": "Nisser",
+          "km2": 76.4688,
+          "m": 247,
+          "lat": 59.204,
+          "lng": 8.4893,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1084, 557],
+      "region": "mid",
+      "lakes": [
+        {
+          "id": 875,
+          "name": "Samsjøen",
+          "km2": 10.163,
+          "m": 487,
+          "lat": 63.0994,
+          "lng": 10.6676,
+          "region": "mid"
+        }
+      ]
+    },
+    {
+      "cell": [1076, 599],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 6235,
+          "name": "Kloumannsjøen",
+          "km2": 0.7577,
+          "m": 116,
+          "lat": 59.6144,
+          "lng": 9.2735,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1133, 470],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 1707,
+          "name": "Josefvatnet",
+          "km2": 3.401,
+          "m": 89,
+          "lat": 69.2649,
+          "lng": 19.1827,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1190, 470],
+      "region": "north",
+      "lakes": [
+        {
+          "id": 2441,
+          "name": "Vaggetem",
+          "km2": 34.1697,
+          "m": 51,
+          "lat": 69.2453,
+          "lng": 29.2587,
+          "region": "north"
+        }
+      ]
+    },
+    {
+      "cell": [1058, 571],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1934,
+          "name": "Bjørkedalsvatnet",
+          "km2": 3.8448,
+          "m": 25,
+          "lat": 62.0158,
+          "lng": 6.057,
+          "region": "west"
+        }
+      ]
+    }
+  ],
+  "small": [
+    {
+      "cell": [1088, 589],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 3983,
+          "name": "Nordre Holsjøen",
+          "km2": 0.172,
+          "m": 414,
+          "lat": 60.4249,
+          "lng": 11.3584,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1059, 593],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 27045,
+          "name": "Tveitedalsvatnet",
+          "km2": 0.2936,
+          "m": 936,
+          "lat": 60.0752,
+          "lng": 6.2162,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1060, 596],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 23299,
+          "name": "Rullestadvatnet",
+          "km2": 0.8018,
+          "m": 95,
+          "lat": 59.8741,
+          "lng": 6.4222,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1055, 580],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 28750,
+          "name": "Ingebrikttjørna",
+          "km2": 0.0527,
+          "m": 534,
+          "lat": 61.2065,
+          "lng": 5.5311,
+          "region": "west"
+        },
+        {
+          "id": 28779,
+          "name": "Botnavatnet",
+          "km2": 0.2169,
+          "m": 275,
+          "lat": 61.1937,
+          "lng": 5.6147,
+          "region": "west"
+        },
+        {
+          "id": 1641,
+          "name": "Marosfjorden",
+          "km2": 4.242,
+          "m": 47,
+          "lat": 61.2483,
+          "lng": 5.4672,
+          "region": "west"
+        },
+        {
+          "id": 28754,
+          "name": "Myrketjørna",
+          "km2": 0.0316,
+          "m": 525,
+          "lat": 61.2032,
+          "lng": 5.5302,
+          "region": "west"
+        },
+        {
+          "id": 28753,
+          "name": "Steinbotnevatnet",
+          "km2": 0.0876,
+          "m": 599,
+          "lat": 61.2033,
+          "lng": 5.4867,
+          "region": "west"
+        },
+        {
+          "id": 28751,
+          "name": "Skilbreida",
+          "km2": 0.7073,
+          "m": 518,
+          "lat": 61.2015,
+          "lng": 5.5198,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1070, 565],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 31499,
+          "name": null,
+          "km2": 0.3976,
+          "m": 1066,
+          "lat": 62.4395,
+          "lng": 8.1173,
+          "region": "east"
+        },
+        {
+          "id": 31474,
+          "name": "Fossafjelltjønna",
+          "km2": 0.0763,
+          "m": 984,
+          "lat": 62.456,
+          "lng": 8.1099,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1058, 575],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1772,
+          "name": "Storevatnet",
+          "km2": 3.157,
+          "m": 484,
+          "lat": 61.685,
+          "lng": 6.0917,
+          "region": "west"
+        },
+        {
+          "id": 28258,
+          "name": "Veslevatnet",
+          "km2": 0.6697,
+          "m": 478,
+          "lat": 61.663,
+          "lng": 6.0563,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1074, 580],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 534,
+          "name": "Øyangen",
+          "km2": 6.6831,
+          "m": 677,
+          "lat": 61.2189,
+          "lng": 8.8788,
+          "region": "east"
+        },
+        {
+          "id": 32987,
+          "name": "Hedalsfjorden",
+          "km2": 0.8674,
+          "m": 615,
+          "lat": 61.1957,
+          "lng": 8.962,
+          "region": "east"
+        },
+        {
+          "id": 32993,
+          "name": "Nedre Hølen",
+          "km2": 0.073,
+          "m": 655,
+          "lat": 61.1988,
+          "lng": 8.9367,
+          "region": "east"
+        },
+        {
+          "id": 32988,
+          "name": "Øvre Hølen",
+          "km2": 0.0454,
+          "m": 666,
+          "lat": 61.199,
+          "lng": 8.9282,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1052, 584],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 25912,
+          "name": "Svardalsvatnet",
+          "km2": 0.8014,
+          "m": 29,
+          "lat": 60.9163,
+          "lng": 5.0841,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1060, 579],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 29757,
+          "name": "Skarvatn",
+          "km2": 0.429,
+          "m": 739,
+          "lat": 61.3169,
+          "lng": 6.4534,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1083, 595],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 5354,
+          "name": "Stovivannet",
+          "km2": 0.412,
+          "m": 109,
+          "lat": 59.9097,
+          "lng": 10.4527,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1057, 579],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 28623,
+          "name": "Økslandsvatnet",
+          "km2": 0.9897,
+          "m": 121,
+          "lat": 61.2798,
+          "lng": 5.834,
+          "region": "west"
+        },
+        {
+          "id": 1650,
+          "name": "Hestadfjorden",
+          "km2": 3.2865,
+          "m": 146,
+          "lat": 61.3295,
+          "lng": 5.921,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1059, 576],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 28320,
+          "name": "Isvatnet",
+          "km2": 0.6432,
+          "m": 908,
+          "lat": 61.5756,
+          "lng": 6.1639,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1084, 591],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 4891,
+          "name": "Kalvsjøtjernet",
+          "km2": 0.2431,
+          "m": 359,
+          "lat": 60.2911,
+          "lng": 10.5639,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1054, 578],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 28458,
+          "name": "Atlevatnet",
+          "km2": 0.1267,
+          "m": 410,
+          "lat": 61.3954,
+          "lng": 5.3195,
+          "region": "west"
+        },
+        {
+          "id": 28467,
+          "name": "Svartetjerna",
+          "km2": 0.0544,
+          "m": 422,
+          "lat": 61.3907,
+          "lng": 5.3245,
+          "region": "west"
+        },
+        {
+          "id": 28417,
+          "name": "Nipevatnet",
+          "km2": 0.1279,
+          "m": 486,
+          "lat": 61.4124,
+          "lng": 5.3432,
+          "region": "west"
+        },
+        {
+          "id": 28442,
+          "name": "Langevatnet",
+          "km2": 0.3097,
+          "m": 480,
+          "lat": 61.4026,
+          "lng": 5.3305,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1057, 580],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 28671,
+          "name": "Dregebøvatnet",
+          "km2": 0.1386,
+          "m": 120,
+          "lat": 61.2596,
+          "lng": 5.8309,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1061, 578],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 29654,
+          "name": "Nedre Svartevassvatnet",
+          "km2": 0.8422,
+          "m": 884,
+          "lat": 61.3966,
+          "lng": 6.5869,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1090, 600],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 334,
+          "name": "Gjølsjøen",
+          "km2": 0.9816,
+          "m": 114,
+          "lat": 59.4502,
+          "lng": 11.6837,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1059, 579],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 29736,
+          "name": "Myravatnet",
+          "km2": 0.9765,
+          "m": 435,
+          "lat": 61.3362,
+          "lng": 6.3021,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1088, 590],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 4016,
+          "name": "Søndre Holsjøen",
+          "km2": 0.6725,
+          "m": 277,
+          "lat": 60.3742,
+          "lng": 11.3448,
+          "region": "east"
+        },
+        {
+          "id": 4049,
+          "name": "Utsjøen",
+          "km2": 0.6828,
+          "m": 270,
+          "lat": 60.3414,
+          "lng": 11.4104,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1058, 576],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 28322,
+          "name": "Nordvatnet",
+          "km2": 0.071,
+          "m": 889,
+          "lat": 61.5723,
+          "lng": 6.1231,
+          "region": "west"
+        },
+        {
+          "id": 28303,
+          "name": "Nesvatnet",
+          "km2": 0.3166,
+          "m": 324,
+          "lat": 61.5995,
+          "lng": 5.9846,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1064, 591],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 17616,
+          "name": "Vasslivatnet",
+          "km2": 0.8519,
+          "m": 1041,
+          "lat": 60.3229,
+          "lng": 7.0726,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1072, 611],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 10593,
+          "name": "Trevann",
+          "km2": 0.96,
+          "m": 41,
+          "lat": 58.4956,
+          "lng": 8.5909,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1081, 602],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 5863,
+          "name": "Askjemvannet",
+          "km2": 0.4046,
+          "m": 38,
+          "lat": 59.2896,
+          "lng": 10.1881,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1055, 609],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 20326,
+          "name": "Søylandsvatnet",
+          "km2": 0.1865,
+          "m": 10,
+          "lat": 58.6935,
+          "lng": 5.6058,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1086, 589],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 4711,
+          "name": "Fjellsjøen",
+          "km2": 0.7265,
+          "m": 520,
+          "lat": 60.4486,
+          "lng": 10.924,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1057, 576],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1751,
+          "name": "Trodalsvatnet",
+          "km2": 1.2241,
+          "m": 417,
+          "lat": 61.5486,
+          "lng": 5.9726,
+          "region": "west"
+        },
+        {
+          "id": 28309,
+          "name": "Teigavatnet",
+          "km2": 0.089,
+          "m": 304,
+          "lat": 61.5934,
+          "lng": 5.9618,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1058, 595],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 22028,
+          "name": "Hildalsvatnet",
+          "km2": 0.6309,
+          "m": 401,
+          "lat": 59.9462,
+          "lng": 6.1213,
+          "region": "west"
+        },
+        {
+          "id": 1495,
+          "name": "Prestavatnet",
+          "km2": 0.343,
+          "m": 601,
+          "lat": 59.9675,
+          "lng": 6.0915,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1085, 596],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 5527,
+          "name": "Gjeddetjernet",
+          "km2": 0.0081,
+          "m": null,
+          "lat": 59.813,
+          "lng": 10.8684,
+          "region": "east"
+        },
+        {
+          "id": 5411,
+          "name": "Skraperudtjern",
+          "km2": 0.0404,
+          "m": null,
+          "lat": 59.8696,
+          "lng": 10.8513,
+          "region": "east"
+        },
+        {
+          "id": 5386,
+          "name": "Ulsrudvannet",
+          "km2": 0.0534,
+          "m": 188,
+          "lat": 59.8884,
+          "lng": 10.8652,
+          "region": "east"
+        },
+        {
+          "id": 5488,
+          "name": "Bråtetjern",
+          "km2": 0.4785,
+          "m": 136,
+          "lat": 59.8191,
+          "lng": 10.893,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1072, 612],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 10885,
+          "name": "Holvannet",
+          "km2": 0.4972,
+          "m": 74,
+          "lat": 58.4057,
+          "lng": 8.4907,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1054, 580],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 28729,
+          "name": "Sandvotna",
+          "km2": 0.1845,
+          "m": 269,
+          "lat": 61.2126,
+          "lng": 5.3859,
+          "region": "west"
+        },
+        {
+          "id": 28718,
+          "name": "Sandvotna",
+          "km2": 0.1107,
+          "m": 256,
+          "lat": 61.2186,
+          "lng": 5.3812,
+          "region": "west"
+        },
+        {
+          "id": 1640,
+          "name": "Markhusvatnet",
+          "km2": 1.4376,
+          "m": 216,
+          "lat": 61.2113,
+          "lng": 5.3418,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1065, 587],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 16664,
+          "name": "Austdalsvatnet",
+          "km2": 0.326,
+          "m": 1161,
+          "lat": 60.5975,
+          "lng": 7.2478,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1056, 591],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 26928,
+          "name": "Skjelbreidvatnet",
+          "km2": 0.974,
+          "m": 48,
+          "lat": 60.2462,
+          "lng": 5.7823,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1076, 597],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 6122,
+          "name": "Aurstjønn",
+          "km2": 0.131,
+          "m": 344,
+          "lat": 59.7253,
+          "lng": 9.2543,
+          "region": "east"
+        },
+        {
+          "id": 6126,
+          "name": "Bolkesjø",
+          "km2": 0.4675,
+          "m": 320,
+          "lat": 59.7186,
+          "lng": 9.2615,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1083, 590],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 4838,
+          "name": "Rokotjernet",
+          "km2": 0.1488,
+          "m": 407,
+          "lat": 60.3272,
+          "lng": 10.5199,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1052, 579],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 28572,
+          "name": "Storevatnet",
+          "km2": 0.0563,
+          "m": 14,
+          "lat": 61.2822,
+          "lng": 5.0124,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1084, 590],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 186,
+          "name": "Grøa",
+          "km2": 0.8169,
+          "m": 425,
+          "lat": 60.3296,
+          "lng": 10.7195,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1071, 612],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 10772,
+          "name": "Begervannet",
+          "km2": 0.7599,
+          "m": 195,
+          "lat": 58.4464,
+          "lng": 8.3496,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1063, 589],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 17300,
+          "name": "Busetevatnet",
+          "km2": 0.4574,
+          "m": 884,
+          "lat": 60.4288,
+          "lng": 6.9601,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1056, 579],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 28633,
+          "name": "Steinsetvatnet",
+          "km2": 0.8872,
+          "m": 298,
+          "lat": 61.2726,
+          "lng": 5.6572,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1075, 581],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 33011,
+          "name": "Mørstadfjorden",
+          "km2": 0.1932,
+          "m": 586,
+          "lat": 61.184,
+          "lng": 8.9825,
+          "region": "east"
+        },
+        {
+          "id": 33025,
+          "name": "Sagahaugfjorden",
+          "km2": 0.2624,
+          "m": 565,
+          "lat": 61.176,
+          "lng": 8.978,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1092, 572],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 33287,
+          "name": "Drevsjøen",
+          "km2": 0.9772,
+          "m": 670,
+          "lat": 61.892,
+          "lng": 12.0114,
+          "region": "east"
+        },
+        {
+          "id": 1340,
+          "name": "Vurrusjøen",
+          "km2": 5.0353,
+          "m": 663,
+          "lat": 61.8783,
+          "lng": 12.074,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1056, 606],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1554,
+          "name": "Hålandsvatnet",
+          "km2": 1.2024,
+          "m": 8,
+          "lat": 58.9781,
+          "lng": 5.6306,
+          "region": "west"
+        },
+        {
+          "id": 19340,
+          "name": "Mosvatnet",
+          "km2": 0.4456,
+          "m": 37,
+          "lat": 58.9576,
+          "lng": 5.7124,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1053, 587],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 26360,
+          "name": "Ølvatnet",
+          "km2": 0.9269,
+          "m": 12,
+          "lat": 60.6235,
+          "lng": 5.1134,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1057, 591],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 2044,
+          "name": "Gjønavatnet",
+          "km2": 2.8997,
+          "m": 41,
+          "lat": 60.2668,
+          "lng": 5.8472,
+          "region": "west"
+        },
+        {
+          "id": 26924,
+          "name": "Vengsvatnet",
+          "km2": 0.7654,
+          "m": 78,
+          "lat": 60.2518,
+          "lng": 5.8196,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1082, 594],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 5172,
+          "name": "Retthelltjernet",
+          "km2": 0.028,
+          "m": 441,
+          "lat": 60.056,
+          "lng": 10.3389,
+          "region": "east"
+        },
+        {
+          "id": 5177,
+          "name": "Bønnerudtjern",
+          "km2": 0.024,
+          "m": 451,
+          "lat": 60.0491,
+          "lng": 10.3401,
+          "region": "east"
+        },
+        {
+          "id": 5187,
+          "name": "Abbortjern",
+          "km2": 0.017,
+          "m": 511,
+          "lat": 60.0401,
+          "lng": 10.3107,
+          "region": "east"
+        },
+        {
+          "id": 522,
+          "name": "Tyrifjorden",
+          "km2": 136.5605,
+          "m": 63,
+          "lat": 60.0409,
+          "lng": 10.2193,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1088, 598],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 3336,
+          "name": "Grefslisjøen",
+          "km2": 0.3959,
+          "m": 127,
+          "lat": 59.6239,
+          "lng": 11.4005,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1070, 606],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 7863,
+          "name": "Gjevden",
+          "km2": 0.6701,
+          "m": 440,
+          "lat": 58.9646,
+          "lng": 8.153,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1086, 590],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 4796,
+          "name": "Heggetjenn",
+          "km2": 0.1863,
+          "m": 397,
+          "lat": 60.3661,
+          "lng": 10.9699,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1055, 578],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 28474,
+          "name": "Bergsvatnet",
+          "km2": 0.2259,
+          "m": 572,
+          "lat": 61.3921,
+          "lng": 5.5641,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1079, 599],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 6296,
+          "name": "Store Lauarvannet",
+          "km2": 0.3772,
+          "m": 332,
+          "lat": 59.5599,
+          "lng": 9.6718,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1070, 600],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 80,
+          "name": "Oftevatn",
+          "km2": 0.8395,
+          "m": 556,
+          "lat": 59.4945,
+          "lng": 8.1931,
+          "region": "east"
+        },
+        {
+          "id": 106,
+          "name": "Ljosdalvatn",
+          "km2": 0.9217,
+          "m": 645,
+          "lat": 59.5333,
+          "lng": 8.2078,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1058, 596],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 22189,
+          "name": "Stølsvatnet",
+          "km2": 0.3099,
+          "m": 771,
+          "lat": 59.8474,
+          "lng": 6.1483,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1056, 609],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 20248,
+          "name": "Smukkevatnet",
+          "km2": 0.1426,
+          "m": null,
+          "lat": 58.7121,
+          "lng": 5.6584,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1073, 600],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 27,
+          "name": "Flatsjå",
+          "km2": 0.6903,
+          "m": 160,
+          "lat": 59.5302,
+          "lng": 8.6324,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1078, 599],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 6311,
+          "name": "Lille Lauarvannet",
+          "km2": 0.1746,
+          "m": 335,
+          "lat": 59.5505,
+          "lng": 9.648,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1060, 593],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 1692,
+          "name": "Mysevatnet",
+          "km2": 1.0028,
+          "m": 855,
+          "lat": 60.1228,
+          "lng": 6.3651,
+          "region": "west"
+        },
+        {
+          "id": 1695,
+          "name": "Blådalsvatnet",
+          "km2": 0.5051,
+          "m": 1072,
+          "lat": 60.133,
+          "lng": 6.4279,
+          "region": "west"
+        }
+      ]
+    },
+    {
+      "cell": [1083, 596],
+      "region": "east",
+      "lakes": [
+        {
+          "id": 5427,
+          "name": "Semsvannet",
+          "km2": 0.7525,
+          "m": 145,
+          "lat": 59.8607,
+          "lng": 10.4242,
+          "region": "east"
+        }
+      ]
+    },
+    {
+      "cell": [1056, 580],
+      "region": "west",
+      "lakes": [
+        {
+          "id": 28747,
+          "name": "Helleskardtjørna",
+          "km2": 0.0946,
+          "m": 490,
+          "lat": 61.2092,
+          "lng": 5.6534,
+          "region": "west"
+        },
+        {
+          "id": 28745,
+          "name": "Fjellsendetjørna",
+          "km2": 0.0416,
+          "m": 562,
+          "lat": 61.21,
+          "lng": 5.6392,
+          "region": "west"
+        },
+        {
+          "id": 1637,
+          "name": "Nykksvatnet",
+          "km2": 1.5698,
+          "m": 640,
+          "lat": 61.2626,
+          "lng": 5.7644,
+          "region": "west"
+        },
+        {
+          "id": 28717,
+          "name": "Heldalsvatnet",
+          "km2": 0.2676,
+          "m": 393,
+          "lat": 61.2247,
+          "lng": 5.6631,
+          "region": "west"
+        }
+      ]
+    }
+  ]
+}

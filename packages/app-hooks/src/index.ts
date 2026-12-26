@@ -339,6 +339,7 @@ export {
   type PotentialView,
 } from './usePotential.js';
 export {
+  potentialFrom,
   potentialSeason,
   usePotentialTarget,
   POTENTIAL_TARGET_KEY,
@@ -367,9 +368,11 @@ export {
   lakeBiteLabel,
   useBestSpots,
   useLakeBite,
+  biteTimes,
+  lakeSpotNote,
+  spotAccessNote,
   spotWalkLabel,
   standWindRisk,
-  spotWindowLabel,
   windowForToday,
   type BestSpotsState,
   type PotentialSpotsQuery,

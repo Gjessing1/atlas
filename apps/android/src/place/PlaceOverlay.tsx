@@ -1,3 +1,4 @@
+import { spotAccessNote } from '@atlas/app-hooks';
 import { tr } from '@atlas/core';
 import type { LatLng } from '@atlas/core';
 import { spotStandRecord } from '@atlas/potential';
@@ -43,6 +44,8 @@ export function PlaceOverlay({
   if (!destination) return null;
   const { pager, explain } = hunt;
   const at = { lat: destination.lat, lng: destination.lng };
+  const pagerNote = pager && spotAccessNote(pager.spot);
+  const road = pager?.spot.access?.from;
 
   const save = () => {
     if (pager) {
@@ -91,7 +94,21 @@ export function PlaceOverlay({
           }
           rankedSpotPager={pager}
           potentialTarget={hunt.targetLabel}
-          lakeActions={pager ? undefined : hunt.lakeActions}
+          lakeActions={
+            pager
+              ? {
+                  bite: hunt.lakeActions.bite,
+                  ...(pagerNote
+                    ? {
+                        access: {
+                          note: pagerNote,
+                          onRoad: road ? () => onDirections(road, tr('Nearest road')) : undefined,
+                        },
+                      }
+                    : {}),
+                }
+              : hunt.lakeActions
+          }
           stand={
             pager?.spot.stand
               ? spotStandRecord(pager.spot, { targetLabel: hunt.targetLabel })

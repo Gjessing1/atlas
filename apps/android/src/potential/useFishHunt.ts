@@ -126,18 +126,20 @@ export function useFishHunt(
   const [review, setReview] = useState<BestSpotsState | null>(null);
   const layer = derived?.layer;
   const target = derived?.target;
-  useEffect(() => setReview(null), [layer, target]);
   useEffect(() => {
     if (!derived) closeSheet('spots');
   }, [derived, closeSheet]);
   const kept = spotsOpen ? review : null;
   const blocked = potential.status === 'zoom-in' || potential.status === 'outside';
+  const from = targets.from?.value === 'boat' ? 'boat' : 'bank';
+  useEffect(() => setReview(null), [layer, target, from]);
   const live = useBestSpots(serverOrigin, derived, lake.view, {
     enabled: spotsOpen && !kept && (!blocked || Boolean(lake.lake && !lake.inViewOnly)),
     readyKey,
     vocabulary,
     areas: planningAreas,
     lake: lake.lake,
+    from,
     connection: CONNECTION,
     cache: cached.spots,
   });

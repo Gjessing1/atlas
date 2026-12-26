@@ -3,12 +3,14 @@ import type maplibregl from 'maplibre-gl';
 import { useEffect, useMemo, useRef } from 'react';
 
 const SOURCE_ID = 'atlas-spots';
+const AREA = 'atlas-spots-area';
+const AREA_EDGE = 'atlas-spots-area-edge';
 const LANES = 'atlas-spots-lanes';
 const AIM = 'atlas-spots-aim';
 const HALO = 'atlas-spots-halo';
 const DISC = 'atlas-spots-disc';
 const NUMBER = 'atlas-spots-number';
-const ALL_LAYERS = [LANES, AIM, HALO, DISC, NUMBER];
+const ALL_LAYERS = [AREA, AREA_EDGE, LANES, AIM, HALO, DISC, NUMBER];
 
 const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
@@ -29,6 +31,7 @@ export function useSpotLayer(
   spots: readonly PotentialSpot[],
   onPick: (spot: PotentialSpot) => void,
   suppressClicks?: { readonly current: boolean },
+  selectedId?: string | null,
 ): void {
   const spotsRef = useRef<readonly PotentialSpot[]>(spots);
   spotsRef.current = spots;
@@ -40,9 +43,9 @@ export function useSpotLayer(
   const data = useMemo(
     () =>
       spots.length
-        ? (spotsFeatureCollection(spots) as unknown as GeoJSON.FeatureCollection)
+        ? (spotsFeatureCollection(spots, selectedId) as unknown as GeoJSON.FeatureCollection)
         : EMPTY_FC,
-    [spots],
+    [spots, selectedId],
   );
   // Survives style swaps, like every other GeoJSON layer here: re-adding the
   // source after a basemap change must not flash the markers away.
@@ -77,6 +80,27 @@ export function useSpotLayer(
         source.setData(dataRef.current);
       }
       if (!map.getLayer(HALO)) {
+        map.addLayer({
+          id: AREA,
+          type: 'fill',
+          source: SOURCE_ID,
+          filter: ['==', ['get', 'kind'], 'area'],
+          paint: {
+            'fill-color': '#ffffff',
+            'fill-opacity': ['case', ['get', 'selected'], 0.28, 0],
+          },
+        });
+        map.addLayer({
+          id: AREA_EDGE,
+          type: 'line',
+          source: SOURCE_ID,
+          filter: ['==', ['get', 'kind'], 'area'],
+          paint: {
+            'line-color': '#ffffff',
+            'line-width': ['case', ['get', 'selected'], 3, 1.5],
+            'line-opacity': ['case', ['get', 'selected'], 1, 0.75],
+          },
+        });
         map.addLayer({
           id: LANES,
           type: 'line',

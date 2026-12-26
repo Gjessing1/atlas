@@ -46,6 +46,7 @@ import {
   CELL_ZOOM,
   fishSpecies,
   potentialSpotsUrl,
+  type FishingFrom,
   type PotentialArea,
   type FishingLake,
   quarry,
@@ -76,6 +77,13 @@ export interface SpotsWindow {
   /** 0..100, the conditions engine's own weighted score at the peak. */
   readonly score: number;
   readonly rating: ActivityRating;
+  /** The hours that score about as well as the best one: what is worth telling someone. */
+  readonly coreStartMs: number;
+  readonly coreEndMs: number;
+  /** The best hours lie in the half light, when that is a better word for them than the clock. */
+  readonly light: 'dawn' | 'dusk' | null;
+  /** The rest of the day scores about the same, so no part of it is worth naming. */
+  readonly even: boolean;
   /** The peak hour's one-line takeaway, naming driver and limiter. */
   readonly summary: string;
   /** Meteorological direction the wind comes from at the peak hour. */
@@ -164,6 +172,50 @@ type SpotForecastOptions = {
   now?: Date;
 };
 
+/** Points on the 0..100 scale that no forecast this rough can tell apart. */
+const ABOUT_AS_GOOD = 5;
+
+/** Fewer hours than this left of a day are too few to call it even. */
+const EVEN_MIN_HOURS = 6;
+
+/** The hours around the best one that score about the same, never fewer than two. */
+function coreHours(rows: readonly PlannerHour[], peak: number): { from: number; to: number } {
+  const scoreAt = (i: number) => rows[i]?.assessment?.score ?? Number.NEGATIVE_INFINITY;
+  const joined = (i: number) =>
+    rows[i] !== undefined && rows[i - 1] !== undefined
+      ? rows[i]!.timeMs - rows[i - 1]!.timeMs <= 1.5 * HOUR_MS
+      : false;
+  const enough = scoreAt(peak) - ABOUT_AS_GOOD;
+  let from = peak;
+  let to = peak;
+  while (joined(from) && scoreAt(from - 1) >= enough) from--;
+  while (joined(to + 1) && scoreAt(to + 1) >= enough) to++;
+  if (from === to) {
+    if (joined(from) && !(joined(to + 1) && scoreAt(to + 1) > scoreAt(from - 1))) from--;
+    else if (joined(to + 1)) to++;
+  }
+  return { from, to };
+}
+
+/** Whether a short stretch lies around sunrise or sunset, and which. */
+function halfLight(
+  rows: readonly PlannerHour[],
+  { from, to }: { from: number; to: number },
+): 'dawn' | 'dusk' | null {
+  // Half a day that happens to end at sunset is not dusk.
+  if (to - from + 1 > 3) return null;
+  for (let i = from; i <= to; i++) {
+    const altitude = rows[i]!.sunAltitudeDeg;
+    if (altitude < -8 || altitude > 5) continue;
+    const change =
+      (rows[i + 1] ?? rows[i]!).sunAltitudeDeg - (rows[i - 1] ?? rows[i]!).sunAltitudeDeg;
+    // Near midnight and midday in the north the sun is low without rising or setting.
+    if (Math.abs(change) < 2) continue;
+    return change > 0 ? 'dawn' : 'dusk';
+  }
+  return null;
+}
+
 /**
  * Clip hourly rows to a local calendar day. Advancing the date keeps the
  * midnight boundaries correct on both daylight-saving transitions.
@@ -184,6 +236,7 @@ function conditionsForDay(
   const best = bestWindows(rows, { count: 1 })[0];
   if (!best) return { window: null, hasForecast: rows.length > 0 };
   const peak = rows[best.peakIdx]!;
+  const core = coreHours(rows, best.peakIdx);
   const start = rows[best.startIdx]!;
   const end = rows[best.endIdx]!;
   const assessment =
@@ -203,6 +256,10 @@ function conditionsForDay(
       peakMs: Math.max(peak.timeMs, dayStart),
       score: Math.round(assessment.score),
       rating: assessment.rating,
+      coreStartMs: Math.max(rows[core.from]!.timeMs, dayStart),
+      coreEndMs: Math.min(rows[core.to]!.timeMs + HOUR_MS, dayEnd),
+      light: halfLight(rows, core),
+      even: rows.length >= EVEN_MIN_HOURS && core.to - core.from + 1 >= rows.length * 0.75,
       summary: assessment.summary,
       windFromDeg: peak.point.windFromDir ?? null,
     },
@@ -294,24 +351,36 @@ export function useLakeBite(
   }, [forecast, target]);
 }
 
-/** Longer than this a window is most of the day, and only its best hour says when to go. */
-const LONG_WINDOW_MS = 5 * HOUR_MS;
+/** Longer than this the good hours are a part of the day, not a time to be there. */
+const LONG_CORE_MS = 3 * HOUR_MS;
 
-/** "Best today 05:10–08:00", or the best hour of a day that is much the same throughout. */
+/**
+ * When to go, no more exactly than a forecast of light and weather can say it: a stretch of hours,
+ * never one of them, and "much the same all day" where that is what the forecast says.
+ */
+export function biteTimes(window: SpotsWindow, fmt: (ms: number) => string): string {
+  if (window.even) return tr('much the same all day');
+  const time = `${fmt(window.coreStartMs)}–${fmt(window.coreEndMs)}`;
+  if (window.coreEndMs - window.coreStartMs > LONG_CORE_MS) {
+    return tr('favourable from {from} to {to}', {
+      from: fmt(window.coreStartMs),
+      to: fmt(window.coreEndMs),
+    });
+  }
+  if (window.light === 'dusk') return tr('most favourable around dusk, {time}', { time });
+  if (window.light === 'dawn') return tr('most favourable around dawn, {time}', { time });
+  return tr('best estimated conditions around {time}', { time });
+}
+
+/** "Today: most favourable around dusk, 15:00–17:00". */
 export function lakeBiteLabel(
   bite: { readonly day: 'today' | 'tomorrow'; readonly window: SpotsWindow },
   fmt: (ms: number) => string,
 ): string {
-  if (bite.window.endMs - bite.window.startMs > LONG_WINDOW_MS) {
-    const peak = fmt(bite.window.peakMs);
-    return bite.day === 'today'
-      ? tr('Best today around {peak}', { peak })
-      : tr('Best tomorrow around {peak}', { peak });
-  }
-  const time = spotWindowLabel(bite.window, fmt);
+  const times = biteTimes(bite.window, fmt);
   return bite.day === 'today'
-    ? tr('Best today {time}', { time })
-    : tr('Best tomorrow {time}', { time });
+    ? tr('Today: {times}', { times })
+    : tr('Tomorrow: {times}', { times });
 }
 
 export function useBestSpots(
@@ -328,6 +397,8 @@ export function useBestSpots(
     /** Visible saved permit areas; hunting stands and their aim are clipped to them. */
     readonly areas?: readonly PlanningArea[];
     readonly lake?: FishingLake | null;
+    /** Lakes: where the list may assume the angler is. The bank unless said otherwise. */
+    readonly from?: FishingFrom;
     readonly connection?: PotentialConnection;
     readonly cache?: PotentialCache<PotentialSpotsQuery, PotentialSpotsResponse>;
   },
@@ -352,6 +423,7 @@ export function useBestSpots(
   const timeoutMs = opts.connection?.timeoutMs;
   const cache = opts.cache;
   const lake = opts.lake;
+  const from = opts.from ?? 'bank';
   const active = opts.enabled && layer !== null && bbox !== undefined && zoom >= CELL_ZOOM;
   const relevantAreas =
     bbox && vocabulary === 'hunt'
@@ -362,7 +434,7 @@ export function useBestSpots(
   // Everything the request is made of, so the effect below can depend on the
   // *request* rather than on a bbox array that is new on every render.
   const frame = active
-    ? `${origin}/${layer}/${target}/${limit}/${viewKey(bbox)}/${areaRequest}/${lake?.id ?? ''}`
+    ? `${origin}/${layer}/${target}/${limit}/${viewKey(bbox)}/${areaRequest}/${lake?.id ?? ''}/${from}`
     : '';
   const key = frame ? `${frame}/${opts.readyKey ?? ''}/${nonce}` : '';
   const current = answer?.view === frame ? answer : null;
@@ -391,6 +463,7 @@ export function useBestSpots(
       limit,
       ...(areas.length ? { areas } : {}),
       ...(lake ? { lake } : {}),
+      ...(from === 'boat' ? { from } : {}),
     };
     const update = (data: PotentialSpotsResponse, saved: boolean) => {
       if (!cancelled) setAnswer({ view: frame, data, saved });
@@ -413,7 +486,7 @@ export function useBestSpots(
         let connected = false;
         try {
           const signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
-          const url = potentialSpotsUrl(origin, layer, target, bbox, limit);
+          const url = potentialSpotsUrl(origin, layer, target, bbox, limit, from);
           const res =
             areas.length || lake
               ? await fetch(url, {
@@ -425,6 +498,7 @@ export function useBestSpots(
                     limit,
                     ...(areas.length ? { areas } : {}),
                     ...(lake ? { lake: { name: lake.name, polygons: lake.polygons } } : {}),
+                    ...(from === 'boat' ? { from } : {}),
                   }),
                 })
               : await fetch(url, signal ? { signal } : undefined);
@@ -600,6 +674,8 @@ export interface PotentialSpotsQuery extends PotentialTargetSelection {
   readonly limit: number;
   readonly areas?: readonly PotentialArea[];
   readonly lake?: FishingLake;
+  /** Absent for the bank, so lists kept from before there was a choice are still found. */
+  readonly from?: FishingFrom;
 }
 
 /**
@@ -608,6 +684,8 @@ export interface PotentialSpotsQuery extends PotentialTargetSelection {
  */
 export function spotWalkLabel(spot: Pick<PotentialSpot, 'access'>): string | null {
   if (!spot.access) return null;
+  // On a lake the straight line to the nearest road can cross the water, so it is no walk at all.
+  if (spot.access.pathM !== undefined && spot.access.approximate) return tr('no mapped path');
   const minutes = Math.max(1, Math.round(spot.access.durationS / 60));
   const time =
     minutes >= 60
@@ -621,7 +699,59 @@ export function spotWalkLabel(spot: Pick<PotentialSpot, 'access'>): string | nul
   return tr('{value}{time} from the road', { value: spot.access.approximate ? '≈' : '', time });
 }
 
-/** Local `HH:MM–HH:MM` for a window, on both platforms' clock rules. */
-export function spotWindowLabel(window: SpotsWindow, fmt: (ms: number) => string): string {
-  return `${fmt(window.startMs)}–${fmt(window.endMs)}`;
+/** Metres from the nearest path a spot can lie and still be beside it: the cast, and the bank. */
+const BESIDE_PATH_M = 100;
+
+/** Rounded as coarsely as a walk is judged. */
+function aboutM(metres: number): number {
+  const step = metres < 100 ? 10 : metres < 1000 ? 50 : 100;
+  return Math.max(step, Math.round(metres / step) * step);
+}
+
+/** How a lake spot is reached, with what nobody has checked said out loud. Null on other surfaces. */
+export function spotAccessNote(spot: Pick<PotentialSpot, 'access' | 'offshoreM'>): string | null {
+  const { access, offshoreM } = spot;
+  if (offshoreM !== undefined) {
+    return tr('About {offshoreM} m from land, so it takes a boat.', { offshoreM });
+  }
+  if (!access) return tr('How to get here is not known.');
+  if (access.pathM === undefined) return null;
+  if (access.approximate) {
+    return tr(
+      'No mapped path leads here. The road is about {roadM} m away in a straight line, which may cross water.',
+      { roadM: aboutM(access.distanceM) },
+    );
+  }
+  const minutes = Math.max(1, Math.round(access.durationS / 60));
+  return access.pathM > BESIDE_PATH_M
+    ? tr('About {minutes} min on foot from the road, then {pathM} m without a mapped path.', {
+        minutes,
+        pathM: aboutM(access.pathM),
+      })
+    : tr('About {minutes} min on foot from the road.', { minutes });
+}
+
+/** The way to a lake spot in a list row, short enough that no warning is cut off. */
+function shortAccess(spot: Pick<PotentialSpot, 'access' | 'offshoreM'>): string | null {
+  const { access } = spot;
+  if (spot.offshoreM !== undefined || !access?.approximate || access.pathM === undefined) {
+    return spotAccessNote(spot);
+  }
+  return tr('No mapped path, about {roadM} m from the road.', { roadM: aboutM(access.distanceM) });
+}
+
+/** What a lake spot's row says under its reason: the lake, the way there, and doubt about the fish. */
+export function lakeSpotNote(
+  spot: Pick<PotentialSpot, 'access' | 'offshoreM' | 'lake' | 'fish'>,
+  opts: { readonly nameLake: boolean },
+): string | null {
+  const access = shortAccess(spot);
+  if (!access) return null;
+  return [
+    ...(opts.nameLake && spot.lake ? [`${spot.lake}.`] : []),
+    access,
+    ...(spot.fish?.status === 'lost' || spot.fish?.status === 'not-mentioned'
+      ? [tr('The fish may not live in this lake.')]
+      : []),
+  ].join(' ');
 }

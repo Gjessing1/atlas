@@ -9,6 +9,7 @@ import {
   type OwnerIndex,
   type Grid,
   type HuntStandPlan,
+  type LakeFish,
   type LakeFlag,
   type Mask,
   type PotentialScopeReason,
@@ -155,6 +156,7 @@ export interface LakeBody {
   readonly charted: boolean;
   readonly name?: string;
   readonly flags: readonly LakeFlag[];
+  readonly fish?: LakeFish;
   /**
    * The cells whose scores make up the body's distribution, or null when this cell holds all of it.
    * Every cell must arrive at the same list, or the colours would jump where two cells meet.
@@ -169,6 +171,8 @@ export interface LakeSurfacePlan {
   readonly bodies: readonly LakeBody[];
   /** 0..1 fade towards water the model cannot read. */
   readonly fade: Grid;
+  /** Metres to the nearest land, padded. */
+  readonly toLand: Grid;
   /** The lake polygons drawn on the unpadded cell at `pixels` × `pixels`. */
   water(pixels: number): Mask;
   /** Surveyed depth in metres, padded; null when no lake here has contours. */

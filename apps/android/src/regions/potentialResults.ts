@@ -115,7 +115,7 @@ export function createPotentialResults(packs: readonly LocalPack[]): {
       async read(query) {
         const recent = await recentShortlist(query, true);
         if (recent) return recent;
-        const { bbox, layer, target, limit, areas, lake } = query;
+        const { bbox, layer, target, limit, areas, lake, from } = query;
         const cells = cellsForBbox(bbox);
         const surfaces: LocalSurface[] = [];
         // Read sequentially to bound base64 and unzip allocations on a phone.
@@ -133,6 +133,7 @@ export function createPotentialResults(packs: readonly LocalPack[]): {
           limit,
           ...(areas ? { areas } : {}),
           lake,
+          ...(from ? { from } : {}),
           surfaces,
           cells: surfaces.length,
         });

@@ -64,7 +64,8 @@ const surfaceKey = ({ origin, layer, target, limit }: SavedSpotsQuery) =>
 const frameKey = (query: SavedSpotsQuery) =>
   `${surfaceKey(query)}/${query.bbox.map((coord) => coord.toFixed(4)).join(',')}` +
   (query.areas?.length ? JSON.stringify(query.areas) : '') +
-  (query.lake ? `/lake/${query.lake.id}` : '');
+  (query.lake ? `/lake/${query.lake.id}` : '') +
+  (query.from ? `/${query.from}` : '');
 
 const shortlists = recent<SavedSpotsQuery, PotentialSpotsResponse>('spots', 40, frameKey);
 
@@ -85,6 +86,7 @@ export function recentShortlist(
       (entry) =>
         entry.data.mode === 'habitat' &&
         !entry.query.lake &&
+        entry.query.from === query.from &&
         surfaceKey(entry.query) === surface &&
         bboxCovers(viewBbox(entry.query.bbox), inView),
     );

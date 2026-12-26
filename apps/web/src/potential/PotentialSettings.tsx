@@ -71,6 +71,7 @@ export function PotentialSettings({
   target,
   onTarget,
   season,
+  from,
   opacity,
   onOpacity,
 }: {
@@ -79,6 +80,8 @@ export function PotentialSettings({
   /** Absent where the species is chosen beside this block. */
   onTarget?: (value: string) => void;
   season: PotentialSeasonChoice | null;
+  /** The bank or a boat, where the surface is asked. */
+  from: PotentialSeasonChoice | null;
   opacity: number;
   onOpacity: (opacity: number) => void;
 }) {
@@ -121,6 +124,22 @@ export function PotentialSettings({
             onChange={(event) => season.set(event.currentTarget.value)}
           >
             {season.choices.map((choice) => (
+              <option key={choice.value} value={choice.value}>
+                {choice.label}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+      {from && (
+        <>
+          <label htmlFor={`${id}-from`}>{tr('Fishing from')}</label>
+          <select
+            id={`${id}-from`}
+            value={from.value}
+            onChange={(event) => from.set(event.currentTarget.value)}
+          >
+            {from.choices.map((choice) => (
               <option key={choice.value} value={choice.value}>
                 {choice.label}
               </option>

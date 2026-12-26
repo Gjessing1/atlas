@@ -5,7 +5,9 @@ import type { PotentialSpot, PotentialSpotsResponse, ShoreTides } from '@atlas/p
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  biteTimes,
   lakeBiteLabel,
+  spotAccessNote,
   standWindRisk,
   useBestSpots,
   useLakeBite,
@@ -171,16 +173,45 @@ describe('useBestSpots', () => {
     rerender({ on: true });
     await waitFor(() => expect(result.current).not.toBeNull());
     expect(result.current!.day).toBe('today');
-    expect(lakeBiteLabel(result.current!, () => '05:00')).toMatch(/^Best today/);
-    const window = { ...result.current!.window, startMs: 0, peakMs: 3600_000 };
-    const at = (ms: number) => String(ms / 3600_000);
-    expect(lakeBiteLabel({ day: 'today', window: { ...window, endMs: 2 * 3600_000 } }, at)).toBe(
-      'Best today 0–2',
-    );
-    expect(lakeBiteLabel({ day: 'tomorrow', window: { ...window, endMs: 9 * 3600_000 } }, at)).toBe(
-      'Best tomorrow around 1',
-    );
+    expect(lakeBiteLabel(result.current!, () => '05:00')).toMatch(/^Today: /);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('names a part of the day only where one stands out, and never a single hour', () => {
+    const at = (ms: number) => String(ms / 3600_000);
+    const window = {
+      startMs: 0,
+      endMs: 20 * 3600_000,
+      peakMs: 17 * 3600_000,
+      coreStartMs: 16 * 3600_000,
+      coreEndMs: 18 * 3600_000,
+      score: 70,
+      rating: 'good',
+      light: null,
+      even: false,
+      summary: '',
+      windFromDeg: null,
+    } as const;
+    expect(biteTimes(window, at)).toBe('best estimated conditions around 16–18');
+    expect(biteTimes({ ...window, light: 'dusk' }, at)).toBe('most favourable around dusk, 16–18');
+    expect(biteTimes({ ...window, coreStartMs: 10 * 3600_000 }, at)).toBe(
+      'favourable from 10 to 18',
+    );
+    expect(biteTimes({ ...window, even: true }, at)).toBe('much the same all day');
+    expect(lakeBiteLabel({ day: 'tomorrow', window }, at)).toMatch(/^Tomorrow: best/);
+  });
+
+  it('says how a lake spot is reached and what nobody has checked', () => {
+    const access = { distanceM: 420, durationS: 600, approximate: false, pathM: 20 } as never;
+    expect(spotAccessNote({ access })).toBe('About 10 min on foot from the road.');
+    expect(spotAccessNote({ access: { ...(access as object), pathM: 260 } as never })).toMatch(
+      /then 250 m without a mapped path/,
+    );
+    expect(
+      spotAccessNote({ access: { ...(access as object), approximate: true } as never }),
+    ).toMatch(/may cross water/);
+    expect(spotAccessNote({ access: null, offshoreM: 200 })).toMatch(/takes a boat/);
+    expect(spotAccessNote({ access: null })).toMatch(/not known/);
   });
 
   it('finds tomorrow’s window when the forecast begins after midnight', async () => {
